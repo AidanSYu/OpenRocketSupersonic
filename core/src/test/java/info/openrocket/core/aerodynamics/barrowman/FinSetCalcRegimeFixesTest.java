@@ -314,6 +314,10 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 				fins = (FinSet) c;
 			}
 		}
+		// Just behind the nose shoulder, where the flow is still over-expanded; far aft it
+		// has recompressed to free stream (S1) and there is no local correction to test.
+		fins.setAxialMethod(AxialMethod.TOP);
+		fins.setAxialOffset(0.0);
 		FinSetCalc calc = new FinSetCalc(fins);
 		double mach = 2.5;
 		FlightConditions c = new FlightConditions(config);

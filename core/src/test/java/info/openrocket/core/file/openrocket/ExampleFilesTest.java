@@ -121,14 +121,14 @@ public class ExampleFilesTest extends BaseTestCase {
 				.simulationWarnings("Simulation 3", 1, 0, 0)
 				.build());
 
-		// Simulation 3 previously logged one "recovery device deployment at high speed"
-		// warning. This fork's drag model (Van Driest II friction, revised base drag)
-		// changes the coast trajectory enough that deployment now occurs below the
-		// high-speed threshold, so the warning no longer fires.
+		// Simulation 3 logs one "recovery device deployment at high speed" warning, as it
+		// does upstream. The fork had suppressed it only through drag it no longer adds:
+		// the lift-induced CN sin(alpha) double count (D1) and the wind-fixed vortex side
+		// force (S3) at the post-apogee angles of attack.
 		EXPECTATIONS.put("Chute release.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("Simulation 2", 0, 0, 0)
-				.simulationWarnings("Simulation 3", 0, 0, 0)
+				.simulationWarnings("Simulation 3", 0, 1, 0)
 				.build());
 
 		// Simulation 3: one of the two "deployment at high speed" warnings no longer fires,

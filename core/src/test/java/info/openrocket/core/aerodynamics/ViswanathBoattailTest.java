@@ -93,9 +93,10 @@ public class ViswanathBoattailTest {
 	public void testMildBoattail5Degrees() {
 		SymmetricComponent component = createBoattailRocket(5.0, false);
 		double factor = BarrowmanDragCalculator.calculateViswanathBoattailFactor(component, 0.5);
-		// 5 degree boattail: eta = 0.25 + 0.05*5 = 0.50
-		assertEquals(0.50, factor, 0.05,
-				"5-degree boattail should give ~0.50 factor");
+		// D3: formerly the uncited eta = 0.25 + 0.05*5 = 0.50. Viswanath (1996) form:
+		// eta = 1 - 0.5 f(5/8) h(lb/D) p = 1 - 0.5 * 0.909 * h * p, with h * p = 0.865 here
+		assertEquals(0.6069, factor, 1e-3,
+				"5-degree boattail factor");
 		assertTrue(factor < 1.0, "Boattail should reduce base drag");
 	}
 
@@ -156,8 +157,9 @@ public class ViswanathBoattailTest {
 		stage.addChild(boattail);
 
 		double factor = BarrowmanDragCalculator.calculateViswanathBoattailFactor(boattail, 0.5);
-		// 30 degree: theta > 16, eta = max(0, 0.95 - 0.05*(30-16)) = max(0, 0.25)
-		assertTrue(factor >= 0.0 && factor <= 0.5,
+		// D3: formerly required eta <= 0.5 (a 50%+ reduction) despite the stated intent. A 30 deg
+		// boattail separates, so f(30/8) = 3.75 exp(-2.75) = 0.24 leaves little benefit (about 0.93).
+		assertTrue(factor >= 0.85 && factor < 1.0,
 				"30-degree boattail should have minimal benefit, got " + factor);
 	}
 

@@ -53,6 +53,20 @@ public class HexagonalFinLeadingEdgeTest extends BaseTestCase {
 				new WarningSet());
 	}
 
+	/**
+	 * The blunt-edge term alone. Since F10 the linear-theory wave drag itself depends on the
+	 * bevel (section factor K = c (1/x1 + 1/x3)), so comparing whole pressure drags no longer
+	 * isolates this term; the wave drag is switched off for the comparison.
+	 */
+	private static double bluntEdgeCD(TrapezoidFinSet fins, double mach) {
+		AblationConfig.setDisableDatcomFinWaveDrag(true);
+		try {
+			return pressureCD(fins, mach);
+		} finally {
+			AblationConfig.reset();
+		}
+	}
+
 	@Test
 	public void unknownBevelKeepsTheSharpEdgeAssumption() {
 		// Backward compatibility: geometry that does not state a bevel must behave exactly
@@ -66,8 +80,8 @@ public class HexagonalFinLeadingEdgeTest extends BaseTestCase {
 	@Test
 	public void sharpBevelAddsNothing() {
 		// A 2.7 deg half-angle (Proteus 6's fins) is genuinely sharp: below the 5 deg gate.
-		double sharp = pressureCD(kinselLikeFins(2.0 * IN), 2.19);
-		double unknown = pressureCD(kinselLikeFins(null), 2.19);
+		double sharp = bluntEdgeCD(kinselLikeFins(2.0 * IN), 2.19);
+		double unknown = bluntEdgeCD(kinselLikeFins(null), 2.19);
 		assertEquals(unknown, sharp, 1e-12,
 				"a sharp wedge must not pick up blunt-edge drag");
 	}
@@ -78,8 +92,8 @@ public class HexagonalFinLeadingEdgeTest extends BaseTestCase {
 		// Lambda = 53.6 deg that needs M > 1.68, so the whole subsonic corpus is untouched.
 		// This is the invariant that kept all 16 subsonic SimVReal flights at exactly 0.00.
 		for (double mach : new double[] { 0.3, 0.8, 0.95, 1.05, 1.22, 1.5 }) {
-			double blunt = pressureCD(kinselLikeFins(0.125 * IN), mach);
-			double unknown = pressureCD(kinselLikeFins(null), mach);
+			double blunt = bluntEdgeCD(kinselLikeFins(0.125 * IN), mach);
+			double unknown = bluntEdgeCD(kinselLikeFins(null), mach);
 			assertEquals(unknown, blunt, 1e-12,
 					"blunt-edge drag must be identically zero at M=" + mach
 							+ " (leading edge still subsonic)");
@@ -95,8 +109,8 @@ public class HexagonalFinLeadingEdgeTest extends BaseTestCase {
 		//   modified Newtonian:              Cp = Cp_max(M_n) sin^2(theta_n)
 		//   swept force + LE reference area: * cos^2(Lambda) * span*t/Sref
 		double mach = 2.5; // past the onset ramp for this 53.6 deg sweep
-		double bluntTerm = pressureCD(kinselLikeFins(0.125 * IN), mach)
-				- pressureCD(kinselLikeFins(null), mach);
+		double bluntTerm = bluntEdgeCD(kinselLikeFins(0.125 * IN), mach)
+				- bluntEdgeCD(kinselLikeFins(null), mach);
 
 		TrapezoidFinSet fins = kinselLikeFins(0.125 * IN);
 		Rocket rocket = (Rocket) fins.getRoot();

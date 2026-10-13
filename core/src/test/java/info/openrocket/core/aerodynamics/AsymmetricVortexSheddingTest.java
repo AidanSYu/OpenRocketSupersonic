@@ -105,10 +105,13 @@ public class AsymmetricVortexSheddingTest {
 		// AoA = 30 deg: CY = 0.20 * CN * f, where f = (30-20)/(40-20) = 0.5
 		FlightConditions cond = new FlightConditions(null);
 		cond.setAOA(Math.toRadians(30.0));
+		// S3: the side force is body-fixed, CY ~ sin(theta); theta = 90 deg gives its full value
+		cond.setTheta(Math.PI / 2);
 
 		double cnBody = 2.0;
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(cnBody);
+		forces.setForebodyNormalForce(cnBody, 0.1); // S3: scaled by the forebody CN
 		WarningSet warnings = new WarningSet();
 
 		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
@@ -123,10 +126,13 @@ public class AsymmetricVortexSheddingTest {
 		// AoA = 40 deg: CY = 0.20 * CN (saturated)
 		FlightConditions cond = new FlightConditions(null);
 		cond.setAOA(Math.toRadians(40.0));
+		// S3: the side force is body-fixed, CY ~ sin(theta); theta = 90 deg gives its full value
+		cond.setTheta(Math.PI / 2);
 
 		double cnBody = 2.0;
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(cnBody);
+		forces.setForebodyNormalForce(cnBody, 0.1); // S3: scaled by the forebody CN
 		WarningSet warnings = new WarningSet();
 
 		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
@@ -141,10 +147,13 @@ public class AsymmetricVortexSheddingTest {
 		// AoA = 50 deg: same as saturation
 		FlightConditions cond = new FlightConditions(null);
 		cond.setAOA(Math.toRadians(50.0));
+		// S3: the side force is body-fixed, CY ~ sin(theta); theta = 90 deg gives its full value
+		cond.setTheta(Math.PI / 2);
 
 		double cnBody = 2.0;
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(cnBody);
+		forces.setForebodyNormalForce(cnBody, 0.1); // S3: scaled by the forebody CN
 		WarningSet warnings = new WarningSet();
 
 		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
@@ -159,14 +168,18 @@ public class AsymmetricVortexSheddingTest {
 		// CY should be proportional to CN
 		FlightConditions cond = new FlightConditions(null);
 		cond.setAOA(Math.toRadians(35.0));
+		// S3: the side force is body-fixed, CY ~ sin(theta); theta = 90 deg gives its full value
+		cond.setTheta(Math.PI / 2);
 
 		AerodynamicForces forces1 = new AerodynamicForces().zero();
 		forces1.setCN(1.0);
+		forces1.setForebodyNormalForce(1.0, 0.1); // S3: scaled by the forebody CN
 		WarningSet w1 = new WarningSet();
 		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces1, w1);
 
 		AerodynamicForces forces2 = new AerodynamicForces().zero();
 		forces2.setCN(3.0);
+		forces2.setForebodyNormalForce(3.0, 0.1); // S3: scaled by the forebody CN
 		WarningSet w2 = new WarningSet();
 		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces2, w2);
 
@@ -187,9 +200,12 @@ public class AsymmetricVortexSheddingTest {
 	void testSideForceAppliedAboveOnset() {
 		FlightConditions cond = new FlightConditions(null);
 		cond.setAOA(Math.toRadians(25.0));
+		// S3: the side force is body-fixed, CY ~ sin(theta); theta = 90 deg gives its full value
+		cond.setTheta(Math.PI / 2);
 
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(1.0);
+		forces.setForebodyNormalForce(1.0, 0.1); // S3: scaled by the forebody CN
 		WarningSet warnings = new WarningSet();
 
 		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);

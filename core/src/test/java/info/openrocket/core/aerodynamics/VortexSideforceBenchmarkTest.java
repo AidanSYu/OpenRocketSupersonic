@@ -144,6 +144,8 @@ public class VortexSideforceBenchmarkTest {
 			FlightConditions cond = new FlightConditions(config);
 			cond.setMach(0.5);
 			cond.setAOA(Math.toRadians(25.0));
+			// S3: the side force is body-fixed, CY ~ sin(theta); at theta = 0 it is zero
+			cond.setTheta(Math.PI / 2);
 
 			AerodynamicForces forces = calc.getAerodynamicForces(config, cond, warnings);
 			double cside = forces.getCside();
@@ -158,6 +160,7 @@ public class VortexSideforceBenchmarkTest {
 			FlightConditions cond = new FlightConditions(config);
 			cond.setMach(0.5);
 			cond.setAOA(Math.toRadians(35.0));
+			cond.setTheta(Math.PI / 2); // S3: body-fixed side force, full value at theta = 90 deg
 
 			AerodynamicForces forces = calc.getAerodynamicForces(config, cond, warnings);
 			double cside35 = forces.getCside();
@@ -349,6 +352,7 @@ public class VortexSideforceBenchmarkTest {
 			FlightConditions cond = new FlightConditions(config);
 			cond.setMach(0.5);
 			cond.setAOA(Math.toRadians(aoaDeg));
+			cond.setTheta(Math.PI / 2); // S3: body-fixed side force, full value at theta = 90 deg
 
 			AerodynamicForces forces = calc.getAerodynamicForces(config, cond, warnings);
 

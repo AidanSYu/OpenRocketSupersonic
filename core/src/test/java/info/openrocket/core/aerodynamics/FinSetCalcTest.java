@@ -256,20 +256,17 @@ public class FinSetCalcTest {
 		assertTrue(pressureCD > 0, "Rounded fin pressure CD should be positive");
 		assertTrue(componentBaseCD > 0, "Rounded fin base CD should be positive");
 
-		// RASAero-style ROUNDED fins are treated as blunt-/near-blunt-trailing-edge
-		// plates that shed a FULL base wake (FinSetCalc.calculateComponentBaseCD):
-		// the legacy "half base drag" rule was replaced during the SimVReal corpus
-		// calibration (it was a source of CalIsp/L500 overdrag). The Phase 6j
-		// trailing-edge term is SQUARE-only, so ROUNDED has no baseCD-independent
-		// component and the full baseCD*scaleFactor is the expected base CD.
+		// F4: ROUNDED fins get upstream OpenRocket's half base drag, baseCD * scaleFactor / 2
+		// (formerly the full baseCD * scaleFactor). A genuinely blunt trailing edge is now
+		// stated with FinSet.setTrailingEdgeThickness.
 		double refArea = conditions.getRefArea();
 		double span = fins.getSpan();
 		double thickness = fins.getThickness();
 		double scaleFactor = span * thickness / refArea;
-		double expectedBase = baseCD * scaleFactor;
+		double expectedBase = baseCD * scaleFactor / 2;
 
 		assertEquals(expectedBase, componentBaseCD, EPSILON,
-				"Rounded fin base CD should equal baseCD * scaleFactor (full blunt-TE base wake)");
+				"Rounded fin base CD should equal baseCD * scaleFactor / 2 (upstream)");
 	}
 
 	/**

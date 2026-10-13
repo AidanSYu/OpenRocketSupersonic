@@ -138,15 +138,13 @@ public class FinTrailingEdgeDragTest {
 		double cdSub = computeBaseCD(FinSet.CrossSection.SQUARE, 0.003, 0.5);
 		assertTrue(cdSub > 0, "SQUARE TE drag should be positive for fins at M=0.5");
 
-		// TE drag peaks in the transonic region (where the base pressure is lowest).
-		// Verify transonic peak exceeds both subsonic and high-supersonic values.
+		// F3: the separate N^2 trailing-edge term is gone. A square fin's base drag is upstream's
+		// baseCD * span * t / Sref per fin, so with baseCD held fixed it no longer depends on Mach;
+		// the transonic peak comes in through baseCD(M) from the caller.
 		double cdTransonic = computeBaseCD(FinSet.CrossSection.SQUARE, 0.003, 1.05);
-		assertTrue(cdTransonic > cdSub,
-				"Transonic SQUARE TE drag (" + cdTransonic + ") should exceed subsonic (" + cdSub + ")");
-
 		double cdHighSuper = computeBaseCD(FinSet.CrossSection.SQUARE, 0.003, 3.0);
-		assertTrue(cdTransonic > cdHighSuper,
-				"Transonic SQUARE TE drag (" + cdTransonic + ") should exceed high-supersonic (" + cdHighSuper + ")");
+		assertEquals(cdSub, cdTransonic, EPSILON, "fixed baseCD: same TE drag at M=1.05 as at M=0.5");
+		assertEquals(cdSub, cdHighSuper, EPSILON, "fixed baseCD: same TE drag at M=3 as at M=0.5");
 	}
 
 	@Test

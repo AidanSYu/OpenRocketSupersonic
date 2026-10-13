@@ -81,13 +81,13 @@ public class FlightEventsTest extends BaseTestCase {
 				new FlightEvent(FlightEvent.Type.SIM_WARN, 2.0, null, warn),
 				new FlightEvent(FlightEvent.Type.RECOVERY_DEVICE_DEPLOYMENT, 2.001, parachute),
 				new FlightEvent(FlightEvent.Type.APOGEE, 2.48, rocket),
-				// Descent is ~2 s quicker than the upstream expectation of 44.576 s: this
-				// fork replaces the drag model under the parachute (Van Driest II friction,
-				// revised base drag), so the airframe contributes slightly less drag during
-				// recovery. The gap is far outside the 5*timeStep tolerance, so the value is
-				// updated rather than loosened.
-				new FlightEvent(FlightEvent.Type.GROUND_HIT, 42.562, null),
-				new FlightEvent(FlightEvent.Type.SIMULATION_END, 42.562, null)
+				// Upstream expects 42.97 s. Restoring upstream fin base and junction drag
+				// (F3/F5) brings this fork to 43.02 s; the power-on base drag reduction during
+				// the 2 s burn (G9, unknown nozzle so the default A_e/A_b = 0.3) then raises the
+				// apogee slightly, so the descent ends 0.6 s later than upstream. The gap is
+				// outside the 5*timeStep tolerance, so the value is updated rather than loosened.
+				new FlightEvent(FlightEvent.Type.GROUND_HIT, 43.574, null),
+				new FlightEvent(FlightEvent.Type.SIMULATION_END, 43.574, null)
 		};
 
 		checkEvents(expectedEvents, sim, 0);

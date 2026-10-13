@@ -234,11 +234,11 @@ public class AckeretFinWaveDragBenchmarkTest {
     // -----------------------------------------------------------------------
 
     /**
-     * Verify that leading-edge sweep reduces wave drag by cos²(Λ_LE).
+     * Verify the leading-edge sweep correction of the fin wave drag (F10).
      * Compare swept vs unswept fin at the same Mach and thickness.
      */
     @Test
-    @DisplayName("Sweep correction: swept fin wave drag ratio matches cos²(Λ_LE)")
+    @DisplayName("Sweep correction: swept fin wave drag ratio follows simple-sweep theory")
     void testSweepCorrectionRatio() {
         double thickness = 0.002;
         double rootChord = 0.04;
@@ -267,13 +267,8 @@ public class AckeretFinWaveDragBenchmarkTest {
         double cdUnswept = extractWaveDragContribution(calcUnswept, condUnswept, mach);
         double cdSwept = extractWaveDragContribution(calcSwept, condSwept, mach);
 
-        // With the DATCOM 4.1.5.1 method (replacing simple cos²Λ), the sweep
-        // correction depends on whether the LE is subsonic or supersonic.
+        // The sweep correction depends on whether the LE is subsonic or supersonic.
         // At M=2.0 with Λ_LE=21.8°: β·cot(Λ) = 1.73·2.5 = 4.33 >> 1 → supersonic LE.
-        // When the LE is supersonic, sweep has NO effect on wave drag (the 2D flow
-        // region dominates). This is physically correct — the old cos²Λ incorrectly
-        // applied a reduction even for supersonic LE.
-        //
         // For subsonic LE (high sweep or low Mach), swept < unswept applies.
         double sweepAngleRad = Math.atan2(sweepLength, finHeight);
         double beta = Math.sqrt(mach * mach - 1.0);
@@ -281,9 +276,13 @@ public class AckeretFinWaveDragBenchmarkTest {
         boolean supersonicLE = beta * cotLambda >= 1.0;
 
         if (supersonicLE) {
-            // Supersonic LE: both should give same wave drag (DATCOM K/β formula)
-            assertTrue(cdSwept <= cdUnswept * 1.01,
-                    String.format("Supersonic LE: swept (%.6f) should be ≈ unswept (%.6f)",
+            // F10: formerly required swept == unswept (sweep dropped for a supersonic LE).
+            // Jones simple-sweep theory gives K τ² / sqrt(M² - sec²Λ) = (K τ² / β) · m / sqrt(m² - 1),
+            // m = β cotΛ = 4.33 here, so the swept fin carries 2.8% more wave drag.
+            double m = beta * cotLambda;
+            double expectedRatio = m / Math.sqrt(m * m - 1.0);
+            assertEquals(expectedRatio, cdSwept / cdUnswept, 0.005 * expectedRatio,
+                    String.format("Supersonic LE: swept (%.6f) / unswept (%.6f) should follow Jones sweep",
                             cdSwept, cdUnswept));
         } else {
             // Subsonic LE: swept should give lower wave drag

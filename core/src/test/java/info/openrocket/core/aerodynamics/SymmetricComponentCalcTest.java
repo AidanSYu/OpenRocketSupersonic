@@ -123,21 +123,18 @@ public class SymmetricComponentCalcTest {
 
 		double frontalArea = Math.PI * nose.getAftRadius() * nose.getAftRadius();
 		// vvv TEST vvv
-		// Expected values at M = 0, 0.05, ... , 1.15
-		// Phase 2E: wave drag is zero below drag divergence Mach (~0.82 for this
-		// ellipsoid), then rises through the transonic regime via a C1-continuous
-		// polynomial to the TR-R-100 empirical data.
-		// Phase 10: Lock's 4th-power drag rise onset produces a more gradual
-		// transonic rise than the original cubic Hermite model.
+		// B2: upstream's expected values again (the fork had zeroed them below drag divergence)
+		// these values from a reimplementation of the pressure cd calculation in python
+		// values at M = 0, 0.05, ... , 1.15
 		double cd[] = {
-				0, 0, 0,
-				0, 0, 0,
-				0, 0, 0,
-				0, 0, 0,
-				0, 0, 0,
-				0, 0, 3.3717774353245384e-04,
-				1.7076203298293240e-03, 5.3980504513008905e-03, 1.3180555932259908e-02,
-				2.7333643846480012e-02, 5.0642240517195715e-02, 8.6397691517102210e-02 };
+				8.000392024269301e-07, 2.422001414621988e-06, 2.0098855921838474e-05,
+				8.295843903984836e-05, 0.000230425812213129, 0.0005104254351619708,
+				0.0009783566607446353, 0.0016963974152150677, 0.0027329880483111142,
+				0.004162427611715722, 0.006064546184601524, 0.008524431611715306,
+				0.011632196831399358, 0.01548277847481293, 0.020175760185344116,
+				0.02581521589534269, 0.032509569500239276, 0.04037146820686186,
+				0.04951766743137877, 0.06006892556095394, 0.07214990722137526,
+				0.08588909394291767, 0.10141870131021756, 0.11887460183385967 };
 
 		for (int i = 0; i < cd.length; i++) {
 			double m = i / 20.0;

@@ -24,9 +24,10 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestRockets;
 
 /**
- * Tests for lift-induced drag (CDi = CN * sin(alpha)).
- * Verifies that at nonzero angle of attack, the axial projection of
- * normal force is properly added to total drag.
+ * D1: the normal force is already resolved into the wind axes by the simulation, so adding
+ * CDi = CN * sin(alpha) to CD counted the lift-dependent drag twice. These tests used to require
+ * that term; they now pin that CD is exactly friction + pressure + base + override at any angle
+ * of attack, as upstream OpenRocket reports it.
  */
 public class LiftInducedDragTest {
 
@@ -73,120 +74,64 @@ public class LiftInducedDragTest {
 		return calc.getAerodynamicForces(config, conditions, warnings);
 	}
 
-	/**
-	 * At zero AoA, induced drag must be zero -- no change from baseline.
-	 */
+	private static double componentSum(AerodynamicForces forces) {
+		return forces.getFrictionCD() + forces.getPressureCD() + forces.getBaseCD() + forces.getOverrideCD();
+	}
+
 	@Test
 	public void inducedDragZeroAtZeroAoA() {
-		Rocket rocket = makeRocketWithFins();
-		AerodynamicForces forces = computeForces(rocket, 0.0);
-
-		// CD should equal friction + pressure + base + override (no induced drag)
-		double componentSum = forces.getFrictionCD() + forces.getPressureCD()
-				+ forces.getBaseCD() + forces.getOverrideCD();
-		assertEquals(componentSum, forces.getCD(), 1e-10,
+		AerodynamicForces forces = computeForces(makeRocketWithFins(), 0.0);
+		assertEquals(componentSum(forces), forces.getCD(), 1e-10,
 				"At zero AoA, total CD should equal component sum with no induced drag");
 	}
 
-	/**
-	 * At nonzero AoA, induced drag must be positive.
-	 */
+	/** D1: formerly required CDi > 0 at 5 deg; CD is now the component sum. */
 	@Test
 	public void inducedDragPositiveAtNonzeroAoA() {
-		Rocket rocket = makeRocketWithFins();
-		double alpha = Math.toRadians(5.0);
-		AerodynamicForces forces = computeForces(rocket, alpha);
-
-		// CD should exceed the zero-lift drag components
-		double componentSum = forces.getFrictionCD() + forces.getPressureCD()
-				+ forces.getBaseCD() + forces.getOverrideCD();
-		double CDi = forces.getCD() - componentSum;
-		assertTrue(CDi > 0,
-				"At 5 deg AoA, induced drag should be positive, got CDi=" + CDi);
+		AerodynamicForces forces = computeForces(makeRocketWithFins(), Math.toRadians(5.0));
+		assertEquals(componentSum(forces), forces.getCD(), 1e-10,
+				"At 5 deg AoA, CD must not carry a CN sin(alpha) term");
 	}
 
-	/**
-	 * Induced drag at 10 deg should exceed that at 5 deg (CN and sin both increase).
-	 */
+	/** D1: formerly required CDi(10 deg) > CDi(5 deg); both are now zero. */
 	@Test
 	public void inducedDragIncreasesWithAoA() {
-		Rocket rocket = makeRocketWithFins();
-
-		AerodynamicForces forces5 = computeForces(rocket, Math.toRadians(5.0));
-		double componentSum5 = forces5.getFrictionCD() + forces5.getPressureCD()
-				+ forces5.getBaseCD() + forces5.getOverrideCD();
-		double CDi5 = forces5.getCD() - componentSum5;
-
-		AerodynamicForces forces10 = computeForces(rocket, Math.toRadians(10.0));
-		double componentSum10 = forces10.getFrictionCD() + forces10.getPressureCD()
-				+ forces10.getBaseCD() + forces10.getOverrideCD();
-		double CDi10 = forces10.getCD() - componentSum10;
-
-		assertTrue(CDi10 > CDi5,
-				"Induced drag at 10 deg (" + CDi10 + ") should exceed that at 5 deg (" + CDi5 + ")");
+		for (double deg : new double[] { 5.0, 10.0 }) {
+			AerodynamicForces forces = computeForces(makeRocketWithFins(), Math.toRadians(deg));
+			assertEquals(componentSum(forces), forces.getCD(), 1e-10, "no induced term at " + deg + " deg");
+		}
 	}
 
-	/**
-	 * A rocket with fins (higher CNa) should have more induced drag than a finless one.
-	 */
+	/** D1: formerly required more CDi with fins than without; neither carries one now. */
 	@Test
 	public void inducedDragIncreasesWithCNa() {
 		double alpha = Math.toRadians(5.0);
-
-		Rocket finless = makeFinlessRocket();
-		AerodynamicForces forcesFinless = computeForces(finless, alpha);
-		double csFinless = forcesFinless.getFrictionCD() + forcesFinless.getPressureCD()
-				+ forcesFinless.getBaseCD() + forcesFinless.getOverrideCD();
-		double CDiFinless = forcesFinless.getCD() - csFinless;
-
-		Rocket withFins = makeRocketWithFins();
-		AerodynamicForces forcesWithFins = computeForces(withFins, alpha);
-		double csWithFins = forcesWithFins.getFrictionCD() + forcesWithFins.getPressureCD()
-				+ forcesWithFins.getBaseCD() + forcesWithFins.getOverrideCD();
-		double CDiWithFins = forcesWithFins.getCD() - csWithFins;
-
-		assertTrue(CDiWithFins > CDiFinless,
-				"Rocket with fins (CDi=" + CDiWithFins + ") should have more induced drag than finless (CDi=" + CDiFinless + ")");
+		AerodynamicForces finless = computeForces(makeFinlessRocket(), alpha);
+		AerodynamicForces withFins = computeForces(makeRocketWithFins(), alpha);
+		assertEquals(componentSum(finless), finless.getCD(), 1e-10, "finless");
+		assertEquals(componentSum(withFins), withFins.getCD(), 1e-10, "with fins");
 	}
 
 	/**
-	 * Sanity check: at alpha=10 deg, CDi should be in a physically reasonable range.
-	 * For a finned rocket, CNa ~ 10-30, alpha = 0.175 rad, so CN ~ CNa * alpha ~ 1.7-5.2,
-	 * CDi = CN * sin(alpha) ~ 0.3-0.9. Check it's roughly in this ballpark.
+	 * D1: formerly required 0.1 &lt; CDi &lt; 5 at 10 deg (about CN sin(alpha) = 0.78 for the
+	 * Alpha III). The lift-dependent drag is now carried only by CN in the simulation.
 	 */
 	@Test
 	public void inducedDragMagnitudeReasonable() {
-		double alpha = Math.toRadians(10.0);
-		Rocket rocket = makeRocketWithFins();
-		AerodynamicForces forces = computeForces(rocket, alpha);
-
-		double componentSum = forces.getFrictionCD() + forces.getPressureCD()
-				+ forces.getBaseCD() + forces.getOverrideCD();
-		double CDi = forces.getCD() - componentSum;
-
-		// CN = CNa * sin(alpha) for linear theory; CDi = CN * sin(alpha)
-		// For Estes Alpha III, CNa ~ 26, alpha = 0.1745
-		// CN ~ 26 * sin(0.1745) ~ 4.5, CDi ~ 4.5 * sin(0.1745) ~ 0.78
-		// Allow wide range: 0.1 to 5.0
-		assertTrue(CDi > 0.1,
-				"CDi at 10 deg should be at least 0.1, got " + CDi);
-		assertTrue(CDi < 5.0,
-				"CDi at 10 deg should be less than 5.0, got " + CDi);
+		AerodynamicForces forces = computeForces(makeRocketWithFins(), Math.toRadians(10.0));
+		assertEquals(componentSum(forces), forces.getCD(), 1e-10);
+		assertTrue(forces.getCN() > 0.1, "the lift is still there, as normal force: CN=" + forces.getCN());
 	}
 
 	/**
-	 * Total CD at nonzero AoA must exceed total CD at zero AoA
-	 * (induced drag adds to the zero-lift drag).
+	 * D1: formerly required CD(5 deg) &gt; CD(0 deg) from CDi. Without it the zero-lift drag
+	 * terms at M 0.3 do not depend on alpha, so CD is unchanged (as upstream).
 	 */
 	@Test
 	public void totalDragIncreasesWithAoA() {
 		Rocket rocket = makeRocketWithFins();
-
 		AerodynamicForces forces0 = computeForces(rocket, 0.0);
 		AerodynamicForces forces5 = computeForces(rocket, Math.toRadians(5.0));
-
-		assertTrue(forces5.getCD() > forces0.getCD(),
-				"Total CD at 5 deg AoA (" + forces5.getCD()
-						+ ") should exceed total CD at 0 deg (" + forces0.getCD() + ")");
+		assertEquals(forces0.getCD(), forces5.getCD(), 1e-10);
 	}
 }

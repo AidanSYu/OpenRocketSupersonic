@@ -58,15 +58,16 @@ public class TransonicDragRiseTest {
 	// ==================== Zero Drag Below Mdd ====================
 
 	/**
-	 * Cone nose should have zero wave drag at subsonic Mach numbers
-	 * well below the drag divergence onset.
+	 * B2: below the transonic table the cone uses upstream OpenRocket's subsonic law
+	 * a M^b + 0.8 sin^2(phi) again (formerly forced to zero below Mdd). For this 9.5 deg
+	 * cone 0.8 sin^2(phi) = 0.0216; the values are upstream's.
 	 */
-	@ParameterizedTest(name = "Cone pressure Cd ≈ 0 at M{0}")
-	@CsvSource({ "0.3", "0.5", "0.7" })
-	public void testConeZeroDragBelowMdd(double mach) {
+	@ParameterizedTest(name = "Cone pressure Cd at M{0}")
+	@CsvSource({ "0.3, 0.021623", "0.5, 0.021837", "0.7, 0.026661" })
+	public void testConeZeroDragBelowMdd(double mach, double expected) {
 		double cd = getNosePressureCD(makeConeRocket(0.15, 0.025), mach);
-		assertEquals(0, cd, 0.001,
-				String.format("Cone wave drag should be ~0 at M%.1f, got %.6f", mach, cd));
+		assertEquals(expected, cd, 1e-5,
+				String.format("Cone subsonic pressure drag at M%.1f, got %.6f", mach, cd));
 	}
 
 	/**
@@ -82,14 +83,15 @@ public class TransonicDragRiseTest {
 	}
 
 	/**
-	 * Ellipsoid nose should have zero wave drag well below Mdd.
+	 * B2: the ellipsoid follows upstream's subsonic power law a M^b (sin(phi) = 0), small but
+	 * no longer forced to zero below Mdd.
 	 */
-	@ParameterizedTest(name = "Ellipsoid pressure Cd ≈ 0 at M{0}")
-	@CsvSource({ "0.3", "0.5" })
-	public void testEllipsoidZeroDragBelowMdd(double mach) {
+	@ParameterizedTest(name = "Ellipsoid pressure Cd at M{0}")
+	@CsvSource({ "0.3, 0.001", "0.5, 0.004" })
+	public void testEllipsoidZeroDragBelowMdd(double mach, double bound) {
 		double cd = getNosePressureCD(makeShapedRocket(Transition.Shape.ELLIPSOID, 0.15, 0.025, 0), mach);
-		assertEquals(0, cd, 0.001,
-				String.format("Ellipsoid wave drag should be ~0 at M%.1f, got %.6f", mach, cd));
+		assertTrue(cd >= 0 && cd < bound,
+				String.format("Ellipsoid subsonic pressure drag at M%.1f should be small, got %.6f", mach, cd));
 	}
 
 	// ==================== Monotonic Drag Rise ====================

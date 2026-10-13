@@ -321,9 +321,10 @@ public class BodyAeroRegressionTest {
 
 	@Test
 	public void newtonianCpMaxUsesFreeStreamDynamicPressure() {
-		// Cold: post-shock temperature below 800 K, so the result is the Rayleigh pitot Cp
+		// Cold: post-shock temperature (about 268 K) below 300 K, where the effective gamma is
+		// exactly 1.4 (S7), so the result is the Rayleigh pitot Cp
 		assertEquals(SymmetricComponentCalc.calculateCpMax(3.0, 1.4),
-				SymmetricComponentCalc.calculateNewtonianCpMax(3.0, 150.0), 1e-12);
+				SymmetricComponentCalc.calculateNewtonianCpMax(3.0, 100.0), 1e-12);
 
 		// Hot: frozen 1.4 normal shock, effective gamma at the post-shock static temperature
 		// for the isentropic compression to stagnation, free-stream q with gamma 1.4

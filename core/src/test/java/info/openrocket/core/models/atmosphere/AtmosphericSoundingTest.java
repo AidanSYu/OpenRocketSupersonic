@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.*;
 public class AtmosphericSoundingTest {
 
 	private static final double R_AIR = 287.053;
+	private static final double G0 = 9.80665;
 	private static final double GAMMA = 1.4;
 
 	private static InputStream csv(String text) {
@@ -55,33 +56,37 @@ public class AtmosphericSoundingTest {
 	}
 
 	@Test
-	@DisplayName("Pressure is linearly interpolated between data points")
+	@DisplayName("Pressure is log-linearly interpolated between data points")
 	void interpolatesPressure() throws IOException {
 		String data = "0,300,100000\n10000,200,20000\n";
 		AtmosphericSounding s = AtmosphericSounding.fromCsv(csv(data), "interp");
 
-		assertEquals(60000.0, s.getPressure(5000), 1e-6);
+		// S11: pressure falls exponentially with altitude, so the midpoint is the geometric
+		// mean sqrt(100000 * 20000) (formerly the arithmetic mean 60000)
+		assertEquals(Math.sqrt(100000.0 * 20000.0), s.getPressure(5000), 1e-6);
 	}
 
 	@Test
-	@DisplayName("Altitudes below minimum are clamped to first value")
+	@DisplayName("Below the data, temperature is held and pressure extrapolated hydrostatically")
 	void clampsBelowMinAltitude() throws IOException {
 		String data = "1000,280,90000\n5000,250,54000\n";
 		AtmosphericSounding s = AtmosphericSounding.fromCsv(csv(data), "clamp");
 
 		assertEquals(280, s.getTemperature(-500), 1e-6);
-		assertEquals(90000, s.getPressure(0), 1e-6);
+		// S11: isothermal hydrostatic layer p = p_ref exp(-g dh / (R T)) (formerly clamped to 90000)
+		assertEquals(90000 * Math.exp(G0 * 1000 / (AtmosphericConditions.R * 280)), s.getPressure(0), 1e-6);
 		assertEquals(280, s.getTemperature(500), 1e-6);
 	}
 
 	@Test
-	@DisplayName("Altitudes above maximum are clamped to last value")
+	@DisplayName("Above the data, temperature is held and pressure extrapolated hydrostatically")
 	void clampsAboveMaxAltitude() throws IOException {
 		String data = "0,288,101325\n10000,223,26499\n";
 		AtmosphericSounding s = AtmosphericSounding.fromCsv(csv(data), "clamp");
 
 		assertEquals(223, s.getTemperature(20000), 1e-6);
-		assertEquals(26499, s.getPressure(50000), 1e-6);
+		// S11: isothermal hydrostatic layer (formerly clamped to 26499 Pa at any altitude)
+		assertEquals(26499 * Math.exp(-G0 * 40000 / (AtmosphericConditions.R * 223)), s.getPressure(50000), 1e-9);
 	}
 
 	@Test

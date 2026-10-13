@@ -86,8 +86,10 @@ public class RingFinSupersonicTest {
 		double mStart = KantrowitzLimit.computeStartMach(rInner, rOuter);
 
 		assertTrue(mStart > 1.0, "Should require supersonic to start");
-		// A highly contracted annulus needs a higher Mach to start
-		assertTrue(Double.isFinite(mStart), "Start Mach should be finite");
+		// B6: with the corrected Kantrowitz function (A*/A)/(p02/p01), whose hypersonic limit is
+		// 0.6 for gamma 1.4, a throat/capture ratio of (25^2 - 20^2)/25^2 = 0.36 can never
+		// self-start (formerly required a finite start Mach).
+		assertEquals(Double.POSITIVE_INFINITY, mStart, "Contraction below 0.6 never starts");
 	}
 
 	@Test

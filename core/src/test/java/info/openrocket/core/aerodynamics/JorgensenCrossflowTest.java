@@ -106,15 +106,10 @@ public class JorgensenCrossflowTest {
 
 	@Test
 	public void bodyCNaAtHighMachHighAoA() {
-		// Cylindrical body tubes have CNa = 0 per the Barrowman area-change formula.
-		// The Galejs viscous crossflow formula (K × planformArea/refArea) overestimates
-		// body CNa for long slender bodies (e.g. 17 rad⁻¹ for a typical sounding-rocket
-		// body) and, when supersonic fin CNa drops as 1/β, incorrectly drives CP forward
-		// past the CG causing spurious instability.  RASAero II uses Barrowman (CNa=0)
-		// for cylindrical sections; we do the same.
-		//
-		// A BodyTube calculator for a pure cylindrical component should produce zero CN
-		// regardless of AoA and Mach number.
+		// B1: body tubes carry viscous crossflow lift again, as upstream does. This test used
+		// to require CN = 0 at every Mach and AoA. Subsonically it is Galejs/upstream
+		// K (A_plan / A_ref) sin^2(alpha) with K = 1.1; supersonically Jorgensen's
+		// eta Cd_c(M sin alpha) (A_plan / A_ref) sin^2(alpha), with Allen & Perkins' eta in [0.5, 1].
 		Rocket rocket = TestRockets.makeEstesAlphaIII();
 		BodyTube body = (BodyTube) rocket.getChild(0).getChild(1);
 
@@ -139,11 +134,13 @@ public class JorgensenCrossflowTest {
 		double cnLow = forcesLow.getCN();
 		double cnHigh = forcesHigh.getCN();
 
-		// Body tube CNa = 0 (Barrowman); CN = CNa × AoA = 0 at all Mach/AoA combinations
-		assertEquals(0.0, cnLow, 1e-10,
-				"Body tube CN at subsonic M=0.5 should be zero (Barrowman: no area change)");
-		assertEquals(0.0, cnHigh, 1e-10,
-				"Body tube CN at supersonic M=3.0 should be zero (Barrowman: no area change)");
+		double planformRatio = body.getComponentPlanformArea() / condLow.getRefArea();
+		assertEquals(1.1 * planformRatio * Math.pow(Math.sin(condLow.getAOA()), 2), cnLow, 1e-12,
+				"Body tube CN at subsonic M=0.5: Galejs crossflow lift (upstream)");
+		double cdc = SymmetricComponentCalc.getCrossflowDragCoefficient(condHigh.getMach() * Math.sin(condHigh.getAOA()));
+		double eta = cnHigh / (cdc * planformRatio * Math.pow(Math.sin(condHigh.getAOA()), 2));
+		assertTrue(eta >= 0.5 && eta <= 1.0,
+				"Body tube CN at supersonic M=3.0: Jorgensen crossflow lift, eta=" + eta);
 
 		// Verify the Jorgensen crossflow Cd table is still computed correctly — it is used
 		// for drag calculation even though it no longer affects body-tube stability.
@@ -157,9 +154,8 @@ public class JorgensenCrossflowTest {
 
 	@Test
 	public void bodyCNaUnchangedAtSubsonic() {
-		// At M=0.5, alpha=2deg: body tube has CNa=0 (Barrowman: no area change for
-		// constant-diameter cylinder), so CN=0 regardless of AoA or Mach.
-		// The crossflow Mach scale factor is still computed correctly for drag purposes.
+		// B1: at M=0.5, alpha=2deg the body tube carries upstream's Galejs crossflow lift
+		// (formerly required CN = 0).
 		Rocket rocket = TestRockets.makeEstesAlphaIII();
 		BodyTube body = (BodyTube) rocket.getChild(0).getChild(1);
 
@@ -183,8 +179,9 @@ public class JorgensenCrossflowTest {
 		assertEquals(1.0, scale, 0.001,
 				"Crossflow scale at M=0.5, alpha=2deg should be ~1.0");
 
-		// Body tube CNa = 0 (Barrowman: no area change); CN = 0 at all Mach/AoA
-		assertEquals(0.0, cn, 1e-10,
-				"Body tube CN at subsonic M=0.5 should be zero (Barrowman: no area change)");
+		double expected = 1.1 * body.getComponentPlanformArea() / conditions.getRefArea()
+				* Math.pow(Math.sin(Math.toRadians(2)), 2);
+		assertEquals(expected, cn, 1e-12,
+				"Body tube CN at subsonic M=0.5: Galejs crossflow lift (upstream)");
 	}
 }

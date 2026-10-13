@@ -38,13 +38,14 @@ import info.openrocket.core.util.TestLog;
  * The accepted closure is corpus-gated and deliberately capped; this remains
  * B-level evidence rather than an independent component benchmark.
  * <p>
- * Gate contract:
+ * D11 replaced the corpus-tuned amplifier (up to x1.8, L/D-gated, Mach-decayed) with the
+ * physically signed Chapman-Korst / ESDU 77021 factor: a boundary layer thicker than that of the
+ * base-drag calibration bodies <i>raises</i> base pressure, so the factor is at most 1. Contract:
  * <ul>
- *   <li>M &lt;= 0.9 &rArr; multiplier = 1.0 regardless of L/D (Gate 1)</li>
- *   <li>body L/D &lt;= 25 &rArr; multiplier = 1.0 regardless of Mach (Gate 2)</li>
- *   <li>M ramps from 0 &rarr; 1 across 0.9 &rarr; 1.1 via smoothstep; decays to 0 at M = 3</li>
- *   <li>L/D ramps from 0 &rarr; 1 across 25 &rarr; 30 via smoothstep</li>
- *   <li>Multiplier is capped at 1.8 (safety for pathological geometries)</li>
+ *   <li>M &lt;= 0.9 &rArr; factor = 1.0 (unchanged)</li>
+ *   <li>M ramps the effect in from 0.9 to 1.1 via smoothstep, with no Mach decay above</li>
+ *   <li>no L/D gate: the factor depends on theta/R at the base station</li>
+ *   <li>factor in (0, 1]</li>
  * </ul>
  */
 public class ThickBLBaseDragMultiplierTest {
@@ -149,30 +150,29 @@ public class ThickBLBaseDragMultiplierTest {
     // ==================== L/D Gate ====================
 
     /**
-     * At M = 1.1 on a fat-tube rocket (body L/D = 15, well under the
-     * threshold), the L/D gate forces the multiplier to 1.0 — no
-     * supersonic penalty on moderate-L/D airframes.
+     * D11: formerly the L/D gate forced 1.0 at body L/D = 15. There is no L/D gate now; a
+     * 60" body still develops a boundary layer thicker than the calibration bodies', so the
+     * factor lowers base drag (0.933).
      */
     @Test
     void testLowLDGateReturnsUnity() {
         // Body L/D = 15: 6" nose + 60" body at 4.0" dia -> L/D = 60/4 = 15
         Rocket rocket = buildRocket(6.0, 60.0, 4.0);
         double mul = multiplierFor(rocket, 1.1);
-        assertEquals(1.0, mul, 1e-9,
-                "At body L/D=15 (well under threshold) multiplier must be 1.0");
+        assertEquals(0.9327, mul, 1e-4,
+                "At body L/D=15 a thick boundary layer lowers base drag");
     }
 
     /**
-     * At M = 1.1 on body L/D = 25 (exactly on the threshold), the
-     * multiplier must still be 1.0 — ramp starts strictly above L/D=25.
+     * D11: formerly 1.0 at the L/D = 25 gate. Without the gate the factor is 0.868.
      */
     @Test
     void testLDThresholdBoundaryReturnsUnity() {
         // 4" nose + 50" body at 2" dia -> body L/D = 25.0
         Rocket rocket = buildRocket(4.0, 50.0, 2.0);
         double mul = multiplierFor(rocket, 1.1);
-        assertEquals(1.0, mul, 1e-9,
-                "At body L/D=25 (threshold boundary) multiplier must be 1.0");
+        assertEquals(0.8681, mul, 1e-4,
+                "At body L/D=25 a thick boundary layer lowers base drag");
     }
 
     // ==================== Raven Proxy (Active Correction) ====================
@@ -188,8 +188,9 @@ public class ThickBLBaseDragMultiplierTest {
         Rocket rocket = buildRocket(8.5, 65.0, 1.75);
         double mul = multiplierFor(rocket, 1.1);
         TestLog.printf("Raven proxy at M=1.1: multiplier = %.4f%n", mul);
-        assertEquals(1.80, mul, 1e-9,
-                String.format("Raven-proxy multiplier %.4f must equal the safety cap", mul));
+        // D11: formerly pinned at the x1.8 safety cap of the wrong-signed amplifier
+        assertEquals(0.8102, mul, 1e-4,
+                String.format("Raven-proxy factor %.4f: thick boundary layer lowers base drag", mul));
     }
 
     // ==================== Mach Decay ====================
@@ -206,10 +207,13 @@ public class ThickBLBaseDragMultiplierTest {
         double mulM11 = multiplierFor(rocket, 1.1);
         TestLog.printf("Raven proxy: multiplier at M=1.1 = %.4f, at M=2.5 = %.4f%n",
                 mulM11, mulM25);
-        assertTrue(mulM25 < 1.2,
-                String.format("At M=2.5 multiplier %.4f should be < 1.2 (Mach decay)", mulM25));
-        assertTrue(mulM25 < mulM11,
-                "Multiplier at M=2.5 must be strictly less than at M=1.1 (decay)");
+        // D11: formerly required a Mach decay of the amplifier. The physical factor has none;
+        // both values lower base drag, and a longer body (thicker boundary layer) lowers it more.
+        assertTrue(mulM25 < 1.0 && mulM11 < 1.0,
+                String.format("factor at M=1.1 %.4f and M=2.5 %.4f must be below 1", mulM11, mulM25));
+        double shorter = multiplierFor(buildRocket(8.5, 30.0, 1.75), 2.5);
+        assertTrue(mulM25 < shorter,
+                String.format("longer body %.4f must lower base drag more than shorter %.4f", mulM25, shorter));
     }
 
     /**
@@ -220,8 +224,9 @@ public class ThickBLBaseDragMultiplierTest {
     void testMachAboveDecayEnd() {
         Rocket rocket = buildRocket(8.5, 65.0, 1.75);
         double mul = multiplierFor(rocket, 3.5);
-        assertEquals(1.0, mul, 1e-9,
-                "Above M=3 the Mach ramp has decayed to 0, multiplier = 1.0");
+        // D11: formerly 1.0 once the amplifier's Mach decay ended at M 3; no decay now
+        assertEquals(0.8686, mul, 1e-4,
+                "Above M=3 the boundary-layer factor still applies");
     }
 
     // ==================== Smoothness Checks ====================

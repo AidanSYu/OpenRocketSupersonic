@@ -73,7 +73,7 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.412511",
 			"0.5,  0.429127",
-			"0.9,  0.482754",
+			"0.9,  0.539050", // B2: upstream subsonic nose pressure drag restored (was 0.482754)
 			"1.1,  0.696012",
 			"1.5,  0.450111",
 			"2.0,  0.361089",
@@ -111,7 +111,7 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.666307",
 			"0.5,  0.660039",
-			"0.9,  0.772317",
+			"0.9,  0.889115", // B2 nose drag restored; F2/F10 transonic fin terms (was 0.772317)
 			"1.1,  1.148272",
 			"1.5,  0.861956",
 			"2.0,  0.757102",
@@ -157,26 +157,27 @@ public class SupersonicBaselineTest {
 
 	// ==================== Stability Baselines ====================
 
-	// Body lift K decays from 1.1 (subsonic) to 0.0 (M ≥ 1.3) for all symmetric components,
-	// so total CNa at supersonic drops by ~15-25% relative to the prior K=1.1 baseline as
-	// the cylindrical body's planform-lift contribution is removed.  This matches RASAero II
-	// (ModifiedBarrowman=False) and is the fix that stabilises long, slender supersonic
-	// rockets like MESOS / Proteus 6 (L/D ≈ 28.5).
+	// CNa here is CN / alpha at alpha = 2 deg, so it includes the body crossflow lift. B1
+	// restored it at every Mach (Galejs K = 1.1 subsonically as upstream, Jorgensen
+	// eta Cd_c supersonically); the fork had set it to zero from M 1.3. S1 also lets the fins
+	// see the recompressed free stream instead of the over-expanded shoulder flow, which
+	// raises their supersonic CNa. Rows re-baselined for those two fixes are marked.
 	@ParameterizedTest(name = "Cone-Cylinder-Fins CNa at M{0}")
 	@CsvSource({
 			"0.3,  8.471678",
-			"1.0,  8.378323",
+			"1.0,  9.414960", // B1/S1 (was 8.378323)
 			"1.5,  5.881658",
-			"2.0,  4.295673",
-			"3.0,  3.297713",
-			"5.0,  2.735046",
+			"2.0,  5.008001", // B1/S1 (was 4.295673)
+			"3.0,  4.053841", // B1/S1 (was 3.297713)
+			"5.0,  3.421468", // B1/S1 (was 2.735046)
 	})
 	public void testConeCylinderFinsCNa(double mach, double expectedCNa) {
 		double cna = computeTotalCNa(SupersonicTestRockets.makeConeCylinderFins(), mach);
 		assertRelativeEquals("Cone-Cylinder-Fins CNa at M" + mach, expectedCNa, cna, TOLERANCE_CNA);
 	}
 
-	// CP baselines reflect the body-lift K=0 supersonic model + PNK removal at M≥1.3.
+	// CP baselines: rows marked B1/S1 were re-baselined for the restored body crossflow lift and
+	// the shoulder recompression seen by the fins (the fork had zero body lift from M 1.3).
 	// With PNK removed supersonically, fin interference uses the simpler (1+tau) factor
 	// (matching RASAero II), so fin CNa is higher and CP sits more aft.  The boattail's
 	// negative Barrowman lift is zeroed supersonically (Fix 2); at low M it partially
@@ -187,11 +188,11 @@ public class SupersonicBaselineTest {
 	@ParameterizedTest(name = "Ogive-Boattail-Fins CP at M{0}")
 	@CsvSource({
 			"0.3,  0.443436",
-			"1.0,  0.465690",
-			"1.5,  0.439577",
+			"1.0,  0.476853", // B1/S1 (was 0.465690)
+			"1.5,  0.433068", // B1/S1 (was 0.439577)
 			"2.0,  0.382560",
 			"3.0,  0.316888",
-			"5.0,  0.251900",
+			"5.0,  0.263184", // B1/S1 (was 0.251900)
 	})
 	public void testOgiveBoattailFinsCPx(double mach, double expectedCPx) {
 		double cpx = computeTotalCPx(SupersonicTestRockets.makeOgiveBoattailFins(), mach);

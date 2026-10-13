@@ -22,7 +22,6 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -73,7 +72,6 @@ import info.openrocket.core.startup.Application;
  * changes. Never widen {@link #REL_TOL}/{@link #ABS_TOL} to make a case pass.
  */
 @Tag("parity")
-@Disabled("enabled by integration after fix lanes merge: currently fails on known subsonic regressions")
 public class SubsonicUpstreamParityTest {
 
 	static final double REL_TOL = 1e-6;
@@ -124,6 +122,10 @@ public class SubsonicUpstreamParityTest {
 		String tubeInterior = "tube interior Darcy-Weisbach loss sees the new " + reynolds;
 		DRAG_ALLOWLIST.put("LaunchLug|CDpressure", new Allowance(tubeInterior, 0));
 		DRAG_ALLOWLIST.put("TubeFinSet|CDpressure", new Allowance(tubeInterior, 0));
+		// RailButtonCalc keeps upstream's subsonic model; only the boundary-layer thickness 0.37 x / Re_x^0.2
+		// that sets the mean Mach over the button moves.
+		DRAG_ALLOWLIST.put("RailButton|CDpressure", new Allowance("boundary-layer thickness over the button "
+				+ "sees the new " + reynolds, 0));
 		// Base drag coefficient itself is upstream's 0.12 + 0.13 M^2 below M 0.85; only these multiply it.
 		DRAG_ALLOWLIST.put("BodyTube|CDbase", new Allowance("finned-body base drag augmentation, Hoerner (1965) "
 				+ "Ch. 16 and ADA636861 Basic Finner, zero below M 0.2 (calculateFinnedBaseAugmentation)", 0.2));

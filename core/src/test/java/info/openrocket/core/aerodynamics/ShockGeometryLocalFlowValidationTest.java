@@ -88,8 +88,13 @@ public class ShockGeometryLocalFlowValidationTest {
 	/** Axial position sampled on the cone surface (mid-cone). */
 	private static final double SAMPLE_CONE_X = CONE_LENGTH * 0.50;
 
-	/** Axial position sampled on the body tube, well downstream of the shoulder. */
-	private static final double SAMPLE_BODY_X = CONE_LENGTH + BODY_LENGTH * 0.40;
+	/**
+	 * Axial position sampled on the body tube: right at the shoulder, where the first-order
+	 * shock-expansion state (cone surface + Prandtl-Meyer corner) holds. S1: this used to be
+	 * 4.8 calibers aft, which only matched because the shoulder state was frozen down the whole
+	 * body; the flow now recompresses toward free stream there (Syvertson &amp; Dennis, NACA TR 1328).
+	 */
+	private static final double SAMPLE_BODY_X = CONE_LENGTH + 1e-9;
 
 	/**
 	 * Validation test matrix: {M_freestream, cone_half_angle_deg}.

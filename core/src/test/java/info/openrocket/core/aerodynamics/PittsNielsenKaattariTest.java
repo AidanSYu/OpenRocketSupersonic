@@ -75,9 +75,10 @@ public class PittsNielsenKaattariTest {
 
 	@Test
 	public void fbwDecreasesAtSupersonic() {
+		// F7: formerly an uncited F_BW < 1. Under NACA Report 1307 the Barrowman baseline carries
+		// no body carry-over K_B(W) to correct, so F_BW is exactly 1 at every Mach.
 		double fbw = PittsNielsenKaattari.computeF_BW(2.0, BODY_RADIUS, FIN_SEMISPAN, ROOT_CHORD);
-		assertTrue(fbw < 1.0, "F_BW should be < 1.0 at M=2.0, got " + fbw);
-		assertTrue(fbw > 0.7, "F_BW should be > minimum (0.7) at M=2.0, got " + fbw);
+		assertEquals(1.0, fbw, 0.0, "F_BW at M=2.0");
 	}
 
 	@Test

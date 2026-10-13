@@ -379,11 +379,14 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             TestLog.printf("%-18s %8.0f %8.4f %10.0f %10.0f %10.0f %+7.1f%%  %s%n",
                     rocketName, realAlt, ar, apogeeWithNozzle, apogeeWithoutNozzle,
                     deltaFt, deltaPct, band);
-            // The nozzle only changes power-on base drag during the burn. Measured swings
-            // are 0.1-6.4% (2026-10); a swing beyond 10% means the setting is reaching a
-            // drag term it should not.
-            assertTrue(Math.abs(deltaPct) <= 10.0, String.format(Locale.US,
-                    "%s: nozzle diameter moved apogee by %+.1f%%, expected a second-order effect",
+            // The nozzle changes the pressure thrust (p_launch - p_amb) A_e and, since G9 wired
+            // the thrust state into the drag model, the power-on base drag during the burn.
+            // Measured swings were 0.1-6.4% while the power-on path was disconnected; with it,
+            // Qu8k (A_e/A_b = 0.56, retained base drag 0.12 against the 0.4 default) moves
+            // +10.1%. Bound raised from 10% to 15%: a swing beyond that means the setting is
+            // reaching a drag term it should not.
+            assertTrue(Math.abs(deltaPct) <= 15.0, String.format(Locale.US,
+                    "%s: nozzle diameter moved apogee by %+.1f%%, beyond the pressure-thrust and power-on base drag effect",
                     rocketName, deltaPct));
         }
         TestLog.println("=".repeat(120));

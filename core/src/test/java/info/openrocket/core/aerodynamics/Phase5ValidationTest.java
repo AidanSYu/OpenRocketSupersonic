@@ -183,7 +183,9 @@ public class Phase5ValidationTest {
         void testEffectiveGammaPhysics() {
             // Cold: standard diatomic
             assertEquals(1.4, AtmosphericConditions.effectiveGamma(300), 1e-10);
-            assertEquals(1.4, AtmosphericConditions.effectiveGamma(800), 1e-10);
+            // S7: the vibrational Cv now phases in smoothly from 300 K instead of switching on
+            // at 800 K, so gamma(800 K) is 1.354 (formerly exactly 1.4)
+            assertEquals(1.354, AtmosphericConditions.effectiveGamma(800), 1e-3);
 
             // Hot: vibrational excitation
             double g1500 = AtmosphericConditions.effectiveGamma(1500);
@@ -197,7 +199,7 @@ public class Phase5ValidationTest {
 
             // Monotonicity
             double prev = 1.4;
-            for (double t = 800; t <= 5000; t += 100) {
+            for (double t = 300; t <= 5000; t += 100) {
                 double g = AtmosphericConditions.effectiveGamma(t);
                 assertTrue(g <= prev + 1e-10, "Gamma not monotonically decreasing at T=" + t);
                 prev = g;

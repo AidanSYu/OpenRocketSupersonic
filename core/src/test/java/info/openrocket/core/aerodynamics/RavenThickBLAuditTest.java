@@ -247,6 +247,8 @@ public class RavenThickBLAuditTest {
 
         // The test passes as long as we could produce numbers. It is diagnostic,
         // not a regression gate.
-        assertTrue(mulAtPeak >= 1.0, "THICK_BL multiplier must be >= 1.0");
+        // D11: the boundary-layer base factor is physically signed (a thick boundary layer
+        // raises base pressure), so it lies in (0, 1]; the old amplifier was >= 1.
+        assertTrue(mulAtPeak > 0.0 && mulAtPeak <= 1.0, "boundary-layer base factor must be in (0, 1]");
     }
 }
