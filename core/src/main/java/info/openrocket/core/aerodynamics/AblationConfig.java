@@ -1,80 +1,70 @@
 package info.openrocket.core.aerodynamics;
 
 /**
- * Test-only ablation toggles for the AST manuscript model-mechanism ablation
- * (May 2 SimVReal corpus). All flags default to {@code false}, in which case
- * the calculators behave exactly as production.
+ * Model-sensitivity knobs used by the model-ablation and parameter-sensitivity
+ * test harnesses. Each knob either switches one model mechanism back to a simpler
+ * baseline (e.g. subsonic passthrough for ShockGeometry, the original Barrowman
+ * fin-body interference instead of Pitts-Nielsen-Kaattari, incompressible skin
+ * friction instead of Van Driest II) or perturbs one model parameter.
  * <p>
- * Each flag is read at the entry point of the affected calculator method.
- * When set to {@code true}, the calculator falls back to a pre-mechanism
- * baseline (e.g., subsonic passthrough for ShockGeometry, original
- * Barrowman interference for PNK, incompressible Schoenherr for Van Driest II,
- * etc.). The flags are not exposed in the UI and have no effect outside the
- * dedicated ablation test {@code SimVRealModelMechanismAblationTest}.
- * <p>
- * Each toggle can also be enabled via a system property of the same name as
- * the field (with dots), e.g. {@code -Dorp.ablation.disable.shockgeometry=true}.
- * The system-property path mainly exists for diagnostic command-line runs;
- * the test harness sets the static fields directly via {@link #reset()} +
- * direct assignment under a synchronized block.
+ * Every default is the exact production value -- a scale of 1.0, a flag of
+ * {@code false}, or the nominal parameter -- so the calculators behave exactly as
+ * production while the knobs are untouched. They are set only programmatically
+ * (directly or through the setters, then {@link #reset()}); nothing reads them from
+ * system properties or the UI. Whenever any knob is away from its default,
+ * {@link BarrowmanCalculator} adds {@link info.openrocket.core.logging.Warning#ABLATION_ACTIVE}
+ * to the warnings of every evaluation, so a non-default knob can never silently
+ * alter user results.
  *
- * <p><b>Thread-safety:</b> the ablation test runs each mutation as a single
- * sequential simulation thread. Toggles are written from the test thread
- * before {@code sim.simulate()} is invoked and reset after the simulation
- * thread joins, so there is no concurrent producer/consumer hazard. The
- * fields are declared {@code volatile} for memory-visibility safety across
- * the simulation thread boundary.
+ * <p><b>Thread-safety:</b> the knobs are global. The test harnesses write them from
+ * the test thread before a simulation starts and reset them after it has finished;
+ * the fields are {@code volatile} for visibility across the simulation thread.
  */
 public final class AblationConfig {
 
+	/** Nominal Van Driest II recovery factor (NASA TN D-6945). */
+	public static final double DEFAULT_VD2_RECOVERY = 0.88;
+	/** Nominal Devan-Ashwood base drag intercept A. */
+	public static final double DEFAULT_BASE_DRAG_A = 0.064;
+	/** Nominal slender-body decay end Mach. */
+	public static final double DEFAULT_SLENDER_BODY_DECAY_END = 5.0;
+
 	/** Disable {@link ShockGeometry#compute} pre-pass (force subsonic singleton). */
-	public static volatile boolean disableShockGeometry = readSysProp(
-			"orp.ablation.disable.shockgeometry");
+	public static volatile boolean disableShockGeometry = false;
 
 	/** Disable Pitts-Nielsen-Kaattari fin-body interference (F_WB = F_BW = 1). */
-	public static volatile boolean disablePNK = readSysProp(
-			"orp.ablation.disable.pnk");
+	public static volatile boolean disablePNK = false;
 
 	/** Disable Van Driest II compressible skin-friction transformation (use incompressible Cf). */
-	public static volatile boolean disableVanDriestII = readSysProp(
-			"orp.ablation.disable.vandriestii");
+	public static volatile boolean disableVanDriestII = false;
 
 	/** Disable Mach-blended K1 floor in {@code FinSetCalc.calculateFinCNa1}. */
-	public static volatile boolean disableK1Floor = readSysProp(
-			"orp.ablation.disable.k1floor");
+	public static volatile boolean disableK1Floor = false;
 
 	/** Disable corpus-anchored finned-body base augmentation. */
-	public static volatile boolean disableFinnedBaseCore = readSysProp(
-			"orp.ablation.disable.finnedbasecore");
+	public static volatile boolean disableFinnedBaseCore = false;
 
 	/** Disable DATCOM 4.1.5.1 supersonic fin wave drag (returns 0). */
-	public static volatile boolean disableDatcomFinWaveDrag = readSysProp(
-			"orp.ablation.disable.datcomfinwavedrag");
-
-	// ==================== JSR 2026-05-11 parameter sensitivity sweep ====================
-	// These scaling fields apply a *multiplicative* or *value override* perturbation to a
-	// physical-model parameter. Defaults are 1.0 (or the nominal value) so the production
-	// path is unaffected when the test harness is idle. See
-	// {@code JSRParameterSensitivityTest} for the corpus sweep using these knobs.
+	public static volatile boolean disableDatcomFinWaveDrag = false;
 
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
-	/** Van Driest II recovery factor override (nominal 0.88 per NASA TN D-6945). */
-	public static volatile double vd2RecoveryOverride = 0.88;
+	/** Van Driest II recovery factor. */
+	public static volatile double vd2RecoveryOverride = DEFAULT_VD2_RECOVERY;
 	/** Multiplicative scale applied to Modified Newtonian Cp_max in SymmetricComponentCalc. */
 	public static volatile double cpMaxScale = 1.0;
-	/** Devan-Ashwood base drag intercept A override (nominal 0.064). */
-	public static volatile double baseDragAOverride = 0.064;
-	/** Slender-body decay end Mach override (nominal 5.0 per Phase 6h finding). */
-	public static volatile double slenderBodyDecayEndOverride = 5.0;
-	/** Multiplicative scale applied to atmospheric density (sensitivity sweep only). */
+	/** Devan-Ashwood base drag intercept A. */
+	public static volatile double baseDragAOverride = DEFAULT_BASE_DRAG_A;
+	/** Slender-body decay end Mach. */
+	public static volatile double slenderBodyDecayEndOverride = DEFAULT_SLENDER_BODY_DECAY_END;
+	/** Multiplicative scale applied to atmospheric density. */
 	public static volatile double atmosphericDensityScale = 1.0;
 
 	private AblationConfig() {
 		// utility
 	}
 
-	/** Reset all ablation flags to production defaults (all {@code false}). */
+	/** Reset all knobs to their production defaults. */
 	public static synchronized void reset() {
 		disableShockGeometry = false;
 		disablePNK = false;
@@ -82,30 +72,71 @@ public final class AblationConfig {
 		disableK1Floor = false;
 		disableFinnedBaseCore = false;
 		disableDatcomFinWaveDrag = false;
-		// Sensitivity-sweep scales reset to nominal/production values.
 		cdScale = 1.0;
-		vd2RecoveryOverride = 0.88;
+		vd2RecoveryOverride = DEFAULT_VD2_RECOVERY;
 		cpMaxScale = 1.0;
-		baseDragAOverride = 0.064;
-		slenderBodyDecayEndOverride = 5.0;
+		baseDragAOverride = DEFAULT_BASE_DRAG_A;
+		slenderBodyDecayEndOverride = DEFAULT_SLENDER_BODY_DECAY_END;
 		atmosphericDensityScale = 1.0;
 	}
 
-	/** True iff any ablation flag is currently active. */
+	/** True iff any knob is away from its production default. */
 	public static boolean anyActive() {
 		return disableShockGeometry || disablePNK || disableVanDriestII
 				|| disableK1Floor || disableFinnedBaseCore || disableDatcomFinWaveDrag
 				|| cdScale != 1.0
-				|| vd2RecoveryOverride != 0.88
+				|| vd2RecoveryOverride != DEFAULT_VD2_RECOVERY
 				|| cpMaxScale != 1.0
-				|| baseDragAOverride != 0.064
-				|| slenderBodyDecayEndOverride != 5.0
+				|| baseDragAOverride != DEFAULT_BASE_DRAG_A
+				|| slenderBodyDecayEndOverride != DEFAULT_SLENDER_BODY_DECAY_END
 				|| atmosphericDensityScale != 1.0;
 	}
 
-	private static boolean readSysProp(String key) {
-		String v = System.getProperty(key);
-		return v != null && !v.isEmpty()
-				&& !"0".equals(v) && !"false".equalsIgnoreCase(v) && !"no".equalsIgnoreCase(v);
+	public static void setDisableShockGeometry(boolean value) {
+		disableShockGeometry = value;
+	}
+
+	public static void setDisablePNK(boolean value) {
+		disablePNK = value;
+	}
+
+	public static void setDisableVanDriestII(boolean value) {
+		disableVanDriestII = value;
+	}
+
+	public static void setDisableK1Floor(boolean value) {
+		disableK1Floor = value;
+	}
+
+	public static void setDisableFinnedBaseCore(boolean value) {
+		disableFinnedBaseCore = value;
+	}
+
+	public static void setDisableDatcomFinWaveDrag(boolean value) {
+		disableDatcomFinWaveDrag = value;
+	}
+
+	public static void setCdScale(double value) {
+		cdScale = value;
+	}
+
+	public static void setVd2RecoveryOverride(double value) {
+		vd2RecoveryOverride = value;
+	}
+
+	public static void setCpMaxScale(double value) {
+		cpMaxScale = value;
+	}
+
+	public static void setBaseDragAOverride(double value) {
+		baseDragAOverride = value;
+	}
+
+	public static void setSlenderBodyDecayEndOverride(double value) {
+		slenderBodyDecayEndOverride = value;
+	}
+
+	public static void setAtmosphericDensityScale(double value) {
+		atmosphericDensityScale = value;
 	}
 }

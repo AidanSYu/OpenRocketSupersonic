@@ -1,7 +1,6 @@
 package info.openrocket.core.aerodynamics.shocks;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Oblique shock relations: theta-beta-Mach equation and post-shock conditions.
@@ -17,8 +16,6 @@ import org.slf4j.LoggerFactory;
  */
 public final class ObliqueShockSolver {
 
-	private static final Logger logger = LoggerFactory.getLogger(ObliqueShockSolver.class);
-
 	/** Ratio of specific heats for air */
 	public static final double GAMMA_AIR = NormalShockRelations.GAMMA_AIR;
 
@@ -27,6 +24,39 @@ public final class ObliqueShockSolver {
 
 	/** Maximum Newton iterations */
 	private static final int MAX_ITER = 100;
+
+	/**
+	 * Relative local-error tolerance of the adaptive Taylor-Maccoll integration.
+	 * 1e-9 reproduces the cone shock angles and surface conditions of the former
+	 * 1e-12 setting to better than 1e-8 relative (checked against the NACA 1135
+	 * Chart 5 cone cases in ConeShockSolverPerformanceTest) at a fraction of the cost.
+	 */
+	private static final double TM_TOL = 1e-9;
+
+	/** Convergence tolerance on the cone shock angle (radians). */
+	private static final double CONE_BETA_TOL = 1e-11;
+
+	/** Number of scan intervals used to bracket the cone shock when the wedge is detached. */
+	private static final int CONE_SCAN_STEPS = 40;
+
+	/**
+	 * Largest cone half-angle that can carry an attached shock at any Mach number
+	 * (gamma = 1.4, M -> infinity limit of the Taylor-Maccoll solution, NACA 1135 Chart 5).
+	 */
+	private static final double MAX_ATTACHED_CONE_ANGLE = Math.toRadians(57.6);
+
+	/** Bound on the cone-shock cache; it is simply cleared when full. */
+	private static final int CONE_CACHE_MAX_ENTRIES = 2048;
+
+	/** Key of the cone shock angle cache. */
+	private record ConeKey(double m1, double coneAngle, double gamma) {
+	}
+
+	/** Cone shock angle per (M1, cone angle, gamma); NaN marks a detached shock. */
+	private static final ConcurrentHashMap<ConeKey, Double> CONE_BETA_CACHE = new ConcurrentHashMap<>();
+
+	/** Cone surface solution per (M1, cone angle, gamma); results are immutable. */
+	private static final ConcurrentHashMap<ConeKey, ObliqueShockResult> CONE_SURFACE_CACHE = new ConcurrentHashMap<>();
 
 	// Cache for betaAtMaxDeflection — avoids repeated golden section searches
 	// with the same (m1, gamma) within a single solve() call.
@@ -385,79 +415,179 @@ public final class ObliqueShockSolver {
 			throw new IllegalArgumentException("Cone shock requires M1 > 1.0, got " + m1);
 		}
 
-		double machAngle = Math.asin(1.0 / m1);
-
-		// The cone shock angle lies between the Mach angle and the 2D wedge shock angle
-		// for the same deflection. Use the wedge shock angle as the upper bound.
-		// If the wedge is also detached, use a fallback upper bound.
-		// Shock angle must be greater than both the Mach angle and the cone angle
-		double betaLo = Math.max(machAngle, coneAngle) + 1e-6;
-		double betaHi;
-		try {
-			// Wedge shock for same deflection angle — cone shock is always weaker
-			betaHi = betaFromTheta(m1, coneAngle, gamma, true);
-		} catch (IllegalArgumentException e) {
-			// Wedge is detached; use the beta at max deflection as upper bound
-			// (cone can still be attached due to 3D relief)
-			betaHi = betaAtMaxDeflection(m1, gamma);
-		}
-
-		// Scan for a sign change in the residual (Vθ at cone surface).
-		// Only need to find a bracket; bisection refinement handles convergence.
-		int nScan = 40;
-		double scanStep = (betaHi - betaLo) / nScan;
-		double prevResidual = coneShockResidual(m1, betaLo, coneAngle, gamma);
-		double bracketLo = betaLo, bracketHi = betaHi;
-		boolean found = false;
-
-		for (int i = 1; i <= nScan; i++) {
-			double beta = betaLo + i * scanStep;
-			double residual = coneShockResidual(m1, beta, coneAngle, gamma);
-			if (Double.isNaN(residual)) continue;
-			if (Double.isNaN(prevResidual)) {
-				prevResidual = residual;
-				bracketLo = beta;
-				continue;
+		// The result depends only on (M1, cone angle, gamma) and each solve costs
+		// dozens of Taylor-Maccoll integrations, while the same nose is solved again
+		// for every simulation of the same rocket. Detached cases are cached too
+		// (as NaN) so blunt noses do not repeat the full bracket scan.
+		ConeKey key = new ConeKey(m1, coneAngle, gamma);
+		Double cached = CONE_BETA_CACHE.get(key);
+		if (cached == null) {
+			double beta = solveConeShockAngle(m1, coneAngle, gamma);
+			if (CONE_BETA_CACHE.size() >= CONE_CACHE_MAX_ENTRIES) {
+				CONE_BETA_CACHE.clear();
 			}
-			if (prevResidual * residual < 0) {
-				bracketLo = beta - scanStep;
-				bracketHi = beta;
-				found = true;
-				break;
-			}
-			prevResidual = residual;
-			bracketLo = beta;
+			CONE_BETA_CACHE.put(key, beta);
+			cached = beta;
 		}
-
-		if (!found) {
+		if (Double.isNaN(cached)) {
 			throw new IllegalArgumentException(String.format(
 					"No attached cone shock for M=%.3f, cone half-angle=%.2f°",
 					m1, Math.toDegrees(coneAngle)));
 		}
+		return cached;
+	}
 
-		// Bisection within the bracket
-		double rLo = coneShockResidual(m1, bracketLo, coneAngle, gamma);
-		for (int i = 0; i < MAX_ITER; i++) {
-			double betaMid = 0.5 * (bracketLo + bracketHi);
-			double residual = coneShockResidual(m1, betaMid, coneAngle, gamma);
+	/**
+	 * Uncached cone shock angle solve.
+	 *
+	 * @return the weak-branch cone shock angle, or NaN if the shock is detached
+	 */
+	private static double solveConeShockAngle(double m1, double coneAngle, double gamma) {
+		// Above the Taylor-Maccoll limit of ~57.5 deg (gamma = 1.4, M -> infinity) no
+		// cone carries an attached shock at any Mach number (NACA 1135, Chart 5).
+		if (coneAngle >= MAX_ATTACHED_CONE_ANGLE) {
+			return Double.NaN;
+		}
 
-			if (Double.isNaN(residual) || Math.abs(residual) < TOL || (bracketHi - bracketLo) < TOL) {
-				if (Double.isNaN(residual)) {
-					bracketHi = betaMid;
-					continue;
-				}
-				return betaMid;
-			}
+		double machAngle = Math.asin(1.0 / m1);
+		// Shock angle must be greater than both the Mach angle and the cone angle
+		double betaLo = Math.max(machAngle, coneAngle) + 1e-6;
 
-			if (residual * rLo < 0) {
-				bracketHi = betaMid;
-			} else {
-				bracketLo = betaMid;
-				rLo = residual;
+		// Fast path: while the 2D wedge of the same angle is attached, the cone shock
+		// is weaker than the wedge shock (3D relief), so the weak root lies in
+		// [betaLo, betaWedge] and is the only root there.
+		double betaWedge = Double.NaN;
+		try {
+			betaWedge = betaFromTheta(m1, coneAngle, gamma, true);
+		} catch (IllegalArgumentException e) {
+			// Wedge detached; the cone may still be attached, handled by the scan below
+		}
+		if (betaWedge > betaLo) {
+			double rLo = coneShockResidual(m1, betaLo, coneAngle, gamma);
+			double rHi = coneShockResidual(m1, betaWedge, coneAngle, gamma);
+			if (rLo * rHi < 0) {
+				return refineConeRoot(m1, coneAngle, gamma, betaLo, rLo, betaWedge, rHi);
 			}
 		}
 
-		return 0.5 * (bracketLo + bracketHi);
+		// General path: the cone weak branch extends beyond the wedge shock angle at
+		// maximum deflection (at M=2 the cone detaches at a shock angle of ~69.3 deg,
+		// the wedge at 64.7 deg), so the scan must reach pi/2. Scanning only up to the
+		// wedge limit falsely reported cones of 39.9-40.7 deg at M=2 as detached.
+		double betaHi = Math.PI / 2.0 - 1e-6;
+		double scanStep = (betaHi - betaLo) / CONE_SCAN_STEPS;
+		double[] betas = new double[CONE_SCAN_STEPS + 1];
+		double[] residuals = new double[CONE_SCAN_STEPS + 1];
+		int first = -1;
+		for (int i = 0; i <= CONE_SCAN_STEPS; i++) {
+			betas[i] = betaLo + i * scanStep;
+			residuals[i] = coneShockResidual(m1, betas[i], coneAngle, gamma);
+			if (Double.isNaN(residuals[i])) {
+				continue;
+			}
+			if (first < 0) {
+				first = i;
+				continue;
+			}
+			int prev = i - 1;
+			while (prev > first && Double.isNaN(residuals[prev])) {
+				prev--;
+			}
+			if (!Double.isNaN(residuals[prev]) && residuals[prev] * residuals[i] < 0) {
+				return refineConeRoot(m1, coneAngle, gamma, betas[prev], residuals[prev], betas[i], residuals[i]);
+			}
+		}
+		if (first < 0) {
+			return Double.NaN;
+		}
+
+		// No sign change on the grid. Close to detachment the weak and strong roots
+		// merge and can fall inside one scan interval, where the residual only shows a
+		// local extremum. Find the grid point where the residual comes closest to
+		// changing sign and search that neighbourhood for the extremum.
+		double sign = Math.signum(residuals[first]);
+		int best = -1;
+		for (int i = first; i <= CONE_SCAN_STEPS; i++) {
+			if (!Double.isNaN(residuals[i]) && (best < 0 || sign * residuals[i] < sign * residuals[best])) {
+				best = i;
+			}
+		}
+		double a = betas[Math.max(first, best - 1)];
+		double b = betas[Math.min(CONE_SCAN_STEPS, best + 1)];
+		double gr = (Math.sqrt(5.0) - 1.0) / 2.0;
+		double c = b - gr * (b - a);
+		double d = a + gr * (b - a);
+		double fc = sign * coneShockResidual(m1, c, coneAngle, gamma);
+		double fd = sign * coneShockResidual(m1, d, coneAngle, gamma);
+		for (int i = 0; i < 40 && (b - a) > CONE_BETA_TOL; i++) {
+			if (fc < 0 || fd < 0) {
+				break;
+			}
+			if (fc < fd || Double.isNaN(fd)) {
+				b = d;
+				d = c;
+				fd = fc;
+				c = b - gr * (b - a);
+				fc = sign * coneShockResidual(m1, c, coneAngle, gamma);
+			} else {
+				a = c;
+				c = d;
+				fc = fd;
+				d = a + gr * (b - a);
+				fd = sign * coneShockResidual(m1, d, coneAngle, gamma);
+			}
+		}
+		double betaMin = (fc < 0) ? c : (fd < 0 ? d : Double.NaN);
+		if (Double.isNaN(betaMin)) {
+			return Double.NaN;
+		}
+		double ra = coneShockResidual(m1, a, coneAngle, gamma);
+		return refineConeRoot(m1, coneAngle, gamma, a, ra, betaMin, sign * Math.min(fc, fd));
+	}
+
+	/**
+	 * Refine a bracketed cone-shock root with the Illinois variant of regula falsi,
+	 * falling back to bisection when an evaluation fails.
+	 */
+	private static double refineConeRoot(double m1, double coneAngle, double gamma,
+			double a, double fa, double b, double fb) {
+		int side = 0;
+		for (int i = 0; i < MAX_ITER; i++) {
+			if (Math.abs(b - a) < CONE_BETA_TOL) {
+				break;
+			}
+			double c = (a * fb - b * fa) / (fb - fa);
+			if (!(c > Math.min(a, b) && c < Math.max(a, b))) {
+				c = 0.5 * (a + b);
+			}
+			double fc = coneShockResidual(m1, c, coneAngle, gamma);
+			if (Double.isNaN(fc)) {
+				c = 0.5 * (a + b);
+				fc = coneShockResidual(m1, c, coneAngle, gamma);
+				if (Double.isNaN(fc)) {
+					return c;
+				}
+			}
+			if (fc == 0.0) {
+				return c;
+			}
+			if (fc * fb > 0) {
+				b = c;
+				fb = fc;
+				if (side == -1) {
+					fa *= 0.5;
+				}
+				side = -1;
+			} else {
+				a = c;
+				fa = fc;
+				if (side == 1) {
+					fb *= 0.5;
+				}
+				side = 1;
+			}
+		}
+		return 0.5 * (a + b);
 	}
 
 	/**
@@ -480,6 +610,21 @@ public final class ObliqueShockSolver {
 	 */
 	public static ObliqueShockResult solveCone(double m1, double coneAngle, double gamma) {
 		double betaCone = coneShockAngle(m1, coneAngle, gamma);
+		ConeKey key = new ConeKey(m1, coneAngle, gamma);
+		ObliqueShockResult cached = CONE_SURFACE_CACHE.get(key);
+		if (cached != null) {
+			return cached;
+		}
+		ObliqueShockResult result = solveConeSurface(m1, coneAngle, gamma, betaCone);
+		if (CONE_SURFACE_CACHE.size() >= CONE_CACHE_MAX_ENTRIES) {
+			CONE_SURFACE_CACHE.clear();
+		}
+		CONE_SURFACE_CACHE.put(key, result);
+		return result;
+	}
+
+	private static ObliqueShockResult solveConeSurface(double m1, double coneAngle, double gamma,
+			double betaCone) {
 
 		// Post-shock conditions immediately behind the conical shock
 		double mn1 = m1 * Math.sin(betaCone);
@@ -540,14 +685,19 @@ public final class ObliqueShockSolver {
 	// ---- Taylor-Maccoll ODE integration ----
 
 	/**
-	 * Residual function for cone shock angle bisection.
+	 * Residual function for the cone shock angle root search.
 	 * Integrates Taylor-Maccoll from shock angle to cone angle;
-	 * residual = radial velocity at cone surface (should be zero).
+	 * residual = tangential velocity Vθ at the cone surface (should be zero).
 	 */
 	private static double coneShockResidual(double m1, double beta, double coneAngle, double gamma) {
 		try {
 			double[] state = taylorMaccollIntegrate(m1, beta, coneAngle, gamma);
-			return state[1]; // vr at cone surface — should be zero for correct beta
+			if (!Double.isNaN(state[2])) {
+				// Vθ vanished at θ_zero > coneAngle: positive, and tends to zero
+				// continuously as beta approaches the root from above
+				return state[2] - coneAngle;
+			}
+			return state[1]; // Vθ at cone surface — should be zero for correct beta
 		} catch (Exception e) {
 			return Double.NaN;
 		}
@@ -567,7 +717,9 @@ public final class ObliqueShockSolver {
 	 * At the cone surface, Vθ (the radial component perpendicular to the ray
 	 * from the apex) should be zero.
 	 *
-	 * @return {V_total, Vr_at_surface} where Vr is the component to check for zero
+	 * @return {V_total, Vθ_at_surface, θ_zero}: Vθ is the component to check for zero;
+	 *         θ_zero is the ray angle at which Vθ reached zero before the cone surface
+	 *         (the shock is then too strong), or NaN if it did not
 	 */
 	private static double[] taylorMaccollIntegrate(double m1, double beta, double coneAngle,
 			double gamma) {
@@ -591,6 +743,7 @@ public final class ObliqueShockSolver {
 		// Flow direction is at angle thetaShock from axis; ray is at angle beta.
 		// Angle between flow and ray = beta - thetaShock.
 		// Vtheta negative: flow directed toward axis (decreasing theta).
+		TaylorMaccollStepper tm = new TaylorMaccollStepper(gm1h);
 		double vr = vOverVmax * Math.cos(beta - thetaShock);
 		double vtheta = -vOverVmax * Math.sin(beta - thetaShock);
 
@@ -605,13 +758,17 @@ public final class ObliqueShockSolver {
 			if (Math.abs(remaining) < 1e-14) break;
 			if (Math.abs(h) > Math.abs(remaining)) h = remaining;
 
-			double[] yFull = rk4Step(theta, vr, vtheta, h, gm1h);
+			tm.step(theta, vr, vtheta, h);
+			double fullVr = tm.outVr;
+			double fullVt = tm.outVt;
 			double hh = h * 0.5;
-			double[] yH1 = rk4Step(theta, vr, vtheta, hh, gm1h);
-			double[] yH2 = rk4Step(theta + hh, yH1[0], yH1[1], hh, gm1h);
+			tm.step(theta, vr, vtheta, hh);
+			tm.step(theta + hh, tm.outVr, tm.outVt, hh);
+			double halfVr = tm.outVr;
+			double halfVt = tm.outVt;
 
-			double errVr = Math.abs(yH2[0] - yFull[0]) / 15.0;
-			double errVt = Math.abs(yH2[1] - yFull[1]) / 15.0;
+			double errVr = Math.abs(halfVr - fullVr) / 15.0;
+			double errVt = Math.abs(halfVt - fullVt) / 15.0;
 			double scale = Math.max(1e-10, Math.sqrt(vr * vr + vtheta * vtheta));
 			double err = Math.max(errVr, errVt) / scale;
 
@@ -621,12 +778,21 @@ public final class ObliqueShockSolver {
 				continue;
 			}
 
-			double factor = 0.9 * Math.pow(Math.max(TOL, 1e-30) / Math.max(err, 1e-30), 0.2);
+			double factor = 0.9 * Math.pow(TM_TOL / Math.max(err, 1e-30), 0.2);
 			factor = Math.max(0.1, Math.min(factor, 5.0));
 
-			if (err <= TOL || Math.abs(h) < 1e-15) {
-				vr = yH2[0] + (yH2[0] - yFull[0]) / 15.0;
-				vtheta = yH2[1] + (yH2[1] - yFull[1]) / 15.0;
+			if (err <= TM_TOL || Math.abs(h) < 1e-15) {
+				double newVr = halfVr + (halfVr - fullVr) / 15.0;
+				double newVt = halfVt + (halfVt - fullVt) / 15.0;
+				if (newVt >= 0 && vtheta < 0 && Math.abs(coneAngle - (theta + h)) > 1e-14) {
+					// The flow became tangent to a ray before reaching the cone: this
+					// shock is too strong for the cone. Report where that happened
+					// instead of integrating on into the singular region beyond it.
+					double thetaZero = theta + h * (-vtheta) / (newVt - vtheta);
+					return new double[] { Math.sqrt(newVr * newVr + newVt * newVt), newVt, thetaZero };
+				}
+				vr = newVr;
+				vtheta = newVt;
 				theta += h;
 			}
 
@@ -634,57 +800,65 @@ public final class ObliqueShockSolver {
 		}
 
 		double vTotal = Math.sqrt(vr * vr + vtheta * vtheta);
-		return new double[] { vTotal, vtheta };
+		return new double[] { vTotal, vtheta, Double.NaN };
 	}
 
 	/**
-	 * Single RK4 step for the Taylor-Maccoll ODE system.
-	 */
-	private static double[] rk4Step(double theta, double vr, double vtheta, double h,
-			double gm1h) {
-		double[] k1 = taylorMaccollRHS(theta, vr, vtheta, gm1h);
-		double[] k2 = taylorMaccollRHS(theta + 0.5 * h,
-				vr + 0.5 * h * k1[0], vtheta + 0.5 * h * k1[1], gm1h);
-		double[] k3 = taylorMaccollRHS(theta + 0.5 * h,
-				vr + 0.5 * h * k2[0], vtheta + 0.5 * h * k2[1], gm1h);
-		double[] k4 = taylorMaccollRHS(theta + h,
-				vr + h * k3[0], vtheta + h * k3[1], gm1h);
-		return new double[] {
-				vr + h / 6.0 * (k1[0] + 2.0 * k2[0] + 2.0 * k3[0] + k4[0]),
-				vtheta + h / 6.0 * (k1[1] + 2.0 * k2[1] + 2.0 * k3[1] + k4[1])
-		};
-	}
-
-	/**
-	 * Right-hand side of the Taylor-Maccoll ODE system.
+	 * Classical RK4 stepper for the Taylor-Maccoll system, working on primitive
+	 * state so that the many thousands of right-hand-side evaluations of one cone
+	 * solve do not allocate.
 	 * <p>
 	 * State variables: Vr (radial velocity / Vmax), Vθ (tangential / Vmax)
 	 * The ODE is:
 	 *   dVr/dθ = Vθ
 	 *   dVθ/dθ = [Vr*Vθ² - gm1h*(1 - Vr² - Vθ²)*(2*Vr + Vθ*cot(θ))] / [gm1h*(1 - Vr² - Vθ²) - Vθ²]
 	 */
-	private static double[] taylorMaccollRHS(double theta, double vr, double vtheta, double gm1h) {
-		double vsq = vr * vr + vtheta * vtheta;
-		double residualTerm = 1.0 - vsq; // (Vmax² - V²)/Vmax²
-		double cotTheta = Math.cos(theta) / Math.sin(theta);
+	private static final class TaylorMaccollStepper {
+		private final double gm1h;
+		/** Result of the last {@link #step} call. */
+		double outVr;
+		double outVt;
 
-		double dvrDtheta = vtheta;
-
-		double numerator = vr * vtheta * vtheta - gm1h * residualTerm * (2.0 * vr + vtheta * cotTheta);
-		double denominator = gm1h * residualTerm - vtheta * vtheta;
-
-		if (Math.abs(denominator) < 1e-15) {
-			// Near-singular — flow approaching sonic in the theta direction.
-			// Return a large value with the correct sign to signal the integration to stop,
-			// rather than returning 0.0 which incorrectly implies smooth behavior.
-			logger.debug("Taylor-Maccoll denominator near-singular at theta={}, vr={}, vtheta={}",
-					theta, vr, vtheta);
-			return new double[] { dvrDtheta, Math.copySign(1e10, -vtheta) };
+		TaylorMaccollStepper(double gm1h) {
+			this.gm1h = gm1h;
 		}
 
-		double dvthetaDtheta = numerator / denominator;
+		void step(double theta, double vr, double vt, double h) {
+			double hh = 0.5 * h;
+			double k1r = vt;
+			double k1t = dVthetaDtheta(theta, vr, vt);
+			double v2r = vr + hh * k1r;
+			double v2t = vt + hh * k1t;
+			double k2r = v2t;
+			double k2t = dVthetaDtheta(theta + hh, v2r, v2t);
+			double v3r = vr + hh * k2r;
+			double v3t = vt + hh * k2t;
+			double k3r = v3t;
+			double k3t = dVthetaDtheta(theta + hh, v3r, v3t);
+			double v4r = vr + h * k3r;
+			double v4t = vt + h * k3t;
+			double k4r = v4t;
+			double k4t = dVthetaDtheta(theta + h, v4r, v4t);
+			outVr = vr + h / 6.0 * (k1r + 2.0 * k2r + 2.0 * k3r + k4r);
+			outVt = vt + h / 6.0 * (k1t + 2.0 * k2t + 2.0 * k3t + k4t);
+		}
 
-		return new double[] { dvrDtheta, dvthetaDtheta };
+		private double dVthetaDtheta(double theta, double vr, double vtheta) {
+			double vsq = vr * vr + vtheta * vtheta;
+			double residualTerm = 1.0 - vsq; // (Vmax² - V²)/Vmax²
+			double cotTheta = Math.cos(theta) / Math.sin(theta);
+
+			double numerator = vr * vtheta * vtheta - gm1h * residualTerm * (2.0 * vr + vtheta * cotTheta);
+			double denominator = gm1h * residualTerm - vtheta * vtheta;
+
+			if (Math.abs(denominator) < 1e-15) {
+				// Near-singular — flow approaching sonic in the theta direction.
+				// Return a large value with the correct sign to signal the integration to stop,
+				// rather than returning 0.0 which incorrectly implies smooth behavior.
+				return Math.copySign(1e10, -vtheta);
+			}
+			return numerator / denominator;
+		}
 	}
 
 	// ---- Velocity-Mach conversion for Taylor-Maccoll ----

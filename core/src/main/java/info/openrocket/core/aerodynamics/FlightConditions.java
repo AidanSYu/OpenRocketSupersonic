@@ -103,7 +103,7 @@ public class FlightConditions implements Cloneable, ChangeSource, Monitorable {
 	private double baseDiameter = 0;        // Rocket base diameter (m)
 	private double separationLength = 0;    // Axial length of separated region (m)
 
-	private ModID modID;
+	private ModID modID = new ModID();
 
 	/**
 	 * Sole constructor. The reference length is initialized to the reference length
@@ -541,20 +541,26 @@ public class FlightConditions implements Cloneable, ChangeSource, Monitorable {
 		return plumeActive;
 	}
 
-	/** Set plume separation state. */
+	/**
+	 * Set plume separation state.
+	 * fires change event if it's different from the previous state
+	 */
 	public void setPlumeState(boolean active, double plumeDiam, double baseDiam, double sepLength) {
+		if (this.plumeActive == active
+				&& MathUtil.equals(this.plumeDiameter, plumeDiam)
+				&& MathUtil.equals(this.baseDiameter, baseDiam)
+				&& MathUtil.equals(this.separationLength, sepLength))
+			return;
 		this.plumeActive = active;
 		this.plumeDiameter = plumeDiam;
 		this.baseDiameter = baseDiam;
 		this.separationLength = sepLength;
+		fireChangeEvent();
 	}
 
 	/** Clear plume state (no plume effects). */
 	public void clearPlumeState() {
-		this.plumeActive = false;
-		this.plumeDiameter = 0;
-		this.baseDiameter = 0;
-		this.separationLength = 0;
+		setPlumeState(false, 0, 0, 0);
 	}
 
 	public double getPlumeDiameter() {
@@ -629,13 +635,29 @@ public class FlightConditions implements Cloneable, ChangeSource, Monitorable {
 				MathUtil.equals(this.pitchRate, other.pitchRate) &&
 				MathUtil.equals(this.yawRate, other.yawRate) &&
 				MathUtil.equals(this.thrustLevel, other.thrustLevel) &&
+				equalsOrBothNaN(this.nozzleAreaRatio, other.nozzleAreaRatio) &&
+				this.forceTurbulentBL == other.forceTurbulentBL &&
+				this.plumeActive == other.plumeActive &&
+				MathUtil.equals(this.plumeDiameter, other.plumeDiameter) &&
+				MathUtil.equals(this.baseDiameter, other.baseDiameter) &&
+				MathUtil.equals(this.separationLength, other.separationLength) &&
 				this.pitchCenter.equals(other.pitchCenter)
 				&& this.atmosphericConditions.equals(other.atmosphericConditions));
 	}
 
+	private static boolean equalsOrBothNaN(double a, double b) {
+		if (Double.isNaN(a) || Double.isNaN(b)) {
+			return Double.isNaN(a) && Double.isNaN(b);
+		}
+		return MathUtil.equals(a, b);
+	}
+
 	@Override
 	public int hashCode() {
-		return (int) (1000 * (refLength + aoa + theta + mach + rollRate + pitchRate + yawRate));
+		// Only fields that equals() compares; booleans are exact, so they can be hashed
+		// without breaking the contract for tolerance-equal doubles.
+		int hash = (int) (1000 * (refLength + aoa + theta + mach + rollRate + pitchRate + yawRate));
+		return 31 * (31 * hash + Boolean.hashCode(forceTurbulentBL)) + Boolean.hashCode(plumeActive);
 	}
 
 	@Override

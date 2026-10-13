@@ -12,8 +12,11 @@ import java.util.List;
  * Phase 9c: Custom atmospheric sounding data.
  * <p>
  * Supports CSV files with columns: altitude(m), temperature(K), pressure(Pa).
- * Data is stored as sorted arrays and linearly interpolated between data points.
- * Values outside the data range are clamped to the nearest boundary value.
+ * Data is stored as sorted arrays. Temperature is interpolated linearly between
+ * data points and pressure log-linearly (pressure falls exponentially with
+ * altitude, so linear interpolation overestimates it between widely spaced levels).
+ * Outside the data range the temperature is held at the nearest level and the
+ * pressure follows the hydrostatic equation for that isothermal layer.
  * <p>
  * Density and speed of sound are derived from temperature and pressure using
  * the ideal gas law and standard air properties.
@@ -26,9 +29,13 @@ public class AtmosphericSounding {
 	/** Ratio of specific heats for air. */
 	private static final double GAMMA = AtmosphericConditions.GAMMA;
 
+	/** Standard gravitational acceleration (m/s^2) for hydrostatic extrapolation. */
+	private static final double G0 = 9.80665;
+
 	private final double[] altitudes;
 	private final double[] temperatures;
 	private final double[] pressures;
+	private final double[] logPressures;
 	private final String sourceName;
 
 	/**
@@ -64,6 +71,10 @@ public class AtmosphericSounding {
 		this.altitudes = altitudes.clone();
 		this.temperatures = temperatures.clone();
 		this.pressures = pressures.clone();
+		this.logPressures = new double[pressures.length];
+		for (int i = 0; i < pressures.length; i++) {
+			this.logPressures[i] = Math.log(pressures[i]);
+		}
 		this.sourceName = sourceName;
 	}
 
@@ -183,7 +194,21 @@ public class AtmosphericSounding {
 	 * @return pressure in Pascals
 	 */
 	public double getPressure(double altitude) {
-		return interpolate(altitudes, pressures, altitude);
+		int last = altitudes.length - 1;
+		if (altitude > altitudes[last]) {
+			return hydrostaticExtrapolation(pressures[last], temperatures[last], altitude - altitudes[last]);
+		}
+		if (altitude < altitudes[0]) {
+			return hydrostaticExtrapolation(pressures[0], temperatures[0], altitude - altitudes[0]);
+		}
+		return Math.exp(interpolate(altitudes, logPressures, altitude));
+	}
+
+	/**
+	 * Hydrostatic pressure of an isothermal layer, p = p_ref exp(-g dh / (R T)).
+	 */
+	private static double hydrostaticExtrapolation(double pRef, double temperature, double dh) {
+		return pRef * Math.exp(-G0 * dh / (R_AIR * temperature));
 	}
 
 	/**
