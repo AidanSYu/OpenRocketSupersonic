@@ -183,6 +183,25 @@ class SimulationConditionsHandler extends AbstractElementHandler {
 					options.setMaxSimulationTime(d);
 				}
 			}
+			// OpenRocket Plus extensions: written only when set, ignored by upstream OpenRocket
+			case "nozzleexitdiameter" -> {
+				int stage = 0;
+				String stageAttr = attributes.get("stage");
+				if (stageAttr != null) {
+					try {
+						stage = Integer.parseInt(stageAttr.trim());
+					} catch (NumberFormatException e) {
+						stage = -1;
+					}
+				}
+				if (stage < 0 || stage > SimulationOptions.MAX_NOZZLE_EXIT_DIAMETER_STAGE ||
+						Double.isNaN(d) || d <= 0) {
+					warnings.add("Illegal nozzle exit diameter defined, ignoring.");
+				} else {
+					options.setNozzleExitDiameterForStage(stage, d);
+				}
+			}
+			case "forceturbulentbl" -> options.setForceTurbulentBL(Boolean.parseBoolean(content.trim()));
 			// draglookupcsv and stabilitylookupcsv are now handled by CsvLookupHandler
 			// This case is for backward compatibility with old file format (simple text content)
 			case "draglookupcsv" -> {

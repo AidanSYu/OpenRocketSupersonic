@@ -403,6 +403,17 @@ public class OpenRocketSaver extends RocketSaver {
 		
 		writeElement("timestep", cond.getTimeStep());
 		writeElement("maxtime", cond.getMaxSimulationTime());
+		// OpenRocket Plus extensions, written only when set so that files without them keep the
+		// upstream structure (upstream OpenRocket ignores these elements)
+		for (int stage = 0; stage <= SimulationOptions.MAX_NOZZLE_EXIT_DIAMETER_STAGE; stage++) {
+			double nozzleExitDiameter = cond.getNozzleExitDiameterForStage(stage);
+			if (!Double.isNaN(nozzleExitDiameter)) {
+				writeln("<nozzleexitdiameter stage=\"" + stage + "\">" + nozzleExitDiameter + "</nozzleexitdiameter>");
+			}
+		}
+		if (cond.isForceTurbulentBL()) {
+			writeElement("forceturbulentbl", true);
+		}
 		if (cond.getDragLookupCsvPath() != null || cond.getDragLookupTable() != null) {
 			writeCsvLookup("draglookup", cond.getDragLookupCsvPath(), cond.getDragLookupCsvRows());
 		}

@@ -10,7 +10,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public abstract class RASAeroMotorsLoader {
-    private static List<ThrustCurveMotor> allMotors = null;
+    /** Motors added explicitly with {@link #addMotorToCache}. They are searched first. */
+    private static final List<ThrustCurveMotor> addedMotors = new ArrayList<>();
 
     /**
      * Returns a RASAero motor from the motor string of its RASAero file.
@@ -19,12 +20,9 @@ public abstract class RASAeroMotorsLoader {
      * @param warnings    The warning set to add import warnings to.
      * @return The motor, or null if not found.
      */
-    public static ThrustCurveMotor getMotorFromRASAero(String motorString, WarningSet warnings) {
+    public static synchronized ThrustCurveMotor getMotorFromRASAero(String motorString, WarningSet warnings) {
         if (motorString == null) {
             return null;
-        }
-        if (allMotors == null) {
-            loadAllMotors(warnings);
         }
         /*
          * RASAero file motor strings are formatted as "<motorName>  (<manufacturer>)"
@@ -35,47 +33,49 @@ public abstract class RASAeroMotorsLoader {
         }
         String motorName = AbstractMotorLoader.removeDelay(split[0]);
         String manufacturer = split[1].replaceAll("^\\(|\\)$", ""); // Remove beginning and ending parenthesis
-        for (ThrustCurveMotor motor : allMotors) {
-            if (motorName.equals(motor.getDesignation()) && motor.getManufacturer().matches(manufacturer)) {
-                return motor;
-            }
+
+        ThrustCurveMotor motor = findMotor(addedMotors, motorName, manufacturer);
+        if (motor != null) {
+            return motor;
         }
-        // Debug: check partial matches
-        for (ThrustCurveMotor motor : allMotors) {
-            if (motor.getDesignation().contains(motorName) || motorName.contains(motor.getDesignation())) {
-                System.out.println("  Near-match: '" + motorName + "' vs designation='" + motor.getDesignation() +
-                    "', mfg='" + motor.getManufacturer().getDisplayName() + "', mfgMatch=" + motor.getManufacturer().matches(manufacturer));
-                break;
-            }
+        // The OpenRocket motor database is searched on every lookup rather than copied into a
+        // static cache, so motors added to it later are found and a failed load is not kept.
+        motor = findMotor(loadMotorsFromOpenRocketDatabase(warnings), motorName, manufacturer);
+        if (motor != null) {
+            return motor;
         }
         warnings.add("Could not find motor '" + motorString
                 + "' in the OpenRocket motors database. Please add it manually.");
         return null;
     }
 
+    private static ThrustCurveMotor findMotor(List<ThrustCurveMotor> motors, String motorName, String manufacturer) {
+        for (ThrustCurveMotor motor : motors) {
+            if (motorName.equals(motor.getDesignation()) && motor.getManufacturer().matches(manufacturer)) {
+                return motor;
+            }
+        }
+        return null;
+    }
+
     /**
      * Add a motor directly to the internal cache. Used for loading motors
      * from external files (e.g., rasp.eng) in test environments where the
-     * Application motor database may not be a singleton.
+     * Application motor database may not be a singleton. Added motors take
+     * precedence over the OpenRocket motor database.
      *
      * @param motor the motor to add
      */
-    public static void addMotorToCache(ThrustCurveMotor motor) {
-        if (allMotors == null) {
-            allMotors = new ArrayList<>();
-        }
-        allMotors.add(motor);
+    public static synchronized void addMotorToCache(ThrustCurveMotor motor) {
+        addedMotors.add(motor);
     }
 
     /**
      * Call this method when you don't need the RASAero motors anymore to free
-     * memory.
+     * memory. This also removes the motors added with {@link #addMotorToCache}.
      */
-    public static void clearAllMotors() {
-        if (allMotors != null) {
-            allMotors.clear();
-            allMotors = null;
-        }
+    public static synchronized void clearAllMotors() {
+        addedMotors.clear();
     }
 
     // Not currently used for importing, because it causes some compatibility issues
@@ -94,13 +94,6 @@ public abstract class RASAeroMotorsLoader {
      */
     public static List<ThrustCurveMotor> loadAllRASAeroMotors(WarningSet warnings) {
         return loadMotorsFromOpenRocketDatabase(warnings);
-    }
-
-    /**
-     * Loads the OpenRocket motors database.
-     */
-    private static void loadAllMotors(WarningSet warnings) {
-        allMotors = loadMotorsFromOpenRocketDatabase(warnings);
     }
 
     private static List<ThrustCurveMotor> loadMotorsFromOpenRocketDatabase(WarningSet warnings) {

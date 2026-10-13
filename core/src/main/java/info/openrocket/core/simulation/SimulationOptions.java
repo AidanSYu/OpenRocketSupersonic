@@ -109,6 +109,7 @@ public class SimulationOptions implements ChangeSource, Cloneable, SimulationOpt
 	 * nozzle area ratio and pressure-thrust corrections during motor burn.
 	 * Stage 0 is the sustainer, stage 1 booster 1, stage 2 booster 2.
 	 */
+	public static final int MAX_NOZZLE_EXIT_DIAMETER_STAGE = 2;
 	private double sustainerNozzleExitDiameter = Double.NaN;
 	private double booster1NozzleExitDiameter = Double.NaN;
 	private double booster2NozzleExitDiameter = Double.NaN;
@@ -849,6 +850,7 @@ public class SimulationOptions implements ChangeSource, Cloneable, SimulationOpt
 				sameNozzleDiameter(this.sustainerNozzleExitDiameter, o.sustainerNozzleExitDiameter) &&
 				sameNozzleDiameter(this.booster1NozzleExitDiameter, o.booster1NozzleExitDiameter) &&
 				sameNozzleDiameter(this.booster2NozzleExitDiameter, o.booster2NozzleExitDiameter)) &&
+				this.forceTurbulentBL == o.forceTurbulentBL &&
 				this.windModelType == o.windModelType &&
 				this.averageWindModel.equals(o.averageWindModel) &&
 				this.multiLevelPinkNoiseWindModel.equals(o.multiLevelPinkNoiseWindModel) &&

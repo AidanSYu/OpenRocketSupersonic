@@ -319,6 +319,9 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 		forces.setFrictionCD(Double.NaN);
 		forces.setPressureCD(Double.NaN);
 		forces.setBaseCD(Double.NaN);
+		// Unset rather than a zero damping derivative
+		forces.setCmq(Double.NaN);
+		forces.setCyPa(Double.NaN);
 		store.forces = forces;
 
 		RigidBody structureMassData = calculateStructureMass(status);
@@ -480,7 +483,8 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_FORCING_COEFF, forces.getCrollForce());
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_DAMPING_COEFF, forces.getCrollDamp());
 				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_MOMENT_COEFF, forces.getPitchDampingMoment());
-				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE, forces.getPitchDampingMoment());
+				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE, forces.getCmq());
+				dataBranch.setValue(FlightDataType.TYPE_MAGNUS_SIDE_FORCE, forces.getCyPa());
 
 				if (null != rocketMass && null != flightConditions) {
 					if (null != forces.getCP()) {

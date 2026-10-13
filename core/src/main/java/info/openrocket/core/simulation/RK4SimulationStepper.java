@@ -15,7 +15,9 @@ import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.masscalc.RigidBody;
 import info.openrocket.core.motor.ThrustCurveMotor;
+import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.simulation.exception.SimulationCalculationException;
 import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.simulation.listeners.SimulationListenerHelper;
@@ -55,7 +57,6 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 	 */
 	public static final double PITCH_YAW_RANDOM = 0.0005;
 
-	private static final double SEA_LEVEL_STATIC_PRESSURE = 101325.0;
 	
 	/**
 	 * Maximum roll step allowed.  This is selected as an uneven division of the full
@@ -138,13 +139,14 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		 *  dt[5]:  the maximum pitch change limit
 		 *  dt[6]:  1/10th of the launch rod length if still on the launch rod
 		 *  dt[7]:  1.50 times the previous time step
+		 *  dt[8]:  the maximum gyroscopic precession step angle limit
 		 * 
 		 * The limits #5 and #6 are required since near the steady-state roll rate the roll rate
 		 * may oscillate significantly even between the sub-steps of the RK4 integration.
 		 * 
 		 * The step is still at least 1/20th of the user-selected time step.
 		 */
-		double[] dt = new double[8];
+		double[] dt = new double[9];
 		Arrays.fill(dt, Double.MAX_VALUE);
 
 		// If the user selected a really small timestep, use MIN_TIME_STEP instead.
@@ -179,6 +181,11 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			dt[6] = status.getSimulationConditions().getLaunchRodLength() / k1.v.length() / 10;
 		}
 		dt[7] = 1.5 * store.timeStep;
+		// The gyroscopic term rotates the pitch/yaw rates at (I_roll - I_long)/I_long * roll rate.
+		// For physical inertias (I_roll <= 2 I_long) this is at most the roll rate, so dt[3] already
+		// covers it; the explicit bound keeps the step resolved for overridden inertias as well.
+		// The rate change it causes per step is limited by dt[5].
+		dt[8] = MAX_ROLL_STEP_ANGLE / gyroscopicPrecessionRate(store);
 		
 		store.timeStep = Double.MAX_VALUE;
 		int limitingValue = -1;
@@ -437,6 +444,15 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		return thrust;
 	}
 
+	/**
+	 * Pressure-thrust correction of a motor cluster: (p_ref - p_amb) * A_e for every nozzle.
+	 * The thrust F = mdot*v_e + (p_e - p_amb)*A_e (Sutton & Biblarz, Rocket Propulsion Elements,
+	 * 9th ed., Eq. 2-14) grows as the ambient pressure falls; a thrust curve already holds the
+	 * pressure thrust at its reference pressure p_ref. The reference is taken as the ambient
+	 * pressure at the launch site, where the curve is assumed to apply unchanged (the test stand
+	 * pressure of a motor curve is not recorded). It is applied only when the nozzle exit
+	 * diameter is known (RASAero import).
+	 */
 	private double calculatePressureThrustCorrection(SimulationStatus status, DataStore store,
 			MotorClusterState motorState, double motorThrust) {
 		if (motorThrust <= 0.0 || store.flightConditions == null || store.flightConditions.getAtmosphericConditions() == null) {
@@ -445,21 +461,37 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		if (!(motorState.getMotor() instanceof ThrustCurveMotor)) {
 			return 0.0;
 		}
-		if (!(motorState.getMount() instanceof RocketComponent mountComponent)) {
-			return 0.0;
-		}
-		int stageNumber = mountComponent.getStageNumber();
-		double nozzleDiameter = status.getSimulationConditions().getNozzleExitDiameterForStage(stageNumber);
-		if (!(nozzleDiameter > 0.0) || Double.isNaN(nozzleDiameter)) {
+		double nozzleArea = nozzleExitArea(status, motorState);
+		if (Double.isNaN(nozzleArea)) {
 			return 0.0;
 		}
 		double ambientPressure = store.flightConditions.getAtmosphericConditions().getPressure();
-		double pressureDelta = SEA_LEVEL_STATIC_PRESSURE - ambientPressure;
-		if (!(pressureDelta > 0.0)) {
-			return 0.0;
+		double pressureDelta = launchSitePressure(status) - ambientPressure;
+		// Same instance count as the thrust (MotorClusterState.getThrust), including pods
+		return motorState.getMotorCount() * pressureDelta * nozzleArea;
+	}
+
+	/**
+	 * @return the exit area of one nozzle of the motor cluster, or NaN if its exit diameter is unknown
+	 */
+	private static double nozzleExitArea(SimulationStatus status, MotorClusterState motorState) {
+		if (!(motorState.getMount() instanceof RocketComponent mountComponent)) {
+			return Double.NaN;
 		}
-		double nozzleArea = Math.PI * MathUtil.pow2(nozzleDiameter / 2.0);
-		return motorState.getConfig().getMotorCount() * pressureDelta * nozzleArea;
+		int stageNumber = mountComponent.getStageNumber();
+		double nozzleDiameter = status.getSimulationConditions().getNozzleExitDiameterForStage(stageNumber);
+		if (Double.isNaN(nozzleDiameter) || !(nozzleDiameter > 0.0)) {
+			return Double.NaN;
+		}
+		return Math.PI * MathUtil.pow2(nozzleDiameter / 2.0);
+	}
+
+	/**
+	 * @return the ambient pressure at the launch site, from the simulation's atmospheric model
+	 */
+	private static double launchSitePressure(SimulationStatus status) {
+		SimulationConditions conditions = status.getSimulationConditions();
+		return conditions.getAtmosphericModel().getConditions(conditions.getLaunchSite().getAltitude()).getPressure();
 	}
 
 	/**
@@ -564,41 +596,40 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			double momY = Cm * dynP * refArea * refLength;
 			double momZ = store.forces.getCroll() * dynP * refArea * refLength;
 
-			// Phase 9b: Euler gyroscopic coupling — ω × (I·ω) counters precession
-			// Only apply when dynamic pressure is high enough that aerodynamic
-			// restoring torques can balance the gyroscopic redistribution.
-			// At low dynP (near/after apogee), the rocket tumbles and the
-			// gyroscopic terms dominate — the explicit RK4 integrator cannot
-			// conserve angular momentum for these stiff oscillations, causing
-			// rotational velocity to diverge exponentially.
-			// Threshold: 500 Pa ≈ 29 m/s at sea level, 50 m/s at 10 km.
-			if (dynP > 500.0) {
-				CoordinateIF rvWorld = status.getRocketRotationVelocity();
-				MutableCoordinate rotVelBody = new MutableCoordinate(rvWorld.getX(), rvWorld.getY(), rvWorld.getZ());
-				status.getRocketOrientationQuaternion().invRotateInPlace(rotVelBody);
-				store.thetaRotation.invRotateZInPlace(rotVelBody);
+			// Euler's equations for a body with I_x = I_y = I_long, I_z = I_roll: subtract the
+			// gyroscopic term omega x (I omega) (Goldstein, Classical Mechanics, 3rd ed., Sec. 5.6).
+			// It makes the pitch and yaw rates precess at (I_roll - I_long)/I_long * omega_z; the
+			// time step is bounded by that rate (dt[8]) so the explicit integration stays resolved.
+			//
+			// The term is faded in smoothly with dynamic pressure instead of being switched on at a
+			// threshold, which made the derivative discontinuous inside the RK4 stages. It is not
+			// applied at low dynamic pressure: there the aerodynamic model lacks the rotational
+			// damping of a body spinning broadside (flat spin), so a body-fixed spin kept by the
+			// gyroscopic term is driven without bound by the high-AoA side force moment, and
+			// descending flights diverge.
+			final double gyroWeight = gyroscopicWeight(dynP);
+			CoordinateIF rvWorld = status.getRocketRotationVelocity();
+			MutableCoordinate rotVelBody = new MutableCoordinate(rvWorld.getX(), rvWorld.getY(), rvWorld.getZ());
+			status.getRocketOrientationQuaternion().invRotateInPlace(rotVelBody);
+			store.thetaRotation.invRotateZInPlace(rotVelBody);
 
-				double Ilong = store.rocketMass.getLongitudinalInertia();
-				double Iroll = store.rocketMass.getRotationalInertia();
-				double wx = rotVelBody.getX();  // yaw rate (body)
-				double wy = rotVelBody.getY();  // pitch rate (body)
-				double wz = rotVelBody.getZ();  // roll rate (body)
+			double Ilong = store.rocketMass.getLongitudinalInertia();
+			double Iroll = store.rocketMass.getRotationalInertia();
+			double wx = rotVelBody.getX();  // yaw rate (body)
+			double wy = rotVelBody.getY();  // pitch rate (body)
+			double wz = rotVelBody.getZ();  // roll rate (body)
 
-				// I·ω in body frame (diagonal tensor: Ix=Ilong, Iy=Ilong, Iz=Iroll)
-				double Iwx = Ilong * wx;
-				double Iwy = Ilong * wy;
-				double Iwz = Iroll * wz;
+			// I·ω in body frame (diagonal tensor: Ix=Ilong, Iy=Ilong, Iz=Iroll)
+			double Iwx = Ilong * wx;
+			double Iwy = Ilong * wy;
+			double Iwz = Iroll * wz;
 
-				// Gyroscopic correction: subtract ω × (I·ω) from moments
-				momX -= wy * Iwz - wz * Iwy;
-				momY -= wz * Iwx - wx * Iwz;
-				momZ -= wx * Iwy - wy * Iwx;
-			}
+			momX -= gyroWeight * (wy * Iwz - wz * Iwy);
+			momY -= gyroWeight * (wz * Iwx - wx * Iwz);
+			momZ -= gyroWeight * (wx * Iwy - wy * Iwx);
 
 			// Compute angular acceleration in rocket coordinates
-			double Ifinal_long = store.rocketMass.getLongitudinalInertia();
-			double Ifinal_roll = store.rocketMass.getRotationalInertia();
-			angularAcceleration = new MutableCoordinate(momX / Ifinal_long, momY / Ifinal_long, momZ / Ifinal_roll);
+			angularAcceleration = new MutableCoordinate(momX / Ilong, momY / Ilong, momZ / Iroll);
 
 			store.thetaRotation.rotateZInPlace(angularAcceleration);
 
@@ -626,10 +657,8 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		// Compute flight conditions
 		calculateFlightConditions(status, store);
 
-		// TODO: Power-on base drag reduction is physically correct but currently makes
-		// the benchmark worse because coast drag is underestimated.  Enable after
-		// closing the high-M finned-body coast drag gap.
-		// populateThrustState(status, store);
+		// Thrust level and nozzle area ratio for the power-on base drag model
+		populateThrustState(status, store);
 
 		/*
 		 * Check whether to store warnings or not.  Warnings are ignored when on the
@@ -658,32 +687,90 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 	/**
 	 * Populate FlightConditions with thrust level and nozzle area ratio so
 	 * that the drag calculator can apply power-on base drag reduction.
+	 * <ul>
+	 * <li>thrust level: current thrust / average thrust of the burning motors, clamped to [0, 1],
+	 * 	so it is 1 through the sustained burn and ramps to 0 over the tail-off</li>
+	 * <li>nozzle area ratio: total nozzle exit area of the burning motors / aft base area of the
+	 * 	aft-most body component of the active stages; NaN if any burning motor's nozzle exit
+	 * 	diameter is unknown (only the RASAero import provides it)</li>
+	 * </ul>
 	 */
 	private void populateThrustState(SimulationStatus status, DataStore store) {
-		double totalThrust = 0;
+		double thrust = 0;
+		double averageThrust = 0;
+		double nozzleArea = 0;
 		for (MotorClusterState mcs : status.getActiveMotors()) {
-			totalThrust += mcs.getThrust(status.getSimulationTime());
-		}
-
-		if (totalThrust > 0.1) {
-			// Normalize thrust level to [0, 1] using a soft saturation.
-			// Any appreciable thrust (> 100 N) gives thrustLevel ≈ 1.
-			store.flightConditions.setThrustLevel(Math.min(1.0, totalThrust / 100.0));
-
-			// Compute nozzle area ratio from stored nozzle exit diameter.
-			double nozzleDia = status.getSimulationConditions().getNozzleExitDiameter();
-			if (!Double.isNaN(nozzleDia) && nozzleDia > 0) {
-				double refLength = store.flightConditions.getRefLength();
-				if (refLength > 0) {
-					double bodyRadius = refLength / 2.0;
-					double nozzleRadius = nozzleDia / 2.0;
-					double areaRatio = (nozzleRadius * nozzleRadius) / (bodyRadius * bodyRadius);
-					store.flightConditions.setNozzleAreaRatio(Math.min(areaRatio, 1.0));
-				}
+			double motorThrust = mcs.getThrust(status.getSimulationTime());
+			if (motorThrust <= 0) {
+				continue;
 			}
-		} else {
-			store.flightConditions.setThrustLevel(0);
+			thrust += motorThrust;
+			averageThrust += mcs.getMotorCount() * mcs.getMotor().getAverageThrustEstimate();
+			nozzleArea += mcs.getMotorCount() * nozzleExitArea(status, mcs);
 		}
+
+		if (thrust <= 0 || !(averageThrust > 0)) {
+			store.flightConditions.setThrustLevel(0);
+			store.flightConditions.setNozzleAreaRatio(Double.NaN);
+			return;
+		}
+		store.flightConditions.setThrustLevel(MathUtil.clamp(thrust / averageThrust, 0.0, 1.0));
+
+		double baseArea = aftBaseArea(status.getConfiguration());
+		if (Double.isNaN(nozzleArea) || !(baseArea > 0)) {
+			store.flightConditions.setNozzleAreaRatio(Double.NaN);
+		} else {
+			store.flightConditions.setNozzleAreaRatio(Math.min(nozzleArea / baseArea, 1.0));
+		}
+	}
+
+	/**
+	 * @return the aft base area of the aft-most body component of the active stages, or 0 if none
+	 */
+	private static double aftBaseArea(FlightConfiguration configuration) {
+		double aftRadius = 0;
+		double aftEnd = Double.NEGATIVE_INFINITY;
+		for (RocketComponent component : configuration.getCoreComponents()) {
+			if (!(component instanceof SymmetricComponent symmetric)) {
+				continue;
+			}
+			double end = component.getComponentLocations()[0].getX() + component.getLength();
+			if (end >= aftEnd) {
+				aftEnd = end;
+				aftRadius = symmetric.getAftRadius();
+			}
+		}
+		return Math.PI * MathUtil.pow2(aftRadius);
+	}
+
+	/** Dynamic pressure from which the gyroscopic term is faded in, Pa. */
+	private static final double GYROSCOPIC_FADE_START = 500.0;
+	/** Dynamic pressure above which the gyroscopic term is fully applied, Pa. */
+	private static final double GYROSCOPIC_FADE_END = 1000.0;
+
+	/**
+	 * @return the weight of the gyroscopic term, rising smoothly (C1) from 0 to 1 between
+	 * 	{@link #GYROSCOPIC_FADE_START} and {@link #GYROSCOPIC_FADE_END}
+	 */
+	static double gyroscopicWeight(double dynP) {
+		double t = MathUtil.clamp((dynP - GYROSCOPIC_FADE_START) / (GYROSCOPIC_FADE_END - GYROSCOPIC_FADE_START), 0, 1);
+		return t * t * (3 - 2 * t);
+	}
+
+	/**
+	 * @return the rate at which the gyroscopic term rotates the pitch and yaw rates,
+	 * 	|(I_roll - I_long)/I_long * omega_z|, in rad/s
+	 */
+	private static double gyroscopicPrecessionRate(DataStore store) {
+		if (store.rocketMass == null || store.flightConditions == null) {
+			return 0;
+		}
+		double Ilong = store.rocketMass.getLongitudinalInertia();
+		if (!(Ilong > 0)) {
+			return 0;
+		}
+		double Iroll = store.rocketMass.getRotationalInertia();
+		return Math.abs((Iroll - Ilong) / Ilong * store.flightConditions.getRollRate());
 	}
 
 	private static class RK4Parameters {

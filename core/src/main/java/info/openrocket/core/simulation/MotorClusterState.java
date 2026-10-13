@@ -32,6 +32,14 @@ public class MotorClusterState {
 		this.reset();
 	}
 
+	/**
+	 * @return the number of motor instances of this cluster, including the instances of pods and
+	 * 	clusters (the same count the thrust is multiplied by)
+	 */
+	public int getMotorCount() {
+		return motorCount;
+	}
+
 	public double getIgnitionTime() {
 		return ignitionTime;
 	}

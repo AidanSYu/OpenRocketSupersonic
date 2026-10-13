@@ -380,6 +380,9 @@ private static final Translator trans = Application.getTranslator();
 	@Override
 	public void dispose() {
 		uninstallBananaAltKeyTracker();
+		if (rocketpanel != null) {
+			rocketpanel.dispose();
+		}
 		super.dispose();
 	}
 

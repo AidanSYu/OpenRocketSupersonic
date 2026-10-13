@@ -19,6 +19,9 @@ import info.openrocket.core.rocketcomponent.position.AxialMethod;
  * @author Sibo Van Gool <sibo.vangool@hotmail.com>
  */
 public abstract class RailGuideHandler {
+    /** Rail guides flatter than this height/diameter ratio are imported without drag. */
+    static final double LOW_PROFILE_HEIGHT_TO_DIAMETER = 0.55;
+
     /**
      * Add two rail guides to the body tube.
      * 
@@ -80,6 +83,15 @@ public abstract class RailGuideHandler {
         button.setBaseHeight(height / 2);
         button.setFlangeHeight(height / 2);
         button.setScrewHeight(0);
+
+        // Low-profile guides (height/diameter < 0.55) in RASAero files are launch-hardware
+        // placement envelopes; the source files give the rail guides no drag area. Keep the
+        // component for its mass and position, but state explicitly that it adds no drag
+        // instead of relying on the drag model to ignore such buttons.
+        if (diameter > 0 && height / diameter < LOW_PROFILE_HEIGHT_TO_DIAMETER) {
+            button.setCDOverridden(true);
+            button.setOverrideCD(0);
+        }
 
         // Add the second rail guide instance
         button.setInstanceCount(2);

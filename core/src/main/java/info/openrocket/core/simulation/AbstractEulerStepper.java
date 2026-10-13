@@ -192,6 +192,9 @@ public abstract class AbstractEulerStepper extends AbstractSimulationStepper {
 		forces.setFrictionCD(0);
 		forces.setPressureCD(cd);
 		forces.setBaseCD(0);
+		// Not computed under recovery devices; unset rather than a zero damping derivative
+		forces.setCmq(Double.NaN);
+		forces.setCyPa(Double.NaN);
 		store.forces = forces;
 
 		AtmosphericConditions atmosphericConditions = store.flightConditions.getAtmosphericConditions();
