@@ -3,10 +3,9 @@ package info.openrocket.core.aerodynamics;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -18,6 +17,8 @@ import info.openrocket.core.document.Simulation;
 import info.openrocket.core.file.GeneralRocketLoader;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Prompt 20 regression lock: closed-outlier single-case guards for the
@@ -128,13 +129,7 @@ public class ClosedOutlierRegressionTest extends BaseTestCase {
      */
     private double simulateApogeeErrorPct(String cdx1Name, double realAltitudeFt) throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP ClosedOutlierRegressionTest: SimVReal directory not found.");
-            // Return a value that passes both gates so the test is a no-op on
-            // machines without the corpus present. This matches the loose
-            // SKIP semantics of SimVRealBenchmarkTest.testSimVRealBenchmark.
-            return Double.NEGATIVE_INFINITY;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found");
         File cdx1 = new File(simvrealDir, cdx1Name);
         assertTrue(cdx1.exists(), "CDX1 file not found: " + cdx1.getAbsolutePath());
 
@@ -175,27 +170,12 @@ public class ClosedOutlierRegressionTest extends BaseTestCase {
 
         double orpApogeeFt = data.getMaxAltitude() * FT_PER_METER;
         double errPct = 100.0 * (orpApogeeFt - realAltitudeFt) / realAltitudeFt;
-        System.out.printf("  ClosedOutlierRegressionTest %s: ORP=%.0f ft real=%.0f ft err=%+.2f%%%n",
+        TestLog.printf("  ClosedOutlierRegressionTest %s: ORP=%.0f ft real=%.0f ft err=%+.2f%%%n",
                 cdx1Name, orpApogeeFt, realAltitudeFt, errPct);
         return errPct;
     }
 
     private static File findSimVRealDir() {
-        File dir = new File(SIMVREAL_DIR);
-        if (dir.exists()) {
-            return dir;
-        }
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 5; i++) {
-            File candidate = current.resolve(SIMVREAL_DIR).toFile();
-            if (candidate.exists()) {
-                return candidate;
-            }
-            current = current.getParent();
-            if (current == null) {
-                break;
-            }
-        }
-        return null;
+        return TestRepo.find(SIMVREAL_DIR);
     }
 }

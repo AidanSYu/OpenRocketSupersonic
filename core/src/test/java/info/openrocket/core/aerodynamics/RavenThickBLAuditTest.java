@@ -2,10 +2,9 @@ package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Locale;
 
@@ -30,6 +29,8 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * READ-ONLY diagnostic audit of the THICK_BL (thick boundary layer) base-drag
@@ -72,25 +73,13 @@ public class RavenThickBLAuditTest {
     }
 
     private static File findSimVRealDir() {
-        File dir = new File(SIMVREAL_DIR);
-        if (dir.exists()) return dir;
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 5; i++) {
-            File candidate = current.resolve(SIMVREAL_DIR).toFile();
-            if (candidate.exists()) return candidate;
-            current = current.getParent();
-            if (current == null) break;
-        }
-        return null;
+        return TestRepo.find(SIMVREAL_DIR);
     }
 
     @Test
     void auditRavenThickBLMultiplier() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP: SimVReal directory not found");
-            return;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found");
         File cdx1 = new File(simvrealDir, "Raven.CDX1");
         assertTrue(cdx1.exists(), "Raven.CDX1 not found at " + cdx1.getAbsolutePath());
 
@@ -100,10 +89,10 @@ public class RavenThickBLAuditTest {
         FlightConfiguration config = rocket.getSelectedConfiguration();
         config.setAllStages();
 
-        System.out.println();
-        System.out.println("=".repeat(90));
-        System.out.println("Raven THICK_BL Audit (READ-ONLY)");
-        System.out.println("=".repeat(90));
+        TestLog.println();
+        TestLog.println("=".repeat(90));
+        TestLog.println("Raven THICK_BL Audit (READ-ONLY)");
+        TestLog.println("=".repeat(90));
 
         // --- Geometry ---
         BodyTube body = null;
@@ -117,7 +106,7 @@ public class RavenThickBLAuditTest {
         double bodyDiaM = 2.0 * baseRadiusM;
         double bodyLDbody = bodyLenM / bodyDiaM;
 
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Body tube: length=%.4f m (%.3f in), diameter=%.4f m (%.3f in), L/D=%.2f%n",
                 bodyLenM, bodyLenM * IN_PER_METER,
                 bodyDiaM, bodyDiaM * IN_PER_METER,
@@ -128,7 +117,7 @@ public class RavenThickBLAuditTest {
         ArrayList<InstanceContext> bodyCtxs = imap.get(body);
         assertNotNull(bodyCtxs, "BodyTube must be in active instance map");
         double xBase = bodyCtxs.get(0).getLocation().getX() + body.getLength();
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Base station absolute X (from nose tip) = %.4f m (%.3f in)%n",
                 xBase, xBase * IN_PER_METER);
 
@@ -144,10 +133,10 @@ public class RavenThickBLAuditTest {
         double a = atm.getMachSpeed();
         double v = RAVEN_MAX_MACH * a;
 
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Atmosphere at max-Mach: T=%.2f K, P=%.1f Pa, rho=%.4f kg/m³, a=%.2f m/s, nu=%.3e m²/s%n",
                 RAVEN_MAX_MACH_TEMP_K, RAVEN_MAX_MACH_PRESSURE_PA, rho, a, nu);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Freestream: M=%.3f, V=%.2f m/s (trajectory CSV value: %.2f m/s)%n",
                 RAVEN_MAX_MACH, v, RAVEN_MAX_MACH_V_M_S);
 
@@ -155,7 +144,7 @@ public class RavenThickBLAuditTest {
         double reX = v * xBase / nu;
         double delta17 = xBase * 0.37 / Math.pow(reX, 0.2);
         double deltaOverR = delta17 / baseRadiusM;
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Re_x at base = %.3e, delta (1/7-power) = %.5f m (%.3f in), delta/R = %.4f%n",
                 reX, delta17, delta17 * IN_PER_METER, deltaOverR);
 
@@ -177,7 +166,7 @@ public class RavenThickBLAuditTest {
             }
         }
         double bodyLDmethod = totalBodyTubeLen[0] / bodyDiaM;
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "L/D seen by THICK_BL (sum of cylindrical-body segments / base diameter) = %.2f%n",
                 bodyLDmethod);
 
@@ -185,28 +174,28 @@ public class RavenThickBLAuditTest {
         double mulAtPeak = BarrowmanDragCalculator.calculateThickBLBaseMultiplier(
                 body, bodyCtxs, config, conditions, baseRadiusM);
 
-        System.out.println();
-        System.out.println("--- THICK_BL GATE RESULT ---");
-        System.out.printf(Locale.US,
+        TestLog.println();
+        TestLog.println("--- THICK_BL GATE RESULT ---");
+        TestLog.printf(Locale.US,
                 "Gate 1 (Mach > 0.9):   M=%.3f -> OPEN=%b%n",
                 RAVEN_MAX_MACH, RAVEN_MAX_MACH > 0.9);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Gate 2 (L/D > 25):     body L/D=%.2f -> OPEN=%b%n",
                 bodyLDmethod, bodyLDmethod > 25.0);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Gate 3 (delta/R > 0.5):delta/R=%.4f -> OPEN=%b%n",
                 deltaOverR, deltaOverR > 0.5);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Multiplier applied to Raven base Cd at peak Mach: %.4f (raw)%n",
                 mulAtPeak);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "    -> base-Cd amplification contributed: +%.2f%% above raw Devan-Ashwood%n",
                 (mulAtPeak - 1.0) * 100.0);
 
         // --- Sweep across the coast so we can integrate total drag impact ---
-        System.out.println();
-        System.out.println("--- Mach Sweep (same Raven geometry, same atm) ---");
-        System.out.printf(Locale.US, "%-6s %-10s %-10s %-12s %-10s%n",
+        TestLog.println();
+        TestLog.println("--- Mach Sweep (same Raven geometry, same atm) ---");
+        TestLog.printf(Locale.US, "%-6s %-10s %-10s %-12s %-10s%n",
                 "M", "delta/R", "machRamp*", "ldRamp*", "multiplier");
         for (double m : new double[]{0.85, 0.90, 0.95, 1.00, 1.05, 1.10, 1.15,
                                      1.20, 1.30, 1.50, 2.00, 2.50, 3.00, 3.50}) {
@@ -218,7 +207,7 @@ public class RavenThickBLAuditTest {
             double reM = vM * xBase / nu;
             double deltaM = reM > 1e4 ? xBase * 0.37 / Math.pow(reM, 0.2) : 0.0;
             double drM = deltaM / baseRadiusM;
-            System.out.printf(Locale.US, "%-6.2f %-10.4f %-10s %-12s %-10.4f%n",
+            TestLog.printf(Locale.US, "%-6.2f %-10.4f %-10s %-12s %-10.4f%n",
                     m, drM, "(opaque)", "(opaque)", mul);
         }
 
@@ -237,22 +226,22 @@ public class RavenThickBLAuditTest {
         double desiredMulIncrement = desiredExtraCd / rawBaseCd;
         double desiredMultiplier = mulAtPeak + desiredMulIncrement;
 
-        System.out.println();
-        System.out.println("--- Gap-to-target Analysis ---");
-        System.out.printf(Locale.US,
+        TestLog.println();
+        TestLog.println("--- Gap-to-target Analysis ---");
+        TestLog.printf(Locale.US,
                 "Raven post-P13 apogee error: +24.3%% (target per AST roadmap: +15 to +20%%)%n");
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Raven body Cdb at peak Mach (observed in component-cd.csv): 0.5087%n");
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Attributed raw DA base Cd (back-calculated): %.3f%n", rawBaseCd);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Current THICK_BL Cd contribution: +%.3f%n", currentThickBlContributionCd);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "To close +24.3%% -> +15%%, need extra ~%.3f Cd%n", desiredExtraCd);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Required multiplier to hit +15%% target (linear estimate): %.3f (current: %.3f)%n",
                 desiredMultiplier, mulAtPeak);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "    -> THICK_BL would need a %.0f%% boost in its multiplier delta to close Raven on its own%n",
                 (desiredMulIncrement / Math.max(mulAtPeak - 1.0, 1e-9)) * 100.0);
 

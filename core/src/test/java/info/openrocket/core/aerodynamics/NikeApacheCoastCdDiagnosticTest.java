@@ -1,10 +1,14 @@
 package info.openrocket.core.aerodynamics;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.io.File;
 import java.util.Locale;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
 
@@ -23,14 +27,14 @@ import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.models.atmosphere.AtmosphericConditions;
 import info.openrocket.core.models.atmosphere.ExtendedISAModel;
 import info.openrocket.core.plugin.PluginModule;
-import info.openrocket.core.rocketcomponent.AxialStage;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
-import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
- * Diagnostic-only test (no assertions, prints a table) used to compare
+ * Diagnostic test (prints a table; asserts only drag-breakdown invariants) used to compare
  * OpenRocket Plus's coast-phase Cd against the NASA Apache Performance
  * Handbook canonical Apache drag table at high Mach.
  * <p>
@@ -75,12 +79,14 @@ import info.openrocket.core.startup.Application;
  * + Mach with no thrust, and queries ORP's Barrowman pipeline for the
  * decomposed Cd (friction / pressure / base / total).
  * <p>
- * Output: a markdown-style table on stdout.  Sample call from the project
- * root:
+ * The coast altitude schedule reaches 150 km, where the continuum drag model and
+ * the handbook table are not comparable, so the handbook deficit is reported rather
+ * than gated. Output: a markdown-style table, printed with {@code -Pverbose}:
  * <pre>
- *   gradlew core:test --tests info.openrocket.core.aerodynamics.NikeApacheCoastCdDiagnosticTest
+ *   gradlew core:test -Pdiagnostics -Pverbose --tests info.openrocket.core.aerodynamics.NikeApacheCoastCdDiagnosticTest
  * </pre>
  */
+@Tag("diagnostic")
 // Sets the JVM-global Application injector with a MotorDatabase binding (which the
 // default ServicesForTesting injector used by BaseTestCase does NOT provide). Must run
 // in isolation: a concurrent class's @BeforeAll would otherwise overwrite the global
@@ -144,8 +150,8 @@ public class NikeApacheCoastCdDiagnosticTest {
     @Test
     void dumpApacheCoastCdVsHandbook() throws Exception {
         File ork = findOrk("nike_apache.ork");
-        // Diagnostic-only test (no assertions): skip cleanly if the canonical ORK is
-        // not present, rather than failing the build with an exception under Gradle.
+        // Skip cleanly if the canonical ORK is not present, rather than failing the
+        // build with an exception under Gradle.
         Assumptions.assumeTrue(ork != null,
                 "nike_apache.ork not found from any repo anchor; skipping Apache coast-Cd dump.");
         // The nine-flight Nike-Apache 1965 ORKs all derive from nike_apache.ork
@@ -158,46 +164,40 @@ public class NikeApacheCoastCdDiagnosticTest {
         OpenRocketDocument doc = loader.load();
         Rocket rocket = doc.getRocket();
         FlightConfiguration config = rocket.getSelectedConfiguration();
-        config.setAllStages();
 
-        // Deactivate the Nike booster stage (stage 0) so only the Apache
-        // sustainer remains. The Apache coast occurs AFTER Nike separation.
-        // Find the first AxialStage and turn it off.
-        for (RocketComponent c : rocket) {
-            if (c instanceof AxialStage) {
-                int sn = ((AxialStage) c).getStageNumber();
-                if (sn == 0) {
-                    config._setStageActive(sn, false);
-                    break;
-                }
-            }
-        }
+        // Keep only the Apache sustainer: the coast occurs after Nike separation.
+        // OpenRocket numbers stages from the top, so the sustainer is stage 0 and the
+        // Nike booster is stage 1. (Deactivating stage 0 instead, as this harness once
+        // did, leaves the Nike booster flying alone and compares the wrong vehicle.)
+        config.setOnlyStage(0);
 
         // Reference area = Apache payload section frontal area (6.62 in dia)
         // = pi * (0.0826/2)^2 m^2 = 5.36e-3 m^2.  ORP will use whatever the
         // configuration's max-radius reference area is; verify it lines up.
         double refAreaOrp = config.getReferenceArea();
         double apachePayloadRefArea = Math.PI * Math.pow(6.62 * 0.0254 / 2.0, 2);
+        assertEquals(apachePayloadRefArea, refAreaOrp, 0.05 * apachePayloadRefArea,
+                "reference area should be the Apache payload frontal area; is the Nike booster still active?");
 
-        System.out.println();
-        System.out.println("=".repeat(105));
-        System.out.println("Apache Coast Cd vs Mach -- ORP vs NASA Handbook (X-721-66-569 Apx A p.66 Case 1 COASTING)");
-        System.out.println("=".repeat(105));
-        System.out.printf(Locale.US,
+        TestLog.println();
+        TestLog.println("=".repeat(105));
+        TestLog.println("Apache Coast Cd vs Mach -- ORP vs NASA Handbook (X-721-66-569 Apx A p.66 Case 1 COASTING)");
+        TestLog.println("=".repeat(105));
+        TestLog.printf(Locale.US,
                 "ORK file               : %s%n", ork.getAbsolutePath());
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "ORP reference area     : %.5f m^2  (= apache payload frontal area %.5f m^2)%n",
                 refAreaOrp, apachePayloadRefArea);
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "Active configuration   : %s%n", config.getName());
-        System.out.println();
+        TestLog.println();
 
         // Header
-        System.out.println(String.format(Locale.US,
+        TestLog.println(String.format(Locale.US,
                 "| %4s | %7s | %7s | %8s | %8s | %8s | %8s | %8s | %8s | %8s |",
                 "Mach", "alt_km", "T_K", "p_Pa",
                 "Cd_HB1", "Cd_HB3", "Cd_ORP", "Cd_fric", "Cd_press", "Cd_base"));
-        System.out.println(String.format(Locale.US,
+        TestLog.println(String.format(Locale.US,
                 "|------|---------|---------|----------|----------|----------|----------|----------|----------|----------|"));
 
         // ISA atmosphere model
@@ -228,10 +228,16 @@ public class NikeApacheCoastCdDiagnosticTest {
             double cdPres = total.getPressureCD();
             double cdBase = total.getBaseCD();
 
+            assertTrue(Double.isFinite(cdTotal) && cdFric > 0 && cdPres >= 0 && cdBase >= 0,
+                    String.format(Locale.US, "non-physical drag breakdown at M=%.2f: fric=%.4f press=%.4f base=%.4f",
+                            mach, cdFric, cdPres, cdBase));
+            assertEquals(cdFric + cdPres + cdBase, cdTotal, 1e-9 + 1e-9 * cdTotal,
+                    String.format(Locale.US, "CD is not the sum of its components at M=%.2f", mach));
+
             double cdHbCase1 = HANDBOOK_CD_CASE1[i];
             double cdHbCase3 = HANDBOOK_CD_CASE3[i];
 
-            System.out.println(String.format(Locale.US,
+            TestLog.println(String.format(Locale.US,
                     "| %4.2f | %7.1f | %7.1f | %8.1f | %8.3f | %8.3f | %8.3f | %8.4f | %8.4f | %8.4f |",
                     mach, altM / 1000.0,
                     atm.getTemperature(), atm.getPressure(),
@@ -244,29 +250,21 @@ public class NikeApacheCoastCdDiagnosticTest {
             }
         }
 
-        System.out.println();
+        TestLog.println();
         if (nDeficit > 0) {
-            System.out.printf(Locale.US,
+            TestLog.printf(Locale.US,
                     "Mean Case-1 Cd deficit for M >= 5: %+.4f  (handbook - ORP, averaged over %d points)%n",
                     deficitSum / nDeficit, nDeficit);
         }
-        System.out.println("=".repeat(105));
-        System.out.println();
+        TestLog.println("=".repeat(105));
+        TestLog.println();
     }
 
     /**
-     * Locate {@code paper/data/ork/sounding_rockets/<name>} by walking up from the
-     * working directory. Gradle runs with cwd={@code core/} while IDEs run from the
-     * repo root, so a fixed relative path is not portable. Returns {@code null} if
-     * not found; callers skip the diagnostic rather than failing the build.
+     * Locate {@code paper/data/ork/sounding_rockets/<name>} under the repository root.
+     * Returns {@code null} if not found.
      */
     private static File findOrk(String name) {
-        File dir = new File(System.getProperty("user.dir"));
-        for (int i = 0; i < 8 && dir != null; i++) {
-            File f = new File(dir, "paper/data/ork/sounding_rockets/" + name);
-            if (f.exists()) return f;
-            dir = dir.getParentFile();
-        }
-        return null;
+        return TestRepo.find("paper/data/ork/sounding_rockets/" + name);
     }
 }

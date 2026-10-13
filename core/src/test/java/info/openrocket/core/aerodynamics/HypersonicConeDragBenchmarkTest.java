@@ -23,6 +23,7 @@ import info.openrocket.core.rocketcomponent.NoseCone;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Benchmark test: hypersonic cone foredrag against DTIC AD0487365 Table II.
@@ -161,7 +162,7 @@ public class HypersonicConeDragBenchmarkTest {
 		CdBreakdown result = computeCd(thetaDeg, mach, reL);
 
 		// Log the comparison for diagnostics
-		System.out.printf("DTIC θ=%2.0f° M=%4.1f: CD_exp=%.4f  CD_orp=%.4f  " +
+		TestLog.printf("DTIC θ=%2.0f° M=%4.1f: CD_exp=%.4f  CD_orp=%.4f  " +
 						"(pressure=%.4f friction=%.4f base=%.4f)  error=%.1f%%%n",
 				thetaDeg, mach, cdExp, result.totalCd,
 				result.pressureCd, result.frictionCd, result.baseCd,
@@ -241,9 +242,9 @@ public class HypersonicConeDragBenchmarkTest {
 
 	@Test
 	void printDiagnosticTable() {
-		System.out.println("\n=== DTIC AD0487365 Hypersonic Cone Drag Benchmark ===");
-		System.out.println("θ(°)  M     CD_exp  CD_orp  CD_pres  CD_fric  CD_base  Error(%)");
-		System.out.println("----  ----  ------  ------  -------  -------  -------  --------");
+		TestLog.println("\n=== DTIC AD0487365 Hypersonic Cone Drag Benchmark ===");
+		TestLog.println("θ(°)  M     CD_exp  CD_orp  CD_pres  CD_fric  CD_base  Error(%)");
+		TestLog.println("----  ----  ------  ------  -------  -------  -------  --------");
 
 		double[][] data = {
 				{8, 6.5, 1110000, 0.072}, {8, 6.5, 1810000, 0.085},
@@ -261,12 +262,12 @@ public class HypersonicConeDragBenchmarkTest {
 			double error = 100.0 * (cd.totalCd - row[3]) / row[3];
 			sumAbsError += Math.abs(error);
 			count++;
-			System.out.printf("%4.0f  %4.1f  %.4f  %.4f  %.4f   %.4f   %.4f   %+6.1f%%%n",
+			TestLog.printf("%4.0f  %4.1f  %.4f  %.4f  %.4f   %.4f   %.4f   %+6.1f%%%n",
 					row[0], row[1], row[3], cd.totalCd,
 					cd.pressureCd, cd.frictionCd, cd.baseCd, error);
 		}
 		double mape = sumAbsError / count;
-		System.out.printf("\nMAPE = %.1f%% across %d points%n", mape, count);
+		TestLog.printf("\nMAPE = %.1f%% across %d points%n", mape, count);
 		assertTrue(mape < 20.0,
 				String.format("DTIC cone total-CD MAPE %.1f%% should be below 20%%", mape));
 	}

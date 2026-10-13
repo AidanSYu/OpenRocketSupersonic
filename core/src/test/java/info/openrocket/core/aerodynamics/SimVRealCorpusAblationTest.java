@@ -3,14 +3,13 @@ package info.openrocket.core.aerodynamics;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +33,8 @@ import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Publication ablation runner for the May 1 SimVReal validation snapshot.
@@ -53,7 +54,7 @@ import info.openrocket.core.util.BaseTestCase;
 public class SimVRealCorpusAblationTest extends BaseTestCase {
 
 	private static final String SIMVREAL_DIR = "simvreal/RasAero Sims";
-	private static final String REPORT_DIR = "build/reports/simvreal-ablation";
+	private static final String REPORT_DIR = "simvreal-ablation";
 	private static final double FT_PER_METER = 3.28084;
 
 	private static final String RASP_ENG_PATH = "simvreal/rasp.eng";
@@ -95,7 +96,7 @@ public class SimVRealCorpusAblationTest extends BaseTestCase {
 		if (rasp != null) {
 			loadMotorsIntoRASAeroCache(rasp, "rasp.eng");
 		} else {
-			System.out.println("WARNING: " + RASP_ENG_PATH + " not found; SimVReal motors will not bind.");
+			TestLog.println("WARNING: " + RASP_ENG_PATH + " not found; SimVReal motors will not bind.");
 		}
 	}
 
@@ -112,17 +113,14 @@ public class SimVRealCorpusAblationTest extends BaseTestCase {
 				}
 			}
 		} catch (Exception e) {
-			System.out.println("Could not preload " + file.getPath() + ": " + e.getMessage());
+			TestLog.println("Could not preload " + file.getPath() + ": " + e.getMessage());
 		}
 	}
 
 	@Test
 	void testWriteAstCorpusAblationSubset() throws Exception {
 		File simvrealDir = findDir(SIMVREAL_DIR);
-		if (simvrealDir == null) {
-			System.out.println("SKIP: SimVReal directory not found.");
-			return;
-		}
+		assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
 		List<AblationCase> cases = selectedCases(simvrealDir);
 		Map<String, SimResult> baselineByRocket = new LinkedHashMap<>();
@@ -270,8 +268,7 @@ public class SimVRealCorpusAblationTest extends BaseTestCase {
 	}
 
 	private static void writeArtifacts(List<AblationRow> rows) throws Exception {
-		File outDir = new File(REPORT_DIR);
-		assertTrue(outDir.exists() || outDir.mkdirs(), "Could not create " + outDir.getAbsolutePath());
+		File outDir = TestRepo.reportDir(REPORT_DIR);
 
 		File csv = new File(outDir, "simvreal_corpus_ablation_2026_05_01.csv");
 		try (BufferedWriter w = new BufferedWriter(new FileWriter(csv))) {
@@ -303,21 +300,12 @@ public class SimVRealCorpusAblationTest extends BaseTestCase {
 			w.write("\nCSV: `simvreal_corpus_ablation_2026_05_01.csv`\n");
 		}
 
-		System.out.println("Ablation CSV: " + csv.getAbsolutePath());
-		System.out.println("Ablation report: " + md.getAbsolutePath());
+		TestLog.println("Ablation CSV: " + csv.getAbsolutePath());
+		TestLog.println("Ablation report: " + md.getAbsolutePath());
 	}
 
 	private static File findDir(String relativePath) {
-		File dir = new File(relativePath);
-		if (dir.exists()) return dir;
-
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 6 && current != null; i++) {
-			File candidate = current.resolve(relativePath).toFile();
-			if (candidate.exists()) return candidate;
-			current = current.getParent();
-		}
-		return null;
+		return TestRepo.find(relativePath);
 	}
 
 	private enum Mutation {

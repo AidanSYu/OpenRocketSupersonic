@@ -48,6 +48,7 @@ import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Writes publication-oriented analytical validation artifacts under
@@ -105,23 +106,9 @@ public class PublicationAnalyticalDataExportTest {
 		assertTrue(Files.isDirectory(outDir));
 	}
 
+	/** paper/data output root; under core/build/test-output unless regenerating (see TestRepo). */
 	private static Path resolvePaperDataDir() {
-		Path d = Path.of(System.getProperty("user.dir"));
-		for (int i = 0; i < 8; i++) {
-			if (Files.isRegularFile(d.resolve("settings.gradle"))
-					|| Files.isRegularFile(d.resolve("settings.gradle.kts"))) {
-				Path paperData = d.resolve("paper").resolve("data");
-				if (Files.isDirectory(d.resolve("paper")) || i < 4) {
-					return paperData;
-				}
-			}
-			Path parent = d.getParent();
-			if (parent == null) {
-				break;
-			}
-			d = parent;
-		}
-		return Path.of(System.getProperty("user.dir")).resolve("paper").resolve("data");
+		return TestRepo.outputDir("paper/data").toPath();
 	}
 
 	private static Path csvDir(Path outDir) {

@@ -12,6 +12,7 @@ import info.openrocket.core.motor.MotorConfiguration;
 import info.openrocket.core.rocketcomponent.*;
 import info.openrocket.core.simulation.SimulationOptions;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
 import org.junit.jupiter.api.Test;
 
 import java.io.*;
@@ -86,9 +87,9 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
         // Print warnings
         WarningSet warnings = loader.getWarnings();
         if (!warnings.isEmpty()) {
-            System.out.println("=== WARNINGS for " + file.getName() + " ===");
+            TestLog.println("=== WARNINGS for " + file.getName() + " ===");
             for (Warning w : warnings) {
-                System.out.println("  WARNING: " + w.toString());
+                TestLog.println("  WARNING: " + w.toString());
             }
         }
 
@@ -99,25 +100,25 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
         Rocket rocket = doc.getRocket();
         assertNotNull(rocket, "Rocket is null after import");
 
-        System.out.println("\n=== ROCKET: " + expected.name + " ===");
-        System.out.println("Stages: " + rocket.getChildCount());
+        TestLog.println("\n=== ROCKET: " + expected.name + " ===");
+        TestLog.println("Stages: " + rocket.getChildCount());
 
         // Walk component tree
         AxialStage sustainer = rocket.getStage(0);
         assertNotNull(sustainer, "No sustainer stage");
-        System.out.println("Sustainer children: " + sustainer.getChildCount());
+        TestLog.println("Sustainer children: " + sustainer.getChildCount());
 
         for (int i = 0; i < sustainer.getChildCount(); i++) {
             RocketComponent comp = sustainer.getChild(i);
-            System.out.println("  [" + i + "] " + comp.getClass().getSimpleName() + " \"" + comp.getName() + "\"");
+            TestLog.println("  [" + i + "] " + comp.getClass().getSimpleName() + " \"" + comp.getName() + "\"");
             printComponentDetails(comp, "    ");
             for (int j = 0; j < comp.getChildCount(); j++) {
                 RocketComponent child = comp.getChild(j);
-                System.out.println("    [" + j + "] " + child.getClass().getSimpleName() + " \"" + child.getName() + "\"");
+                TestLog.println("    [" + j + "] " + child.getClass().getSimpleName() + " \"" + child.getName() + "\"");
                 printComponentDetails(child, "      ");
                 for (int k = 0; k < child.getChildCount(); k++) {
                     RocketComponent grandchild = child.getChild(k);
-                    System.out.println("      [" + k + "] " + grandchild.getClass().getSimpleName() + " \"" + grandchild.getName() + "\"");
+                    TestLog.println("      [" + k + "] " + grandchild.getClass().getSimpleName() + " \"" + grandchild.getName() + "\"");
                     printComponentDetails(grandchild, "        ");
                 }
             }
@@ -130,9 +131,9 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
 
         double expectedNoseLengthM = expected.noseLengthIn * INCH_TO_METER;
         double expectedNoseRadiusM = expected.noseDiameterIn / 2.0 * INCH_TO_METER;
-        System.out.println("\nNose cone verification:");
-        System.out.println("  Length: expected=" + String.format("%.4f", expectedNoseLengthM) + "m, got=" + String.format("%.4f", nose.getLength()) + "m");
-        System.out.println("  Radius: expected=" + String.format("%.4f", expectedNoseRadiusM) + "m, got=" + String.format("%.4f", nose.getBaseRadius()) + "m");
+        TestLog.println("\nNose cone verification:");
+        TestLog.println("  Length: expected=" + String.format("%.4f", expectedNoseLengthM) + "m, got=" + String.format("%.4f", nose.getLength()) + "m");
+        TestLog.println("  Radius: expected=" + String.format("%.4f", expectedNoseRadiusM) + "m, got=" + String.format("%.4f", nose.getBaseRadius()) + "m");
         assertEquals(expectedNoseLengthM, nose.getLength(), 0.001, "Nose length mismatch");
         assertEquals(expectedNoseRadiusM, nose.getBaseRadius(), 0.001, "Nose radius mismatch");
 
@@ -142,40 +143,40 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
         BodyTube body = (BodyTube) secondComp;
 
         double expectedBodyLengthM = expected.bodyLengthIn * INCH_TO_METER;
-        System.out.println("\nBody tube verification:");
-        System.out.println("  Length: expected=" + String.format("%.4f", expectedBodyLengthM) + "m, got=" + String.format("%.4f", body.getLength()) + "m");
+        TestLog.println("\nBody tube verification:");
+        TestLog.println("  Length: expected=" + String.format("%.4f", expectedBodyLengthM) + "m, got=" + String.format("%.4f", body.getLength()) + "m");
         assertEquals(expectedBodyLengthM, body.getLength(), 0.001, "Body length mismatch");
 
         // Check mass override
-        System.out.println("\nMass override verification:");
-        System.out.println("  Stage mass overridden: " + sustainer.isMassOverridden());
+        TestLog.println("\nMass override verification:");
+        TestLog.println("  Stage mass overridden: " + sustainer.isMassOverridden());
         if (sustainer.isMassOverridden()) {
             double expectedMassKg = expected.launchWtLb * LB_TO_KG;
             double overrideMassKg = sustainer.getOverrideMass();
-            System.out.println("  CDX1 launch wt: " + expected.launchWtLb + " lb = " + String.format("%.3f", expectedMassKg) + " kg");
-            System.out.println("  Stage override mass (without motor): " + String.format("%.3f", overrideMassKg) + " kg");
+            TestLog.println("  CDX1 launch wt: " + expected.launchWtLb + " lb = " + String.format("%.3f", expectedMassKg) + " kg");
+            TestLog.println("  Stage override mass (without motor): " + String.format("%.3f", overrideMassKg) + " kg");
             // The override should be launch weight minus motor weight
         }
 
         // Check CG override
-        System.out.println("\nCG override verification:");
-        System.out.println("  Stage CG overridden: " + sustainer.isCGOverridden());
+        TestLog.println("\nCG override verification:");
+        TestLog.println("  Stage CG overridden: " + sustainer.isCGOverridden());
         if (sustainer.isCGOverridden()) {
             double cgM = sustainer.getOverrideCGX();
             double expectedCgM = expected.cgIn * INCH_TO_METER;
-            System.out.println("  CDX1 CG: " + expected.cgIn + " in = " + String.format("%.4f", expectedCgM) + " m from nose");
-            System.out.println("  Stage override CG: " + String.format("%.4f", cgM) + " m");
+            TestLog.println("  CDX1 CG: " + expected.cgIn + " in = " + String.format("%.4f", expectedCgM) + " m from nose");
+            TestLog.println("  Stage override CG: " + String.format("%.4f", cgM) + " m");
         }
 
         // Check simulations and motors
-        System.out.println("\nSimulation verification:");
-        System.out.println("  Number of simulations: " + doc.getSimulationCount());
+        TestLog.println("\nSimulation verification:");
+        TestLog.println("  Number of simulations: " + doc.getSimulationCount());
         if (doc.getSimulationCount() > 0) {
             Simulation sim = doc.getSimulation(0);
             SimulationOptions opts = sim.getOptions();
-            System.out.println("  Launch altitude: " + String.format("%.1f", opts.getLaunchAltitude()) + " m (expected: " + String.format("%.1f", expected.altitudeFt * FOOT_TO_METER) + " m)");
-            System.out.println("  Launch rod length: " + String.format("%.4f", opts.getLaunchRodLength()) + " m (expected: " + String.format("%.4f", expected.rodLengthFt * FOOT_TO_METER) + " m)");
-            System.out.println("  Launch temperature: " + String.format("%.1f", opts.getLaunchTemperature()) + " K (expected: " + String.format("%.1f", (expected.tempF + 459.67) * 5.0 / 9.0) + " K)");
+            TestLog.println("  Launch altitude: " + String.format("%.1f", opts.getLaunchAltitude()) + " m (expected: " + String.format("%.1f", expected.altitudeFt * FOOT_TO_METER) + " m)");
+            TestLog.println("  Launch rod length: " + String.format("%.4f", opts.getLaunchRodLength()) + " m (expected: " + String.format("%.4f", expected.rodLengthFt * FOOT_TO_METER) + " m)");
+            TestLog.println("  Launch temperature: " + String.format("%.1f", opts.getLaunchTemperature()) + " K (expected: " + String.format("%.1f", (expected.tempF + 459.67) * 5.0 / 9.0) + " K)");
 
             // Check motor
             FlightConfigurationId fcid = sim.getFlightConfigurationId();
@@ -185,47 +186,47 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
                     MotorMount mount = (MotorMount) comp;
                     MotorConfiguration config = mount.getMotorConfig(fcid);
                     if (config != null && config.getMotor() != null) {
-                        System.out.println("  Motor found: " + config.getMotor().getDesignation());
-                        System.out.println("  Motor launch mass: " + String.format("%.3f", config.getMotor().getLaunchMass()) + " kg");
+                        TestLog.println("  Motor found: " + config.getMotor().getDesignation());
+                        TestLog.println("  Motor launch mass: " + String.format("%.3f", config.getMotor().getLaunchMass()) + " kg");
                         motorFound = true;
                     }
                 }
             }
             if (!motorFound) {
-                System.out.println("  *** NO MOTOR FOUND *** (expected: " + expected.motorDesignation + ")");
-                System.out.println("  This is likely why the simulation fails!");
+                TestLog.println("  *** NO MOTOR FOUND *** (expected: " + expected.motorDesignation + ")");
+                TestLog.println("  This is likely why the simulation fails!");
             }
         } else {
-            System.out.println("  *** NO SIMULATIONS CREATED ***");
+            TestLog.println("  *** NO SIMULATIONS CREATED ***");
         }
 
         // Print reference data for comparison
-        System.out.println("\nReference flight data:");
-        System.out.println("  Actual flight altitude: " + expected.actualAltFt + " ft");
-        System.out.println("  RASAero prediction: " + expected.rasAeroAltFt + " ft");
-        System.out.println("  RASAero max velocity: " + expected.rasAeroMaxVelFtS + " ft/s");
+        TestLog.println("\nReference flight data:");
+        TestLog.println("  Actual flight altitude: " + expected.actualAltFt + " ft");
+        TestLog.println("  RASAero prediction: " + expected.rasAeroAltFt + " ft");
+        TestLog.println("  RASAero max velocity: " + expected.rasAeroMaxVelFtS + " ft/s");
     }
 
     private void printComponentDetails(RocketComponent comp, String indent) {
         if (comp instanceof NoseCone) {
             NoseCone nc = (NoseCone) comp;
-            System.out.println(indent + "shape=" + nc.getShapeType() + " length=" + String.format("%.4f", nc.getLength()) +
+            TestLog.println(indent + "shape=" + nc.getShapeType() + " length=" + String.format("%.4f", nc.getLength()) +
                     "m radius=" + String.format("%.4f", nc.getBaseRadius()) + "m");
         } else if (comp instanceof BodyTube) {
             BodyTube bt = (BodyTube) comp;
-            System.out.println(indent + "length=" + String.format("%.4f", bt.getLength()) +
+            TestLog.println(indent + "length=" + String.format("%.4f", bt.getLength()) +
                     "m radius=" + String.format("%.4f", bt.getOuterRadius()) + "m");
         } else if (comp instanceof TrapezoidFinSet) {
             TrapezoidFinSet fs = (TrapezoidFinSet) comp;
-            System.out.println(indent + "count=" + fs.getFinCount() + " rootChord=" + String.format("%.4f", fs.getRootChord()) +
+            TestLog.println(indent + "count=" + fs.getFinCount() + " rootChord=" + String.format("%.4f", fs.getRootChord()) +
                     "m span=" + String.format("%.4f", fs.getHeight()) + "m thickness=" + String.format("%.5f", fs.getThickness()) + "m");
         } else if (comp instanceof Transition) {
             Transition t = (Transition) comp;
-            System.out.println(indent + "length=" + String.format("%.4f", t.getLength()) +
+            TestLog.println(indent + "length=" + String.format("%.4f", t.getLength()) +
                     "m foreR=" + String.format("%.4f", t.getForeRadius()) + "m aftR=" + String.format("%.4f", t.getAftRadius()) + "m");
         } else if (comp instanceof PodSet) {
             PodSet ps = (PodSet) comp;
-            System.out.println(indent + "instances=" + ps.getInstanceCount() + " name=" + ps.getName());
+            TestLog.println(indent + "instances=" + ps.getInstanceCount() + " name=" + ps.getName());
         }
     }
 
@@ -359,10 +360,10 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
         Rocket rocket = doc.getRocket();
 
         // Print component tree
-        System.out.println("\n=== MESOS Component Tree ===");
+        TestLog.println("\n=== MESOS Component Tree ===");
         for (int s = 0; s < rocket.getChildCount(); s++) {
             AxialStage stage = (AxialStage) rocket.getChild(s);
-            System.out.println("Stage[" + s + "] " + stage.getName());
+            TestLog.println("Stage[" + s + "] " + stage.getName());
             printTree(stage, "  ");
         }
 
@@ -371,9 +372,9 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
         info.openrocket.core.aerodynamics.BarrowmanCalculator calc =
                 new info.openrocket.core.aerodynamics.BarrowmanCalculator();
 
-        System.out.println("\n=== MESOS CD Sweep ===");
-        System.out.printf("%-6s  %-8s  %-8s  %-8s%n", "Mach", "CD_total", "CN", "Cm");
-        System.out.println("-------  --------  --------  --------");
+        TestLog.println("\n=== MESOS CD Sweep ===");
+        TestLog.printf("%-6s  %-8s  %-8s  %-8s%n", "Mach", "CD_total", "CN", "Cm");
+        TestLog.println("-------  --------  --------  --------");
         for (double mach : machs) {
             info.openrocket.core.rocketcomponent.FlightConfiguration config =
                     rocket.getSelectedConfiguration();
@@ -385,7 +386,7 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
 
             info.openrocket.core.aerodynamics.AerodynamicForces total =
                     calc.getAerodynamicForces(config, conditions, warnings);
-            System.out.printf("%-6.2f  %-8.4f  %-8.4f  %-8.4f%n",
+            TestLog.printf("%-6.2f  %-8.4f  %-8.4f  %-8.4f%n",
                     mach, total.getCD(), total.getCN(), total.getCm());
         }
 
@@ -403,13 +404,13 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
                     info.openrocket.core.aerodynamics.AerodynamicForces> forceMap =
                     calc.getForceAnalysis(config, conditions, warnings);
 
-            System.out.println("\n--- Per-component at M=" + mach + " ---");
-            System.out.printf("%-35s  %-8s  %-8s  %-8s  %-8s%n",
+            TestLog.println("\n--- Per-component at M=" + mach + " ---");
+            TestLog.printf("%-35s  %-8s  %-8s  %-8s  %-8s%n",
                     "Component", "CD", "CDf", "CDp", "CNa");
             for (var entry : forceMap.entrySet()) {
                 info.openrocket.core.aerodynamics.AerodynamicForces f = entry.getValue();
                 if (f != null && (f.getCD() > 0.001 || Math.abs(f.getCN()) > 0.001)) {
-                    System.out.printf("%-35s  %-8.4f  %-8.4f  %-8.4f  %-8.4f%n",
+                    TestLog.printf("%-35s  %-8.4f  %-8.4f  %-8.4f  %-8.4f%n",
                             entry.getKey().getName(),
                             f.getCD(), f.getFrictionCD(), f.getPressureCD(), f.getCN());
                 }
@@ -430,7 +431,7 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
             } else if (child instanceof info.openrocket.core.rocketcomponent.TrapezoidFinSet fs) {
                 detail = String.format(" n=%d chord=%.3fm span=%.3fm", fs.getFinCount(), fs.getRootChord(), fs.getHeight());
             }
-            System.out.println(indent + child.getClass().getSimpleName() + " \"" + child.getName() + "\"" + detail);
+            TestLog.println(indent + child.getClass().getSimpleName() + " \"" + child.getName() + "\"" + detail);
             printTree(child, indent + "  ");
         }
     }

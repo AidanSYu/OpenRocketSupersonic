@@ -3,13 +3,13 @@ package info.openrocket.core.aerodynamics;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.InputStream;
-import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
@@ -49,6 +49,8 @@ import info.openrocket.core.simulation.FlightDataBranch;
 import info.openrocket.core.simulation.FlightDataType;
 import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 @ResourceLock("AERO_CPU_HEAVY")
 @Tag("sweep")  // paper-data regeneration (outlier diagnostics, ~1.9 min); excluded by default, run with -Psweeps
@@ -56,7 +58,7 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 
 	private static final String SIMVREAL_DIR = "simvreal/RasAero Sims";
 	private static final String MESOS_DIR = "simvreal/Docs/Mesos";
-	private static final String REPORT_DIR = "build/reports/simvreal-outliers";
+	private static final String REPORT_DIR = "simvreal-outliers";
 	private static final double FT_PER_METER = 3.28084;
 	private static final double IN_PER_METER = 39.37007874015748;
 	private static final double LB_PER_KG = 2.20462262185;
@@ -96,13 +98,9 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 	@Test
 	void testGenerateAstOutlierDiagnostics() throws Exception {
 		File simvrealDir = findSimVRealDir();
-		if (simvrealDir == null) {
-			System.out.println("SKIP: SimVReal directory not found. Set working directory to project root.");
-			return;
-		}
+		assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
-		File outDir = new File(REPORT_DIR);
-		outDir.mkdirs();
+		File outDir = TestRepo.reportDir(REPORT_DIR);
 
 		List<SimVRealBenchmarkTest.ValidationCase> targetCases = new ArrayList<>();
 		for (SimVRealBenchmarkTest.ValidationCase vc : SimVRealBenchmarkTest.getValidationCases()) {
@@ -120,7 +118,7 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 			try {
 				DiagnosticArtifacts artifacts = generateArtifacts(vc, simvrealDir, outDir);
 				summary.append(artifacts.toCsvRow()).append('\n');
-				System.out.printf(Locale.US,
+				TestLog.printf(Locale.US,
 						"  %-28s ORP=%8.0f ft err=%+6.1f%% M%.2f -> %s%n",
 						vc.rocketName,
 						artifacts.orpApogeeFt,
@@ -150,13 +148,9 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 	@Test
 	void testGenerateFullCorpusDiagnostics() throws Exception {
 		File simvrealDir = findSimVRealDir();
-		if (simvrealDir == null) {
-			System.out.println("SKIP: SimVReal directory not found. Set working directory to project root.");
-			return;
-		}
+		assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
-		File outDir = new File(REPORT_DIR);
-		outDir.mkdirs();
+		File outDir = TestRepo.reportDir(REPORT_DIR);
 
 		List<SimVRealBenchmarkTest.ValidationCase> allCases = SimVRealBenchmarkTest.getValidationCases();
 		assertFalse(allCases.isEmpty(), "No SimVReal validation cases found");
@@ -176,7 +170,7 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 				DiagnosticArtifacts artifacts = generateArtifacts(vc, simvrealDir, outDir);
 				summary.append(artifacts.toFullCorpusCsvRow()).append('\n');
 				successCount++;
-				System.out.printf(Locale.US,
+				TestLog.printf(Locale.US,
 						"  [%2d/%-2d] %-28s ORP=%8.0f ft err=%+6.1f%% M%.2f flags=%s -> %s%n",
 						successCount,
 						allCases.size(),
@@ -188,7 +182,7 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 						artifacts.markdownReport.getName());
 			} catch (Exception e) {
 				failures.add(vc.rocketName + ": " + e.getMessage());
-				System.out.printf(Locale.US, "  FAIL    %-28s %s%n", vc.rocketName, e.getMessage());
+				TestLog.printf(Locale.US, "  FAIL    %-28s %s%n", vc.rocketName, e.getMessage());
 			}
 		}
 
@@ -197,19 +191,19 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 			w.write(summary.toString());
 		}
 
-		System.out.printf(Locale.US, "%nFull corpus diagnostics: %d/%d succeeded, %d failed%n",
+		TestLog.printf(Locale.US, "%nFull corpus diagnostics: %d/%d succeeded, %d failed%n",
 				successCount, allCases.size(), failures.size());
 		if (!failures.isEmpty()) {
-			System.out.println("Failures:");
+			TestLog.println("Failures:");
 			for (String f : failures) {
-				System.out.println("  - " + f);
+				TestLog.println("  - " + f);
 			}
 		}
 
 		assertTrue(successCount > 0, "No diagnostics generated at all");
 		// Allow partial failures (missing CDX1 files) but warn
 		if (!failures.isEmpty()) {
-			System.out.println("WARNING: " + failures.size() + " cases failed to export (see above).");
+			TestLog.println("WARNING: " + failures.size() + " cases failed to export (see above).");
 		}
 	}
 
@@ -221,14 +215,10 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 	@Test
 	void testGenerateMesosDiagnostics() throws Exception {
 		File mesosDir = findMesosDir();
-		if (mesosDir == null) {
-			System.out.println("SKIP: MESOS directory not found. Set working directory to project root.");
-			return;
-		}
+		assumeTrue(mesosDir != null, "MESOS directory not found.");
 		loadMesosMotors(mesosDir);
 
-		File outDir = new File(REPORT_DIR);
-		outDir.mkdirs();
+		File outDir = TestRepo.reportDir(REPORT_DIR);
 
 		DiagnosticArtifacts artifacts = generateArtifacts(MESOS_CASE, mesosDir, outDir, 900_000);
 		File summaryFile = new File(outDir, "mesos-summary.csv");
@@ -238,7 +228,7 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 			w.write('\n');
 		}
 
-		System.out.printf(Locale.US,
+		TestLog.printf(Locale.US,
 				"  %-28s ORP=%8.0f ft err=%+6.1f%% M%.2f -> %s%n",
 				MESOS_CASE.rocketName,
 				artifacts.orpApogeeFt,
@@ -838,41 +828,11 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 	}
 
 	private static File findSimVRealDir() {
-		File dir = new File(SIMVREAL_DIR);
-		if (dir.exists()) {
-			return dir;
-		}
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 5; i++) {
-			File candidate = current.resolve(SIMVREAL_DIR).toFile();
-			if (candidate.exists()) {
-				return candidate;
-			}
-			current = current.getParent();
-			if (current == null) {
-				break;
-			}
-		}
-		return null;
+		return TestRepo.find(SIMVREAL_DIR);
 	}
 
 	private static File findMesosDir() {
-		File dir = new File(MESOS_DIR);
-		if (dir.exists()) {
-			return dir;
-		}
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 5; i++) {
-			File candidate = current.resolve(MESOS_DIR).toFile();
-			if (candidate.exists()) {
-				return candidate;
-			}
-			current = current.getParent();
-			if (current == null) {
-				break;
-			}
-		}
-		return null;
+		return TestRepo.find(MESOS_DIR);
 	}
 
 	private static void loadMesosMotors(File mesosDir) throws Exception {

@@ -21,6 +21,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestRockets;
+import info.openrocket.core.util.TestLog;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -220,7 +221,7 @@ public class MultiSourceValidationTest {
 				passed, failed, skipped, targets.size()));
 
 		// Print report for diagnostic purposes
-		System.out.println(report.toString());
+		TestLog.println(report.toString());
 
 		// The assertion: at least some targets should pass.
 		// The analytical_targets.csv contains synthetic estimates, so we use a lenient threshold.

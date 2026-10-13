@@ -12,6 +12,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.TestLog;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
@@ -343,10 +344,10 @@ public class SupersonicBaselineTest {
 		assertTrue(csv.contains("4 Fin Set"), "CSV should contain fin data");
 
 		// Print to console for manual inspection during development
-		System.out.println("\n=== Cone-Cylinder-Fins Mach Sweep (totals) ===");
-		System.out.println("Mach     FrictionCD  PressureCD  BaseCD    TotalCD   CNa       CP_x");
+		TestLog.println("\n=== Cone-Cylinder-Fins Mach Sweep (totals) ===");
+		TestLog.println("Mach     FrictionCD  PressureCD  BaseCD    TotalCD   CNa       CP_x");
 		for (AeroCoeffientExporter.ComponentAeroData d : AeroCoeffientExporter.filterTotalOnly(data)) {
-			System.out.printf("%.1f      %.6f  %.6f  %.6f  %.6f  %.6f  %.6f%n",
+			TestLog.printf("%.1f      %.6f  %.6f  %.6f  %.6f  %.6f  %.6f%n",
 					d.mach, d.frictionCD, d.pressureCD, d.baseCD, d.totalCD, d.cna, d.cpX);
 		}
 	}
@@ -446,10 +447,11 @@ public class SupersonicBaselineTest {
 	 * Run this manually to generate baseline values for the parameterized tests above.
 	 */
 	@Test
+	@Tag("diagnostic")
 	public void captureBaselines() {
-		System.out.println("\n============================================");
-		System.out.println("  BASELINE CAPTURE — Current OpenRocket Output");
-		System.out.println("============================================\n");
+		TestLog.println("\n============================================");
+		TestLog.println("  BASELINE CAPTURE — Current OpenRocket Output");
+		TestLog.println("============================================\n");
 
 		captureRocketBaseline("Cone-Cylinder", SupersonicTestRockets.makeConeCylinder());
 		captureRocketBaseline("Ogive-Cylinder", SupersonicTestRockets.makeOgiveCylinder());
@@ -461,8 +463,8 @@ public class SupersonicBaselineTest {
 	private void captureRocketBaseline(String name, Rocket rocket) {
 		double[] machs = { 0.3, 0.5, 0.8, 0.9, 1.0, 1.1, 1.5, 2.0, 3.0, 5.0 };
 
-		System.out.printf("--- %s ---%n", name);
-		System.out.printf("%-6s  %-10s  %-10s  %-10s  %-10s  %-10s  %-10s%n",
+		TestLog.printf("--- %s ---%n", name);
+		TestLog.printf("%-6s  %-10s  %-10s  %-10s  %-10s  %-10s  %-10s%n",
 				"Mach", "FrictionCD", "PressureCD", "BaseCD", "TotalCD", "CNa", "CP_x");
 
 		for (double mach : machs) {
@@ -489,10 +491,10 @@ public class SupersonicBaselineTest {
 				cpX = cp.getX();
 			}
 
-			System.out.printf("%-6.1f  %-10.6f  %-10.6f  %-10.6f  %-10.6f  %-10.6f  %-10.6f%n",
+			TestLog.printf("%-6.1f  %-10.6f  %-10.6f  %-10.6f  %-10.6f  %-10.6f  %-10.6f%n",
 					mach, frictionCD, pressureCD, baseCD, totalCD, cna, cpX);
 		}
-		System.out.println();
+		TestLog.println();
 	}
 
 	// ==================== Helpers ====================

@@ -240,18 +240,24 @@ processResources {
     }
 }
 
-// Redirect test binary output to a unique system temp directory per Gradle run.
-// This avoids two issues on Windows:
-//  (1) VS Code's file watcher locks output.bin for any path inside the workspace,
-//      so the path must live outside the workspace tree.
-//  (2) Concurrent Gradle test runs (e.g. from parallel agents) collide on a shared
-//      output.bin, so the path must be unique per JVM/run.
-tasks.withType(Test).configureEach {
+// Binary test results go to a directory unique per Gradle run, so concurrent test runs
+// (e.g. from parallel agents) cannot collide on a shared output.bin. It lives under
+// build/tmp so `clean` removes it; directories left by earlier runs are pruned once they
+// are a day old (a run that is still writing one is never that old).
+tasks.withType(Test).configureEach { Test t ->
     reports.junitXml.outputLocation = layout.buildDirectory.dir("test-results/test")
-    binaryResultsDirectory = objects.directoryProperty().fileValue(
-        new File(System.getProperty("java.io.tmpdir"),
-                "ORP-test-binary-${project.name}-${System.currentTimeMillis()}-${ProcessHandle.current().pid()}")
-    )
+    File binaryParent = layout.buildDirectory.dir("tmp/test-binary").get().asFile
+    File binaryDir = new File(binaryParent,
+            "${t.name}-${System.currentTimeMillis()}-${ProcessHandle.current().pid()}")
+    binaryResultsDirectory = binaryDir
+    doFirst {
+        long cutoff = System.currentTimeMillis() - 24L * 3600L * 1000L
+        binaryParent.listFiles()?.each { File old ->
+            if (old != binaryDir && old.lastModified() < cutoff) {
+                old.deleteDir()
+            }
+        }
+    }
     // High-altitude supersonic validation sims (MESOS 293K ft, M 4+) accumulate large
     // per-step flight-data arrays; the default 512 MB heap OOMs mid-flight. Each fork runs
     // ONE class at a time (JUnit-internal parallelism is off), so this is per-class peak;

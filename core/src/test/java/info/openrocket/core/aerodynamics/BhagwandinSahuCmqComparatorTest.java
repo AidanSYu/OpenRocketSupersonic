@@ -29,6 +29,8 @@ import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Comparator: ORP pitch damping (Cmq + CmAlphaDot) vs Bhagwandin &amp; Sahu (2013)
@@ -88,19 +90,10 @@ public class BhagwandinSahuCmqComparatorTest {
 	/** ORP's hard-coded CmAlphaDot/Cmq ratio (BarrowmanStabilityCalculator line 188). */
 	private static final double ORP_CMADOT_OVER_CMQ = 0.4;
 
-	private static final Path SOURCE_CSV =
-			Path.of("..", "paper", "data", "csv", "bhagwandin_sahu_2013_anf_aff_cmq.csv");
-	private static final Path SOURCE_CSV_ROOT =
-			Path.of("paper", "data", "csv", "bhagwandin_sahu_2013_anf_aff_cmq.csv");
+	private static final String SOURCE_CSV = "paper/data/csv/bhagwandin_sahu_2013_anf_aff_cmq.csv";
 
-	private static final Path AFF_OUT =
-			Path.of("..", "paper", "data", "csv", "bhagwandin_aff_cmq_comparator_2026_05_02.csv");
-	private static final Path AFF_OUT_ROOT =
-			Path.of("paper", "data", "csv", "bhagwandin_aff_cmq_comparator_2026_05_02.csv");
-	private static final Path ANF_OUT =
-			Path.of("..", "paper", "data", "csv", "bhagwandin_anf_cmq_comparator_2026_05_02.csv");
-	private static final Path ANF_OUT_ROOT =
-			Path.of("paper", "data", "csv", "bhagwandin_anf_cmq_comparator_2026_05_02.csv");
+	private static final String AFF_OUT = "paper/data/csv/bhagwandin_aff_cmq_comparator_2026_05_02.csv";
+	private static final String ANF_OUT = "paper/data/csv/bhagwandin_anf_cmq_comparator_2026_05_02.csv";
 
 	@BeforeAll
 	static void setup() {
@@ -131,10 +124,7 @@ public class BhagwandinSahuCmqComparatorTest {
 	}
 
 	private static List<Point> loadDigitizedPoints(String wantGeometry) throws IOException {
-		Path path = Files.exists(SOURCE_CSV) ? SOURCE_CSV : SOURCE_CSV_ROOT;
-		assertTrue(Files.exists(path),
-				"Bhagwandin source CSV not found at " + SOURCE_CSV.toAbsolutePath()
-						+ " or " + SOURCE_CSV_ROOT.toAbsolutePath());
+		Path path = TestRepo.require(SOURCE_CSV).toPath();
 
 		List<Point> out = new ArrayList<>();
 		try (BufferedReader r = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
@@ -200,7 +190,7 @@ public class BhagwandinSahuCmqComparatorTest {
 	}
 
 	private CompareResult runComparator(String geometry, Rocket rocket, double cgFromNoseM,
-			Path outPath, Path outPathRoot) throws IOException {
+			String outPath) throws IOException {
 		List<Point> points = loadDigitizedPoints(geometry);
 		assertFalse(points.isEmpty(),
 				"No " + geometry + " points loaded from Bhagwandin source CSV");
@@ -245,14 +235,7 @@ public class BhagwandinSahuCmqComparatorTest {
 		}
 		out.mape = (out.included > 0) ? (sumAbsPct / out.included) : Double.NaN;
 
-		// Resolve writable output path
-		Path target = outPath;
-		try {
-			Files.createDirectories(target.getParent());
-		} catch (IOException ignored) {
-			target = outPathRoot;
-			Files.createDirectories(target.getParent());
-		}
+		Path target = TestRepo.output(outPath);
 
 		try (BufferedWriter w = Files.newBufferedWriter(target, StandardCharsets.UTF_8)) {
 			w.write("# ORP vs Bhagwandin & Sahu 2013 (ARL-TR-6725) CFD pitch damping comparator\n");
@@ -272,8 +255,8 @@ public class BhagwandinSahuCmqComparatorTest {
 				w.newLine();
 			}
 		}
-		System.out.println("[" + geometry + "] comparator CSV: " + target.toAbsolutePath());
-		System.out.printf(Locale.US,
+		TestLog.println("[" + geometry + "] comparator CSV: " + target.toAbsolutePath());
+		TestLog.printf(Locale.US,
 				"[%s] MAPE = %.2f %%  (worst %.2f %% at M=%.3f, %d/%d points)%n",
 				geometry, out.mape, out.worstAbsPct, out.worstMach, out.included, out.total);
 
@@ -287,7 +270,7 @@ public class BhagwandinSahuCmqComparatorTest {
 	@Test
 	void testAffComparatorVsBhagwandinCfd() throws IOException {
 		Rocket aff = SupersonicTestRockets.makeAirForceModifiedFinner();
-		CompareResult res = runComparator("AFF", aff, AFF_CG_FROM_NOSE_M, AFF_OUT, AFF_OUT_ROOT);
+		CompareResult res = runComparator("AFF", aff, AFF_CG_FROM_NOSE_M, AFF_OUT);
 		// Sanity-only: at least half the points must produce a finite ORP value.
 		assertTrue(res.included >= res.total / 2,
 				"AFF: ORP produced finite Cmq for only " + res.included + "/" + res.total
@@ -297,7 +280,7 @@ public class BhagwandinSahuCmqComparatorTest {
 	@Test
 	void testAnfComparatorVsBhagwandinCfd() throws IOException {
 		Rocket anf = SupersonicTestRockets.makeBasicFinner();
-		CompareResult res = runComparator("ANF", anf, ANF_CG_FROM_NOSE_M, ANF_OUT, ANF_OUT_ROOT);
+		CompareResult res = runComparator("ANF", anf, ANF_CG_FROM_NOSE_M, ANF_OUT);
 		assertTrue(res.included >= res.total / 2,
 				"ANF: ORP produced finite Cmq for only " + res.included + "/" + res.total
 						+ " points; investigate ORP failure modes.");

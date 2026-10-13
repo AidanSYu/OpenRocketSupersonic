@@ -1,14 +1,15 @@
 package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ import info.openrocket.core.file.rasaero.RASAeroMotorsLoader;
 import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.startup.OpenRocketCore;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * TwoToTango Benchmark: benchmarks ORP against the RASAero II simulations
@@ -50,22 +53,21 @@ public class TwoToTangoBenchmarkTest {
     /**
      * Motor files to pre-load.
      * The SimVReal rasp.eng covers Aerotech/CTI motors (L1000, H550, etc.).
-     * The TwoToTango-specific stub file covers Polaris/Walter motors that are
+     * The TwoToTango-specific file covers Polaris/Walter motors that are
      * not in any standard public database (J495AP, J360, L416SW, K478, N3114RR).
-     * Stub impulse is estimated from motor class midpoint — see ttt_motors.eng header.
+     * All are measured curves except J495AP, which uses a J446 proxy -- see the
+     * ttt_motors.eng header.
      */
     private static final String[] RASP_ENG_PATHS = {
             "simvreal/rasp.eng",
-            "c:/Code/OpenRocket Plus/simvreal/rasp.eng",
             "simvreal/TwoToTango/ttt_motors.eng",
-            "c:/Code/OpenRocket Plus/simvreal/TwoToTango/ttt_motors.eng",
     };
 
     @BeforeAll
     static void setup() {
         OpenRocketCore.initialize();
         // Clear the JVM-global RASAero motor cache so this class binds only its own
-        // curves and does not leave its estimated-impulse stub motors (J495AP, etc.)
+        // curves and does not leave its TwoToTango motors (J495AP proxy, etc.)
         // in the shared static List for a later class (e.g. SimVRealBenchmarkTest) to
         // bind by first-match. See RASAeroMotorsLoader.allMotors.
         RASAeroMotorsLoader.clearAllMotors();
@@ -75,8 +77,8 @@ public class TwoToTangoBenchmarkTest {
     }
 
     private static void loadMotorsIntoRASAeroCache(String path) {
-        File file = new File(path);
-        if (!file.exists()) return;
+        File file = TestRepo.find(path);
+        if (file == null) return;
         try (InputStream stream = new FileInputStream(file)) {
             RASPMotorLoader loader = new RASPMotorLoader();
             List<ThrustCurveMotor.Builder> builders = loader.load(stream, "rasp.eng");
@@ -88,73 +90,81 @@ public class TwoToTangoBenchmarkTest {
                     loaded++;
                 } catch (Exception ignored) {}
             }
-            System.out.println("Preloaded " + loaded + " motors from " + path);
+            TestLog.println("Preloaded " + loaded + " motors from " + path);
         } catch (Exception e) {
-            System.out.println("Could not load " + path + ": " + e.getMessage());
+            TestLog.println("Could not load " + path + ": " + e.getMessage());
         }
     }
 
-    /** One benchmark entry: CDX1 filename, human name, and RASAero predicted apogee (ft). */
-    record BenchmarkCase(String file, String name, double rasAeroFt, double rasAeroMaxVelocityFps) {}
+    /**
+     * One benchmark entry: CDX1 filename, human name, RASAero predicted apogee (ft) and
+     * max velocity (ft/s), and whether the apogee is gated.
+     */
+    record BenchmarkCase(String file, String name, double rasAeroFt, double rasAeroMaxVelocityFps,
+            boolean apogeeGated) {}
+
+    /**
+     * Apogee gate vs RASAero II (a prediction, not flight data) for Two to Tango and Waltz:
+     * measured -14.7% and -7.3% in 2026-10. Their J495AP sustainer is a J446 proxy curve
+     * (see the ttt_motors.eng header), so this is a model-plus-motor band.
+     * <p>
+     * Straight Coupler and Meme fly measured curves but miss RASAero by -48% and -41%,
+     * with ORP's peak Mach also 17% low on Straight Coupler. A shortfall that large in
+     * peak velocity points at motor binding or staging rather than drag; it is an open
+     * discrepancy, tracked in the table and not gated until it is understood.
+     */
+    private static final double APOGEE_GATE_PCT = 20.0;
+
+    /** Peak-Mach gate vs RASAero's velocity / sea-level sound speed (measured within 17%). */
+    private static final double MACH_GATE_PCT = 25.0;
 
     static List<BenchmarkCase> getCases() {
         List<BenchmarkCase> cases = new ArrayList<>();
         // RASAero apogee and max velocity taken directly from CDX1 SimulationList
         cases.add(new BenchmarkCase("twototango.CDX1",
                 "Two to Tango (J495AP+L1000)",
-                48_341.38, 3504.394));
+                48_341.38, 3504.394, true));
         cases.add(new BenchmarkCase("twototangostraightcoupler.CDX1",
                 "Straight Coupler (J360+L416SW)",
-                59_871.80, 3343.818));
+                59_871.80, 3343.818, false));
         cases.add(new BenchmarkCase("waltz.CDX1",
                 "Waltz (J495AP+H550)",
-                20_931.97, 2847.533));
+                20_931.97, 2847.533, true));
         cases.add(new BenchmarkCase("twototangomeme.CDX1",
                 "Meme (K478+N3114RR)",
-                135_442.80, 4906.483));
+                135_442.80, 4906.483, false));
         return cases;
     }
 
     private static File findTTTDir() {
-        File dir = new File(TTT_DIR);
-        if (dir.exists()) return dir;
-
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 5; i++) {
-            File candidate = current.resolve(TTT_DIR).toFile();
-            if (candidate.exists()) return candidate;
-            current = current.getParent();
-            if (current == null) break;
-        }
-        return null;
+        return TestRepo.find(TTT_DIR);
     }
 
     @Test
     void testTwoToTangoBenchmark() throws InterruptedException {
         File tttDir = findTTTDir();
-        if (tttDir == null) {
-            System.out.println("SKIP: TwoToTango CDX1 directory not found. Run from project root.");
-            return;
-        }
+        assumeTrue(tttDir != null, "TwoToTango CDX1 directory not found.");
 
         List<BenchmarkCase> cases = getCases();
         List<Double> deltas = new ArrayList<>();
+        Map<String, Double> apogeeFt = new HashMap<>();
+        List<String> problems = new ArrayList<>();
         int failed = 0, skipped = 0;
 
         final int COL = 42;
-        System.out.println();
-        System.out.println("=".repeat(115));
-        System.out.println("TwoToTango Benchmark: ORP vs RASAero II (no real flight data available)");
-        System.out.println("Source: https://github.com/prs2026/TwoToTango");
-        System.out.println("=".repeat(115));
-        System.out.printf("%-" + COL + "s %9s %9s %9s %9s  %s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(115));
+        TestLog.println("TwoToTango Benchmark: ORP vs RASAero II (no real flight data available)");
+        TestLog.println("Source: https://github.com/prs2026/TwoToTango");
+        TestLog.println("=".repeat(115));
+        TestLog.printf("%-" + COL + "s %9s %9s %9s %9s  %s%n",
                 "Rocket", "RASAero", "ORP", "Delta", "MaxMach", "Motors");
-        System.out.println("-".repeat(115));
+        TestLog.println("-".repeat(115));
 
         for (BenchmarkCase bc : cases) {
             File cdx1 = new File(tttDir, bc.file());
             if (!cdx1.exists()) {
-                System.out.printf("%-" + COL + "s  SKIP: file not found%n", bc.name());
+                TestLog.printf("%-" + COL + "s  SKIP: file not found%n", bc.name());
                 skipped++;
                 continue;
             }
@@ -165,7 +175,7 @@ public class TwoToTangoBenchmarkTest {
 
                 List<Simulation> sims = doc.getSimulations();
                 if (sims.isEmpty()) {
-                    System.out.printf("%-" + COL + "s  SKIP: no simulations in CDX1%n", bc.name());
+                    TestLog.printf("%-" + COL + "s  SKIP: no simulations in CDX1%n", bc.name());
                     skipped++;
                     continue;
                 }
@@ -185,7 +195,7 @@ public class TwoToTangoBenchmarkTest {
                 simThread.join(180_000); // 3 min timeout — meme variant is large
                 if (simThread.isAlive()) {
                     simThread.interrupt();
-                    System.out.printf("%-" + COL + "s  TIMEOUT%n", bc.name());
+                    TestLog.printf("%-" + COL + "s  TIMEOUT%n", bc.name());
                     failed++;
                     continue;
                 }
@@ -193,7 +203,7 @@ public class TwoToTangoBenchmarkTest {
                 FlightData data = sim.getSimulatedData();
                 if (data == null || data.getBranchCount() == 0 || data.getMaxAltitude() < 1) {
                     boolean hasMotors = doc.getRocket().getSelectedConfiguration().hasMotors();
-                    System.out.printf("%-" + COL + "s  FAIL: no flight data (hasMotors=%b)%n",
+                    TestLog.printf("%-" + COL + "s  FAIL: no flight data (hasMotors=%b)%n",
                             bc.name(), hasMotors);
                     failed++;
                     continue;
@@ -203,16 +213,26 @@ public class TwoToTangoBenchmarkTest {
                 double maxMach  = data.getMaxMachNumber();
                 double deltaPct = 100.0 * (orpFt - bc.rasAeroFt()) / bc.rasAeroFt();
                 deltas.add(Math.abs(deltaPct));
+                apogeeFt.put(bc.file(), orpFt);
 
                 // RASAero Mach estimate from max velocity at ~sea level speed of sound (1116 fps)
                 double rasMach = bc.rasAeroMaxVelocityFps() / 1116.0;
+                double machDeltaPct = 100.0 * (maxMach - rasMach) / rasMach;
+                if (Math.abs(machDeltaPct) > MACH_GATE_PCT) {
+                    problems.add(String.format("%s: peak Mach %.2f vs RASAero ~%.2f (%+.1f%%)",
+                            bc.name(), maxMach, rasMach, machDeltaPct));
+                }
+                if (bc.apogeeGated() && Math.abs(deltaPct) > APOGEE_GATE_PCT) {
+                    problems.add(String.format("%s: apogee %.0f ft vs RASAero %.0f ft (%+.1f%%)",
+                            bc.name(), orpFt, bc.rasAeroFt(), deltaPct));
+                }
 
                 String status;
                 if (Math.abs(deltaPct) <= 10.0)      status = "GOOD";
                 else if (Math.abs(deltaPct) <= 20.0) status = "WARN";
                 else                                  status = "POOR";
 
-                System.out.printf("%-" + COL + "s %9.0f %9.0f %+8.1f%% %5.2f/%-4.2f  %-4s %s%n",
+                TestLog.printf("%-" + COL + "s %9.0f %9.0f %+8.1f%% %5.2f/%-4.2f  %-4s %s%n",
                         bc.name(),
                         bc.rasAeroFt(), orpFt,
                         deltaPct,
@@ -220,34 +240,44 @@ public class TwoToTangoBenchmarkTest {
                         status, motors != null ? motors : "");
 
             } catch (Exception e) {
-                System.out.printf("%-" + COL + "s  ERROR: %s%n", bc.name(), e.getMessage());
+                TestLog.printf("%-" + COL + "s  ERROR: %s%n", bc.name(), e.getMessage());
                 failed++;
             }
         }
 
-        System.out.println("-".repeat(115));
+        TestLog.println("-".repeat(115));
 
         if (!deltas.isEmpty()) {
             double avgDelta = deltas.stream().mapToDouble(d -> d).average().orElse(0);
             long within10 = deltas.stream().filter(d -> d <= 10.0).count();
             int total = deltas.size();
 
-            System.out.println();
-            System.out.println("SUMMARY (ORP vs RASAero II — no real flight data baseline):");
-            System.out.printf("  Tested: %d  |  Skipped: %d  |  Errors/Timeouts: %d%n",
+            TestLog.println();
+            TestLog.println("SUMMARY (ORP vs RASAero II — no real flight data baseline):");
+            TestLog.printf("  Tested: %d  |  Skipped: %d  |  Errors/Timeouts: %d%n",
                     total, skipped, failed);
-            System.out.printf("  Avg |ORP - RASAero| delta: %.2f%%%n", avgDelta);
-            System.out.printf("  Within 10%%: %d / %d (%.0f%%)%n",
+            TestLog.printf("  Avg |ORP - RASAero| delta: %.2f%%%n", avgDelta);
+            TestLog.printf("  Within 10%%: %d / %d (%.0f%%)%n",
                     within10, total, 100.0 * within10 / total);
-            System.out.println();
-            System.out.println("  NOTE: Mach column shows ORP/RASAero-estimated peak Mach.");
-            System.out.println("        RASAero Mach estimated from max velocity / 1116 fps (sea-level SoS).");
-            System.out.println("  NOTE: No real flight data available yet. If flight data is published,");
-            System.out.println("        add it to ValidationCase and migrate to SimVRealBenchmarkTest.");
+            TestLog.println();
+            TestLog.println("  NOTE: Mach column shows ORP/RASAero-estimated peak Mach.");
+            TestLog.println("        RASAero Mach estimated from max velocity / 1116 fps (sea-level SoS).");
+            TestLog.println("  NOTE: No real flight data available yet. If flight data is published,");
+            TestLog.println("        add it to ValidationCase and migrate to SimVRealBenchmarkTest.");
         }
-        System.out.println("=".repeat(115));
+        TestLog.println("=".repeat(115));
 
-        // Soft assertion: don't fail the test suite, just report
-        // (no real flight data to gate against — this is a tracking test)
+        assertEquals(0, failed, "TwoToTango simulations failed or timed out (see -Pverbose table)");
+        assertEquals(0, skipped, "TwoToTango CDX1 files missing or without a simulation");
+        assertTrue(problems.isEmpty(), "TwoToTango outside documented bands:\n  "
+                + String.join("\n  ", problems));
+        // Two to Tango and Waltz share the airframe and the J495AP stage and differ only
+        // in an L1000 vs an H550 for the other stage, so Two to Tango must fly higher; the
+        // N3114RR-boosted Meme must fly higher still.
+        double ttt = apogeeFt.get("twototango.CDX1");
+        double waltz = apogeeFt.get("waltz.CDX1");
+        double meme = apogeeFt.get("twototangomeme.CDX1");
+        assertTrue(meme > ttt && ttt > waltz, String.format(
+                "apogee ordering wrong: meme=%.0f, twototango=%.0f, waltz=%.0f ft", meme, ttt, waltz));
     }
 }

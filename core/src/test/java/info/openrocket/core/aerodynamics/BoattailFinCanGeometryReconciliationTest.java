@@ -3,8 +3,6 @@ package info.openrocket.core.aerodynamics;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.io.File;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Map;
 
@@ -24,6 +22,8 @@ import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Geometry reconciliation test for the overshoot outliers.
@@ -52,7 +52,6 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 	@Test
 	void testRavenGeometryImport() throws Exception {
 		OpenRocketDocument doc = loadCDX1("Raven.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 
 		// Expected from CDX1: Von Karman 8.5" nose, 1.75" dia, 65" body, 3 fins
@@ -77,14 +76,13 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		assertNull(body.getNextSymmetricComponent(),
 				"Raven body tube should have no downstream symmetric component");
 
-		System.out.printf("Raven: body OD=%.3f in, length=%.3f in, %d fins, last_symmetric=true%n",
+		TestLog.printf("Raven: body OD=%.3f in, length=%.3f in, %d fins, last_symmetric=true%n",
 				body.getOuterRadius() * 2 / IN_TO_M, body.getLength() / IN_TO_M, finCount);
 	}
 
 	@Test
 	void testKinselGeometryImport() throws Exception {
 		OpenRocketDocument doc = loadCDX1("Kinsel_P4935_A-601_Rocket.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 
 		// Expected: NoseCone 35" + BodyTube (shortened) + Shoulder + FinCan 20"
@@ -137,17 +135,16 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		assertNull(finCan.getNextSymmetricComponent(),
 				"Kinsel fin can should have no downstream symmetric component");
 
-		System.out.printf("Kinsel: parent body shortened to %.1f in, shoulder %.1f in (%.3f -> %.3f in dia)%n",
+		TestLog.printf("Kinsel: parent body shortened to %.1f in, shoulder %.1f in (%.3f -> %.3f in dia)%n",
 				parentBody.getLength() / IN_TO_M, shoulder.getLength() / IN_TO_M,
 				shoulder.getForeRadius() * 2 / IN_TO_M, shoulder.getAftRadius() * 2 / IN_TO_M);
-		System.out.printf("  Fin Can: OD=%.3f in, length=%.1f in, %d fins, span=%.3f in%n",
+		TestLog.printf("  Fin Can: OD=%.3f in, length=%.1f in, %d fins, span=%.3f in%n",
 				finCan.getOuterRadius() * 2 / IN_TO_M, finCan.getLength() / IN_TO_M, finCount, maxSpan / IN_TO_M);
 	}
 
 	@Test
 	void testEZI65GeometryImport() throws Exception {
 		OpenRocketDocument doc = loadCDX1("EZI65-1.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 
 		BodyTube body = findComponent(rocket, BodyTube.class, "Body Tube");
@@ -173,7 +170,6 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 	@Test
 	void testKinselFinnedBaseAugmentationApplied() throws Exception {
 		OpenRocketDocument doc = loadCDX1("Kinsel_P4935_A-601_Rocket.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 
@@ -188,7 +184,7 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		// Test augmentation at supersonic Mach
 		double aug = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(
 				finCan, finCanContexts, imap, 2.4);
-		System.out.printf("Kinsel Fin Can augmentation at M=2.4: %.4f%n", aug);
+		TestLog.printf("Kinsel Fin Can augmentation at M=2.4: %.4f%n", aug);
 		assertTrue(aug > 1.0, String.format(
 				"Kinsel fin can should have finned base augmentation > 1.0, got %.4f", aug));
 
@@ -203,7 +199,6 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 	@Test
 	void testRavenFinnedBaseAugmentationApplied() throws Exception {
 		OpenRocketDocument doc = loadCDX1("Raven.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 
@@ -217,7 +212,7 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		// Test at M=1.1 (Raven's peak Mach region)
 		double aug = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(
 				body, bodyContexts, imap, 1.1);
-		System.out.printf("Raven Body Tube augmentation at M=1.1: %.4f%n", aug);
+		TestLog.printf("Raven Body Tube augmentation at M=1.1: %.4f%n", aug);
 
 		// Expected: Raven uses rounded fins near the aft base. The current
 		// model applies the rounded-fin subsonic/transonic ramp plus the
@@ -233,7 +228,6 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 	@Test
 	void testEZI65FinnedBaseAugmentationApplied() throws Exception {
 		OpenRocketDocument doc = loadCDX1("EZI65-1.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 
@@ -247,7 +241,7 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		// Test at M=0.6 (EZI-65 peak Mach ~0.61)
 		double aug = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(
 				body, bodyContexts, imap, 0.6);
-		System.out.printf("EZI-65 Body Tube augmentation at M=0.6: %.4f%n", aug);
+		TestLog.printf("EZI-65 Body Tube augmentation at M=0.6: %.4f%n", aug);
 
 		// Expected: 3 fins, machFactor at M=0.6 = 0.30 * (0.6-0.2)/0.6 = 0.20
 		// finFactor = 3/4 = 0.75, spanFactor = clamp(4.75/2.0, 0.3, 1.0) = 1.0
@@ -263,7 +257,6 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 	@Test
 	void testKinselBaseDragNotZeroAtSupersonic() throws Exception {
 		OpenRocketDocument doc = loadCDX1("Kinsel_P4935_A-601_Rocket.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 
@@ -287,7 +280,7 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		// Devan-Ashwood at M=2.4 = ~0.096, with Re correction ~0.089
 		// With finned augmentation ~1.55: expected ~0.138
 		// Without augmentation: ~0.089
-		System.out.printf("Kinsel Fin Can at M=2.4: baseCd=%.6f, totalCd=%.6f%n", baseCd, totalCd);
+		TestLog.printf("Kinsel Fin Can at M=2.4: baseCd=%.6f, totalCd=%.6f%n", baseCd, totalCd);
 
 		// The key test: is finned augmentation actually reflected in the base Cd?
 		double rawBaseCd = BarrowmanDragCalculator.calculateBaseCD(2.4, conditions);
@@ -297,7 +290,7 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 				config.getActiveInstances(),
 				2.4);
 		double expectedBaseCd = rawBaseCd * augFactor;
-		System.out.printf("  rawBaseCd=%.6f, augFactor=%.4f, expected augmented=%.6f, actual=%.6f%n",
+		TestLog.printf("  rawBaseCd=%.6f, augFactor=%.4f, expected augmented=%.6f, actual=%.6f%n",
 				rawBaseCd, augFactor, expectedBaseCd, baseCd);
 
 		if (augFactor > 1.0) {
@@ -311,7 +304,6 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 	@Test
 	void testCalIsp1AsHealthyComparison() throws Exception {
 		OpenRocketDocument doc = loadCDX1("CalIsp1.CDX1");
-		if (doc == null) return;
 		Rocket rocket = doc.getRocket();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 
@@ -330,7 +322,7 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		InstanceMap imap = config.getActiveInstances();
 		double aug = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(
 				body, imap.get(body), imap, 0.8);
-		System.out.printf("CalIsp1 Body Tube augmentation at M=0.8: %.4f%n", aug);
+		TestLog.printf("CalIsp1 Body Tube augmentation at M=0.8: %.4f%n", aug);
 
 		// 4 fins, M=0.8: the four-fin low-subsonic wake ramp reaches
 		// machFactor=0.38, so augmentation is about 1.21.
@@ -343,24 +335,12 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 
 	private OpenRocketDocument loadCDX1(String filename) throws Exception {
 		File cdx1 = findSimVRealFile(filename);
-		if (!cdx1.exists()) {
-			System.out.println("SKIP: " + filename + " not found");
-			return null;
-		}
 		GeneralRocketLoader loader = new GeneralRocketLoader(cdx1);
 		return loader.load();
 	}
 
 	private File findSimVRealFile(String cdx1File) {
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 5 && current != null; i++) {
-			File candidate = current.resolve("simvreal").resolve("RasAero Sims").resolve(cdx1File).toFile();
-			if (candidate.exists()) {
-				return candidate;
-			}
-			current = current.getParent();
-		}
-		return new File("simvreal/RasAero Sims/" + cdx1File);
+		return TestRepo.require("simvreal/RasAero Sims/" + cdx1File);
 	}
 
 	@SuppressWarnings("unchecked")

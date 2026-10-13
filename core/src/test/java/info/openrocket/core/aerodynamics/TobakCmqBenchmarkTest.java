@@ -29,6 +29,7 @@ import info.openrocket.core.rocketcomponent.NoseCone;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Tobak &amp; Wehrend (1956) NACA TN 3788 pitch-damping benchmark.
@@ -196,9 +197,9 @@ public class TobakCmqBenchmarkTest {
 		double xCG = condProbe.getPitchCenter().getX();
 		double x0OverL = xCG / CONE_LENGTH_10DEG;
 
-		System.out.println("=== Cmq quantitative: ORP vs Tobak (axis-transferred, d-normalized) ===");
-		System.out.printf("CG at x=%.4f m, x0/L=%.3f (0=apex, 1=cone base)%n", xCG, x0OverL);
-		System.out.printf("%-6s %-12s %-12s %-12s %-10s%n",
+		TestLog.println("=== Cmq quantitative: ORP vs Tobak (axis-transferred, d-normalized) ===");
+		TestLog.printf("CG at x=%.4f m, x0/L=%.3f (0=apex, 1=cone base)%n", xCG, x0OverL);
+		TestLog.printf("%-6s %-12s %-12s %-12s %-10s%n",
 				"Mach", "Cmq_ORP", "Cmq_Tobak_d", "Error_%", "Status");
 
 		double prevCmq = Double.NEGATIVE_INFINITY;
@@ -219,7 +220,7 @@ public class TobakCmqBenchmarkTest {
 			double errPct = (cmqOrp - cmqTobakD) / cmqTobakD * 100;
 			String status = Math.abs(errPct) < 50 ? "OK" : "WARN";
 
-			System.out.printf("M=%-4.1f %-10.4f %-12.4f %-12.1f %-10s%n",
+			TestLog.printf("M=%-4.1f %-10.4f %-12.4f %-12.1f %-10s%n",
 					mach, cmqOrp, cmqTobakD, errPct, status);
 
 			// Sign check: must be negative (stabilizing)
@@ -388,11 +389,11 @@ public class TobakCmqBenchmarkTest {
 		assertTrue(Files.size(csvPath) > 100, "CSV artifact should have content");
 
 		// Print summary to stdout for test output visibility
-		System.out.println("=== Tobak TN 3788 vs ORP Cmq comparison ===");
-		System.out.printf("%-10s %-6s %-10s %-12s %-12s%n",
+		TestLog.println("=== Tobak TN 3788 vs ORP Cmq comparison ===");
+		TestLog.printf("%-10s %-6s %-10s %-12s %-12s%n",
 				"HalfAngle", "Mach", "CNq_Tobak", "Cmq_Tobak", "Cmq_ORP");
 		for (String[] row : rows) {
-			System.out.printf("%-10s %-6s %-10s %-12s %-12s%n",
+			TestLog.printf("%-10s %-6s %-10s %-12s %-12s%n",
 					row[0] + "°", row[1], row[2], row[3], row[4]);
 		}
 	}

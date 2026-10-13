@@ -22,6 +22,7 @@ import info.openrocket.core.rocketcomponent.InstanceMap;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Regression-guarded benchmark: ORP total CD vs AEDC-TR-70-100 AGARD-B data.
@@ -97,7 +98,7 @@ public class AgardBDragBenchmarkTest {
 		double cdOrp = computeCdWingRef(mach);
 		double errPct = Math.abs(cdOrp - cdAedc) / cdAedc * 100;
 
-		System.out.printf("AGARD-B M=%.2f: AEDC=%.4f ORP_wingref=%.4f err=%.1f%%%n",
+		TestLog.printf("AGARD-B M=%.2f: AEDC=%.4f ORP_wingref=%.4f err=%.1f%%%n",
 				mach, cdAedc, cdOrp, errPct);
 
 		assertTrue(errPct <= tolPct,
