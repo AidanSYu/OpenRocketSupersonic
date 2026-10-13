@@ -16,6 +16,7 @@ import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,6 +26,7 @@ import java.io.*;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * End-to-end simulation validation: imports CDX1 files, runs simulations,
@@ -42,19 +44,21 @@ public class SimVRealValidationTest extends BaseTestCase {
 
     private static final double FOOT_TO_METER = 0.3048;
 
+    private static final String CDX1_NOT_FOUND = "CDX1 file not found: ";
+
     @BeforeAll
     static void loadRASPMotors() {
         // Load motors from rasp.eng directly into RASAeroMotorsLoader's internal cache.
         // We can't use Application.getThrustCurveMotorSetDatabase() because the test
         // injector creates a new instance each call (no singleton binding).
         // Instead, call loadAllRASAeroMotors which populates the internal allMotors list.
-        loadMotorsIntoRASAeroCache("simvreal/rasp.eng");
-        loadMotorsIntoRASAeroCache("c:/Code/OpenRocket Plus/simvreal/rasp.eng");
+        loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/rasp.eng"));
 
         // Motors are now loaded directly into RASAeroMotorsLoader's cache
     }
 
     static void loadMotorsIntoRASAeroCache(String path) {
+        if (path == null) return;
         File file = new File(path);
         if (!file.exists()) return;
 
@@ -71,9 +75,9 @@ public class SimVRealValidationTest extends BaseTestCase {
                     skipped++;
                 }
             }
-            System.out.println("Loaded " + loaded + " motors into RASAero cache (skipped " + skipped + ")");
+            TestLog.println("Loaded " + loaded + " motors into RASAero cache (skipped " + skipped + ")");
         } catch (Exception e) {
-            System.out.println("Could not load rasp.eng: " + e.getMessage());
+            TestLog.println("Could not load rasp.eng: " + e.getMessage());
         }
     }
 
@@ -89,19 +93,12 @@ public class SimVRealValidationTest extends BaseTestCase {
         result.rocketName = cdx1Filename.replace(".CDX1", "");
 
         // Find the CDX1 file
-        String[] paths = {
-            "simvreal/RasAero Sims/" + cdx1Filename,
-            "c:/Code/OpenRocket Plus/simvreal/RasAero Sims/" + cdx1Filename,
-            "simvreal/Docs/Mesos/" + cdx1Filename,
-            "c:/Code/OpenRocket Plus/simvreal/Docs/Mesos/" + cdx1Filename,
-        };
-        File file = null;
-        for (String p : paths) {
-            File f = new File(p);
-            if (f.exists()) { file = f; break; }
+        File file = SimVRealTestFiles.findCdx1(cdx1Filename);
+        if (file == null) {
+            file = SimVRealTestFiles.find("simvreal/Docs/Mesos/" + cdx1Filename);
         }
         if (file == null) {
-            result.error = "CDX1 file not found: " + cdx1Filename;
+            result.error = CDX1_NOT_FOUND + cdx1Filename;
             return result;
         }
 
@@ -123,7 +120,7 @@ public class SimVRealValidationTest extends BaseTestCase {
                 result.warnings += w.toString() + "; ";
             }
             if (!warnings.isEmpty()) {
-                System.out.println("[" + cdx1Filename + "] Import warnings: " + result.warnings);
+                TestLog.println("[" + cdx1Filename + "] Import warnings: " + result.warnings);
             }
 
             // Check if we have a simulation
@@ -191,14 +188,14 @@ public class SimVRealValidationTest extends BaseTestCase {
      * Print a comparison report for one rocket.
      */
     private void reportResult(SimResult result, double actualAltFt, double rasAeroAltFt) {
-        System.out.println("\n========================================");
-        System.out.println("ROCKET: " + result.rocketName);
-        System.out.println("========================================");
+        TestLog.println("\n========================================");
+        TestLog.println("ROCKET: " + result.rocketName);
+        TestLog.println("========================================");
 
         if (!result.simulated) {
-            System.out.println("FAILED: " + result.error);
+            TestLog.println("FAILED: " + result.error);
             if (!result.warnings.isEmpty()) {
-                System.out.println("Import warnings: " + result.warnings);
+                TestLog.println("Import warnings: " + result.warnings);
             }
             return;
         }
@@ -206,32 +203,32 @@ public class SimVRealValidationTest extends BaseTestCase {
         double orError = (result.apogeeFt - actualAltFt) / actualAltFt * 100;
         double rasError = (rasAeroAltFt - actualAltFt) / actualAltFt * 100;
 
-        System.out.println("Components: " + result.componentCount);
-        System.out.printf("Apogee:     %.0f ft (%.0f m)%n", result.apogeeFt, result.apogeeM);
-        System.out.printf("Max Vel:    %.0f ft/s (%.1f m/s)%n",
+        TestLog.println("Components: " + result.componentCount);
+        TestLog.printf("Apogee:     %.0f ft (%.0f m)%n", result.apogeeFt, result.apogeeM);
+        TestLog.printf("Max Vel:    %.0f ft/s (%.1f m/s)%n",
                 result.maxVelFtS, result.maxVelMs);
-        System.out.printf("Max Mach:   %.2f (trajectory peak; altitude-correct a)%n",
+        TestLog.printf("Max Mach:   %.2f (trajectory peak; altitude-correct a)%n",
                 result.maxMach);
-        System.out.printf("Flt Time:   %.1f s%n", result.flightTimeS);
-        System.out.println("---");
-        System.out.printf("Actual:     %.0f ft%n", actualAltFt);
-        System.out.printf("RASAero:    %.0f ft (error: %+.1f%%)%n", rasAeroAltFt, rasError);
-        System.out.printf("OpenRocket: %.0f ft (error: %+.1f%%)%n", result.apogeeFt, orError);
-        System.out.println("---");
+        TestLog.printf("Flt Time:   %.1f s%n", result.flightTimeS);
+        TestLog.println("---");
+        TestLog.printf("Actual:     %.0f ft%n", actualAltFt);
+        TestLog.printf("RASAero:    %.0f ft (error: %+.1f%%)%n", rasAeroAltFt, rasError);
+        TestLog.printf("OpenRocket: %.0f ft (error: %+.1f%%)%n", result.apogeeFt, orError);
+        TestLog.println("---");
 
         if (Math.abs(orError) <= 10) {
-            System.out.println("RESULT: PASS (within 10%)");
+            TestLog.println("RESULT: PASS (within 10%)");
         } else if (Math.abs(orError) <= 20) {
-            System.out.println("RESULT: MARGINAL (within 20%)");
+            TestLog.println("RESULT: MARGINAL (within 20%)");
         } else {
-            System.out.println("RESULT: FAIL (error > 20%)");
+            TestLog.println("RESULT: FAIL (error > 20%)");
         }
 
         if (!result.warnings.isEmpty()) {
-            System.out.println("Import warnings: " + result.warnings);
+            TestLog.println("Import warnings: " + result.warnings);
         }
         if (!result.simWarnings.isEmpty()) {
-            System.out.println("Sim warnings: " + result.simWarnings);
+            TestLog.println("Sim warnings: " + result.simWarnings);
         }
     }
 
@@ -334,8 +331,8 @@ public class SimVRealValidationTest extends BaseTestCase {
         java.util.List<Double> stabs = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_STABILITY);
         java.util.List<Double> vels = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_VELOCITY_TOTAL);
         if (times == null) return;
-        System.out.println("\n--- Proteus6 stability trace (every 0.5s + AoA>5deg) ---");
-        System.out.printf("%-7s %-8s %-9s %-9s %-8s %-8s%n", "t(s)", "AoA(deg)", "CP(m)", "CG(m)", "SM(cal)", "V(m/s)");
+        TestLog.println("\n--- Proteus6 stability trace (every 0.5s + AoA>5deg) ---");
+        TestLog.printf("%-7s %-8s %-9s %-9s %-8s %-8s%n", "t(s)", "AoA(deg)", "CP(m)", "CG(m)", "SM(cal)", "V(m/s)");
         double lastPrintedTime = -1;
         for (int i = 0; i < times.size(); i++) {
             double t = times.get(i);
@@ -347,7 +344,7 @@ public class SimVRealValidationTest extends BaseTestCase {
             boolean highAoA = !Double.isNaN(aoa) && aoa > 5;
             boolean timeStep = (t - lastPrintedTime) >= 0.5;
             if (timeStep || highAoA) {
-                System.out.printf("%-7.3f %-8.2f %-9.4f %-9.4f %-8.3f %-8.2f%n",
+                TestLog.printf("%-7.3f %-8.2f %-9.4f %-9.4f %-8.3f %-8.2f%n",
                     t, aoa, cp, cg, stab, vel);
                 if (timeStep) lastPrintedTime = t;
             }
@@ -363,10 +360,8 @@ public class SimVRealValidationTest extends BaseTestCase {
         //   Accel max vel:    4,047 ft/s (Mach 4.18)
         //   Time to apogee:   154.3 s
         // RASAero II postflight sim (Smooth Paint): 289,789 ft (-1.26%), Mach 4.23 (+1.19%).
-        loadMotorsIntoRASAeroCache("simvreal/Docs/Mesos/M787_Expanded_Nozzle_Sea_Level.eng");
-        loadMotorsIntoRASAeroCache("simvreal/Docs/Mesos/O4374_Sea_Level.eng");
-        loadMotorsIntoRASAeroCache("c:/Code/OpenRocket Plus/simvreal/Docs/Mesos/M787_Expanded_Nozzle_Sea_Level.eng");
-        loadMotorsIntoRASAeroCache("c:/Code/OpenRocket Plus/simvreal/Docs/Mesos/O4374_Sea_Level.eng");
+        loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/Docs/Mesos/M787_Expanded_Nozzle_Sea_Level.eng"));
+        loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/Docs/Mesos/O4374_Sea_Level.eng"));
 
         SimResult r = importAndSimulate("MESOS 293K Flight.CDX1");
         reportResult(r, 293488, 289789);
@@ -374,7 +369,7 @@ public class SimVRealValidationTest extends BaseTestCase {
             // Real flight Mach 4.18 is from the flight card (computed at peak-velocity altitude,
             // not at sea level). ORP r.maxMach uses the same convention via FlightDataType.TYPE_MACH_NUMBER.
             double realMach = 4.18;
-            System.out.printf(
+            TestLog.printf(
                 "Max velocity: real=%.0f ft/s (Mach %.2f), ORP=%.0f ft/s (Mach %.2f, err %+.1f%%)%n",
                 4047.0, realMach, r.maxVelFtS, r.maxMach,
                 (r.maxVelFtS - 4047.0) / 4047.0 * 100);
@@ -386,11 +381,8 @@ public class SimVRealValidationTest extends BaseTestCase {
     public void testCalIsp1() {
         SimResult r = importAndSimulate("CalIsp1.CDX1");
         // CalIsp data needs to be extracted from CDX1
-        if (r.simulated) {
-            System.out.println("CalIsp1: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
-        } else {
-            System.out.println("CalIsp1 FAILED: " + r.error);
-        }
+        TestLog.println("CalIsp1: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
+        assertSimulated(r);
     }
 
     @Test
@@ -404,21 +396,15 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testRabia() {
         SimResult r = importAndSimulate("Rabia.CDX1");
-        if (r.simulated) {
-            System.out.println("Rabia: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
-        } else {
-            System.out.println("Rabia FAILED: " + r.error);
-        }
+        TestLog.println("Rabia: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
+        assertSimulated(r);
     }
 
     @Test
     public void testL500Roc() {
         SimResult r = importAndSimulate("L500Roc.CDX1");
-        if (r.simulated) {
-            System.out.println("L500Roc: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
-        } else {
-            System.out.println("L500Roc FAILED: " + r.error);
-        }
+        TestLog.println("L500Roc: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
+        assertSimulated(r);
     }
 
     // ==================== Summary Test ====================
@@ -428,12 +414,12 @@ public class SimVRealValidationTest extends BaseTestCase {
      */
     @Test
     public void testSummaryComparison() {
-        System.out.println("\n================================================================");
-        System.out.println("         SIM vs REAL FLIGHT VALIDATION SUMMARY");
-        System.out.println("================================================================");
-        System.out.println(String.format("%-25s | %-7s | %-7s | %-7s | %-8s | %-8s",
+        TestLog.println("\n================================================================");
+        TestLog.println("         SIM vs REAL FLIGHT VALIDATION SUMMARY");
+        TestLog.println("================================================================");
+        TestLog.println(String.format("%-25s | %-7s | %-7s | %-7s | %-8s | %-8s",
                 "Rocket", "Actual", "RASAero", "OR+", "RAS Err", "OR+ Err"));
-        System.out.println(String.format("%-25s-|---------|---------|---------|----------|----------",
+        TestLog.println(String.format("%-25s-|---------|---------|---------|----------|----------",
                 "-------------------------"));
 
         // Data: {filename, actualFt, rasAeroFt}
@@ -460,10 +446,12 @@ public class SimVRealValidationTest extends BaseTestCase {
 
             SimResult r = importAndSimulate(filename);
             if (!r.simulated) {
-                System.out.println(String.format("%-25s | %7.0f | %7.0f | FAILED  | %+7.1f%% | N/A",
+                assumeTrue(r.error == null || !r.error.startsWith(CDX1_NOT_FOUND),
+                        "SimVReal asset not present, skipping: " + r.rocketName);
+                TestLog.println(String.format("%-25s | %7.0f | %7.0f | FAILED  | %+7.1f%% | N/A",
                         r.rocketName, actualFt, rasAeroFt,
                         (rasAeroFt - actualFt) / actualFt * 100));
-                System.out.println("  >> " + r.error);
+                TestLog.println("  >> " + r.error);
                 simFailed++;
                 continue;
             }
@@ -477,27 +465,33 @@ public class SimVRealValidationTest extends BaseTestCase {
             else if (Math.abs(orErr) <= 20) { status = " *"; passed++; }
             else { status = " **"; failed++; }
 
-            System.out.println(String.format("%-25s | %7.0f | %7.0f | %7.0f | %+7.1f%% | %+7.1f%%%s",
+            TestLog.println(String.format("%-25s | %7.0f | %7.0f | %7.0f | %+7.1f%% | %+7.1f%%%s",
                     r.rocketName, actualFt, rasAeroFt, r.apogeeFt, rasErr, orErr, status));
         }
 
         int total = passed + failed;
         double avgError = total > 0 ? totalAbsError / total : 0;
 
-        System.out.println(String.format("%-25s-|---------|---------|---------|----------|----------",
+        TestLog.println(String.format("%-25s-|---------|---------|---------|----------|----------",
                 "-------------------------"));
-        System.out.println(String.format("TOTALS: %d simulated, %d sim failures", total, simFailed));
-        System.out.println(String.format("Average absolute error: %.1f%% (RASAero benchmark: 3.5%%)", avgError));
-        System.out.println(String.format("Within 10%%: %d/%d (%.0f%%)",
+        TestLog.println(String.format("TOTALS: %d simulated, %d sim failures", total, simFailed));
+        TestLog.println(String.format("Average absolute error: %.1f%% (RASAero benchmark: 3.5%%)", avgError));
+        TestLog.println(String.format("Within 10%%: %d/%d (%.0f%%)",
                 passed, total, total > 0 ? 100.0 * passed / total : 0));
+        assertEquals(0, simFailed, "SimVReal rockets failed to import or simulate (see -Pverbose table)");
     }
 
+    /**
+     * Every corpus rocket must import and fly. Accuracy against the flight data is
+     * gated by SimVRealBenchmarkTest (slow tier); this tier guards the import path.
+     */
     private void assertSimulated(SimResult r) {
-        if (!r.simulated) {
-            System.out.println("FAILED: " + r.error);
-            System.out.println("Warnings: " + r.warnings);
-        }
-        // Don't fail the test - just report. We want to see ALL results.
+        assumeTrue(r.error == null || !r.error.startsWith(CDX1_NOT_FOUND),
+                "SimVReal asset not present, skipping: " + r.rocketName);
+        assertTrue(r.simulated, r.rocketName + " did not simulate: " + r.error
+                + " (import warnings: " + r.warnings + ")");
+        assertTrue(r.apogeeFt > 0 && Double.isFinite(r.apogeeFt),
+                r.rocketName + " flew to a non-physical apogee: " + r.apogeeFt + " ft");
     }
 
     static class SimResult {

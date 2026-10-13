@@ -28,6 +28,7 @@ import info.openrocket.core.rocketcomponent.NoseCone;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Validates the {@link ShockGeometry} local-flow pre-pass against independently
@@ -461,21 +462,10 @@ public class ShockGeometryLocalFlowValidationTest {
 		}
 	}
 
-	// ---- Path resolution (mirrors PublicationAnalyticalDataExportTest) ----
+	// ---- Path resolution ----
 
+	/** paper/data output root; under core/build/test-output unless regenerating (see TestRepo). */
 	private static Path resolvePaperDataDir() {
-		Path d = Path.of(System.getProperty("user.dir"));
-		for (int i = 0; i < 8; i++) {
-			if (Files.isRegularFile(d.resolve("settings.gradle"))
-					|| Files.isRegularFile(d.resolve("settings.gradle.kts"))) {
-				return d.resolve("paper").resolve("data");
-			}
-			Path parent = d.getParent();
-			if (parent == null) {
-				break;
-			}
-			d = parent;
-		}
-		return Path.of(System.getProperty("user.dir")).resolve("paper").resolve("data");
+		return TestRepo.outputDir("paper/data").toPath();
 	}
 }

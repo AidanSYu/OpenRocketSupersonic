@@ -28,6 +28,7 @@ import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Diagnostic sweep for Professor Dowell's transonic review concern.
@@ -52,8 +53,7 @@ public class TransonicDowellDiagnosticTest {
 
 	@Test
 	void exportBodyAndFinTransonicSweep() throws IOException {
-		Path outDir = Path.of("build", "reports", "transonic-dowell");
-		Files.createDirectories(outDir);
+		Path outDir = TestRepo.reportDir("transonic-dowell").toPath();
 		Path csv = outDir.resolve("transonic_dowell_sweep.csv");
 
 		try (BufferedWriter w = Files.newBufferedWriter(csv, StandardCharsets.UTF_8)) {

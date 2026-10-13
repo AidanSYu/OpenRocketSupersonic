@@ -23,6 +23,7 @@ import info.openrocket.core.simulation.FlightDataType;
 import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestRockets;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Phase 5c: End-to-End Flight Simulation Validation.
@@ -94,7 +95,7 @@ public class Phase5SimulationTest {
         assertTrue(flightTime > 1, "Flight time should be > 1s: " + flightTime);
         assertTrue(flightTime < 300, "Flight time should be < 300s: " + flightTime);
 
-        System.out.printf("Estes Alpha III: apogee=%.1fm, maxVel=%.1fm/s, maxAccel=%.1fm/s^2, time=%.1fs%n",
+        TestLog.printf("Estes Alpha III: apogee=%.1fm, maxVel=%.1fm/s, maxAccel=%.1fm/s^2, time=%.1fs%n",
                 apogee, maxVel, maxAccel, flightTime);
     }
 

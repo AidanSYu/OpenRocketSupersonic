@@ -22,6 +22,7 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Benchmark: ORP total CD vs NACA TN 3320 free-flight CDT measurements of the
@@ -65,22 +66,19 @@ import info.openrocket.core.startup.Application;
  */
 public class NacaRm10FinnedBodyDragBenchmarkTest {
 
-	/** MAPE gate. Baseline 80.5 % MAPE measured 2026-04-17 with current ORP
-	 * code (no retuning). NACA TN 3320 RM-10 represents a very different
-	 * geometry family (high-fineness-ratio parabolic body with tapered
-	 * afterbody, 60-deg swept circular-arc fins) from the calibration corpus
-	 * (Basic Finner, NACA RM A52H28, TN 3393). ORP systematically
-	 * overpredicts CDT by 64-99 % across M 1.0-3.3, worst at M 1.1-1.6.
-	 * Component breakdown shows pressure drag (~0.24) and base drag (~0.17)
-	 * are both high relative to the reported CDT total of ~0.23 at M 1.5.
-	 * This is the documented finding of this benchmark, not a test failure.
+	/** MAPE gate. NACA TN 3320 RM-10 represents a very different geometry family
+	 * (high-fineness-ratio parabolic body with tapered afterbody, 60-deg swept
+	 * circular-arc fins) from the calibration corpus (Basic Finner, NACA RM A52H28,
+	 * TN 3393).
 	 * <p>
-	 * The gate is set conservatively (95 %) to pass current ORP code without
-	 * tuning. A tightened gate is expected as future AST-program drag-model
-	 * work closes the gap. The benchmark MAPE should not be improved by
-	 * regressing existing A-level benchmarks (Basic Finner 22.7 %, A52H28
-	 * MAE 0.029, TN 3393 15.9 %). */
-	private static final double MAPE_GATE_PCT = 95.0;
+	 * History: 80.5 % MAPE on 2026-04-17 (overprediction by 64-99 %), gated at 95 %.
+	 * By 2026-10 the drag-model work had brought it to 28.1 %, now an
+	 * underprediction of 15-40 % across M 1.0-3.3 (worst at the M 1.0 and M 2.5-3.0
+	 * ends). A 95 % gate could no longer fail, so it is tightened to 40 %: room for
+	 * the characterised underprediction, but a regression back toward the old
+	 * overprediction fails. The benchmark MAPE should not be improved by regressing
+	 * existing A-level benchmarks (Basic Finner, A52H28, TN 3393). */
+	private static final double MAPE_GATE_PCT = 40.0;
 
 	@BeforeAll
 	static void setup() {
@@ -302,7 +300,7 @@ public class NacaRm10FinnedBodyDragBenchmarkTest {
 
 		double mape = sumAbsPctErr / n;
 		sb.append(String.format("%nMAPE = %.1f%% (gate = %.0f%%, %d points)", mape, MAPE_GATE_PCT, n));
-		System.out.println(sb);
+		TestLog.println(sb);
 
 		assertTrue(mape <= MAPE_GATE_PCT,
 				String.format("NACA RM-10 MAPE %.1f%% exceeds gate %.0f%%", mape, MAPE_GATE_PCT));
@@ -320,7 +318,7 @@ public class NacaRm10FinnedBodyDragBenchmarkTest {
 		double cd15 = computeTotalCd(1.5);
 		double cd25 = computeTotalCd(2.5);
 		double cd33 = computeTotalCd(3.3);
-		System.out.printf("NACA RM-10 trend: CD(1.5)=%.3f CD(2.5)=%.3f CD(3.3)=%.3f%n",
+		TestLog.printf("NACA RM-10 trend: CD(1.5)=%.3f CD(2.5)=%.3f CD(3.3)=%.3f%n",
 				cd15, cd25, cd33);
 		assertTrue(cd15 > cd25,
 				String.format("CD should decline supersonically: CD(1.5)=%.3f !> CD(2.5)=%.3f",
@@ -334,7 +332,7 @@ public class NacaRm10FinnedBodyDragBenchmarkTest {
 	void testComponentBreakdownSanity() {
 		double[] comp = computeComponents(2.0);
 		double friction = comp[0], pressure = comp[1], base = comp[2], total = comp[3];
-		System.out.printf("NACA RM-10 M=2.0: friction=%.4f pressure=%.4f base=%.4f total=%.4f%n",
+		TestLog.printf("NACA RM-10 M=2.0: friction=%.4f pressure=%.4f base=%.4f total=%.4f%n",
 				friction, pressure, base, total);
 
 		assertTrue(friction > 0, "Friction CD must be positive");
@@ -356,7 +354,7 @@ public class NacaRm10FinnedBodyDragBenchmarkTest {
 		// qualitative check of the transonic drag rise).
 		double cdPeak = computeTotalCd(1.04);
 		double cd2 = computeTotalCd(2.0);
-		System.out.printf("NACA RM-10 peak check: CD(1.04)=%.3f CD(2.0)=%.3f%n",
+		TestLog.printf("NACA RM-10 peak check: CD(1.04)=%.3f CD(2.0)=%.3f%n",
 				cdPeak, cd2);
 		assertTrue(cdPeak > cd2,
 				String.format("Transonic peak expected: CD(1.04)=%.3f !> CD(2.0)=%.3f",

@@ -26,6 +26,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Tests for the thick-boundary-layer base-drag multiplier added to
@@ -186,7 +187,7 @@ public class ThickBLBaseDragMultiplierTest {
         // Raven: 8.5" nose + 65" body at 1.75" dia -> body L/D = 37.1
         Rocket rocket = buildRocket(8.5, 65.0, 1.75);
         double mul = multiplierFor(rocket, 1.1);
-        System.out.printf("Raven proxy at M=1.1: multiplier = %.4f%n", mul);
+        TestLog.printf("Raven proxy at M=1.1: multiplier = %.4f%n", mul);
         assertEquals(1.80, mul, 1e-9,
                 String.format("Raven-proxy multiplier %.4f must equal the safety cap", mul));
     }
@@ -203,7 +204,7 @@ public class ThickBLBaseDragMultiplierTest {
         Rocket rocket = buildRocket(8.5, 65.0, 1.75);
         double mulM25 = multiplierFor(rocket, 2.5);
         double mulM11 = multiplierFor(rocket, 1.1);
-        System.out.printf("Raven proxy: multiplier at M=1.1 = %.4f, at M=2.5 = %.4f%n",
+        TestLog.printf("Raven proxy: multiplier at M=1.1 = %.4f, at M=2.5 = %.4f%n",
                 mulM11, mulM25);
         assertTrue(mulM25 < 1.2,
                 String.format("At M=2.5 multiplier %.4f should be < 1.2 (Mach decay)", mulM25));

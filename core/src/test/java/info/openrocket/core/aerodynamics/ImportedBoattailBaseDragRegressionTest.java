@@ -4,8 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.File;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -23,6 +21,7 @@ import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Regression coverage for imported RASAero boattails.
@@ -85,15 +84,7 @@ public class ImportedBoattailBaseDragRegressionTest extends BaseTestCase {
 	}
 
 	private File findSimVRealFile(String cdx1File) {
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 5 && current != null; i++) {
-			File candidate = current.resolve("simvreal").resolve("RasAero Sims").resolve(cdx1File).toFile();
-			if (candidate.exists()) {
-				return candidate;
-			}
-			current = current.getParent();
-		}
-		return new File("simvreal/RasAero Sims/" + cdx1File);
+		return TestRepo.require("simvreal/RasAero Sims/" + cdx1File);
 	}
 
 	private String describeAbuttingCoaxialComponents(FlightConfiguration config, Transition boattail) {

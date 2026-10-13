@@ -3,6 +3,7 @@ package info.openrocket.core.aerodynamics;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
@@ -17,6 +18,7 @@ import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.*;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Benchmark: ORP fin wave drag vs NACA TN 3650 free-flight experimental data.
@@ -154,7 +156,7 @@ public class NacaTn3650FinWaveDragTest {
 
 		double errPct = (finCdWingRef - cdwExp) / cdwExp * 100;
 
-		System.out.printf("TN3650 t/c=%.2f M=%.2f: CDw_exp=%.4f CDw_ORP=%.4f err=%+.1f%% " +
+		TestLog.printf("TN3650 t/c=%.2f M=%.2f: CDw_exp=%.4f CDw_ORP=%.4f err=%+.1f%% " +
 						"(press_bodyref=%.6f fric_bodyref=%.6f bodyArea=%.6f wingArea=%.6f ratio=%.4f)%n",
 				tOverC, mach, cdwExp, finCdWingRef, errPct,
 				finDrag[0], finDrag[1], bodyRefArea, 0.12903, bodyRefArea/0.12903);
@@ -187,7 +189,7 @@ public class NacaTn3650FinWaveDragTest {
 
 		double pressureRatio = drag06[0] / drag03[0]; // pressure CD ratio
 
-		System.out.printf("(t/c)^2 scaling at M=1.4: pressure ratio = %.2f (expected ~4.0 for 2D Ackeret)%n",
+		TestLog.printf("(t/c)^2 scaling at M=1.4: pressure ratio = %.2f (expected ~4.0 for 2D Ackeret)%n",
 				pressureRatio);
 
 		// Should be between 2.0 and 6.0 (3D effects modify the pure 2D ratio of 4.0)
@@ -200,8 +202,9 @@ public class NacaTn3650FinWaveDragTest {
 	// ================================================================
 
 	@Test
+	@Tag("diagnostic")
 	void printDiagnosticTable() {
-		System.out.println("\n=== NACA TN 3650 Fin Wave Drag Benchmark ===");
+		TestLog.println("\n=== NACA TN 3650 Fin Wave Drag Benchmark ===");
 		double[][] testPoints = {
 				{0.06, 1.2, 0.024}, {0.06, 1.3, 0.021}, {0.06, 1.4, 0.019},
 				{0.06, 1.5, 0.018}, {0.06, 1.6, 0.018},
@@ -214,16 +217,16 @@ public class NacaTn3650FinWaveDragTest {
 		double sumAbsErr = 0;
 		int count = 0;
 
-		System.out.printf("%-6s %-6s %-10s %-10s %-10s%n", "t/c", "Mach", "CDw_exp", "CDw_ORP", "Error%");
+		TestLog.printf("%-6s %-6s %-10s %-10s %-10s%n", "t/c", "Mach", "CDw_exp", "CDw_ORP", "Error%");
 		for (double[] pt : testPoints) {
 			double[] finDrag = computeFinDrag(pt[0], pt[1]);
 			double cdwOrp = finDrag[2] * bodyRefArea / wingArea;
 			double err = (cdwOrp - pt[2]) / pt[2] * 100;
 			sumAbsErr += Math.abs(err);
 			count++;
-			System.out.printf("%-6.2f %-6.2f %-10.4f %-10.4f %+.1f%%%n",
+			TestLog.printf("%-6.2f %-6.2f %-10.4f %-10.4f %+.1f%%%n",
 					pt[0], pt[1], pt[2], cdwOrp, err);
 		}
-		System.out.printf("MAPE = %.1f%% across %d supersonic points%n", sumAbsErr / count, count);
+		TestLog.printf("MAPE = %.1f%% across %d supersonic points%n", sumAbsErr / count, count);
 	}
 }

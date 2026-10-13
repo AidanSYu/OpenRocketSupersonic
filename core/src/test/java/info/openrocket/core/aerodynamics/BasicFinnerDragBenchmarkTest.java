@@ -16,6 +16,7 @@ import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Benchmark: ORP total CD vs ADA636861 Basic Finner aeroballistic data.
@@ -106,7 +107,7 @@ public class BasicFinnerDragBenchmarkTest {
 		double cdOrp = computeTotalCd(mach);
 		double errPct = Math.abs(cdOrp - cx0Exp) / cx0Exp * 100;
 
-		System.out.printf("Basic Finner M=%.3f: ADA636861=%.3f ORP=%.3f err=%+.1f%%%n",
+		TestLog.printf("Basic Finner M=%.3f: ADA636861=%.3f ORP=%.3f err=%+.1f%%%n",
 				mach, cx0Exp, cdOrp, (cdOrp - cx0Exp) / cx0Exp * 100);
 
 		assertTrue(errPct <= tolPct,
@@ -150,7 +151,7 @@ public class BasicFinnerDragBenchmarkTest {
 
 		double mape = sumAbsPctErr / data.length;
 		sb.append(String.format("%nMAPE = %.1f%% (gate = %.0f%%)", mape, MAPE_GATE_PCT));
-		System.out.println(sb);
+		TestLog.println(sb);
 
 		assertTrue(mape <= MAPE_GATE_PCT,
 				String.format("Basic Finner MAPE %.1f%% exceeds gate %.0f%%", mape, MAPE_GATE_PCT));
@@ -223,7 +224,7 @@ public class BasicFinnerDragBenchmarkTest {
 		double[] comp = computeComponents(2.0);
 		double friction = comp[0], pressure = comp[1], base = comp[2], total = comp[3];
 
-		System.out.printf("Basic Finner M=2.0: friction=%.4f pressure=%.4f base=%.4f total=%.4f%n",
+		TestLog.printf("Basic Finner M=2.0: friction=%.4f pressure=%.4f base=%.4f total=%.4f%n",
 				friction, pressure, base, total);
 
 		assertTrue(friction > 0, "Friction CD must be positive");

@@ -7,8 +7,6 @@ import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeAll;
@@ -27,6 +25,7 @@ import info.openrocket.core.file.rasaero.importt.RASAeroLoader;
 import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * SimVReal readiness depends on the batch benchmark being reproducible.
@@ -45,8 +44,7 @@ public class SimVRealImportPathConsistencyTest extends BaseTestCase {
 		// Clear the JVM-global RASAero motor cache so this class binds only its own
 		// rasp.eng curves regardless of which test class ran before it.
 		RASAeroMotorsLoader.clearAllMotors();
-		loadMotorsIntoRasaeroCache("simvreal/rasp.eng");
-		loadMotorsIntoRasaeroCache("c:/Code/OpenRocket Plus/simvreal/rasp.eng");
+		loadMotorsIntoRasaeroCache(TestRepo.path("simvreal/rasp.eng").toString());
 	}
 
 	@Test
@@ -141,14 +139,6 @@ public class SimVRealImportPathConsistencyTest extends BaseTestCase {
 	}
 
 	private File findSimvrealFile(String cdx1File) {
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 5 && current != null; i++) {
-			File candidate = current.resolve("simvreal").resolve("RasAero Sims").resolve(cdx1File).toFile();
-			if (candidate.exists()) {
-				return candidate;
-			}
-			current = current.getParent();
-		}
-		return new File("simvreal/RasAero Sims/" + cdx1File);
+		return TestRepo.require("simvreal/RasAero Sims/" + cdx1File);
 	}
 }

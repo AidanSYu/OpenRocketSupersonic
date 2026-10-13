@@ -2,12 +2,11 @@ package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -42,6 +41,8 @@ import info.openrocket.core.simulation.listeners.AbstractSimulationListener;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * RFD v2.0 sounding-rocket corpus seed: audited plus screening flights across
@@ -77,7 +78,9 @@ import info.openrocket.core.util.CoordinateIF;
  * {@code paper/data/ork/sounding_rockets/_build_v2_orks.py} from audited
  * YAML in {@code paper/data/ork/sounding_rockets/vehicles/}.
  *
- * <p>Output: {@code paper/data/csv/v2_orp_runs_2026_05_05.csv}.
+ * <p>Output: {@code paper/data/csv/v2_orp_runs_2026_05_05.csv}, under
+ * {@code core/build/test-output/} unless the sweeps tier is regenerating paper data
+ * (see {@link TestRepo}).
  *
  * <p><b>Launch-imparted spin:</b> the {@link LaunchSpinListener} below injects
  * a configurable body-frame Z rotation rate at the {@code LAUNCHROD} flight
@@ -215,19 +218,16 @@ public class SoundingRocketCorpusV2Test {
         // flights, Nike-Cajun, Nike-Deacon) is exercised by
         // testV2HistoricalSolids() below.
 
-        File reportRoot = findReportsRoot();
-        File csvDir = new File(reportRoot, "paper/data/csv");
-        assertTrue(csvDir.exists() || csvDir.mkdirs(), "could not create " + csvDir);
-        File csv = new File(csvDir, "v2_orp_runs_2026_05_05.csv");
+        File csv = TestRepo.output("paper/data/csv/v2_orp_runs_2026_05_05.csv").toFile();
         try (BufferedWriter w = new BufferedWriter(new FileWriter(csv))) {
             w.write("vehicle,source_doc,apogee_real_ft,apogee_orp_ft,err_pct,max_mach,max_velocity_mps,max_accel_mps2,flight_time_s,note\n");
             for (Row r : rows) {
                 w.write(r.toCsvRow() + "\n");
             }
         }
-        System.out.println("V2 corpus ORP runs CSV: " + csv.getAbsolutePath());
+        TestLog.println("V2 corpus ORP runs CSV: " + csv.getAbsolutePath());
         for (Row r : rows) {
-            System.out.printf(Locale.US, "  %s: real=%.0f ft, orp=%.0f ft, err=%+.2f%%%n",
+            TestLog.printf(Locale.US, "  %s: real=%.0f ft, orp=%.0f ft, err=%+.2f%%%n",
                     r.vehicle, r.apogeeRealFt, r.apogeeOrpFt, r.errPct());
         }
 
@@ -373,19 +373,16 @@ public class SoundingRocketCorpusV2Test {
                 "NACA TN 3739 p.1, p.5-6 (apogee 350k ft intermittent track, 39.0 lb nose+instr)",
                 15.0, 0.0, 0.0));
 
-        File reportRoot = findReportsRoot();
-        File csvDir = new File(reportRoot, "paper/data/csv");
-        assertTrue(csvDir.exists() || csvDir.mkdirs(), "could not create " + csvDir);
-        File csv = new File(csvDir, "v2_historical_solids_runs_2026_05_06.csv");
+        File csv = TestRepo.output("paper/data/csv/v2_historical_solids_runs_2026_05_06.csv").toFile();
         try (BufferedWriter w = new BufferedWriter(new FileWriter(csv))) {
             w.write("vehicle,source_doc,apogee_real_ft,apogee_orp_ft,err_pct,max_mach,max_velocity_mps,max_accel_mps2,flight_time_s,note\n");
             for (Row r : rows) {
                 w.write(r.toCsvRow() + "\n");
             }
         }
-        System.out.println("V2 historical-solids ORP runs CSV: " + csv.getAbsolutePath());
+        TestLog.println("V2 historical-solids ORP runs CSV: " + csv.getAbsolutePath());
         for (Row r : rows) {
-            System.out.printf(Locale.US, "  %s: real=%.0f ft, orp=%.0f ft, err=%+.2f%%, note=%s%n",
+            TestLog.printf(Locale.US, "  %s: real=%.0f ft, orp=%.0f ft, err=%+.2f%%, note=%s%n",
                     r.vehicle, r.apogeeRealFt, r.apogeeOrpFt, r.errPct(), r.note);
         }
 
@@ -485,7 +482,7 @@ public class SoundingRocketCorpusV2Test {
                     double partialApogeeM = partial.getMaxAltitude();
                     double partialApogeeFt = partialApogeeM * 3.28084;
                     String diagLabel = intentionalCutoff ? "ascent-cutoff" : "crash-diag";
-                    System.out.printf(Locale.US,
+                    TestLog.printf(Locale.US,
                             "  [%s] %s: maxAlt=%.0fm (%.0f ft), maxMach=%.3f, "
                                     + "maxVel=%.1f m/s, flightTime=%.2fs, branches=%d, "
                                     + "spinInjected=%b @ t=%.4fs, ERR=%s%n",
@@ -534,7 +531,7 @@ public class SoundingRocketCorpusV2Test {
             String warns = sim.getSimulatedWarnings() != null
                     ? sim.getSimulatedWarnings().toString().replace("\n", " | ")
                     : "(none)";
-            System.out.printf(Locale.US,
+            TestLog.printf(Locale.US,
                     "  [diag] %s: maxAlt=%.0fm (%.0f ft), maxMach=%.3f, maxVel=%.1f m/s, "
                             + "maxAccel=%.1f m/s^2, flightTime=%.1fs, branches=%d, "
                             + "spinInjected=%b @ t=%.3fs%n",
@@ -544,7 +541,7 @@ public class SoundingRocketCorpusV2Test {
                     data.getBranchCount(),
                     spinListener.injected, spinListener.injectionTime);
             if (!"(none)".equals(warns) && !warns.equals("[]")) {
-                System.out.printf(Locale.US, "  [warn] %s: %s%n", vehicle,
+                TestLog.printf(Locale.US, "  [warn] %s: %s%n", vehicle,
                         warns.length() > 600 ? warns.substring(0, 600) + "..." : warns);
             }
             dumpReplacementDiagnostics(data, vehicle);
@@ -602,7 +599,7 @@ public class SoundingRocketCorpusV2Test {
         try {
             sim.simulate();
         } catch (Throwable th) {
-            System.out.println("  [nike-apache-verify] simulation ended: " + th.getMessage());
+            TestLog.println("  [nike-apache-verify] simulation ended: " + th.getMessage());
         }
 
         FlightData data = sim.getSimulatedData();
@@ -623,25 +620,25 @@ public class SoundingRocketCorpusV2Test {
         double apacheIgnitionMass = valueAtTime(branch, FlightDataType.TYPE_MASS, tApacheIgnition);
         double apogeeAlt = data.getMaxAltitude();
 
-        System.out.println();
-        System.out.println("======================================================================");
-        System.out.println("Nike-Apache NASA 14.108 GI model verification");
-        System.out.println("======================================================================");
-        System.out.printf(Locale.US, "  %-34s %-22s %-22s %s%n", "Quantity", "Source spec", "Model", "Diff");
+        TestLog.println();
+        TestLog.println("======================================================================");
+        TestLog.println("Nike-Apache NASA 14.108 GI model verification");
+        TestLog.println("======================================================================");
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22s %s%n", "Quantity", "Source spec", "Model", "Diff");
         verifyRow("Launch mass (kg)", 1611.5 * 0.45359237, launchMass);
         verifyRow("Apache ignition mass (kg)", 293.5 * 0.45359237, apacheIgnitionMass);
         verifyRow("Nike burnout time (s, T+)", 3.5, tNikeBurnout);
         verifyRow("Apache ignition time (s, T+)", 20.0, tApacheIgnition);
         verifyRow("Apache burnout time (s, T+)", 26.36, tApacheBurnout);
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Liftoff time (s, T+)", "(implicit T0)", tLiftoff);
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Rod-cleared time (s, T+)", "(internal)", tRodCleared);
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Stage separation time (s, T+)", "3.5", tSeparation);
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.0f ft%n", "Apogee altitude", "~528,000 ft bracket", apogeeAlt * 3.28084);
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Apogee time (s, T+)", "(Fig.2 digitize TBD)", tApogee);
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.3f%n", "Max Mach", "(not in source text)", data.getMaxMachNumber());
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.1f m/s%n", "Max velocity", "(not in source text)", data.getMaxVelocity());
-        System.out.printf(Locale.US, "  %-34s %-22s %-22.1f m/s^2%n", "Max acceleration", "(not in source text)", data.getMaxAcceleration());
-        System.out.println("======================================================================");
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Liftoff time (s, T+)", "(implicit T0)", tLiftoff);
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Rod-cleared time (s, T+)", "(internal)", tRodCleared);
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Stage separation time (s, T+)", "3.5", tSeparation);
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.0f ft%n", "Apogee altitude", "~528,000 ft bracket", apogeeAlt * 3.28084);
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.3fs%n", "Apogee time (s, T+)", "(Fig.2 digitize TBD)", tApogee);
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.3f%n", "Max Mach", "(not in source text)", data.getMaxMachNumber());
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.1f m/s%n", "Max velocity", "(not in source text)", data.getMaxVelocity());
+        TestLog.printf(Locale.US, "  %-34s %-22s %-22.1f m/s^2%n", "Max acceleration", "(not in source text)", data.getMaxAcceleration());
+        TestLog.println("======================================================================");
     }
 
     // testReplacementScreeningVehicles() removed 2026-05-06.
@@ -690,7 +687,7 @@ public class SoundingRocketCorpusV2Test {
         try {
             sim.simulate();
         } catch (Throwable th) {
-            System.out.println("  [bbv-verify] simulation ended (often expected): " + th.getMessage());
+            TestLog.println("  [bbv-verify] simulation ended (often expected): " + th.getMessage());
         }
 
         FlightData data = sim.getSimulatedData();
@@ -718,24 +715,24 @@ public class SoundingRocketCorpusV2Test {
         double specApogeeAlt = 273_600.0;
         double specApogeeTime = 264.0;
 
-        System.out.println();
-        System.out.println("======================================================================");
-        System.out.println("Black Brant V VB AAF-VB-32 model verification (DTIC AD0733141)");
-        System.out.println("======================================================================");
-        System.out.printf(Locale.US, "  %-30s %-20s %-20s %s%n", "Quantity", "Source spec", "Model", "Diff");
+        TestLog.println();
+        TestLog.println("======================================================================");
+        TestLog.println("Black Brant V VB AAF-VB-32 model verification (DTIC AD0733141)");
+        TestLog.println("======================================================================");
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20s %s%n", "Quantity", "Source spec", "Model", "Diff");
         verifyRow("Liftoff mass (kg)", specLiftoffMass,
                 valueAtTime(branch, FlightDataType.TYPE_MASS, 0.0));
         verifyRow("Burnout mass (kg)", specBurnoutMass, burnoutMass);
         verifyRow("Apogee altitude (m)", specApogeeAlt, apogeeAlt);
         verifyRow("Apogee time (s, T+)", specApogeeTime, tApogee);
-        System.out.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Liftoff time (s, T+)", "(implicit T0)", tLiftoff);
-        System.out.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Rod-cleared time (s, T+)", "(internal)", tRodCleared);
-        System.out.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Burnout time (s, T+)", "~26 (designation)", tBurnout);
-        System.out.printf(Locale.US, "  %-30s %-20s %-20.3f m%n", "Burnout altitude (m)", "(not in source)", burnoutAlt);
-        System.out.printf(Locale.US, "  %-30s %-20s %-20.3f m/s%n", "Burnout velocity (m/s)", "~1000 (M3.34)", burnoutVel);
-        System.out.printf(Locale.US, "  %-30s %-20s %-20.3f%n", "Burnout Mach", "~3.34 (ASPIRE proxy)", burnoutMach);
-        System.out.printf(Locale.US, "  %-30s %-20s %-20.3f m/s^2%n", "Peak acceleration (m/s^2)", "(not in source)", maxAccel);
-        System.out.println("======================================================================");
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Liftoff time (s, T+)", "(implicit T0)", tLiftoff);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Rod-cleared time (s, T+)", "(internal)", tRodCleared);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Burnout time (s, T+)", "~26 (designation)", tBurnout);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m%n", "Burnout altitude (m)", "(not in source)", burnoutAlt);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m/s%n", "Burnout velocity (m/s)", "~1000 (M3.34)", burnoutVel);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f%n", "Burnout Mach", "~3.34 (ASPIRE proxy)", burnoutMach);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m/s^2%n", "Peak acceleration (m/s^2)", "(not in source)", maxAccel);
+        TestLog.println("======================================================================");
     }
 
     private static double eventTime(FlightDataBranch branch, FlightEvent.Type type) {
@@ -758,30 +755,27 @@ public class SoundingRocketCorpusV2Test {
     }
 
     private static void dumpEvents(FlightDataBranch branch, String label) {
-        System.out.println("  [" + label + "]");
+        TestLog.println("  [" + label + "]");
         for (FlightEvent e : branch.getEvents()) {
-            System.out.printf(Locale.US, "    t=%8.3f %-22s %s%n",
+            TestLog.printf(Locale.US, "    t=%8.3f %-22s %s%n",
                     e.getTime(), e.getType(),
                     e.getSource() == null ? "" : e.getSource().getName());
         }
     }
 
     private static void dumpReplacementDiagnostics(FlightData data, String vehicle) {
-        if (data == null) {
-            System.out.println("  [replacement-diag] " + vehicle + ": no flight data");
-            return;
-        }
+        assumeTrue(data != null, "  [replacement-diag] " + vehicle + ": no flight data");
         for (int branchIndex = 0; branchIndex < data.getBranchCount(); branchIndex++) {
             FlightDataBranch branch = data.getBranch(branchIndex);
             List<Double> times = branch.get(FlightDataType.TYPE_TIME);
             if (times == null || times.isEmpty()) {
-                System.out.printf(Locale.US,
+                TestLog.printf(Locale.US,
                         "  [replacement-diag] %s branch=%d name=%s has no time series%n",
                         vehicle, branchIndex, branch.getName());
                 continue;
             }
 
-            System.out.printf(Locale.US,
+            TestLog.printf(Locale.US,
                     "  [replacement-diag] %s branch=%d name=%s points=%d t=[%.3f, %.3f]s%n",
                     vehicle, branchIndex, branch.getName(), branch.getLength(),
                     times.get(0), times.get(times.size() - 1));
@@ -800,7 +794,7 @@ public class SoundingRocketCorpusV2Test {
             sampleIndices.add(maxIndex(branch, FlightDataType.TYPE_AOA));
             sampleIndices.add(lastFiniteIndex(branch));
 
-            System.out.println("    t_s,alt_m,mach,thrust_N,mass_kg,motor_kg,cg_m,cp_m,stab_cal,aoa_deg,roll_dps,pitch_dps,yaw_dps,cd,cn");
+            TestLog.println("    t_s,alt_m,mach,thrust_N,mass_kg,motor_kg,cg_m,cp_m,stab_cal,aoa_deg,roll_dps,pitch_dps,yaw_dps,cd,cn");
             for (Integer rawIndex : sampleIndices) {
                 if (rawIndex == null || rawIndex < 0 || rawIndex >= branch.getLength()) {
                     continue;
@@ -851,7 +845,7 @@ public class SoundingRocketCorpusV2Test {
     }
 
     private static void printStateRow(FlightDataBranch branch, int index) {
-        System.out.printf(Locale.US,
+        TestLog.printf(Locale.US,
                 "    %.3f,%.1f,%.3f,%.1f,%.2f,%.2f,%.3f,%.3f,%.3f,%.2f,%.2f,%.2f,%.2f,%.3f,%.3f%n",
                 valueAtIndex(branch, FlightDataType.TYPE_TIME, index),
                 valueAtIndex(branch, FlightDataType.TYPE_ALTITUDE, index),
@@ -899,31 +893,12 @@ public class SoundingRocketCorpusV2Test {
 
     private static void verifyRow(String label, double spec, double model) {
         double diffPct = (model - spec) / spec * 100.0;
-        System.out.printf(Locale.US, "  %-30s %-20.3f %-20.3f %+.2f%%%n",
+        TestLog.printf(Locale.US, "  %-30s %-20.3f %-20.3f %+.2f%%%n",
                 label, spec, model, diffPct);
     }
 
     private static File findDir(String relativePath) {
-        File dir = new File(relativePath);
-        if (dir.exists()) return dir;
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 6 && current != null; i++) {
-            File candidate = current.resolve(relativePath).toFile();
-            if (candidate.exists()) return candidate;
-            current = current.getParent();
-        }
-        return null;
-    }
-
-    private static File findReportsRoot() {
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 6 && current != null; i++) {
-            File csvSibling = current.resolve("paper/data/csv").toFile();
-            File thesisSibling = current.resolve("paper/Thesis").toFile();
-            if (csvSibling.exists() && thesisSibling.exists()) return current.toFile();
-            current = current.getParent();
-        }
-        return new File(System.getProperty("user.dir"));
+        return TestRepo.require(relativePath);
     }
 
     private static final class Row {
@@ -1066,7 +1041,7 @@ public class SoundingRocketCorpusV2Test {
                 // Print on the clone so we see it regardless of test-side
                 // visibility (SimulationConditions.clone() copies listeners,
                 // so 'injected' on the original instance never flips).
-                System.out.printf(Locale.US,
+                TestLog.printf(Locale.US,
                         "  [spin-inject] t=%.4fs spin=%.2f rad/s body-Z, "
                                 + "current_world=(%.3f, %.3f, %.3f), bodyZ_world=(%.3f, %.3f, %.3f)%n",
                         injectionTime, exitSpinRadPerSec,

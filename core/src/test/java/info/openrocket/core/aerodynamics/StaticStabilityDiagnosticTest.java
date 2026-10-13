@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import com.google.inject.Guice;
@@ -24,12 +25,14 @@ import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Diagnostic test to isolate the M=3.0 CNa/CP anomaly in the TM X-653 NSCFB geometry.
  * This test prints per-component stability breakdowns at each Mach point to
  * identify which component is responsible for the spike.
  */
+@Tag("diagnostic")
 public class StaticStabilityDiagnosticTest {
 
 	@BeforeAll
@@ -49,9 +52,7 @@ public class StaticStabilityDiagnosticTest {
 		double noseLength = 2.0 * diameter;
 		double[] machs = { 0.60, 0.80, 1.20, 1.50, 2.00, 2.50, 3.00, 3.50, 4.06, 5.11 };
 
-		Path outFile = Path.of(System.getProperty("user.dir"))
-				.resolve("build").resolve("m3_diagnostic.txt");
-		Files.createDirectories(outFile.getParent());
+		Path outFile = TestRepo.reportDir("static-stability").toPath().resolve("m3_diagnostic.txt");
 
 		try (BufferedWriter w = Files.newBufferedWriter(outFile, StandardCharsets.UTF_8)) {
 			w.write("=== TM X-653 NSCFB Per-Component Stability Diagnostic ===\n\n");

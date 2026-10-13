@@ -13,6 +13,7 @@ import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.*;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.TestLog;
 import org.junit.jupiter.api.Test;
 
 import java.io.*;
@@ -21,8 +22,9 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Diagnostic test that imports CDX1 rockets and analyzes their stability
- * characteristics (CP, CG, stability margin, CNa, CD) across Mach range.
+ * Imports CDX1 rockets and analyzes their stability characteristics (CP, CG,
+ * stability margin, CNa, CD) across the Mach range. The tables print with
+ * {@code -Pverbose}; the test fails if any point is non-finite or throws.
  */
 public class CDX1StabilityDiagnosticTest extends BaseTestCase {
 
@@ -43,9 +45,9 @@ public class CDX1StabilityDiagnosticTest extends BaseTestCase {
 
         WarningSet warnings = loader.getWarnings();
         if (!warnings.isEmpty()) {
-            System.out.println("=== Import warnings for " + filename + " ===");
+            TestLog.println("=== Import warnings for " + filename + " ===");
             for (Warning w : warnings) {
-                System.out.println("  " + w.toString());
+                TestLog.println("  " + w.toString());
             }
         }
         return doc;
@@ -57,7 +59,7 @@ public class CDX1StabilityDiagnosticTest extends BaseTestCase {
         BarrowmanCalculator calc = new BarrowmanCalculator();
 
         // Print component tree
-        System.out.println("\n=== COMPONENT TREE: " + rocketName + " ===");
+        TestLog.println("\n=== COMPONENT TREE: " + rocketName + " ===");
         printTree(rocket, 0);
 
         // Find body diameter for caliber calculation
@@ -74,17 +76,17 @@ public class CDX1StabilityDiagnosticTest extends BaseTestCase {
         AxialStage sustainer = rocket.getStage(0);
         if (sustainer.isCGOverridden()) {
             cgX = sustainer.getOverrideCGX();
-            System.out.println("CG override: " + String.format("%.4f", cgX) + " m from nose");
+            TestLog.println("CG override: " + String.format("%.4f", cgX) + " m from nose");
         }
 
-        System.out.println("Body diameter: " + String.format("%.4f", bodyDiameter) + " m");
-        System.out.println("CG position: " + String.format("%.4f", cgX) + " m");
+        TestLog.println("Body diameter: " + String.format("%.4f", bodyDiameter) + " m");
+        TestLog.println("CG position: " + String.format("%.4f", cgX) + " m");
 
         // Sweep Mach numbers
         double[] machNumbers = {0.3, 0.5, 0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.5, 2.0, 2.5, 3.0, 4.0};
 
-        System.out.println("\nMach  | CP (m)   | CP (cal) | Margin(cal)| CNa     | CD      | Stable?");
-        System.out.println("------|----------|----------|------------|---------|---------|--------");
+        TestLog.println("\nMach  | CP (m)   | CP (cal) | Margin(cal)| CNa     | CD      | Stable?");
+        TestLog.println("------|----------|----------|------------|---------|---------|--------");
 
         for (double mach : machNumbers) {
             FlightConditions conditions = new FlightConditions(config);
@@ -104,29 +106,26 @@ public class CDX1StabilityDiagnosticTest extends BaseTestCase {
                 double marginCalibers = (cpX - cgX) / bodyDiameter;
                 boolean stable = marginCalibers > 1.0;
 
-                System.out.println(String.format("%.2f  | %.4f   | %.2f     | %+.2f       | %.4f  | %.4f  | %s",
+                TestLog.println(String.format("%.2f  | %.4f   | %.2f     | %+.2f       | %.4f  | %.4f  | %s",
                         mach, cpX, cpX / bodyDiameter, marginCalibers, cna, cd,
                         stable ? "YES" : "**NO**"));
 
                 if (!warnings.isEmpty()) {
                     for (Warning w : warnings) {
-                        System.out.println("  ^^ WARNING at M=" + mach + ": " + w.toString());
+                        TestLog.println("  ^^ WARNING at M=" + mach + ": " + w.toString());
                     }
                 }
 
-                if (Double.isNaN(cpX) || Double.isInfinite(cpX) ||
-                    Double.isNaN(cna) || Double.isInfinite(cna) ||
-                    Double.isNaN(cd) || Double.isInfinite(cd)) {
-                    System.out.println("  ^^ ERROR: NaN/Inf detected at Mach " + mach);
-                }
+                assertTrue(Double.isFinite(cpX) && Double.isFinite(cna) && Double.isFinite(cd),
+                        String.format("%s: non-finite CP/CNa/CD at M=%.2f (cp=%s, cna=%s, cd=%s)",
+                                rocketName, mach, cpX, cna, cd));
             } catch (Exception e) {
-                System.out.println(String.format("%.2f  | EXCEPTION: %s", mach, e.getMessage()));
-                e.printStackTrace(System.out);
+                fail(String.format("%s: aerodynamic analysis threw at M=%.2f", rocketName, mach), e);
             }
         }
 
         // Per-component breakdown at Mach 2.0
-        System.out.println("\n=== PER-COMPONENT at Mach 2.0 ===");
+        TestLog.println("\n=== PER-COMPONENT at Mach 2.0 ===");
         FlightConditions conditions = new FlightConditions(config);
         conditions.setMach(2.0);
         conditions.setAOA(Math.toRadians(2.0));
@@ -141,14 +140,13 @@ public class CDX1StabilityDiagnosticTest extends BaseTestCase {
                 AerodynamicForces forces = entry.getValue();
                 CoordinateIF cp = forces.getCP();
                 if (cp != null) {
-                    System.out.println(String.format("  %-40s CP=%.4f m  CNa=%+.4f  CD=%.4f",
+                    TestLog.println(String.format("  %-40s CP=%.4f m  CNa=%+.4f  CD=%.4f",
                             comp.getClass().getSimpleName() + " \"" + comp.getName() + "\"",
                             cp.getX(), cp.getWeight(), forces.getCD()));
                 }
             }
         } catch (Exception e) {
-            System.out.println("  Force analysis failed: " + e.getMessage());
-            e.printStackTrace(System.out);
+            fail(rocketName + ": per-component force analysis threw at M=2.0", e);
         }
     }
 
@@ -175,7 +173,7 @@ public class CDX1StabilityDiagnosticTest extends BaseTestCase {
             PodSet ps = (PodSet) comp;
             details = String.format(" [instances=%d]", ps.getInstanceCount());
         }
-        System.out.println(indent + comp.getClass().getSimpleName() + " \"" + comp.getName() + "\"" + details);
+        TestLog.println(indent + comp.getClass().getSimpleName() + " \"" + comp.getName() + "\"" + details);
         for (int i = 0; i < comp.getChildCount(); i++) {
             printTree(comp.getChild(i), depth + 1);
         }

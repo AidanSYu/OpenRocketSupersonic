@@ -6,11 +6,11 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Locale;
 import java.util.Map;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import com.google.inject.Guice;
@@ -31,6 +31,8 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Read-only diagnostic test: compares per-component CD breakdown for
@@ -55,6 +57,7 @@ import info.openrocket.core.startup.Application;
  * <p>See {@code paper/data/rm10_vs_basic_finner_diagnostic.md} for the
  * ranked root-cause analysis that consumes this CSV.
  */
+@Tag("diagnostic")
 public class Rm10VsBasicFinnerDiagnosticTest {
 
 	private static final double[] DIAGNOSTIC_MACHS = { 1.5, 2.0, 2.5, 3.0 };
@@ -148,8 +151,7 @@ public class Rm10VsBasicFinnerDiagnosticTest {
 
 	@Test
 	void diagnosticBreakdownRm10VsBasicFinner() throws IOException {
-		Path outDir = Paths.get("build", "reports");
-		Files.createDirectories(outDir);
+		Path outDir = TestRepo.reportDir("rm10-vs-basic-finner").toPath();
 		Path csv = outDir.resolve("rm10_vs_basic_finner_component_cd.csv");
 
 		try (BufferedWriter w = Files.newBufferedWriter(csv)) {
@@ -161,7 +163,7 @@ public class Rm10VsBasicFinnerDiagnosticTest {
 			}
 		}
 
-		System.out.println("Wrote component-CD diagnostic CSV: " + csv.toAbsolutePath());
+		TestLog.println("Wrote component-CD diagnostic CSV: " + csv.toAbsolutePath());
 
 		// Sanity: the CSV must contain at least one row per case per Mach
 		long rows = Files.lines(csv).count();
@@ -240,7 +242,7 @@ public class Rm10VsBasicFinnerDiagnosticTest {
 				mach, caseName, 0.0, 0.0, 0.0, tFric, tPress, tBase, tTot));
 
 		// Also print to stdout for at-a-glance diagnostic review
-		System.out.printf(Locale.ROOT,
+		TestLog.printf(Locale.ROOT,
 				"[%s M=%.2f] fric=%.4f press=%.4f base=%.4f total=%.4f%n",
 				caseName, mach, tFric, tPress, tBase, tTot);
 	}

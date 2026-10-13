@@ -2,14 +2,13 @@ package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,6 +33,8 @@ import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * AST 2026-05-02 model-mechanism ablation on the full 25-flight SimVReal corpus.
@@ -75,7 +76,7 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 		if (rasp != null) {
 			loadMotorsIntoRASAeroCache(rasp, "rasp.eng");
 		} else {
-			System.out.println("WARNING: " + RASP_ENG_PATH + " not found; SimVReal motors will not bind.");
+			TestLog.println("WARNING: " + RASP_ENG_PATH + " not found; SimVReal motors will not bind.");
 		}
 	}
 
@@ -97,17 +98,14 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 				}
 			}
 		} catch (Exception e) {
-			System.out.println("Could not preload " + file.getPath() + ": " + e.getMessage());
+			TestLog.println("Could not preload " + file.getPath() + ": " + e.getMessage());
 		}
 	}
 
 	@Test
 	void testWriteModelMechanismAblation() throws Exception {
 		File simvrealDir = findDir(SIMVREAL_DIR);
-		if (simvrealDir == null) {
-			System.out.println("SKIP: SimVReal directory not found.");
-			return;
-		}
+		assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
 		List<SimVRealBenchmarkTest.ValidationCase> allCases = SimVRealBenchmarkTest.getValidationCases();
 
@@ -291,11 +289,8 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 	}
 
 	private static void writeArtifacts(List<Row> rows, Map<Mutation, Aggregate> aggregates) throws Exception {
-		File reportRoot = findReportsRoot();
-		File csvDir = new File(reportRoot, "paper/data/csv");
-		File mdDir = new File(reportRoot, "paper/data/md");
-		assertTrue(csvDir.exists() || csvDir.mkdirs(), "could not create " + csvDir);
-		assertTrue(mdDir.exists() || mdDir.mkdirs(), "could not create " + mdDir);
+		File csvDir = TestRepo.outputDir("paper/data/csv");
+		File mdDir = TestRepo.outputDir("paper/data/md");
 
 		File csv = new File(csvDir, "simvreal_model_mechanism_ablation_2026_05_02.csv");
 		try (BufferedWriter w = new BufferedWriter(new FileWriter(csv))) {
@@ -364,32 +359,12 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 			w.write("the rockets where each mechanism is load-bearing.\n");
 		}
 
-		System.out.println("Model-mechanism ablation CSV: " + csv.getAbsolutePath());
-		System.out.println("Model-mechanism ablation MD:  " + md.getAbsolutePath());
-	}
-
-	private static File findReportsRoot() {
-		// Walk up to find the directory that has paper/data/csv (worktree root).
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 6 && current != null; i++) {
-			File candidate = current.resolve("paper/data/csv").toFile();
-			if (candidate.exists()) return current.toFile();
-			current = current.getParent();
-		}
-		// Fallback to working dir.
-		return new File(System.getProperty("user.dir"));
+		TestLog.println("Model-mechanism ablation CSV: " + csv.getAbsolutePath());
+		TestLog.println("Model-mechanism ablation MD:  " + md.getAbsolutePath());
 	}
 
 	private static File findDir(String relativePath) {
-		File dir = new File(relativePath);
-		if (dir.exists()) return dir;
-		Path current = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 6 && current != null; i++) {
-			File candidate = current.resolve(relativePath).toFile();
-			if (candidate.exists()) return candidate;
-			current = current.getParent();
-		}
-		return null;
+		return TestRepo.find(relativePath);
 	}
 
 	private enum Mutation {

@@ -3,6 +3,7 @@ package info.openrocket.core.aerodynamics;
 import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
@@ -15,6 +16,7 @@ import com.google.inject.Module;
 import info.openrocket.core.ServicesForTesting;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Benchmark: Van Driest II compressible skin friction vs ORP Eckert method.
@@ -223,7 +225,7 @@ public class VanDriestIISkinFrictionTest {
 
 		double divergence = (cfEckert - cfVdII) / cfVdII * 100;
 
-		System.out.printf("M=%4.1f: Cf_VD2=%.6f  Cf_Eckert=%.6f  divergence=%+.1f%%%n",
+		TestLog.printf("M=%4.1f: Cf_VD2=%.6f  Cf_Eckert=%.6f  divergence=%+.1f%%%n",
 				mach, cfVdII, cfEckert, divergence);
 
 		// Document the divergence between methods. The Eckert reference-temperature
@@ -264,7 +266,7 @@ public class VanDriestIISkinFrictionTest {
 
 		double error = (cfVdII - cfExp) / cfExp * 100;
 
-		System.out.printf("D-5089 M=%.1f Re_theta=%d Tw/Taw=%.2f: Cf_exp=%.4e  Cf_VD2=%.4e  err=%+.1f%%%n",
+		TestLog.printf("D-5089 M=%.1f Re_theta=%d Tw/Taw=%.2f: Cf_exp=%.4e  Cf_VD2=%.4e  err=%+.1f%%%n",
 				mach, (int) reTheta, twTaw, cfExp, cfVdII, error);
 
 		// Van Driest II should match experimental Cf within ±50%.
@@ -281,10 +283,11 @@ public class VanDriestIISkinFrictionTest {
 	// ================================================================
 
 	@Test
+	@Tag("diagnostic")
 	void printEckertVsVanDriestTable() {
-		System.out.println("\n=== Eckert vs Van Driest II Skin Friction ===");
-		System.out.println("Mach   Cf_VD2      Cf_Eckert   Divergence   Cf_ratio(M)/Cf_ratio(0)");
-		System.out.println("----   ----------  ----------  ----------   ----------------------");
+		TestLog.println("\n=== Eckert vs Van Driest II Skin Friction ===");
+		TestLog.println("Mach   Cf_VD2      Cf_Eckert   Divergence   Cf_ratio(M)/Cf_ratio(0)");
+		TestLog.println("----   ----------  ----------  ----------   ----------------------");
 
 		double reX = 1e7;
 		double te = 222; // K
@@ -307,7 +310,7 @@ public class VanDriestIISkinFrictionTest {
 			double ratioVd = cfVd / cfIncomp;
 			double ratioEckert = cfEckert / cfIncomp;
 
-			System.out.printf("M=%4.1f  %.6f    %.6f    %+6.1f%%     VD2=%.3f  Eckert=%.3f%n",
+			TestLog.printf("M=%4.1f  %.6f    %.6f    %+6.1f%%     VD2=%.3f  Eckert=%.3f%n",
 					m, cfVd, cfEckert, div, ratioVd, ratioEckert);
 		}
 	}

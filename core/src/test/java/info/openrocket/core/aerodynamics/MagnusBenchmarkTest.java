@@ -25,6 +25,7 @@ import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Magnus body-fraction benchmark for ORP's spinning-body side force model.
@@ -247,12 +248,12 @@ public class MagnusBenchmarkTest {
 		assertTrue(Files.size(csvPath) > 100, "CSV artifact should have content");
 
 		// Print summary to stdout for test output visibility
-		System.out.println("=== Magnus Body-Fraction Benchmark ===");
-		System.out.println("Rocket: Cone-Cylinder-Fins");
-		System.out.println("Model: CyPa = -(2/3) * 0.3 * CNa_total");
-		System.out.printf("%-6s %-12s %-12s %-12s%n", "Mach", "CNa_total", "CyPa", "CnPa");
+		TestLog.println("=== Magnus Body-Fraction Benchmark ===");
+		TestLog.println("Rocket: Cone-Cylinder-Fins");
+		TestLog.println("Model: CyPa = -(2/3) * 0.3 * CNa_total");
+		TestLog.printf("%-6s %-12s %-12s %-12s%n", "Mach", "CNa_total", "CyPa", "CnPa");
 		for (String[] row : rows) {
-			System.out.printf("%-6s %-12s %-12s %-12s%n", row[0], row[1], row[2], row[3]);
+			TestLog.printf("%-6s %-12s %-12s %-12s%n", row[0], row[1], row[2], row[3]);
 		}
 
 		// Sanity checks on the sweep data

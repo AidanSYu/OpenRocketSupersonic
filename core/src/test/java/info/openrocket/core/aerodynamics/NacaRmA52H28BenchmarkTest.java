@@ -16,6 +16,7 @@ import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Regression-guarded benchmark: ORP foredrag vs NACA RM A52H28 figure-digitized data.
@@ -186,7 +187,7 @@ public class NacaRmA52H28BenchmarkTest {
 		}
 		double mae = sumAbsError / count;
 
-		System.out.printf("NACA RM A52H28 aggregate MAE = %.4f across %d points (gate = %.4f)%n",
+		TestLog.printf("NACA RM A52H28 aggregate MAE = %.4f across %d points (gate = %.4f)%n",
 				mae, count, AGGREGATE_MAE_GATE);
 
 		assertTrue(mae <= AGGREGATE_MAE_GATE,

@@ -25,6 +25,7 @@ import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Vortex sideforce benchmark against Paul &amp; Wedemeyer (1982) data.
@@ -280,14 +281,14 @@ public class VortexSideforceBenchmarkTest {
 		// If bare body has ratio 0.52 and ORP uses 0.20, fins suppress by ~62%
 		double suppressionFactor = 1.0 - (orpKv / bareBodyCyCnRatio);
 
-		System.out.println("=== Vortex Magnitude: ORP vs Paul & Wedemeyer (1982) ===");
-		System.out.printf("Paul & Wedemeyer bare body (M=0.417, alpha~50-55 deg):%n");
-		System.out.printf("  Peak |CY| = %.2f (avg of 50-55 deg data points)%n", pwPeakAbsCy);
-		System.out.printf("  CN at peak alpha ~ %.1f (from Fig 43)%n", pwCnAtPeak);
-		System.out.printf("  Bare-body |CY|/CN = %.3f%n", bareBodyCyCnRatio);
-		System.out.printf("ORP finned-rocket model:%n");
-		System.out.printf("  Kv = %.2f%n", orpKv);
-		System.out.printf("  Implied fin suppression = %.0f%%%n", suppressionFactor * 100);
+		TestLog.println("=== Vortex Magnitude: ORP vs Paul & Wedemeyer (1982) ===");
+		TestLog.printf("Paul & Wedemeyer bare body (M=0.417, alpha~50-55 deg):%n");
+		TestLog.printf("  Peak |CY| = %.2f (avg of 50-55 deg data points)%n", pwPeakAbsCy);
+		TestLog.printf("  CN at peak alpha ~ %.1f (from Fig 43)%n", pwCnAtPeak);
+		TestLog.printf("  Bare-body |CY|/CN = %.3f%n", bareBodyCyCnRatio);
+		TestLog.printf("ORP finned-rocket model:%n");
+		TestLog.printf("  Kv = %.2f%n", orpKv);
+		TestLog.printf("  Implied fin suppression = %.0f%%%n", suppressionFactor * 100);
 
 		// Assertion 1: Bare-body ratio should be in the 0.4-0.6 range
 		// This validates our reading of the Paul & Wedemeyer data
@@ -398,12 +399,12 @@ public class VortexSideforceBenchmarkTest {
 		assertTrue(Files.size(csvPath) > 200, "CSV artifact should have content");
 
 		// Print summary
-		System.out.println("=== Vortex Sideforce Benchmark: ORP vs Paul & Wedemeyer ===");
-		System.out.printf("%-8s %-12s %-12s %-12s %-12s %-20s%n",
+		TestLog.println("=== Vortex Sideforce Benchmark: ORP vs Paul & Wedemeyer ===");
+		TestLog.printf("%-8s %-12s %-12s %-12s %-12s %-20s%n",
 				"AoA", "CY_ORP", "CN_ORP", "RampFrac", "Eff_Kv", "PW_Marker");
 		for (String[] row : rows) {
 			if (Integer.parseInt(row[0].trim()) % 5 == 0 || !row[5].isEmpty()) {
-				System.out.printf("%-8s %-12s %-12s %-12s %-12s %-20s%n",
+				TestLog.printf("%-8s %-12s %-12s %-12s %-12s %-20s%n",
 						row[0] + "deg", row[1], row[2], row[3], row[4], row[5]);
 			}
 		}

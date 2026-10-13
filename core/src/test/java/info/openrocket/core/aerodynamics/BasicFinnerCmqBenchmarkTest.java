@@ -28,6 +28,8 @@ import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Benchmark: ORP pitch damping (Cmq + CmAlphaDot) vs ADA636861 Basic Finner
@@ -118,11 +120,7 @@ public class BasicFinnerCmqBenchmarkTest {
 	/** ADA636861 Table I: CG at 16.50 cm from nose (5.500 cal, d = 30 mm). */
 	private static final double CG_FROM_NOSE_M = 0.1650;
 
-	private static final Path CSV_PATH = Path.of(
-			"..", "paper", "data", "csv", "ada636861_basic_finner_cmq.csv");
-	/** Fallback path if tests are run from repo root (not core/). */
-	private static final Path CSV_PATH_ROOT = Path.of(
-			"paper", "data", "csv", "ada636861_basic_finner_cmq.csv");
+	private static final String CSV_PATH = "paper/data/csv/ada636861_basic_finner_cmq.csv";
 
 	@BeforeAll
 	static void setup() {
@@ -153,10 +151,7 @@ public class BasicFinnerCmqBenchmarkTest {
 	}
 
 	private static List<Point> loadDigitizedPoints() throws IOException {
-		Path path = Files.exists(CSV_PATH) ? CSV_PATH : CSV_PATH_ROOT;
-		assertTrue(Files.exists(path),
-				"ADA636861 Cmq CSV not found at " + CSV_PATH.toAbsolutePath()
-						+ " or " + CSV_PATH_ROOT.toAbsolutePath());
+		Path path = TestRepo.require(CSV_PATH).toPath();
 
 		List<Point> out = new ArrayList<>();
 		try (BufferedReader r = Files.newBufferedReader(path, StandardCharsets.UTF_8)) {
@@ -294,11 +289,10 @@ public class BasicFinnerCmqBenchmarkTest {
 				worstShot, worstMach, worstErr));
 		table.append(String.format(Locale.US, "Gate        : %.0f %%%n", MAPE_GATE_PCT));
 
-		System.out.println(table);
+		TestLog.println(table);
 
 		// Write per-point CSV artifact for audit.
-		Path reportDir = Path.of("build", "reports", "basic-finner-cmq");
-		Files.createDirectories(reportDir);
+		Path reportDir = TestRepo.reportDir("basic-finner-cmq").toPath();
 		Path reportCsv = reportDir.resolve("basic_finner_cmq_vs_ada636861.csv");
 		try (BufferedWriter w = Files.newBufferedWriter(reportCsv, StandardCharsets.UTF_8)) {
 			w.write("# ORP vs ADA636861 Basic Finner Cmq benchmark\n");
@@ -313,7 +307,7 @@ public class BasicFinnerCmqBenchmarkTest {
 				w.newLine();
 			}
 		}
-		System.out.println("Report written to: " + reportCsv.toAbsolutePath());
+		TestLog.println("Report written to: " + reportCsv.toAbsolutePath());
 
 		// Per project rules, do NOT tune the gate to pass. If ORP disagrees
 		// badly, the test fails and the disagreement is reported in the CSV

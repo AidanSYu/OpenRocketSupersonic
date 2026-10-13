@@ -1,6 +1,7 @@
 package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -8,7 +9,6 @@ import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.InputStream;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +44,8 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * SimVReal Benchmark: Loads CDX1 files from SimVReal/RasAero Sims,
@@ -91,7 +93,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         if (rasp != null) {
             loadMotorsIntoRASAeroCache(rasp);
         } else {
-            System.out.println("WARNING: " + RASP_ENG_PATH + " not found from any anchor; "
+            TestLog.println("WARNING: " + RASP_ENG_PATH + " not found from any anchor; "
                     + "SimVReal motors will not bind and the corpus will abort.");
         }
     }
@@ -112,10 +114,10 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                     skipped++;
                 }
             }
-            System.out.println("Preloaded " + loaded + " motors from " + path
+            TestLog.println("Preloaded " + loaded + " motors from " + path
                     + " (skipped " + skipped + ")");
         } catch (Exception e) {
-            System.out.println("Could not load " + path + ": " + e.getMessage());
+            TestLog.println("Could not load " + path + ": " + e.getMessage());
         }
     }
 
@@ -234,46 +236,16 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
     }
 
     /**
-     * Resolve a path relative to the repository root, robustly, regardless of the
-     * JVM working directory. Gradle runs tests with the working directory set to
-     * the {@code core/} module dir, while an IDE may use the repo root, so a plain
-     * cwd-relative lookup (and the old hardcoded "c:/Code/OpenRocket Plus/..."
-     * fallback) silently failed and left the motor cache empty — which made every
-     * SimVReal flight abort with hasMotors=false. This walks up from both the
-     * working directory and the compiled-class location until it finds the path.
+     * Resolve a path relative to the repository root regardless of the JVM working
+     * directory (Gradle uses {@code core/}, an IDE may use the repo root).
      *
      * @return the resolved File (which exists), or null if not found.
      */
     static File resolveRepoFile(String relative) {
-        // 1. Direct (works when cwd == repo root)
-        File direct = new File(relative);
-        if (direct.exists()) return direct;
-
-        // 2. Anchors to walk up from: working dir, and the compiled class location
-        List<Path> anchors = new ArrayList<>();
-        try {
-            anchors.add(Paths.get(System.getProperty("user.dir")));
-        } catch (Exception ignore) { }
-        try {
-            anchors.add(Paths.get(SimVRealBenchmarkTest.class.getProtectionDomain()
-                    .getCodeSource().getLocation().toURI()));
-        } catch (Exception ignore) { }
-
-        for (Path anchor : anchors) {
-            Path current = anchor;
-            for (int i = 0; i < 8 && current != null; i++) {
-                File candidate = current.resolve(relative).toFile();
-                if (candidate.exists()) return candidate;
-                current = current.getParent();
-            }
-        }
-        return null;
+        return TestRepo.find(relative);
     }
 
-    /**
-     * Find the SimVReal directory by walking up from the working directory and the
-     * compiled test class location.
-     */
+    /** Find the SimVReal directory under the repository root. */
     private static File findSimVRealDir() {
         return resolveRepoFile(SIMVREAL_DIR);
     }
@@ -284,10 +256,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
     @Test
     void testSimVRealBenchmark() throws InterruptedException {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP: SimVReal directory not found. Set working directory to project root.");
-            return;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
         List<ValidationCase> cases = getValidationCases();
         List<Double> orpErrors = new ArrayList<>();
@@ -296,18 +265,18 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         int skipped = 0;
         int abnormalEnds = 0;
 
-        System.out.println();
-        System.out.println("=".repeat(120));
-        System.out.println("SimVReal Benchmark: ORP vs RASAero II vs Real Flight Data");
-        System.out.println("=".repeat(120));
-        System.out.printf("%-30s %8s %8s %8s %8s %8s %8s  %s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(120));
+        TestLog.println("SimVReal Benchmark: ORP vs RASAero II vs Real Flight Data");
+        TestLog.println("=".repeat(120));
+        TestLog.printf("%-30s %8s %8s %8s %8s %8s %8s  %s%n",
                 "Rocket", "Real", "RASAero", "ORP", "RAS Err", "ORP Err", "Delta", "Status");
-        System.out.println("-".repeat(120));
+        TestLog.println("-".repeat(120));
 
         for (ValidationCase vc : cases) {
             File cdx1 = new File(simvrealDir, vc.cdx1File);
             if (!cdx1.exists()) {
-                System.out.printf("%-30s  SKIP: CDX1 file not found%n", vc.rocketName);
+                TestLog.printf("%-30s  SKIP: CDX1 file not found%n", vc.rocketName);
                 skipped++;
                 continue;
             }
@@ -318,7 +287,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
                 List<Simulation> sims = doc.getSimulations();
                 if (sims.isEmpty()) {
-                    System.out.printf("%-30s  SKIP: No simulations in CDX1%n", vc.rocketName);
+                    TestLog.printf("%-30s  SKIP: No simulations in CDX1%n", vc.rocketName);
                     skipped++;
                     continue;
                 }
@@ -327,7 +296,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 Simulation sim = sims.get(0);
                 if (cases.indexOf(vc) < 3) {
                     var opts = sim.getOptions();
-                    System.out.printf("  [%s] alt=%.0fm, temp=%.1fK, rod=%.1f°, rodLen=%.2fm, wind=%.1fm/s%n",
+                    TestLog.printf("  [%s] alt=%.0fm, temp=%.1fK, rod=%.1f°, rodLen=%.2fm, wind=%.1fm/s%n",
                             vc.rocketName,
                             opts.getLaunchAltitude(),
                             opts.getLaunchTemperature(),
@@ -354,21 +323,21 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 simThread.join(120_000);  // 2 minute timeout per sim
                 if (simThread.isAlive()) {
                     simThread.interrupt();
-                    System.out.printf("%-30s  TIMEOUT: Simulation took > 120s%n", vc.rocketName);
+                    TestLog.printf("%-30s  TIMEOUT: Simulation took > 120s%n", vc.rocketName);
                     failed++;
                     continue;
                 }
 
                 FlightData data = sim.getSimulatedData();
                 if (data == null) {
-                    System.out.printf("%-30s  FAIL: No flight data produced%n", vc.rocketName);
+                    TestLog.printf("%-30s  FAIL: No flight data produced%n", vc.rocketName);
                     failed++;
                     continue;
                 }
 
                 // Debug: check for warnings, errors, and motor presence
                 if (data.getBranchCount() == 0) {
-                    System.out.printf("%-30s  SKIP: No flight data branches%n", vc.rocketName);
+                    TestLog.printf("%-30s  SKIP: No flight data branches%n", vc.rocketName);
                     skipped++;
                     continue;
                 }
@@ -388,7 +357,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
                 // If zero altitude, print debug info
                 if (orpApogeeFt < 1) {
-                    System.out.printf("%-30s  DEBUG: maxAlt=%.1fm, branches=%d, hasMotors=%b, flightTime=%.1fs, simWarnings=%s%n",
+                    TestLog.printf("%-30s  DEBUG: maxAlt=%.1fm, branches=%d, hasMotors=%b, flightTime=%.1fs, simWarnings=%s%n",
                             vc.rocketName, data.getMaxAltitude(), data.getBranchCount(),
                             hasMotors, data.getFlightTime(),
                             sim.getSimulatedWarnings() != null ? sim.getSimulatedWarnings().toString() : "none");
@@ -413,20 +382,20 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                     failed++;
                 }
 
-                System.out.printf("%-30s %8.0f %8.0f %8.0f %+7.1f%% %+7.1f%% %+7.1f%%  %-4s M%.2f%s%n",
+                TestLog.printf("%-30s %8.0f %8.0f %8.0f %+7.1f%% %+7.1f%% %+7.1f%%  %-4s M%.2f%s%n",
                         vc.rocketName, vc.realAltitudeFt, vc.rasAeroAltitudeFt,
                         orpApogeeFt, rasError, orpError, deltaVsRas, status, maxMach,
                         terminalNote.isEmpty() ? "" : " " + terminalNote);
 
             } catch (Exception e) {
-                System.out.printf("%-30s  ERROR: %s%n", vc.rocketName, e.getMessage());
+                TestLog.printf("%-30s  ERROR: %s%n", vc.rocketName, e.getMessage());
                 failed++;
             }
         }
 
         // Summary statistics
-        System.out.println("-".repeat(120));
-        System.out.println();
+        TestLog.println("-".repeat(120));
+        TestLog.println();
 
         double avgOrpError = orpErrors.stream().mapToDouble(d -> d).average().orElse(0);
         double avgRasError = rasErrors.stream().mapToDouble(d -> d).average().orElse(0);
@@ -436,22 +405,22 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         long rasUnder5 = rasErrors.stream().filter(e -> e < 5).count();
         int total = orpErrors.size();
 
-        System.out.println("SUMMARY:");
-        System.out.printf("  Tested: %d rockets  |  Skipped: %d  |  Errors: %d%n",
+        TestLog.println("SUMMARY:");
+        TestLog.printf("  Tested: %d rockets  |  Skipped: %d  |  Errors: %d%n",
                 total, skipped, failed);
         if (abnormalEnds > 0) {
-            System.out.printf("  Abnormal endings: %d  (SIM_ABORT or max-time without ground hit)%n", abnormalEnds);
+            TestLog.printf("  Abnormal endings: %d  (SIM_ABORT or max-time without ground hit)%n", abnormalEnds);
         }
-        System.out.println();
-        System.out.printf("  %-20s  %12s  %12s%n", "", "RASAero II", "ORP");
-        System.out.printf("  %-20s  %11.2f%%  %11.2f%%%n", "Avg |Error|:", avgRasError, avgOrpError);
-        System.out.printf("  %-20s  %10.1f%%   %10.1f%%%n", "Within ±10%:",
+        TestLog.println();
+        TestLog.printf("  %-20s  %12s  %12s%n", "", "RASAero II", "ORP");
+        TestLog.printf("  %-20s  %11.2f%%  %11.2f%%%n", "Avg |Error|:", avgRasError, avgOrpError);
+        TestLog.printf("  %-20s  %10.1f%%   %10.1f%%%n", "Within ±10%:",
                 100.0 * rasUnder10 / total, 100.0 * orpUnder10 / total);
-        System.out.printf("  %-20s  %10.1f%%   %10.1f%%%n", "Within ±5%:",
+        TestLog.printf("  %-20s  %10.1f%%   %10.1f%%%n", "Within ±5%:",
                 100.0 * rasUnder5 / total, 100.0 * orpUnder5 / total);
-        System.out.println();
-        System.out.println("TARGET: Match RASAero II accuracy (avg ~3.5%, 80% within ±10%)");
-        System.out.println("=".repeat(120));
+        TestLog.println();
+        TestLog.println("TARGET: Match RASAero II accuracy (avg ~3.5%, 80% within ±10%)");
+        TestLog.println("=".repeat(120));
 
         // ==================== May 1 AST Headline Gates ====================
         // Regression-locks the May 1 frozen audited corpus headline metrics
@@ -531,10 +500,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
     @Test
     void testEZI65Import() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP: SimVReal directory not found.");
-            return;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
         File cdx1File = new File(simvrealDir, "EZI65-1.CDX1");
         assertTrue(cdx1File.exists(), "EZI65-1.CDX1 not found at " + cdx1File.getAbsolutePath());
@@ -563,18 +529,18 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         final double EXPECTED_RAIL_GUIDE_DIAMETER_IN = 0.625;
         final double EXPECTED_LAUNCH_WEIGHT_LB = 10.06;
 
-        System.out.println();
-        System.out.println("=".repeat(90));
-        System.out.println("EZI-65 CDX1 Import Diagnostic");
-        System.out.println("=".repeat(90));
-        System.out.println();
+        TestLog.println();
+        TestLog.println("=".repeat(90));
+        TestLog.println("EZI-65 CDX1 Import Diagnostic");
+        TestLog.println("=".repeat(90));
+        TestLog.println();
 
         // --- Walk through all components and print geometry ---
-        System.out.println("COMPONENT TREE:");
-        System.out.println("-".repeat(90));
-        System.out.printf("%-30s %-12s %10s %10s %12s%n",
+        TestLog.println("COMPONENT TREE:");
+        TestLog.println("-".repeat(90));
+        TestLog.printf("%-30s %-12s %10s %10s %12s%n",
                 "Component", "Type", "Length(in)", "Dia(in)", "Position(in)");
-        System.out.println("-".repeat(90));
+        TestLog.println("-".repeat(90));
 
         NoseCone importedNose = null;
         BodyTube importedBody = null;
@@ -589,33 +555,33 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             if (comp instanceof NoseCone nc) {
                 importedNose = nc;
                 double diaIn = nc.getBaseRadius() * 2.0 / IN_TO_M;
-                System.out.printf("%-30s %-12s %10.3f %10.3f %12.3f  shape=%s%n",
+                TestLog.printf("%-30s %-12s %10.3f %10.3f %12.3f  shape=%s%n",
                         comp.getName(), type, lengthIn, diaIn, posIn, nc.getShapeType());
             } else if (comp instanceof BodyTube bt) {
                 importedBody = bt;
                 double diaIn = bt.getOuterRadius() * 2.0 / IN_TO_M;
-                System.out.printf("%-30s %-12s %10.3f %10.3f %12.3f%n",
+                TestLog.printf("%-30s %-12s %10.3f %10.3f %12.3f%n",
                         comp.getName(), type, lengthIn, diaIn, posIn);
             } else if (comp instanceof TrapezoidFinSet tfs) {
                 importedFins = tfs;
-                System.out.printf("%-30s %-12s %10.3f %10s %12.3f  (fins - details below)%n",
+                TestLog.printf("%-30s %-12s %10.3f %10s %12.3f  (fins - details below)%n",
                         comp.getName(), type, lengthIn, "-", posIn);
             } else if (comp instanceof RailButton rb) {
                 importedRailButton = rb;
                 double outerDiaIn = rb.getOuterDiameter() / IN_TO_M;
-                System.out.printf("%-30s %-12s %10.3f %10.3f %12.3f%n",
+                TestLog.printf("%-30s %-12s %10.3f %10.3f %12.3f%n",
                         comp.getName(), type, lengthIn, outerDiaIn, posIn);
             } else {
-                System.out.printf("%-30s %-12s %10.3f %10s %12.3f%n",
+                TestLog.printf("%-30s %-12s %10.3f %10s %12.3f%n",
                         comp.getName(), type, lengthIn, "-", posIn);
             }
         }
 
-        System.out.println();
+        TestLog.println();
 
         // --- Fin details ---
-        System.out.println("FIN DETAILS:");
-        System.out.println("-".repeat(90));
+        TestLog.println("FIN DETAILS:");
+        TestLog.println("-".repeat(90));
         if (importedFins != null) {
             double rootIn = importedFins.getRootChord() / IN_TO_M;
             double tipIn = importedFins.getTipChord() / IN_TO_M;
@@ -625,87 +591,87 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             int count = importedFins.getFinCount();
             String crossSection = importedFins.getCrossSection().toString();
 
-            System.out.printf("  Count:         %d          (expected: %d)%n", count, EXPECTED_FIN_COUNT);
-            System.out.printf("  Root chord:    %.3f in    (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Count:         %d          (expected: %d)%n", count, EXPECTED_FIN_COUNT);
+            TestLog.printf("  Root chord:    %.3f in    (expected: %.3f in)  delta=%.4f in%n",
                     rootIn, EXPECTED_ROOT_CHORD_IN, rootIn - EXPECTED_ROOT_CHORD_IN);
-            System.out.printf("  Tip chord:     %.3f in    (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Tip chord:     %.3f in    (expected: %.3f in)  delta=%.4f in%n",
                     tipIn, EXPECTED_TIP_CHORD_IN, tipIn - EXPECTED_TIP_CHORD_IN);
-            System.out.printf("  Span:          %.3f in    (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Span:          %.3f in    (expected: %.3f in)  delta=%.4f in%n",
                     spanIn, EXPECTED_SPAN_IN, spanIn - EXPECTED_SPAN_IN);
-            System.out.printf("  Sweep:         %.3f in    (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Sweep:         %.3f in    (expected: %.3f in)  delta=%.4f in%n",
                     sweepIn, EXPECTED_SWEEP_IN, sweepIn - EXPECTED_SWEEP_IN);
-            System.out.printf("  Thickness:     %.3f in    (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Thickness:     %.3f in    (expected: %.3f in)  delta=%.4f in%n",
                     thickIn, EXPECTED_THICKNESS_IN, thickIn - EXPECTED_THICKNESS_IN);
-            System.out.printf("  Cross-section: %s%n", crossSection);
+            TestLog.printf("  Cross-section: %s%n", crossSection);
         } else {
-            System.out.println("  WARNING: No TrapezoidFinSet found in imported rocket!");
+            TestLog.println("  WARNING: No TrapezoidFinSet found in imported rocket!");
         }
-        System.out.println();
+        TestLog.println();
 
         // --- Nose cone verification ---
-        System.out.println("NOSE CONE VERIFICATION:");
-        System.out.println("-".repeat(90));
+        TestLog.println("NOSE CONE VERIFICATION:");
+        TestLog.println("-".repeat(90));
         if (importedNose != null) {
             double noseLen = importedNose.getLength() / IN_TO_M;
             double noseDia = importedNose.getBaseRadius() * 2.0 / IN_TO_M;
             String shape = importedNose.getShapeType().toString();
-            System.out.printf("  Shape:    %s%n", shape);
-            System.out.printf("  Length:   %.3f in  (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Shape:    %s%n", shape);
+            TestLog.printf("  Length:   %.3f in  (expected: %.3f in)  delta=%.4f in%n",
                     noseLen, EXPECTED_NOSE_LENGTH_IN, noseLen - EXPECTED_NOSE_LENGTH_IN);
-            System.out.printf("  Diameter: %.3f in  (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Diameter: %.3f in  (expected: %.3f in)  delta=%.4f in%n",
                     noseDia, EXPECTED_NOSE_DIAMETER_IN, noseDia - EXPECTED_NOSE_DIAMETER_IN);
         } else {
-            System.out.println("  WARNING: No NoseCone found!");
+            TestLog.println("  WARNING: No NoseCone found!");
         }
-        System.out.println();
+        TestLog.println();
 
         // --- Body tube verification ---
-        System.out.println("BODY TUBE VERIFICATION:");
-        System.out.println("-".repeat(90));
+        TestLog.println("BODY TUBE VERIFICATION:");
+        TestLog.println("-".repeat(90));
         if (importedBody != null) {
             double bodyLen = importedBody.getLength() / IN_TO_M;
             double bodyDia = importedBody.getOuterRadius() * 2.0 / IN_TO_M;
-            System.out.printf("  Length:   %.3f in  (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Length:   %.3f in  (expected: %.3f in)  delta=%.4f in%n",
                     bodyLen, EXPECTED_BODY_LENGTH_IN, bodyLen - EXPECTED_BODY_LENGTH_IN);
-            System.out.printf("  Diameter: %.3f in  (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Diameter: %.3f in  (expected: %.3f in)  delta=%.4f in%n",
                     bodyDia, EXPECTED_BODY_DIAMETER_IN, bodyDia - EXPECTED_BODY_DIAMETER_IN);
         } else {
-            System.out.println("  WARNING: No BodyTube found!");
+            TestLog.println("  WARNING: No BodyTube found!");
         }
-        System.out.println();
+        TestLog.println();
 
         // --- Rail guide verification ---
-        System.out.println("RAIL GUIDE VERIFICATION:");
-        System.out.println("-".repeat(90));
+        TestLog.println("RAIL GUIDE VERIFICATION:");
+        TestLog.println("-".repeat(90));
         if (importedRailButton != null) {
             double rgDia = importedRailButton.getOuterDiameter() / IN_TO_M;
-            System.out.printf("  Outer diameter: %.3f in  (expected: %.3f in)  delta=%.4f in%n",
+            TestLog.printf("  Outer diameter: %.3f in  (expected: %.3f in)  delta=%.4f in%n",
                     rgDia, EXPECTED_RAIL_GUIDE_DIAMETER_IN, rgDia - EXPECTED_RAIL_GUIDE_DIAMETER_IN);
         } else {
-            System.out.println("  WARNING: No RailButton found in imported rocket!");
+            TestLog.println("  WARNING: No RailButton found in imported rocket!");
         }
-        System.out.println();
+        TestLog.println();
 
         // --- Mass with motor ---
-        System.out.println("MASS VERIFICATION:");
-        System.out.println("-".repeat(90));
+        TestLog.println("MASS VERIFICATION:");
+        TestLog.println("-".repeat(90));
         RigidBody launchMass = MassCalculator.calculateLaunch(config);
         double launchMassKg = launchMass.getMass();
         double launchMassLb = launchMassKg / LB_TO_KG;
         double cgIn = launchMass.getCenterOfMass().getX() / IN_TO_M;
-        System.out.printf("  Launch mass:  %.3f kg = %.3f lb  (expected: %.3f lb)  delta=%.3f lb%n",
+        TestLog.printf("  Launch mass:  %.3f kg = %.3f lb  (expected: %.3f lb)  delta=%.3f lb%n",
                 launchMassKg, launchMassLb, EXPECTED_LAUNCH_WEIGHT_LB,
                 launchMassLb - EXPECTED_LAUNCH_WEIGHT_LB);
-        System.out.printf("  Launch CG:    %.3f in from nose%n", cgIn);
-        System.out.printf("  Has motors:   %b%n", config.hasMotors());
-        System.out.println();
+        TestLog.printf("  Launch CG:    %.3f in from nose%n", cgIn);
+        TestLog.printf("  Has motors:   %b%n", config.hasMotors());
+        TestLog.println();
 
         // --- Cd breakdown at M=0.5 and M=0.8 ---
-        System.out.println("Cd BREAKDOWN (zero AoA, sea level):");
-        System.out.println("-".repeat(90));
-        System.out.printf("%-12s %10s %10s %10s %10s%n",
+        TestLog.println("Cd BREAKDOWN (zero AoA, sea level):");
+        TestLog.println("-".repeat(90));
+        TestLog.printf("%-12s %10s %10s %10s %10s%n",
                 "Mach", "Cd_total", "Cd_fric", "Cd_press", "Cd_base");
-        System.out.println("-".repeat(90));
+        TestLog.println("-".repeat(90));
 
         BarrowmanCalculator calc = new BarrowmanCalculator();
         AtmosphericConditions atm = new AtmosphericConditions();  // sea-level defaults
@@ -731,7 +697,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             double cdPressure = totalForces.getPressureCD();
             double cdBase = totalForces.getBaseCD();
 
-            System.out.printf("%-12.1f %10.4f %10.4f %10.4f %10.4f%n",
+            TestLog.printf("%-12.1f %10.4f %10.4f %10.4f %10.4f%n",
                     mach, cdTotal, cdFriction, cdPressure, cdBase);
 
             // Per-component breakdown
@@ -741,7 +707,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 if (comp instanceof Rocket) continue;  // skip the total entry
                 double cCd = f.getCD();
                 if (Double.isNaN(cCd) || cCd == 0.0) continue;
-                System.out.printf("  %-28s  Cd=%.5f  fric=%.5f  press=%.5f  base=%.5f%n",
+                TestLog.printf("  %-28s  Cd=%.5f  fric=%.5f  press=%.5f  base=%.5f%n",
                         comp.getName(),
                         cCd,
                         Double.isNaN(f.getFrictionCD()) ? 0.0 : f.getFrictionCD(),
@@ -750,14 +716,14 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             }
 
             if (!warnings.isEmpty()) {
-                System.out.println("  Warnings: " + warnings);
+                TestLog.println("  Warnings: " + warnings);
             }
-            System.out.println();
+            TestLog.println();
         }
 
-        System.out.println("=".repeat(90));
-        System.out.println("EZI-65 Import Diagnostic Complete");
-        System.out.println("=".repeat(90));
+        TestLog.println("=".repeat(90));
+        TestLog.println("EZI-65 Import Diagnostic Complete");
+        TestLog.println("=".repeat(90));
     }
 
     /**
@@ -765,20 +731,21 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
      * to identify where drag diverges between accurate and inaccurate rockets.
      */
     @Test
+    @Tag("diagnostic")
     void testCdMachSweep() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) { System.out.println("SKIP"); return; }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found");
 
         String[] rockets = {"EZI65-1.CDX1", "Raven.CDX1", "CalIsp1.CDX1"};
         double[] machs = {0.3, 0.5, 0.7, 0.8, 0.9, 0.95, 1.0, 1.05, 1.1, 1.2, 1.5};
 
-        System.out.println();
-        System.out.println("Cd vs Mach Sweep Comparison");
-        System.out.println("=".repeat(100));
-        System.out.printf("%-8s", "Mach");
-        for (String r : rockets) System.out.printf("  %15s", r.replace(".CDX1", ""));
-        System.out.println();
-        System.out.println("-".repeat(100));
+        TestLog.println();
+        TestLog.println("Cd vs Mach Sweep Comparison");
+        TestLog.println("=".repeat(100));
+        TestLog.printf("%-8s", "Mach");
+        for (String r : rockets) TestLog.printf("  %15s", r.replace(".CDX1", ""));
+        TestLog.println();
+        TestLog.println("-".repeat(100));
 
         // Load all rockets
         FlightConfiguration[] configs = new FlightConfiguration[rockets.length];
@@ -793,7 +760,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         AtmosphericConditions atm = new AtmosphericConditions();
 
         for (double mach : machs) {
-            System.out.printf("M=%-6.2f", mach);
+            TestLog.printf("M=%-6.2f", mach);
             for (int i = 0; i < configs.length; i++) {
                 FlightConditions conditions = new FlightConditions(configs[i]);
                 conditions.setMach(mach);
@@ -801,11 +768,11 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 conditions.setAtmosphericConditions(atm);
                 WarningSet ws = new WarningSet();
                 AerodynamicForces forces = calc.getAerodynamicForces(configs[i], conditions, ws);
-                System.out.printf("  Cd=%5.3f B=%5.3f", forces.getCD(), forces.getBaseCD());
+                TestLog.printf("  Cd=%5.3f B=%5.3f", forces.getCD(), forces.getBaseCD());
             }
-            System.out.println();
+            TestLog.println();
         }
-        System.out.println("=".repeat(100));
+        TestLog.println("=".repeat(100));
     }
 
     /**
@@ -823,22 +790,19 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
     @Test
     void testIonDriveBoattailGeometry() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) { System.out.println("SKIP"); return; }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found");
 
         File cdx1 = new File(simvrealDir, "IonDrive.CDX1");
-        if (!cdx1.exists()) {
-            System.out.println("SKIP: IonDrive.CDX1 not found");
-            return;
-        }
+        assumeTrue(cdx1.exists(), "IonDrive.CDX1 not found");
 
         GeneralRocketLoader loader = new GeneralRocketLoader(cdx1);
         OpenRocketDocument doc = loader.load();
         Rocket rocket = doc.getRocket();
 
-        System.out.println();
-        System.out.println("=".repeat(90));
-        System.out.println("IonDrive Boattail Geometry Audit");
-        System.out.println("=".repeat(90));
+        TestLog.println();
+        TestLog.println("=".repeat(90));
+        TestLog.println("IonDrive Boattail Geometry Audit");
+        TestLog.println("=".repeat(90));
 
         final double IN_TO_M = 0.0254;
 
@@ -850,7 +814,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 break;
             }
         }
-        System.out.printf("Body tube outer radius: %.4f m (%.3f in)%n",
+        TestLog.printf("Body tube outer radius: %.4f m (%.3f in)%n",
                 bodyTubeRadiusM, bodyTubeRadiusM / IN_TO_M);
 
         // Walk the tree looking for Transition components (the boattail)
@@ -870,39 +834,32 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
             double angleDeg = Math.toDegrees(Math.atan2(foreR - aftR, length));
 
-            System.out.println();
-            System.out.printf("Transition: %s%n", t.getName());
-            System.out.printf("  parent           = %s%n", parentType);
-            System.out.printf("  foreRadiusAuto   = %b%n", foreAuto);
-            System.out.printf("  foreRadius       = %.4f m (%.3f in)%n", foreR, foreR / IN_TO_M);
-            System.out.printf("  aftRadius        = %.4f m (%.3f in)%n", aftR, aftR / IN_TO_M);
-            System.out.printf("  length           = %.4f m (%.3f in)%n", length, length / IN_TO_M);
-            System.out.printf("  cone half-angle  = %.1f deg%n", angleDeg);
+            TestLog.println();
+            TestLog.printf("Transition: %s%n", t.getName());
+            TestLog.printf("  parent           = %s%n", parentType);
+            TestLog.printf("  foreRadiusAuto   = %b%n", foreAuto);
+            TestLog.printf("  foreRadius       = %.4f m (%.3f in)%n", foreR, foreR / IN_TO_M);
+            TestLog.printf("  aftRadius        = %.4f m (%.3f in)%n", aftR, aftR / IN_TO_M);
+            TestLog.printf("  length           = %.4f m (%.3f in)%n", length, length / IN_TO_M);
+            TestLog.printf("  cone half-angle  = %.1f deg%n", angleDeg);
 
             if (!Double.isNaN(bodyTubeRadiusM)
                     && Math.abs(foreR - bodyTubeRadiusM) > 1e-4) {
-                System.out.printf("  *** MISMATCH: foreRadius should be %.4f m (%.3f in); delta=%.4f m%n",
+                TestLog.printf("  *** MISMATCH: foreRadius should be %.4f m (%.3f in); delta=%.4f m%n",
                         bodyTubeRadiusM, bodyTubeRadiusM / IN_TO_M, foreR - bodyTubeRadiusM);
                 foreRadiusCorrect = false;
             }
 
             // Walk previous symmetric component (Transition is a SymmetricComponent)
             SymmetricComponent prev = t.getPreviousSymmetricComponent();
-            System.out.printf("  previousSymmetric = %s%n",
+            TestLog.printf("  previousSymmetric = %s%n",
                     prev == null ? "null" : prev.getClass().getSimpleName() + " r=" + prev.getAftRadius());
         }
 
-        System.out.println();
-        if (boattailCount == 0) {
-            System.out.println("*** FAIL: No boattail Transition found in imported IonDrive");
-        } else if (!foreRadiusCorrect) {
-            System.out.println("*** BUG CONFIRMED: boattail foreRadius != body tube radius");
-            System.out.println("    Fix candidate: BoattailHandler should set setForeRadiusAutomatic(false)");
-            System.out.println("    and explicitly set foreRadius to the body tube radius.");
-        } else {
-            System.out.println("Boattail foreRadius matches body tube. Bug is elsewhere.");
-        }
-        System.out.println("=".repeat(90));
+        TestLog.println("=".repeat(90));
+        assertTrue(boattailCount > 0, "no boattail Transition found in imported IonDrive");
+        assertTrue(foreRadiusCorrect, "IonDrive boattail foreRadius does not match the body tube radius;"
+                + " the boattail correction would be lost (see -Pverbose audit)");
     }
 
     /**
@@ -913,9 +870,10 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
      * Output: build/reports/simvreal-component-cd-<rocket>.csv
      */
     @Test
+    @Tag("diagnostic")
     void testComponentCdSweepPriorityRockets() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) { System.out.println("SKIP"); return; }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found");
 
         String[] rockets = {
                 "EZI65-1.CDX1",
@@ -932,18 +890,17 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 "Full Metal Jacket1.CDX1",
         };
 
-        File outDir = new File("build/reports");
-        outDir.mkdirs();
+        File outDir = TestRepo.reportDir("simvreal");
 
-        System.out.println();
-        System.out.println("=".repeat(90));
-        System.out.println("Component Cd(M) sweep for priority SimVReal rockets");
-        System.out.println("=".repeat(90));
+        TestLog.println();
+        TestLog.println("=".repeat(90));
+        TestLog.println("Component Cd(M) sweep for priority SimVReal rockets");
+        TestLog.println("=".repeat(90));
 
         for (String rocketFile : rockets) {
             File cdx1 = new File(simvrealDir, rocketFile);
             if (!cdx1.exists()) {
-                System.out.println("SKIP (not found): " + rocketFile);
+                TestLog.println("SKIP (not found): " + rocketFile);
                 continue;
             }
 
@@ -959,22 +916,22 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             try (BufferedWriter w = new BufferedWriter(new FileWriter(csvOut))) {
                 AeroCoeffientExporter.writeCsv(data, w);
             }
-            System.out.println("Wrote " + csvOut.getPath() + " (" + data.size() + " rows)");
+            TestLog.println("Wrote " + csvOut.getPath() + " (" + data.size() + " rows)");
 
             // Also print a condensed summary of total Cd vs Mach
-            System.out.printf("  %-30s %6s %6s %6s %6s %6s %6s %6s%n",
+            TestLog.printf("  %-30s %6s %6s %6s %6s %6s %6s %6s%n",
                     "Cd(M)", "M0.3", "M0.5", "M0.8", "M1.0", "M1.2", "M1.5", "M2.0");
             double[] samplePoints = {0.3, 0.5, 0.8, 1.0, 1.2, 1.5, 2.0};
             Map<Double, Double> totals = AeroCoeffientExporter.getTotalCdVsMach(data);
-            System.out.printf("  %-30s", shortName);
+            TestLog.printf("  %-30s", shortName);
             for (double m : samplePoints) {
                 Double cd = totals.get(Math.round(m * 1000.0) / 1000.0);
-                if (cd == null) System.out.printf(" %6s", "-");
-                else System.out.printf(" %6.3f", cd);
+                if (cd == null) TestLog.printf(" %6s", "-");
+                else TestLog.printf(" %6.3f", cd);
             }
-            System.out.println();
+            TestLog.println();
         }
-        System.out.println("=".repeat(90));
+        TestLog.println("=".repeat(90));
     }
 
     /**
@@ -996,19 +953,13 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
         // ---- locate MESOS directory ----
         File mesosDir = resolveRepoFile("simvreal/Docs/Mesos");
-        if (mesosDir == null) {
-            System.out.println("SKIP testMesosFlight: simvreal/Docs/Mesos directory not found.");
-            return;
-        }
+        assumeTrue(mesosDir != null, "simvreal/Docs/Mesos directory not found.");
 
         // ---- pre-load custom KIP motors ----
         String[] motorFiles = { "M787_Expanded_Nozzle_Sea_Level.eng", "O4374_Sea_Level.eng" };
         for (String mf : motorFiles) {
             File engFile = new File(mesosDir, mf);
-            if (!engFile.exists()) {
-                System.out.println("SKIP testMesosFlight: motor file not found: " + mf);
-                return;
-            }
+            assumeTrue(engFile.exists(), "MESOS motor file not found: " + engFile);
             try (InputStream is = new FileInputStream(engFile)) {
                 RASPMotorLoader loader = new RASPMotorLoader();
                 List<ThrustCurveMotor.Builder> builders = loader.load(is, mf);
@@ -1019,10 +970,9 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                         loaded++;
                     } catch (Exception ignored) {}
                 }
-                System.out.println("  Loaded " + loaded + " motor(s) from " + mf);
+                TestLog.println("  Loaded " + loaded + " motor(s) from " + mf);
             } catch (Exception e) {
-                System.out.println("SKIP testMesosFlight: failed to load " + mf + ": " + e.getMessage());
-                return;
+                fail("failed to load MESOS motor file " + mf, e);
             }
         }
 
@@ -1036,17 +986,17 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         FlightConfiguration config = rocket.getSelectedConfiguration();
 
         // ---- print imported geometry ----
-        System.out.println();
-        System.out.println("=".repeat(90));
-        System.out.println("MESOS 293K — CDX1 Import Geometry");
-        System.out.println("=".repeat(90));
-        System.out.printf("  Stages in config: %d%n", config.getStageCount());
-        System.out.printf("  Has motors:       %b%n", config.hasMotors());
+        TestLog.println();
+        TestLog.println("=".repeat(90));
+        TestLog.println("MESOS 293K — CDX1 Import Geometry");
+        TestLog.println("=".repeat(90));
+        TestLog.printf("  Stages in config: %d%n", config.getStageCount());
+        TestLog.printf("  Has motors:       %b%n", config.hasMotors());
         final double INM = 0.0254;
         for (RocketComponent comp : rocket) {
             double lenIn  = comp.getLength() / INM;
             double posIn  = comp.getPosition().getX() / INM;
-            System.out.printf("  %-35s  len=%7.3f in  pos=%7.3f in%n",
+            TestLog.printf("  %-35s  len=%7.3f in  pos=%7.3f in%n",
                     comp.getClass().getSimpleName() + " [" + comp.getName() + "]", lenIn, posIn);
         }
 
@@ -1057,13 +1007,13 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
         // Print launch conditions as imported
         var opts = sim.getOptions();
-        System.out.println();
-        System.out.printf("  Launch alt:    %.0f m (%.0f ft)%n",
+        TestLog.println();
+        TestLog.printf("  Launch alt:    %.0f m (%.0f ft)%n",
                 opts.getLaunchAltitude(), opts.getLaunchAltitude() / FT_TO_M);
-        System.out.printf("  Launch temp:   %.1f K  (%.1f °F)%n",
+        TestLog.printf("  Launch temp:   %.1f K  (%.1f °F)%n",
                 opts.getLaunchTemperature(), (opts.getLaunchTemperature() - 273.15) * 9.0/5.0 + 32);
-        System.out.printf("  Rod angle:     %.2f°%n", Math.toDegrees(opts.getLaunchRodAngle()));
-        System.out.printf("  Rod length:    %.2f m%n", opts.getLaunchRodLength());
+        TestLog.printf("  Rod angle:     %.2f°%n", Math.toDegrees(opts.getLaunchRodAngle()));
+        TestLog.printf("  Rod length:    %.2f m%n", opts.getLaunchRodLength());
 
         opts.setTimeStep(0.05);
         opts.setMaximumStepAngle(Math.toRadians(3));
@@ -1093,25 +1043,25 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         double deltaVsRas = 100.0 * (orpApogeeFt      - RASAERO_APOGEE_FT) / RASAERO_APOGEE_FT;
         double velError = 100.0 * (orpMaxVelFps        - REAL_MAX_VEL_FPS)  / REAL_MAX_VEL_FPS;
 
-        System.out.println();
-        System.out.println("=".repeat(90));
-        System.out.println("MESOS 293K — Simulation Results");
-        System.out.println("=".repeat(90));
-        System.out.printf("  %-25s  %10s  %10s  %10s%n", "", "Real", "RASAero II", "ORP");
-        System.out.printf("  %-25s  %10.0f  %10.0f  %10.0f ft%n",
+        TestLog.println();
+        TestLog.println("=".repeat(90));
+        TestLog.println("MESOS 293K — Simulation Results");
+        TestLog.println("=".repeat(90));
+        TestLog.printf("  %-25s  %10s  %10s  %10s%n", "", "Real", "RASAero II", "ORP");
+        TestLog.printf("  %-25s  %10.0f  %10.0f  %10.0f ft%n",
                 "Apogee (AGL):", REAL_APOGEE_FT, RASAERO_APOGEE_FT, orpApogeeFt);
-        System.out.printf("  %-25s  %10.0f  %10s  %10.0f ft/s%n",
+        TestLog.printf("  %-25s  %10.0f  %10s  %10.0f ft/s%n",
                 "Max velocity:", REAL_MAX_VEL_FPS, "4095", orpMaxVelFps);
-        System.out.printf("  %-25s  %10.2f  %10s  %10.2f%n",
+        TestLog.printf("  %-25s  %10.2f  %10s  %10.2f%n",
                 "Max Mach:", 4.18, "4.23", orpMaxMach);
-        System.out.println();
-        System.out.printf("  Apogee errors:   RASAero=%+.2f%%  ORP=%+.2f%%  ORP vs RASAero=%+.2f%%%n",
+        TestLog.println();
+        TestLog.printf("  Apogee errors:   RASAero=%+.2f%%  ORP=%+.2f%%  ORP vs RASAero=%+.2f%%%n",
                 rasError, orpError, deltaVsRas);
-        System.out.printf("  Velocity error:  ORP=%+.2f%%%n", velError);
-        System.out.println();
+        TestLog.printf("  Velocity error:  ORP=%+.2f%%%n", velError);
+        TestLog.println();
 
         // ---- per-branch event log (diagnose staging / TUMBLE issues) ----
-        System.out.printf("  Branches: %d  |  Total flight time: %.1fs%n",
+        TestLog.printf("  Branches: %d  |  Total flight time: %.1fs%n",
                 data.getBranchCount(), data.getFlightTime());
         for (int bi = 0; bi < data.getBranchCount(); bi++) {
             var branch = data.getBranch(bi);
@@ -1124,15 +1074,15 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                     ? alts.stream().mapToDouble(Double::doubleValue).max().orElse(0) * 3.28084 : 0;
             double tStart = (times != null && !times.isEmpty()) ? times.get(0) : Double.NaN;
             double tEnd   = (times != null && !times.isEmpty()) ? times.get(times.size()-1) : Double.NaN;
-            System.out.printf("  Branch[%d] t=%.2f..%.2fs  maxAlt=%.0f ft%n",
+            TestLog.printf("  Branch[%d] t=%.2f..%.2fs  maxAlt=%.0f ft%n",
                     bi, tStart, tEnd, branchMaxAlt);
             // Print key flight events
             for (var evt : branch.getEvents()) {
-                System.out.printf("    [t=%.3fs] %s%n", evt.getTime(), evt.getType());
+                TestLog.printf("    [t=%.3fs] %s%n", evt.getTime(), evt.getType());
             }
             // Print CP & CG: every 5s normally, every 0.5s during M787 burn (t=15-21s)
             if (times != null && cps != null && cgs != null && machs != null) {
-                System.out.printf("    %-8s %-8s %-10s %-10s %-8s%n",
+                TestLog.printf("    %-8s %-8s %-10s %-10s %-8s%n",
                         "t(s)", "Mach", "CG(in)", "CP(in)", "margin(in)");
                 double prevPrintT = -999;
                 for (int i = 0; i < times.size(); i++) {
@@ -1146,7 +1096,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                     double mach = (machs.size() > i) ? machs.get(i) : Double.NaN;
                     double cpIn = cp / 0.0254;
                     double cgIn = cg / 0.0254;
-                    System.out.printf("    %-8.2f %-8.3f %-10.1f %-10.1f %-8.1f%n",
+                    TestLog.printf("    %-8.2f %-8.3f %-10.1f %-10.1f %-8.1f%n",
                             t, mach, cgIn, cpIn, cpIn - cgIn);
                 }
             }
@@ -1155,10 +1105,10 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         // Warn on simulated warnings
         var warnings = sim.getSimulatedWarnings();
         if (warnings != null && !warnings.isEmpty()) {
-            System.out.println("  Simulation warnings:");
-            warnings.forEach(w -> System.out.println("    " + w));
+            TestLog.println("  Simulation warnings:");
+            warnings.forEach(w -> TestLog.println("    " + w));
         }
-        System.out.println("=".repeat(90));
+        TestLog.println("=".repeat(90));
 
         // --- assertions ---
         assertTrue(orpApogeeFt > 240_000,
@@ -1167,7 +1117,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         assertTrue(Math.abs(velError) < 5.0,
                 String.format("ORP max velocity %.0f ft/s differs too much from flight %.0f ft/s (err=%+.2f%%)",
                         orpMaxVelFps, REAL_MAX_VEL_FPS, velError));
-        System.out.printf("  RESULT: ORP error vs real = %+.2f%%  (RASAero = %+.2f%%)%n", orpError, rasError);
+        TestLog.printf("  RESULT: ORP error vs real = %+.2f%%  (RASAero = %+.2f%%)%n", orpError, rasError);
     }
 
     /**
@@ -1197,35 +1147,35 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         Rocket rocket = doc.getRocket();
         FlightConfiguration config = rocket.getSelectedConfiguration();
 
-        System.out.println();
-        System.out.println("=".repeat(100));
-        System.out.println("L500 Trajectory Trace — Kline-Rogers USXRL-89");
-        System.out.println("=".repeat(100));
-        System.out.printf("  Stages: %d  hasMotors: %b%n", config.getStageCount(), config.hasMotors());
+        TestLog.println();
+        TestLog.println("=".repeat(100));
+        TestLog.println("L500 Trajectory Trace — Kline-Rogers USXRL-89");
+        TestLog.println("=".repeat(100));
+        TestLog.printf("  Stages: %d  hasMotors: %b%n", config.getStageCount(), config.hasMotors());
         final double INM = 0.0254;
         for (RocketComponent comp : rocket) {
             double lenIn = comp.getLength() / INM;
             double posIn = comp.getPosition().getX() / INM;
-            System.out.printf("  %-35s  len=%7.3f in  pos=%7.3f in%n",
+            TestLog.printf("  %-35s  len=%7.3f in  pos=%7.3f in%n",
                     comp.getClass().getSimpleName() + " [" + comp.getName() + "]", lenIn, posIn);
         }
 
         // Print initial mass (dry + wet)
         RigidBody launchBody = MassCalculator.calculateLaunch(config);
-        System.out.printf("  Launch mass: %.4f kg (%.3f lb)%n",
+        TestLog.printf("  Launch mass: %.4f kg (%.3f lb)%n",
                 launchBody.getMass(), launchBody.getMass() * 2.20462);
         RigidBody structureBody = MassCalculator.calculateStructure(config);
-        System.out.printf("  Structure mass: %.4f kg (%.3f lb)%n",
+        TestLog.printf("  Structure mass: %.4f kg (%.3f lb)%n",
                 structureBody.getMass(), structureBody.getMass() * 2.20462);
         double propellantMass = launchBody.getMass() - structureBody.getMass();
-        System.out.printf("  Propellant mass (launch-structure): %.4f kg (%.3f lb)%n",
+        TestLog.printf("  Propellant mass (launch-structure): %.4f kg (%.3f lb)%n",
                 propellantMass, propellantMass * 2.20462);
 
         List<Simulation> sims = doc.getSimulations();
         assertFalse(sims.isEmpty(), "No sims in L500 CDX1");
         Simulation sim = sims.get(0);
         var opts = sim.getOptions();
-        System.out.printf("  Launch alt: %.1f m (%.0f ft)  temp=%.1f K  rodAngle=%.2f deg%n",
+        TestLog.printf("  Launch alt: %.1f m (%.0f ft)  temp=%.1f K  rodAngle=%.2f deg%n",
                 opts.getLaunchAltitude(), opts.getLaunchAltitude()/FT_TO_M,
                 opts.getLaunchTemperature(), Math.toDegrees(opts.getLaunchRodAngle()));
         opts.setTimeStep(0.05);
@@ -1245,13 +1195,13 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         double orpApogeeFt = data.getMaxAltitude() * 3.28084;
         double orpMaxVelFps = data.getMaxVelocity() * 3.28084;
         double orpMaxMach = data.getMaxMachNumber();
-        System.out.println();
-        System.out.printf("  Real apogee:    %8.0f ft%n", REAL_APOGEE_FT);
-        System.out.printf("  RASAero apogee: %8.0f ft   RASAero MaxVel: %.0f ft/s (~M2.0)%n",
+        TestLog.println();
+        TestLog.printf("  Real apogee:    %8.0f ft%n", REAL_APOGEE_FT);
+        TestLog.printf("  RASAero apogee: %8.0f ft   RASAero MaxVel: %.0f ft/s (~M2.0)%n",
                 RASAERO_APOGEE_FT, RASAERO_MAXVEL_FPS);
-        System.out.printf("  ORP apogee:     %8.0f ft   ORP MaxVel:     %.0f ft/s  (Max Mach %.3f)%n",
+        TestLog.printf("  ORP apogee:     %8.0f ft   ORP MaxVel:     %.0f ft/s  (Max Mach %.3f)%n",
                 orpApogeeFt, orpMaxVelFps, orpMaxMach);
-        System.out.printf("  Velocity delta vs RASAero: %+.1f ft/s (%+.1f%%)%n",
+        TestLog.printf("  Velocity delta vs RASAero: %+.1f ft/s (%+.1f%%)%n",
                 orpMaxVelFps - RASAERO_MAXVEL_FPS,
                 100.0 * (orpMaxVelFps - RASAERO_MAXVEL_FPS) / RASAERO_MAXVEL_FPS);
 
@@ -1269,7 +1219,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         List<Double> aoas  = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_AOA);
         List<Double> pitchRates = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_PITCH_RATE);
 
-        if (times == null) { System.out.println("  NO TRAJECTORY DATA"); return; }
+        if (times == null) { TestLog.println("  NO TRAJECTORY DATA"); return; }
 
         // Find burnout (thrust goes to zero) and apogee index
         int burnoutIdx = -1;
@@ -1285,8 +1235,8 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         }
 
         // Print trace
-        System.out.println();
-        System.out.printf("  %-7s %-9s %-9s %-7s %-7s %-8s %-8s %-9s %-7s %-7s %-7s%n",
+        TestLog.println();
+        TestLog.printf("  %-7s %-9s %-9s %-7s %-7s %-8s %-8s %-9s %-7s %-7s %-7s%n",
                 "t(s)", "alt(ft)", "V(ft/s)", "Mach", "Cd", "Fdrag(N)", "Thr(N)", "m(kg)", "g(m/s2)", "AoA(d)", "pitR(d/s)");
         double prevPrintT = -999;
         for (int i = 0; i < times.size(); i++) {
@@ -1308,13 +1258,13 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             String marker = "";
             if (i == burnoutIdx) marker = " <-- BURNOUT";
             if (i == apogeeIdx) marker = " <-- APOGEE";
-            System.out.printf("  %-7.2f %-9.0f %-9.0f %-7.3f %-7.3f %-8.1f %-8.1f %-9.4f %-7.3f %-7.2f %-7.2f%s%n",
+            TestLog.printf("  %-7.2f %-9.0f %-9.0f %-7.3f %-7.3f %-8.1f %-8.1f %-9.4f %-7.3f %-7.2f %-7.2f%s%n",
                     t, alt*3.28084, v*3.28084, mach, cd, fd, th, m, g, aoa, pr, marker);
         }
 
         // Compute key metrics
-        System.out.println();
-        System.out.println("-".repeat(100));
+        TestLog.println();
+        TestLog.println("-".repeat(100));
         if (burnoutIdx > 0) {
             double tBO = times.get(burnoutIdx);
             double altBO = alts.get(burnoutIdx);
@@ -1329,9 +1279,9 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 if (vels.get(i) > peakV) { peakV = vels.get(i); peakVIdx = i; }
             }
 
-            System.out.printf("  Burnout:     t=%.2fs  alt=%.0f ft  V=%.1f m/s (%.0f ft/s)  M=%.3f  m=%.4f kg  KE=%.0f J%n",
+            TestLog.printf("  Burnout:     t=%.2fs  alt=%.0f ft  V=%.1f m/s (%.0f ft/s)  M=%.3f  m=%.4f kg  KE=%.0f J%n",
                     tBO, altBO*3.28084, vBO, vBO*3.28084, machBO, massBO, keBO);
-            System.out.printf("  Peak vel:    t=%.2fs  V=%.1f m/s (%.0f ft/s)  M=%.3f  alt=%.0f ft%n",
+            TestLog.printf("  Peak vel:    t=%.2fs  V=%.1f m/s (%.0f ft/s)  M=%.3f  alt=%.0f ft%n",
                     times.get(peakVIdx), peakV, peakV*3.28084, machs.get(peakVIdx), alts.get(peakVIdx)*3.28084);
 
             double tApogee = times.get(apogeeIdx);
@@ -1356,15 +1306,15 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 }
             }
 
-            System.out.printf("  Apogee:      t=%.2fs  alt=%.0f ft  dAlt(coast)=%.0f ft  coastTime=%.2fs%n",
+            TestLog.printf("  Apogee:      t=%.2fs  alt=%.0f ft  dAlt(coast)=%.0f ft  coastTime=%.2fs%n",
                     tApogee, altApogee*3.28084, dAlt*3.28084, coastTime);
-            System.out.printf("  KE@burnout:  %10.0f J%n", keBO);
-            System.out.printf("  PE gain:     %10.0f J  (= m*g*dh, avgG=%.3f)%n", gravityPE, avgG);
-            System.out.printf("  Drag energy: %10.0f J  (KE-PE = drag dissipated during coast)%n", dragEnergy);
-            System.out.printf("  Drag frac:   %.1f%% of KE@burnout lost to drag (rest to gravity PE)%n",
+            TestLog.printf("  KE@burnout:  %10.0f J%n", keBO);
+            TestLog.printf("  PE gain:     %10.0f J  (= m*g*dh, avgG=%.3f)%n", gravityPE, avgG);
+            TestLog.printf("  Drag energy: %10.0f J  (KE-PE = drag dissipated during coast)%n", dragEnergy);
+            TestLog.printf("  Drag frac:   %.1f%% of KE@burnout lost to drag (rest to gravity PE)%n",
                     100.0 * dragEnergy / keBO);
-            System.out.printf("  Drag impulse (coast): %.1f N*s%n", dragImpulse);
-            System.out.printf("  Gravity impulse (coast): %.1f N*s%n", massBO * avgG * coastTime);
+            TestLog.printf("  Drag impulse (coast): %.1f N*s%n", dragImpulse);
+            TestLog.printf("  Gravity impulse (coast): %.1f N*s%n", massBO * avgG * coastTime);
 
             // Thrust / impulse integration over burn phase
             double totalImpulse = 0;
@@ -1374,9 +1324,9 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 totalImpulse += 0.5 * (thrusts.get(i) + thrusts.get(i-1)) * dt;
                 if (thrusts.get(i) > peakThrust) peakThrust = thrusts.get(i);
             }
-            System.out.printf("  Total impulse (thrust integrated): %.1f N*s  (L500 rasp.eng ~3269 N*s)%n",
+            TestLog.printf("  Total impulse (thrust integrated): %.1f N*s  (L500 rasp.eng ~3269 N*s)%n",
                     totalImpulse);
-            System.out.printf("  Peak thrust: %.1f N%n", peakThrust);
+            TestLog.printf("  Peak thrust: %.1f N%n", peakThrust);
 
             // Average Cd during coast
             if (cds != null) {
@@ -1384,11 +1334,11 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 for (int i = burnoutIdx; i <= apogeeIdx && i < cds.size(); i++) {
                     if (cds.get(i) > 0 && cds.get(i) < 5) { sumCd += cds.get(i); nCd++; }
                 }
-                System.out.printf("  Avg Cd during coast: %.4f  (n=%d)%n",
+                TestLog.printf("  Avg Cd during coast: %.4f  (n=%d)%n",
                         nCd > 0 ? sumCd/nCd : Double.NaN, nCd);
             }
         }
-        System.out.println("=".repeat(100));
+        TestLog.println("=".repeat(100));
     }
 
     /**
@@ -1414,14 +1364,14 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         Rocket rocket = doc.getRocket();
         FlightConfiguration config = rocket.getSelectedConfiguration();
 
-        System.out.println();
-        System.out.println("=".repeat(110));
-        System.out.println("Kinsel A-601 Trajectory Trace — P4935 (LR-EX)");
-        System.out.println("=".repeat(110));
+        TestLog.println();
+        TestLog.println("=".repeat(110));
+        TestLog.println("Kinsel A-601 Trajectory Trace — P4935 (LR-EX)");
+        TestLog.println("=".repeat(110));
 
         // Geometry dump
         final double INM = 0.0254;
-        System.out.printf("  Stages: %d  hasMotors: %b%n", config.getStageCount(), config.hasMotors());
+        TestLog.printf("  Stages: %d  hasMotors: %b%n", config.getStageCount(), config.hasMotors());
         for (RocketComponent comp : rocket) {
             double lenIn = comp.getLength() / INM;
             double posIn = comp.getPosition().getX() / INM;
@@ -1435,7 +1385,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 extra = String.format("  count=%d rootChord=%.3f span=%.3f in",
                         tfs.getFinCount(), tfs.getRootChord() / INM, tfs.getSpan() / INM);
             }
-            System.out.printf("  %-35s  len=%7.3f in  pos=%7.3f in%s%n",
+            TestLog.printf("  %-35s  len=%7.3f in  pos=%7.3f in%s%n",
                     comp.getClass().getSimpleName() + " [" + comp.getName() + "]", lenIn, posIn, extra);
         }
 
@@ -1443,26 +1393,26 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         RigidBody launchBody = MassCalculator.calculateLaunch(config);
         RigidBody structureBody = MassCalculator.calculateStructure(config);
         double propMass = launchBody.getMass() - structureBody.getMass();
-        System.out.printf("  Launch mass:     %.3f kg (%.3f lb)  [CDX1: 154.46 lb]%n",
+        TestLog.printf("  Launch mass:     %.3f kg (%.3f lb)  [CDX1: 154.46 lb]%n",
                 launchBody.getMass(), launchBody.getMass() * 2.20462);
-        System.out.printf("  Structure mass:  %.3f kg (%.3f lb)%n",
+        TestLog.printf("  Structure mass:  %.3f kg (%.3f lb)%n",
                 structureBody.getMass(), structureBody.getMass() * 2.20462);
-        System.out.printf("  Propellant mass: %.3f kg (%.3f lb)%n",
+        TestLog.printf("  Propellant mass: %.3f kg (%.3f lb)%n",
                 propMass, propMass * 2.20462);
-        System.out.printf("  Launch CG:       %.3f in from nose%n",
+        TestLog.printf("  Launch CG:       %.3f in from nose%n",
                 launchBody.getCenterOfMass().getX() / INM);
 
         // Reference area
-        System.out.printf("  Ref area: %.6f m^2  (= dia %.3f in)%n",
+        TestLog.printf("  Ref area: %.6f m^2  (= dia %.3f in)%n",
                 config.getReferenceArea(),
                 2.0 * Math.sqrt(config.getReferenceArea() / Math.PI) / INM);
-        System.out.printf("  Nozzle exit dia (CDX1): 3.09 in  => nozzle area ratio = %.3f%n",
+        TestLog.printf("  Nozzle exit dia (CDX1): 3.09 in  => nozzle area ratio = %.3f%n",
                 Math.pow(3.09 / 6.125, 2));
 
         // Cd sweep at key Mach numbers
-        System.out.println();
-        System.out.println("  Cd BREAKDOWN (zero AoA, sea level):");
-        System.out.printf("  %-6s %8s %8s %8s %8s%n", "Mach", "Cd_total", "Cd_fric", "Cd_press", "Cd_base");
+        TestLog.println();
+        TestLog.println("  Cd BREAKDOWN (zero AoA, sea level):");
+        TestLog.printf("  %-6s %8s %8s %8s %8s%n", "Mach", "Cd_total", "Cd_fric", "Cd_press", "Cd_base");
         BarrowmanCalculator calc = new BarrowmanCalculator();
         AtmosphericConditions atm = new AtmosphericConditions();
         for (double mach : new double[]{0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 2.5, 3.0}) {
@@ -1472,7 +1422,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             fc.setAtmosphericConditions(atm);
             WarningSet w = new WarningSet();
             AerodynamicForces forces = calc.getAerodynamicForces(config, fc, w);
-            System.out.printf("  %-6.1f %8.4f %8.4f %8.4f %8.4f%n",
+            TestLog.printf("  %-6.1f %8.4f %8.4f %8.4f %8.4f%n",
                     mach, forces.getCD(), forces.getFrictionCD(), forces.getPressureCD(), forces.getBaseCD());
         }
 
@@ -1481,7 +1431,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         assertFalse(sims.isEmpty(), "No sims in Kinsel CDX1");
         Simulation sim = sims.get(0);
         var opts = sim.getOptions();
-        System.out.printf("%n  Launch alt: %.1f m (%.0f ft)  temp=%.1f K%n",
+        TestLog.printf("%n  Launch alt: %.1f m (%.0f ft)  temp=%.1f K%n",
                 opts.getLaunchAltitude(), opts.getLaunchAltitude() / 0.3048,
                 opts.getLaunchTemperature());
         opts.setTimeStep(0.05);
@@ -1500,15 +1450,15 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
         double orpApogeeFt = data.getMaxAltitude() * 3.28084;
         double orpMaxMach = data.getMaxMachNumber();
-        System.out.printf("%n  Real apogee:    %8.0f ft%n", REAL_APOGEE_FT);
-        System.out.printf("  RASAero apogee: %8.0f ft  (%+.1f%%)%n",
+        TestLog.printf("%n  Real apogee:    %8.0f ft%n", REAL_APOGEE_FT);
+        TestLog.printf("  RASAero apogee: %8.0f ft  (%+.1f%%)%n",
                 RASAERO_APOGEE_FT, 100.0 * (RASAERO_APOGEE_FT - REAL_APOGEE_FT) / REAL_APOGEE_FT);
-        System.out.printf("  ORP apogee:     %8.0f ft  (%+.1f%%)  Max Mach %.3f%n",
+        TestLog.printf("  ORP apogee:     %8.0f ft  (%+.1f%%)  Max Mach %.3f%n",
                 orpApogeeFt, 100.0 * (orpApogeeFt - REAL_APOGEE_FT) / REAL_APOGEE_FT, orpMaxMach);
 
         // Terminal state
         String termNote = describeTerminalState(sim, data);
-        System.out.printf("  Terminal state: %s%n", termNote.isEmpty() ? "NORMAL" : termNote);
+        TestLog.printf("  Terminal state: %s%n", termNote.isEmpty() ? "NORMAL" : termNote);
 
         // Trajectory trace (burn phase + coast)
         var branch = data.getBranch(0);
@@ -1521,7 +1471,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         List<Double> thrusts = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_THRUST_FORCE);
         List<Double> masses = branch.get(info.openrocket.core.simulation.FlightDataType.TYPE_MASS);
 
-        if (times == null) { System.out.println("  NO TRAJECTORY DATA"); return; }
+        if (times == null) { TestLog.println("  NO TRAJECTORY DATA"); return; }
 
         // Find burnout and apogee
         int burnoutIdx = -1;
@@ -1536,8 +1486,8 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             if (alts.get(i) > maxAlt) { maxAlt = alts.get(i); apogeeIdx = i; }
         }
 
-        System.out.println();
-        System.out.printf("  %-7s %-9s %-9s %-7s %-7s %-8s %-8s %-9s%n",
+        TestLog.println();
+        TestLog.printf("  %-7s %-9s %-9s %-7s %-7s %-8s %-8s %-9s%n",
                 "t(s)", "alt(ft)", "V(ft/s)", "Mach", "Cd", "Fdrag(N)", "Thr(N)", "m(kg)");
         double prevPrintT = -999;
         for (int i = 0; i < times.size(); i++) {
@@ -1558,7 +1508,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             String marker = "";
             if (i == burnoutIdx) marker = " <-- BURNOUT";
             if (i == apogeeIdx) marker = " <-- APOGEE";
-            System.out.printf("  %-7.2f %-9.0f %-9.0f %-7.3f %-7.3f %-8.1f %-8.1f %-9.4f%s%n",
+            TestLog.printf("  %-7.2f %-9.0f %-9.0f %-7.3f %-7.3f %-8.1f %-8.1f %-9.4f%s%n",
                     t, alt * 3.28084, v * 3.28084, mach, cd, fd, th, m, marker);
         }
 
@@ -1573,13 +1523,13 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             double tApogee = times.get(apogeeIdx);
             double altApogee = alts.get(apogeeIdx);
 
-            System.out.println();
-            System.out.printf("  Burnout: t=%.2fs  alt=%.0f ft  V=%.0f ft/s  M=%.3f  m=%.3f kg%n",
+            TestLog.println();
+            TestLog.printf("  Burnout: t=%.2fs  alt=%.0f ft  V=%.0f ft/s  M=%.3f  m=%.3f kg%n",
                     tBO, altBO * 3.28084, vBO * 3.28084, machBO, massBO);
-            System.out.printf("  Apogee:  t=%.2fs  alt=%.0f ft  (coast dAlt=%.0f ft, coast=%.1fs)%n",
+            TestLog.printf("  Apogee:  t=%.2fs  alt=%.0f ft  (coast dAlt=%.0f ft, coast=%.1fs)%n",
                     tApogee, altApogee * 3.28084,
                     (altApogee - altBO) * 3.28084, tApogee - tBO);
-            System.out.printf("  KE@burnout: %.0f J%n", keBO);
+            TestLog.printf("  KE@burnout: %.0f J%n", keBO);
 
             // Avg Cd during coast
             if (cds != null) {
@@ -1587,13 +1537,13 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 for (int i = burnoutIdx; i <= apogeeIdx && i < cds.size(); i++) {
                     if (cds.get(i) > 0 && cds.get(i) < 5) { sumCd += cds.get(i); nCd++; }
                 }
-                System.out.printf("  Avg Cd coast: %.4f  (n=%d)%n", nCd > 0 ? sumCd/nCd : Double.NaN, nCd);
+                TestLog.printf("  Avg Cd coast: %.4f  (n=%d)%n", nCd > 0 ? sumCd/nCd : Double.NaN, nCd);
             }
         }
 
-        System.out.printf("%n  DIAGNOSIS: ORP overshoots by +%.1f%%. ",
+        TestLog.printf("%n  DIAGNOSIS: ORP overshoots by +%.1f%%. ",
                 100.0 * (orpApogeeFt - REAL_APOGEE_FT) / REAL_APOGEE_FT);
-        System.out.println("Check: coast drag level, nozzle parity, mass, ModifiedBarrowman effect");
-        System.out.println("=".repeat(110));
+        TestLog.println("Check: coast drag level, nozzle parity, mass, ModifiedBarrowman effect");
+        TestLog.println("=".repeat(110));
     }
 }

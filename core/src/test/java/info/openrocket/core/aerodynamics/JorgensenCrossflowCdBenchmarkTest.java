@@ -21,6 +21,7 @@ import info.openrocket.core.ServicesForTesting;
 import info.openrocket.core.aerodynamics.barrowman.SymmetricComponentCalc;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Crossflow drag coefficient benchmark against Jorgensen (1977) and
@@ -235,14 +236,14 @@ public class JorgensenCrossflowCdBenchmarkTest {
 		assertTrue(Files.size(csvPath) > 100, "CSV artifact should have content");
 
 		// Print summary
-		System.out.println("=== Jorgensen TR R-474 Crossflow Cd Benchmark ===");
-		System.out.printf("ORP body crossflow Cd  = %.2f  (Jorgensen circular cylinder = %.2f) -> EXACT MATCH%n",
+		TestLog.println("=== Jorgensen TR R-474 Crossflow Cd Benchmark ===");
+		TestLog.printf("ORP body crossflow Cd  = %.2f  (Jorgensen circular cylinder = %.2f) -> EXACT MATCH%n",
 				ORP_BODY_CDC, JORGENSEN_CIRCULAR_CYLINDER);
-		System.out.printf("ORP fin crossflow Cd   = %.2f  (Jorgensen flat-plate range = [%.2f, %.2f])%n",
+		TestLog.printf("ORP fin crossflow Cd   = %.2f  (Jorgensen flat-plate range = [%.2f, %.2f])%n",
 				ORP_FIN_CDC, JORGENSEN_FLAT_PLATE_MIN, JORGENSEN_FLAT_PLATE_MAX);
-		System.out.println("Jorgensen flat-plate Cd_n by corner radius ratio:");
+		TestLog.println("Jorgensen flat-plate Cd_n by corner radius ratio:");
 		for (int i = 0; i < JORGENSEN_FLAT_PLATE_K.length; i++) {
-			System.out.printf("  k = %.2f -> Cd_n = %.2f%n",
+			TestLog.printf("  k = %.2f -> Cd_n = %.2f%n",
 					JORGENSEN_FLAT_PLATE_K[i], JORGENSEN_FLAT_PLATE_CDN[i]);
 		}
 	}

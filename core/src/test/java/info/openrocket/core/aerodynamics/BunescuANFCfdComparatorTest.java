@@ -20,6 +20,7 @@ import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Published-CFD comparator: ORP vs Bunescu et al. 2025 URANS k-epsilon CFD
@@ -134,7 +135,7 @@ public class BunescuANFCfdComparatorTest {
 		double mape = sumAbsPctErr / n;
 		log.append(String.format("%nMAPE = %.2f%% (informational gate %.0f%%)%n",
 				mape, MAPE_INFORMATIONAL_GATE_PCT));
-		System.out.println(log);
+		TestLog.println(log);
 
 		// Write the comparator CSV under paper/data/csv/, resolved from the worktree root so
 		// the destination does not depend on which directory the tests were launched from.
@@ -148,7 +149,7 @@ public class BunescuANFCfdComparatorTest {
 		Files.createDirectories(outDir);
 		Path outFile = outDir.resolve("bunescu_anf_comparator.csv");
 		Files.write(outFile, csvLines);
-		System.out.println("Wrote comparator CSV: " + outFile.toAbsolutePath());
+		TestLog.println("Wrote comparator CSV: " + outFile.toAbsolutePath());
 
 		// Loose, informational pass -- evidence-not-gate.
 		assertTrue(mape <= MAPE_INFORMATIONAL_GATE_PCT,

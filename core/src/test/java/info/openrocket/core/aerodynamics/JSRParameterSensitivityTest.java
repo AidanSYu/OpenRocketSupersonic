@@ -7,8 +7,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileWriter;
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,6 +31,8 @@ import info.openrocket.core.rocketcomponent.FlightConfigurationId;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * JSR parameter-sensitivity sweep (2026-05-11).
@@ -79,7 +79,7 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 		if (rasp != null) {
 			loadMotorsIntoRASAeroCache(rasp, "rasp.eng");
 		} else {
-			System.out.println("WARNING: " + RASP_ENG_PATH + " not found; SimVReal motors will not bind.");
+			TestLog.println("WARNING: " + RASP_ENG_PATH + " not found; SimVReal motors will not bind.");
 		}
 	}
 
@@ -97,7 +97,7 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 				try { RASAeroMotorsLoader.addMotorToCache(b.build()); } catch (Exception ignored) {}
 			}
 		} catch (Exception e) {
-			System.out.println("Could not preload " + file.getPath() + ": " + e.getMessage());
+			TestLog.println("Could not preload " + file.getPath() + ": " + e.getMessage());
 		}
 	}
 
@@ -204,7 +204,6 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 
 	@Test
 	void writeParameterSensitivitySweep() throws Exception {
-		File reportRoot = findReportsRoot();
 		File simvrealDir = findDir(SIMVREAL_DIR);
 		File orkDir = findDir(SOUNDING_ORK_DIR);
 
@@ -220,7 +219,7 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 			if (src.exists()) {
 				avail.add(fc);
 			} else {
-				System.out.println("SKIP flight " + fc.id + " (file missing: " + src + ")");
+				TestLog.println("SKIP flight " + fc.id + " (file missing: " + src + ")");
 			}
 		}
 		assertTrue(avail.size() >= 4,
@@ -236,7 +235,7 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 			nominalApogeeFt.put(fc.id, nominal.apogeeFt);
 			nominalMaxMach.put(fc.id, nominal.maxMach);
 			nominalSuccess.put(fc.id, nominal.success);
-			System.out.printf(Locale.US, "[nominal] %-30s apogee=%.0f ft, M=%.2f, success=%b%n",
+			TestLog.printf(Locale.US, "[nominal] %-30s apogee=%.0f ft, M=%.2f, success=%b%n",
 					fc.id, nominal.apogeeFt, nominal.maxMach, nominal.success);
 		}
 
@@ -253,13 +252,13 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 		int totalRuns = 0;
 		for (FlightCase fc : avail) {
 			if (!nominalSuccess.get(fc.id) || nominalApogeeFt.get(fc.id) <= 1.0) {
-				System.out.println("SKIP sweep for " + fc.id + " (nominal run failed)");
+				TestLog.println("SKIP sweep for " + fc.id + " (nominal run failed)");
 				continue;
 			}
 			double nomApogee = nominalApogeeFt.get(fc.id);
 			for (Param p : params) {
 				if (fc.approxMaxMach < p.activeMachMin) {
-					System.out.printf(Locale.US, "  [skip] %s: %s inactive at M=%.2f (need >= %.2f)%n",
+					TestLog.printf(Locale.US, "  [skip] %s: %s inactive at M=%.2f (need >= %.2f)%n",
 							fc.id, p.id, fc.approxMaxMach, p.activeMachMin);
 					continue;
 				}
@@ -271,7 +270,7 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 					rows.add(new SweepRow(fc, p.id, frac, appliedValue,
 							r.apogeeFt, nomApogee, r.maxMach, r.success));
 					totalRuns++;
-					System.out.printf(Locale.US,
+					TestLog.printf(Locale.US,
 							"  [sweep] %-12s %-20s frac=%+.3f -> apogee=%.0f ft (delta %+.2f%%)%n",
 							fc.id, p.id, frac, r.apogeeFt,
 							r.success ? 100.0 * (r.apogeeFt - nomApogee) / nomApogee : Double.NaN);
@@ -281,11 +280,10 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 		AblationConfig.reset();
 
 		long sweepMin = (System.currentTimeMillis() - sweepStart) / 60_000L;
-		System.out.printf(Locale.US, "Completed %d sweep runs in ~%d min%n", totalRuns, sweepMin);
+		TestLog.printf(Locale.US, "Completed %d sweep runs in ~%d min%n", totalRuns, sweepMin);
 
 		// Write CSV.
-		File outDir = new File(reportRoot, "paper/data/analysis/sensitivity_2026_05_11");
-		assertTrue(outDir.exists() || outDir.mkdirs(), "could not create " + outDir);
+		File outDir = TestRepo.outputDir("paper/data/analysis/sensitivity_2026_05_11");
 		File csv = new File(outDir, "sensitivity_sweep.csv");
 		try (BufferedWriter w = new BufferedWriter(new FileWriter(csv))) {
 			w.write("flight_id,flight_label,real_apogee_ft,nominal_apogee_ft,nominal_max_mach,"
@@ -293,7 +291,7 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 					+ "delta_apogee_pct,sensitivity,success\n");
 			for (SweepRow r : rows) w.write(r.toCsv() + "\n");
 		}
-		System.out.println("Sensitivity sweep CSV: " + csv.getAbsolutePath());
+		TestLog.println("Sensitivity sweep CSV: " + csv.getAbsolutePath());
 
 		// Sanity: the cd_scale +20% perturbation must reduce apogee on at least
 		// one flight. Used to catch toggle-wiring regressions.
@@ -382,26 +380,8 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 		}
 	}
 
-	private static File findReportsRoot() {
-		Path cur = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 6 && cur != null; i++) {
-			File candidate = cur.resolve("paper/data/csv").toFile();
-			if (candidate.exists()) return cur.toFile();
-			cur = cur.getParent();
-		}
-		return new File(System.getProperty("user.dir"));
-	}
-
 	private static File findDir(String rel) {
-		File d = new File(rel);
-		if (d.exists()) return d;
-		Path cur = Paths.get(System.getProperty("user.dir"));
-		for (int i = 0; i < 6 && cur != null; i++) {
-			File c = cur.resolve(rel).toFile();
-			if (c.exists()) return c;
-			cur = cur.getParent();
-		}
-		return null;
+		return TestRepo.find(rel);
 	}
 
 	private static final class SimResult {

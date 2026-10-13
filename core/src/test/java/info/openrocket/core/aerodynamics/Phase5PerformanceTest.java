@@ -18,6 +18,7 @@ import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Phase 5b: Performance Benchmarking.
@@ -91,7 +92,7 @@ public class Phase5PerformanceTest {
             assertTrue(avgMs < 50.0,
                     "Single calculation at M=" + mach + " took " + avgMs + " ms (limit: 50ms)");
         }
-        System.out.println(report);
+        TestLog.println(report);
     }
 
     /**
@@ -123,7 +124,7 @@ public class Phase5PerformanceTest {
         }
         double avgMs = (System.nanoTime() - start) / 1e6 / reps;
 
-        System.out.printf("Supersonic M=3 avg: %.3f ms per calculation%n", avgMs);
+        TestLog.printf("Supersonic M=3 avg: %.3f ms per calculation%n", avgMs);
 
         assertTrue(avgMs < 100.0,
                 "Supersonic calculation at M=3 took " + avgMs + " ms (limit: 100ms)");
@@ -157,7 +158,7 @@ public class Phase5PerformanceTest {
         }
         double totalMs = (System.nanoTime() - start) / 1e6;
 
-        System.out.printf("1000 calculations at M=3: %.0f ms (%.3f ms each)%n",
+        TestLog.printf("1000 calculations at M=3: %.0f ms (%.3f ms each)%n",
                 totalMs, totalMs / count);
 
         assertTrue(totalMs < 30000,
@@ -188,7 +189,7 @@ public class Phase5PerformanceTest {
         }
         double avgNs = (double) (System.nanoTime() - start) / reps;
 
-        System.out.printf("Subsonic ShockGeometry: %.0f ns each%n", avgNs);
+        TestLog.printf("Subsonic ShockGeometry: %.0f ns each%n", avgNs);
 
         // Should be sub-microsecond (just a Mach check and return)
         assertTrue(avgNs < 10000,
@@ -229,6 +230,6 @@ public class Phase5PerformanceTest {
                 totalCalcs++;
             }
         }
-        System.out.printf("Completed %d calculations without exceptions%n", totalCalcs);
+        TestLog.printf("Completed %d calculations without exceptions%n", totalCalcs);
     }
 }

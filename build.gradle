@@ -151,15 +151,32 @@ subprojects {
             //   -Pslow    -> ALSO heavy validation benchmarks (corpus accuracy, Mach
             //                sweeps); run when changing aerodynamic models
             //   -Psweeps  -> ALSO paper-data regeneration sweeps that write paper/data
+            //   -Pdiagnostics -> ALSO @Tag("diagnostic") investigation tests that only
+            //                print tables and assert nothing worth gating on
             if (!project.hasProperty('slow'))   excludeTags 'slow'
             if (!project.hasProperty('sweeps')) excludeTags 'sweep'
+            if (!project.hasProperty('diagnostics')) excludeTags 'diagnostic'
+        }
+
+        // Test artifacts (CSV/Markdown tables) go under core/build/test-output/ by default
+        // so a test run never modifies tracked files (see TestRepo). Only the sweeps tier,
+        // whose purpose is regenerating paper/data, writes into the repository tree.
+        if (project.hasProperty('sweeps')) {
+            systemProperty 'orp.test.writePaperData', 'true'
+        }
+        // Diagnostic tables printed by benchmark tests are silent unless -Pverbose
+        // (Gradle does not forward -D properties to the test JVMs; see TestLog).
+        if (project.hasProperty('verbose') || Boolean.getBoolean('orp.test.verbose')) {
+            systemProperty 'orp.test.verbose', 'true'
         }
 
         // JaCoCo bytecode instrumentation adds ~20-40% overhead to the numeric-heavy
         // simulation tests and is only needed to produce the coverage report (CI).
         // Make it opt-in: pass -Pcoverage to instrument + generate the report. Default
         // runs are uninstrumented for speed -- this changes no test result, only whether
-        // coverage data is collected.
+        // coverage data is collected. The 60% jacocoTestCoverageVerification gate is
+        // likewise wired into `check` only with -Pcoverage (below); CI passes it, so the
+        // gate is still enforced there.
         jacoco {
             enabled = project.hasProperty('coverage')
         }

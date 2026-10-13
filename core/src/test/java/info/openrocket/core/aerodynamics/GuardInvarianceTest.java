@@ -179,9 +179,7 @@ public class GuardInvarianceTest {
 	}
 
 	private void exportMeasurements(List<GuardMeasurement> measurements) throws IOException {
-		Path outDir = Path.of("..", "paper", "data", "csv");
-		Files.createDirectories(outDir);
-		Path csv = outDir.resolve("guard_tuned_invariance_metrics.csv");
+		Path csv = PaperData.csv("guard_tuned_invariance_metrics.csv");
 
 		try (BufferedWriter w = Files.newBufferedWriter(csv, StandardCharsets.UTF_8)) {
 			w.write("issue_id,point_id,mach,aoa,value,threshold,status,notes\n");

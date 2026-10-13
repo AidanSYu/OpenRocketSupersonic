@@ -1,14 +1,17 @@
 package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -22,6 +25,8 @@ import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Sensitivity analysis for unsupported CDX1 settings.
@@ -39,19 +44,15 @@ import info.openrocket.core.util.BaseTestCase;
 public class CDX1SettingSensitivityTest extends BaseTestCase {
 
     private static final String SIMVREAL_DIR = "simvreal/RasAero Sims";
-    private static final String[] RASP_ENG_PATHS = {
-            "simvreal/rasp.eng",
-            "c:/Code/OpenRocket Plus/simvreal/rasp.eng",
-    };
+    private static final String RASP_ENG_PATH = "simvreal/rasp.eng";
 
     @BeforeAll
     static void setup() {
         // Clear the JVM-global RASAero motor cache so this class binds only its own
         // rasp.eng curves (first-match lookup over a no-dedup static List).
         RASAeroMotorsLoader.clearAllMotors();
-        for (String path : RASP_ENG_PATHS) {
-            File file = new File(path);
-            if (!file.exists()) continue;
+        File file = TestRepo.find(RASP_ENG_PATH);
+        if (file != null) {
             try (InputStream stream = new FileInputStream(file)) {
                 RASPMotorLoader loader = new RASPMotorLoader();
                 List<ThrustCurveMotor.Builder> builders = loader.load(stream, "rasp.eng");
@@ -65,11 +66,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
     }
 
     private static File findSimVRealDir() {
-        File dir = new File(SIMVREAL_DIR);
-        if (dir.exists()) return dir;
-        dir = new File("c:/Code/OpenRocket Plus/" + SIMVREAL_DIR);
-        if (dir.exists()) return dir;
-        return null;
+        return TestRepo.find(SIMVREAL_DIR);
     }
 
     /**
@@ -146,16 +143,35 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
      */
     @Test
     void testNozzleSensitivityAnalytical() {
-        System.out.println();
-        System.out.println("=".repeat(120));
-        System.out.println("NOZZLE DIAMETER SENSITIVITY — Analytical Bounds");
-        System.out.println("=".repeat(120));
-        System.out.printf("%-22s %6s %6s %8s %12s %12s %12s  %s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(120));
+        TestLog.println("NOZZLE DIAMETER SENSITIVITY — Analytical Bounds");
+        TestLog.println("=".repeat(120));
+        TestLog.printf("%-22s %6s %6s %8s %12s %12s %12s  %s%n",
                 "Rocket", "BodyD", "NozD", "AR", "BaseDragMul",
                 "Default(NaN)", "Delta", "Impact");
-        System.out.println("-".repeat(120));
+        TestLog.println("-".repeat(120));
 
         double defaultFactor = BarrowmanDragCalculator.DEFAULT_POWER_ON_FACTOR; // 0.15
+
+        // The retained base-drag fraction must be a continuous, non-increasing map of the
+        // nozzle exit / base area ratio onto [0, 1]: no nozzle keeps all base drag, and a
+        // nozzle filling >= 80% of the base leaves none (Hoerner, Fluid-Dynamic Drag,
+        // Ch. 3, as cited by powerOnBaseDragFactorDetailed).
+        assertEquals(1.0, BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(0.0), 1e-12);
+        assertEquals(0.0, BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(0.8), 1e-12);
+        assertEquals(0.0, BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(1.0), 1e-12);
+        double previous = Double.POSITIVE_INFINITY;
+        for (int i = 0; i <= 1000; i++) {
+            double arSample = i / 1000.0;
+            double k = BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(arSample);
+            assertTrue(k >= 0.0 && k <= 1.0, "factor outside [0,1] at AR=" + arSample + ": " + k);
+            assertTrue(k <= previous + 1e-12, "factor increases with AR at AR=" + arSample);
+            assertTrue(previous == Double.POSITIVE_INFINITY || previous - k < 0.01,
+                    "factor jumps at AR=" + arSample + ": " + previous + " -> " + k);
+            previous = k;
+        }
+        assertTrue(defaultFactor > 0.0 && defaultFactor < 1.0, "default factor must be a fraction");
 
         for (CDX1Settings s : getAllSettings()) {
             double ar = s.nozzleAreaRatio();
@@ -171,7 +187,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             String impact;
             if (ar <= 0) {
                 impact = "N/A (nozzle=0)";
-                System.out.printf("%-22s %6.2f %6.2f %8s %12s %12.3f %12s  %s%n",
+                TestLog.printf("%-22s %6.2f %6.2f %8s %12s %12.3f %12s  %s%n",
                         s.name, s.bodyDiaIn, s.nozzleDiaIn, "-", "-",
                         mulDefault, "-", impact);
             } else {
@@ -188,20 +204,20 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
                 else if (apogeeBound < 5.0) impact = "2-5%  (minor)";
                 else impact = "> 5%  (MATERIAL)";
 
-                System.out.printf("%-22s %6.2f %6.2f %8.4f %12.3f %12.3f %12.3f  %s%n",
+                TestLog.printf("%-22s %6.2f %6.2f %8.4f %12.3f %12.3f %12.3f  %s%n",
                         s.name, s.bodyDiaIn, s.nozzleDiaIn, ar, kBase,
                         defaultFactor, delta, impact);
             }
         }
 
-        System.out.println();
-        System.out.println("INTERPRETATION:");
-        System.out.println("  powerOnBaseDragFactorDetailed(AR) returns the base drag retention factor");
-        System.out.println("  during burn. DEFAULT_POWER_ON_FACTOR = " + defaultFactor);
-        System.out.println("  AR = (nozzle_dia/body_dia)^2. When AR >= 0.8, base drag -> 0 during burn.");
-        System.out.println("  When nozzle = 0 (not specified), the default factor is used.");
-        System.out.println("  Impact estimate: delta * baseDragFrac(~40%) * burnTimeFrac(~20%) * 100%");
-        System.out.println("=".repeat(120));
+        TestLog.println();
+        TestLog.println("INTERPRETATION:");
+        TestLog.println("  powerOnBaseDragFactorDetailed(AR) returns the base drag retention factor");
+        TestLog.println("  during burn. DEFAULT_POWER_ON_FACTOR = " + defaultFactor);
+        TestLog.println("  AR = (nozzle_dia/body_dia)^2. When AR >= 0.8, base drag -> 0 during burn.");
+        TestLog.println("  When nozzle = 0 (not specified), the default factor is used.");
+        TestLog.println("  Impact estimate: delta * baseDragFrac(~40%) * burnTimeFrac(~20%) * 100%");
+        TestLog.println("=".repeat(120));
     }
 
     /**
@@ -220,21 +236,22 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
      * friction), but none of the SimVReal rockets are marked perfect-finish.
      */
     @Test
+    @Tag("diagnostic")
     void testTurbulenceSensitivityAnalytical() {
-        System.out.println();
-        System.out.println("=".repeat(100));
-        System.out.println("TURBULENCE FLAG SENSITIVITY — Analytical Bounds");
-        System.out.println("=".repeat(100));
-        System.out.println();
-        System.out.println("RASAero Turbulence=True means: force all-turbulent boundary layer.");
-        System.out.println("ORP default: cap laminar fraction at 5% for non-perfect-finish rockets.");
-        System.out.println("Effect of capping at 5% vs 0%: delta(Cf) = 0.6 * 0.05 = 3% of friction drag.");
-        System.out.println("Friction is ~40% of total subsonic Cd, so apogee delta ~ 1.2%.");
-        System.out.println();
+        TestLog.println();
+        TestLog.println("=".repeat(100));
+        TestLog.println("TURBULENCE FLAG SENSITIVITY — Analytical Bounds");
+        TestLog.println("=".repeat(100));
+        TestLog.println();
+        TestLog.println("RASAero Turbulence=True means: force all-turbulent boundary layer.");
+        TestLog.println("ORP default: cap laminar fraction at 5% for non-perfect-finish rockets.");
+        TestLog.println("Effect of capping at 5% vs 0%: delta(Cf) = 0.6 * 0.05 = 3% of friction drag.");
+        TestLog.println("Friction is ~40% of total subsonic Cd, so apogee delta ~ 1.2%.");
+        TestLog.println();
 
-        System.out.printf("%-22s %8s %8s %12s  %s%n",
+        TestLog.printf("%-22s %8s %8s %12s  %s%n",
                 "Rocket", "Turb?", "MaxMach", "Impact", "Assessment");
-        System.out.println("-".repeat(100));
+        TestLog.println("-".repeat(100));
 
         // Rockets with Turbulence=True
         for (CDX1Settings s : getAllSettings()) {
@@ -243,15 +260,15 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             // Van Driest II already reduces Cf. So the effect is LESS than 1.2%.
             double maxMachEst = s.realAltFt > 50000 ? 3.0 : (s.realAltFt > 20000 ? 2.0 : 1.0);
             String impact = "< 2% (negligible)";
-            System.out.printf("%-22s %8b %8.1f %12s  %s%n",
+            TestLog.printf("%-22s %8b %8.1f %12s  %s%n",
                     s.name, s.turbulence, maxMachEst, impact,
                     "5% laminar cap already near all-turbulent");
         }
 
-        System.out.println();
-        System.out.println("Rockets without Turbulence flag: already using the same 5% cap.");
-        System.out.println("No parity gap for those rockets.");
-        System.out.println("=".repeat(100));
+        TestLog.println();
+        TestLog.println("Rockets without Turbulence flag: already using the same 5% cap.");
+        TestLog.println("No parity gap for those rockets.");
+        TestLog.println("=".repeat(100));
     }
 
     /**
@@ -272,33 +289,34 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
      * Indirect drag effect via trim AoA: < 2% for stable rockets.
      */
     @Test
+    @Tag("diagnostic")
     void testModifiedBarrowmanSensitivityAnalytical() {
-        System.out.println();
-        System.out.println("=".repeat(100));
-        System.out.println("MODIFIED BARROWMAN FLAG SENSITIVITY — Analytical Bounds");
-        System.out.println("=".repeat(100));
-        System.out.println();
-        System.out.println("ModifiedBarrowman=True adjusts stability (CP/CNa) for supersonic flow.");
-        System.out.println("ORP already has Phase 3 supersonic stability (ShockGeometry + PNK + Jorgensen).");
-        System.out.println("The flag does NOT change drag directly; only indirectly via trim AoA.");
-        System.out.println("For stable rockets (AoA < 5 deg), induced drag < 5% of total.");
-        System.out.println();
+        TestLog.println();
+        TestLog.println("=".repeat(100));
+        TestLog.println("MODIFIED BARROWMAN FLAG SENSITIVITY — Analytical Bounds");
+        TestLog.println("=".repeat(100));
+        TestLog.println();
+        TestLog.println("ModifiedBarrowman=True adjusts stability (CP/CNa) for supersonic flow.");
+        TestLog.println("ORP already has Phase 3 supersonic stability (ShockGeometry + PNK + Jorgensen).");
+        TestLog.println("The flag does NOT change drag directly; only indirectly via trim AoA.");
+        TestLog.println("For stable rockets (AoA < 5 deg), induced drag < 5% of total.");
+        TestLog.println();
 
-        System.out.printf("%-22s %6s %8s %12s  %s%n",
+        TestLog.printf("%-22s %6s %8s %12s  %s%n",
                 "Rocket", "MB?", "MaxMach", "Impact", "Assessment");
-        System.out.println("-".repeat(100));
+        TestLog.println("-".repeat(100));
 
         for (CDX1Settings s : getAllSettings()) {
             if (!s.modifiedBarrowman) continue;
             double maxMachEst = s.realAltFt > 50000 ? 3.0 : (s.realAltFt > 20000 ? 2.0 : 1.0);
             String impact = "< 2% (negligible)";
             String note = "ORP Phase 3 already implements equivalent corrections";
-            System.out.printf("%-22s %6b %8.1f %12s  %s%n",
+            TestLog.printf("%-22s %6b %8.1f %12s  %s%n",
                     s.name, s.modifiedBarrowman, maxMachEst, impact, note);
         }
 
-        System.out.println();
-        System.out.println("=".repeat(100));
+        TestLog.println();
+        TestLog.println("=".repeat(100));
     }
 
     /**
@@ -311,10 +329,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
     @Test
     void testNozzleSensitivityLive() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP: SimVReal directory not found.");
-            return;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
         // Test rockets with the largest nozzle area ratios
         String[][] testCases = {
@@ -325,13 +340,13 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             {"DontDebateThisN5800MinDia.CDX1", "DontDebateThis", "56573", "3.9173", "2.488"},
         };
 
-        System.out.println();
-        System.out.println("=".repeat(120));
-        System.out.println("NOZZLE DIAMETER SENSITIVITY — Live Apogee Comparison");
-        System.out.println("=".repeat(120));
-        System.out.printf("%-18s %8s %8s %10s %10s %10s %8s  %s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(120));
+        TestLog.println("NOZZLE DIAMETER SENSITIVITY — Live Apogee Comparison");
+        TestLog.println("=".repeat(120));
+        TestLog.printf("%-18s %8s %8s %10s %10s %10s %8s  %s%n",
                 "Rocket", "Real", "AR", "Apogee+Noz", "Apogee-Noz", "Delta", "DeltaPct", "Band");
-        System.out.println("-".repeat(120));
+        TestLog.println("-".repeat(120));
 
         for (String[] tc : testCases) {
             String cdx1Name = tc[0];
@@ -342,10 +357,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             double ar = Math.pow(nozDia / bodyDia, 2);
 
             File cdx1 = new File(simvrealDir, cdx1Name);
-            if (!cdx1.exists()) {
-                System.out.printf("%-18s  SKIP: file not found%n", rocketName);
-                continue;
-            }
+            assertTrue(cdx1.exists(), "SimVReal CDX1 missing from the corpus: " + cdx1);
 
             // Run WITH nozzle diameter (as imported)
             double apogeeWithNozzle = simulateAndGetApogee(cdx1);
@@ -353,10 +365,9 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             // Run WITHOUT nozzle diameter (clear it)
             double apogeeWithoutNozzle = simulateAndGetApogeeNoNozzle(cdx1);
 
-            if (Double.isNaN(apogeeWithNozzle) || Double.isNaN(apogeeWithoutNozzle)) {
-                System.out.printf("%-18s  FAILED: simulation error%n", rocketName);
-                continue;
-            }
+            assertTrue(apogeeWithNozzle > 0 && apogeeWithoutNozzle > 0,
+                    rocketName + ": simulation failed (with nozzle " + apogeeWithNozzle
+                            + " ft, without " + apogeeWithoutNozzle + " ft)");
 
             double deltaFt = apogeeWithNozzle - apogeeWithoutNozzle;
             double deltaPct = 100.0 * deltaFt / apogeeWithNozzle;
@@ -365,11 +376,17 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             else if (Math.abs(deltaPct) < 5.0) band = "2-5%";
             else band = "> 5%";
 
-            System.out.printf("%-18s %8.0f %8.4f %10.0f %10.0f %10.0f %+7.1f%%  %s%n",
+            TestLog.printf("%-18s %8.0f %8.4f %10.0f %10.0f %10.0f %+7.1f%%  %s%n",
                     rocketName, realAlt, ar, apogeeWithNozzle, apogeeWithoutNozzle,
                     deltaFt, deltaPct, band);
+            // The nozzle only changes power-on base drag during the burn. Measured swings
+            // are 0.1-6.4% (2026-10); a swing beyond 10% means the setting is reaching a
+            // drag term it should not.
+            assertTrue(Math.abs(deltaPct) <= 10.0, String.format(Locale.US,
+                    "%s: nozzle diameter moved apogee by %+.1f%%, expected a second-order effect",
+                    rocketName, deltaPct));
         }
-        System.out.println("=".repeat(120));
+        TestLog.println("=".repeat(120));
     }
 
     private double simulateAndGetApogee(File cdx1) {
@@ -426,15 +443,16 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
      * SUMMARY: print the comprehensive settings matrix for all SimVReal rockets.
      */
     @Test
+    @Tag("diagnostic")
     void testPrintSettingsMatrix() {
-        System.out.println();
-        System.out.println("=".repeat(130));
-        System.out.println("CDX1 UNSUPPORTED SETTINGS MATRIX — Full SimVReal Corpus");
-        System.out.println("=".repeat(130));
-        System.out.printf("%-22s %6s %6s %8s %5s %5s %12s  %s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(130));
+        TestLog.println("CDX1 UNSUPPORTED SETTINGS MATRIX — Full SimVReal Corpus");
+        TestLog.println("=".repeat(130));
+        TestLog.printf("%-22s %6s %6s %8s %5s %5s %12s  %s%n",
                 "Rocket", "BodyD", "NozD", "AR", "Turb", "MB",
                 "NozImpact", "Status");
-        System.out.println("-".repeat(130));
+        TestLog.println("-".repeat(130));
 
         double defaultFactor = BarrowmanDragCalculator.DEFAULT_POWER_ON_FACTOR;
 
@@ -472,19 +490,19 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
                 negligibleCount++;
             }
 
-            System.out.printf("%-22s %6.2f %6.2f %8.4f %5b %5b %12s  %s%n",
+            TestLog.printf("%-22s %6.2f %6.2f %8.4f %5b %5b %12s  %s%n",
                     s.name, s.bodyDiaIn, s.nozzleDiaIn, ar,
                     s.turbulence, s.modifiedBarrowman, nozBand, status);
         }
 
-        System.out.println("-".repeat(130));
-        System.out.printf("SUMMARY: %d CLEAN, %d MINOR, %d MATERIAL out of %d rockets%n",
+        TestLog.println("-".repeat(130));
+        TestLog.printf("SUMMARY: %d CLEAN, %d MINOR, %d MATERIAL out of %d rockets%n",
                 negligibleCount, minorCount, materialCount,
                 negligibleCount + minorCount + materialCount);
-        System.out.println();
-        System.out.println("CLEAN = all unsupported settings negligible (<2% apogee impact)");
-        System.out.println("MINOR = some settings non-zero but bounded <5%");
-        System.out.println("MATERIAL = nozzle area ratio large enough to potentially shift apogee >5%");
-        System.out.println("=".repeat(130));
+        TestLog.println();
+        TestLog.println("CLEAN = all unsupported settings negligible (<2% apogee impact)");
+        TestLog.println("MINOR = some settings non-zero but bounded <5%");
+        TestLog.println("MATERIAL = nozzle area ratio large enough to potentially shift apogee >5%");
+        TestLog.println("=".repeat(130));
     }
 }

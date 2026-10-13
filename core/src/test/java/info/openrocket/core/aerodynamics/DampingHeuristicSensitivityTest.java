@@ -1,18 +1,18 @@
 package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -28,6 +28,8 @@ import info.openrocket.core.simulation.FlightDataType;
 import info.openrocket.core.simulation.FlightEvent;
 import info.openrocket.core.logging.SimulationAbort;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Prompt 16: Damping-heuristic sensitivity study.
@@ -41,6 +43,7 @@ import info.openrocket.core.util.BaseTestCase;
  * Runs the worst outliers + one healthy case through a matrix of damping parameter values
  * to quantify sensitivity. The production defaults must be restored after each run.
  */
+@Tag("diagnostic")
 @ResourceLock("AERO_CPU_HEAVY")
 public class DampingHeuristicSensitivityTest extends BaseTestCase {
 
@@ -79,9 +82,8 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
         // rasp.eng curves (first-match lookup over a no-dedup static List).
         RASAeroMotorsLoader.clearAllMotors();
         // Preload RASAero motors
-        for (String path : new String[]{"simvreal/rasp.eng", "c:/Code/OpenRocket Plus/simvreal/rasp.eng"}) {
-            File file = new File(path);
-            if (!file.exists()) continue;
+        File file = TestRepo.find("simvreal/rasp.eng");
+        if (file != null) {
             try (InputStream stream = new FileInputStream(file)) {
                 RASPMotorLoader loader = new RASPMotorLoader();
                 List<ThrustCurveMotor.Builder> builders = loader.load(stream, "rasp.eng");
@@ -110,19 +112,16 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
     @Test
     void testDampingMultiplierSensitivity() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP: SimVReal directory not found.");
-            return;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
-        System.out.println();
-        System.out.println("=".repeat(130));
-        System.out.println("DAMPING MULTIPLIER SENSITIVITY STUDY");
-        System.out.println("Holding TRANSONIC_CMQ_PEAK = " + ORIG_TRANSONIC_CMQ_PEAK + " (default)");
-        System.out.println("=".repeat(130));
-        System.out.printf(Locale.US, "%-25s %6s %10s %10s %10s %10s %10s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(130));
+        TestLog.println("DAMPING MULTIPLIER SENSITIVITY STUDY");
+        TestLog.println("Holding TRANSONIC_CMQ_PEAK = " + ORIG_TRANSONIC_CMQ_PEAK + " (default)");
+        TestLog.println("=".repeat(130));
+        TestLog.printf(Locale.US, "%-25s %6s %10s %10s %10s %10s %10s%n",
                 "Rocket", "DampM", "Apogee(ft)", "Err(%)", "PeakAoA", "MaxMach", "Terminal");
-        System.out.println("-".repeat(130));
+        TestLog.println("-".repeat(130));
 
         List<String> csvRows = new ArrayList<>();
         csvRows.add("rocket,damping_mult,cmq_peak,apogee_ft,err_pct,peak_aoa_deg,max_mach,terminal");
@@ -141,7 +140,7 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
                     SimResult result = runCase(simvrealDir, cdx1File, rocketName);
                     double errPct = 100.0 * (result.apogeeFt - realAlt) / realAlt;
 
-                    System.out.printf(Locale.US, "%-25s %6.1f %10.0f %+9.1f%% %10.2f %10.3f %10s%n",
+                    TestLog.printf(Locale.US, "%-25s %6.1f %10.0f %+9.1f%% %10.2f %10.3f %10s%n",
                             rocketName, dampMult, result.apogeeFt, errPct,
                             result.peakAoaDeg, result.maxMach, result.terminal);
 
@@ -149,41 +148,37 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
                             rocketName, dampMult, ORIG_TRANSONIC_CMQ_PEAK,
                             result.apogeeFt, errPct, result.peakAoaDeg, result.maxMach, result.terminal));
                 } catch (Exception e) {
-                    System.out.printf(Locale.US, "%-25s %6.1f  ERROR: %s%n", rocketName, dampMult, e.getMessage());
+                    TestLog.printf(Locale.US, "%-25s %6.1f  ERROR: %s%n", rocketName, dampMult, e.getMessage());
                 } finally {
                     restoreDefaults();
                 }
             }
-            System.out.println();
+            TestLog.println();
         }
-        System.out.println("=".repeat(130));
+        TestLog.println("=".repeat(130));
 
         // Write CSV
-        File outDir = new File("build/reports/damping-sensitivity");
-        outDir.mkdirs();
+        File outDir = TestRepo.reportDir("damping-sensitivity");
         File csv = new File(outDir, "damping_multiplier_sweep.csv");
         java.io.FileWriter fw = new java.io.FileWriter(csv);
         for (String row : csvRows) { fw.write(row + "\n"); }
         fw.close();
-        System.out.println("CSV: " + csv.getPath());
+        TestLog.println("CSV: " + csv.getPath());
     }
 
     @Test
     void testTransonicCmqSensitivity() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP: SimVReal directory not found.");
-            return;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
-        System.out.println();
-        System.out.println("=".repeat(130));
-        System.out.println("TRANSONIC CMQ PEAK SENSITIVITY STUDY");
-        System.out.println("Holding DAMPING_MULTIPLIER = " + ORIG_DAMPING_MULTIPLIER + " (default)");
-        System.out.println("=".repeat(130));
-        System.out.printf(Locale.US, "%-25s %6s %10s %10s %10s %10s %10s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(130));
+        TestLog.println("TRANSONIC CMQ PEAK SENSITIVITY STUDY");
+        TestLog.println("Holding DAMPING_MULTIPLIER = " + ORIG_DAMPING_MULTIPLIER + " (default)");
+        TestLog.println("=".repeat(130));
+        TestLog.printf(Locale.US, "%-25s %6s %10s %10s %10s %10s %10s%n",
                 "Rocket", "CmqPk", "Apogee(ft)", "Err(%)", "PeakAoA", "MaxMach", "Terminal");
-        System.out.println("-".repeat(130));
+        TestLog.println("-".repeat(130));
 
         List<String> csvRows = new ArrayList<>();
         csvRows.add("rocket,damping_mult,cmq_peak,apogee_ft,err_pct,peak_aoa_deg,max_mach,terminal");
@@ -202,7 +197,7 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
                     SimResult result = runCase(simvrealDir, cdx1File, rocketName);
                     double errPct = 100.0 * (result.apogeeFt - realAlt) / realAlt;
 
-                    System.out.printf(Locale.US, "%-25s %6.1f %10.0f %+9.1f%% %10.2f %10.3f %10s%n",
+                    TestLog.printf(Locale.US, "%-25s %6.1f %10.0f %+9.1f%% %10.2f %10.3f %10s%n",
                             rocketName, cmqPeak, result.apogeeFt, errPct,
                             result.peakAoaDeg, result.maxMach, result.terminal);
 
@@ -210,22 +205,21 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
                             rocketName, ORIG_DAMPING_MULTIPLIER, cmqPeak,
                             result.apogeeFt, errPct, result.peakAoaDeg, result.maxMach, result.terminal));
                 } catch (Exception e) {
-                    System.out.printf(Locale.US, "%-25s %6.1f  ERROR: %s%n", rocketName, cmqPeak, e.getMessage());
+                    TestLog.printf(Locale.US, "%-25s %6.1f  ERROR: %s%n", rocketName, cmqPeak, e.getMessage());
                 } finally {
                     restoreDefaults();
                 }
             }
-            System.out.println();
+            TestLog.println();
         }
-        System.out.println("=".repeat(130));
+        TestLog.println("=".repeat(130));
 
-        File outDir = new File("build/reports/damping-sensitivity");
-        outDir.mkdirs();
+        File outDir = TestRepo.reportDir("damping-sensitivity");
         File csv = new File(outDir, "transonic_cmq_sweep.csv");
         java.io.FileWriter fw = new java.io.FileWriter(csv);
         for (String row : csvRows) { fw.write(row + "\n"); }
         fw.close();
-        System.out.println("CSV: " + csv.getPath());
+        TestLog.println("CSV: " + csv.getPath());
     }
 
     /**
@@ -235,10 +229,7 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
     @Test
     void testCombinedSensitivity() throws Exception {
         File simvrealDir = findSimVRealDir();
-        if (simvrealDir == null) {
-            System.out.println("SKIP: SimVReal directory not found.");
-            return;
-        }
+        assumeTrue(simvrealDir != null, "SimVReal directory not found.");
 
         // Use only the worst outlier (Raven) and healthy (CalIsp1) for the 2D sweep
         String[][] reducedCases = {
@@ -248,13 +239,13 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
         double[] dampValues = {1.0, 3.0, 5.0};
         double[] cmqValues = {0.0, 2.5, 5.0};
 
-        System.out.println();
-        System.out.println("=".repeat(140));
-        System.out.println("COMBINED 2D DAMPING SENSITIVITY");
-        System.out.println("=".repeat(140));
-        System.out.printf(Locale.US, "%-20s %6s %6s %10s %10s %10s %10s %10s%n",
+        TestLog.println();
+        TestLog.println("=".repeat(140));
+        TestLog.println("COMBINED 2D DAMPING SENSITIVITY");
+        TestLog.println("=".repeat(140));
+        TestLog.printf(Locale.US, "%-20s %6s %6s %10s %10s %10s %10s %10s%n",
                 "Rocket", "DampM", "CmqPk", "Apogee(ft)", "Err(%)", "PeakAoA", "MaxMach", "Terminal");
-        System.out.println("-".repeat(140));
+        TestLog.println("-".repeat(140));
 
         List<String> csvRows = new ArrayList<>();
         csvRows.add("rocket,damping_mult,cmq_peak,apogee_ft,err_pct,peak_aoa_deg,max_mach,terminal");
@@ -273,7 +264,7 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
                         SimResult result = runCase(simvrealDir, cdx1File, rocketName);
                         double errPct = 100.0 * (result.apogeeFt - realAlt) / realAlt;
 
-                        System.out.printf(Locale.US, "%-20s %6.1f %6.1f %10.0f %+9.1f%% %10.2f %10.3f %10s%n",
+                        TestLog.printf(Locale.US, "%-20s %6.1f %6.1f %10.0f %+9.1f%% %10.2f %10.3f %10s%n",
                                 rocketName, dampMult, cmqPeak, result.apogeeFt, errPct,
                                 result.peakAoaDeg, result.maxMach, result.terminal);
 
@@ -281,24 +272,23 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
                                 rocketName, dampMult, cmqPeak,
                                 result.apogeeFt, errPct, result.peakAoaDeg, result.maxMach, result.terminal));
                     } catch (Exception e) {
-                        System.out.printf(Locale.US, "%-20s %6.1f %6.1f  ERROR: %s%n",
+                        TestLog.printf(Locale.US, "%-20s %6.1f %6.1f  ERROR: %s%n",
                                 rocketName, dampMult, cmqPeak, e.getMessage());
                     } finally {
                         restoreDefaults();
                     }
                 }
             }
-            System.out.println();
+            TestLog.println();
         }
-        System.out.println("=".repeat(140));
+        TestLog.println("=".repeat(140));
 
-        File outDir = new File("build/reports/damping-sensitivity");
-        outDir.mkdirs();
+        File outDir = TestRepo.reportDir("damping-sensitivity");
         File csv = new File(outDir, "combined_2d_sweep.csv");
         java.io.FileWriter fw = new java.io.FileWriter(csv);
         for (String row : csvRows) { fw.write(row + "\n"); }
         fw.close();
-        System.out.println("CSV: " + csv.getPath());
+        TestLog.println("CSV: " + csv.getPath());
     }
 
     // ---- helpers ----
@@ -397,16 +387,7 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
     }
 
     private static File findSimVRealDir() {
-        File dir = new File(SIMVREAL_DIR);
-        if (dir.exists()) return dir;
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 5; i++) {
-            File candidate = current.resolve(SIMVREAL_DIR).toFile();
-            if (candidate.exists()) return candidate;
-            current = current.getParent();
-            if (current == null) break;
-        }
-        return null;
+        return TestRepo.find(SIMVREAL_DIR);
     }
 
     private static record SimResult(double apogeeFt, double peakAoaDeg, double maxMach, String terminal) {}

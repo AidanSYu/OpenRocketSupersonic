@@ -7,7 +7,6 @@ import java.io.BufferedWriter;
 import java.io.File;
 import java.io.FileWriter;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +35,8 @@ import info.openrocket.core.simulation.SimulationStatus;
 import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.simulation.listeners.AbstractSimulationListener;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * JSR parameter-sensitivity analysis (2026-05-11).
@@ -175,7 +176,7 @@ public class SensitivityAnalysisTest {
         for (FlightSpec flight : FLIGHTS) {
             File ork = new File(orkDir, flight.orkFile);
             if (!ork.exists()) {
-                System.out.println("[skip] missing ORK: " + ork.getAbsolutePath());
+                TestLog.println("[skip] missing ORK: " + ork.getAbsolutePath());
                 rows.add(Row.skipped(flight, "ORK_MISSING"));
                 continue;
             }
@@ -186,13 +187,13 @@ public class SensitivityAnalysisTest {
                     flight.launchAltitudeM,
                     NOMINAL_TIME_STEP_S,
                     1.0);
-            System.out.printf(Locale.US,
+            TestLog.printf(Locale.US,
                     "[nominal] %s: apogee=%.0f ft, M_max=%.2f, ok=%s%n",
                     flight.id, nominal.apogeeFt, nominal.maxMach, nominal.success);
             rows.add(Row.fromSim(flight, "nominal", 0.0, 1.0, nominal, nominal));
 
             if (!nominal.success || !Double.isFinite(nominal.apogeeFt) || nominal.apogeeFt <= 0) {
-                System.out.println("  -> nominal failed; emitting zero perturbations.");
+                TestLog.println("  -> nominal failed; emitting zero perturbations.");
                 continue;
             }
 
@@ -235,7 +236,7 @@ public class SensitivityAnalysisTest {
                     }
 
                     SimResult result = runSim(ork, flight, angle, altitude, dt, cdScale);
-                    System.out.printf(Locale.US,
+                    TestLog.printf(Locale.US,
                             "[sweep] %s/%s level=%+.2f applied=%.4f -> apogee=%.0f ft, ok=%s%n",
                             flight.id, p.name(), level, appliedValue,
                             result.apogeeFt, result.success);
@@ -254,7 +255,7 @@ public class SensitivityAnalysisTest {
                 w.write(r.toCsvRow() + "\n");
             }
         }
-        System.out.println("Sensitivity CSV: " + csv.getAbsolutePath());
+        TestLog.println("Sensitivity CSV: " + csv.getAbsolutePath());
 
         // Soft sanity: every flight must have at least its nominal recorded.
         long flightsWithNominal = rows.stream()
@@ -544,31 +545,10 @@ public class SensitivityAnalysisTest {
     // -----------------------------------------------------------------------
 
     private static File findDir(String relativePath) {
-        File dir = new File(relativePath);
-        if (dir.exists()) return dir;
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 6 && current != null; i++) {
-            File candidate = current.resolve(relativePath).toFile();
-            if (candidate.exists()) return candidate;
-            current = current.getParent();
-        }
-        return null;
+        return TestRepo.find(relativePath);
     }
 
     private static File ensureOutDir() {
-        Path current = Paths.get(System.getProperty("user.dir"));
-        for (int i = 0; i < 6 && current != null; i++) {
-            File analysisRoot = current.resolve("paper/data/analysis").toFile();
-            if (analysisRoot.exists()) {
-                File outDir = current.resolve(OUT_DIR_REL).toFile();
-                if (outDir.exists() || outDir.mkdirs()) {
-                    return outDir;
-                }
-            }
-            current = current.getParent();
-        }
-        File fallback = new File(OUT_DIR_REL);
-        fallback.mkdirs();
-        return fallback;
+        return TestRepo.outputDir(OUT_DIR_REL);
     }
 }

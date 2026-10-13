@@ -2,22 +2,14 @@ package info.openrocket.core.file.rasaero.importt;
 
 import java.io.File;
 
+import info.openrocket.core.util.TestRepo;
+
 /**
  * Locates SimVReal validation assets (CDX1 rocket definitions, .eng motor files)
- * regardless of the working directory a test happens to run in.
- * <p>
- * Gradle executes the core test suite with the working directory set to the
- * {@code core/} module, while the assets live in {@code simvreal/} at the
- * repository root. Call sites used to hard-code a two-entry candidate list of
- * {@code "simvreal/..."} plus an absolute {@code "c:/Code/OpenRocket Plus/..."}
- * developer path, so they resolved on exactly one machine and failed everywhere
- * else. This helper walks up from the working directory looking for the
- * repository root instead.
+ * under the repository root, regardless of the working directory a test happens to
+ * run in. Thin wrapper over {@link TestRepo}.
  */
 public final class SimVRealTestFiles {
-
-	/** Maximum number of parent directories to examine when hunting for the repo root. */
-	private static final int MAX_DEPTH = 6;
 
 	private SimVRealTestFiles() {
 		// utility
@@ -30,14 +22,7 @@ public final class SimVRealTestFiles {
 	 * @return the existing file, or {@code null} if it cannot be found
 	 */
 	public static File find(String relativePath) {
-		File dir = new File(System.getProperty("user.dir"));
-		for (int i = 0; i <= MAX_DEPTH && dir != null; i++, dir = dir.getParentFile()) {
-			File candidate = new File(dir, relativePath);
-			if (candidate.exists()) {
-				return candidate;
-			}
-		}
-		return null;
+		return TestRepo.find(relativePath);
 	}
 
 	/**
