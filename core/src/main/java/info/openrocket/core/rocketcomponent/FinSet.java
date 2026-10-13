@@ -113,6 +113,9 @@ public abstract class FinSet extends ExternalComponent
 
 	/** Leading-edge bevel length (m); NaN = unknown. See {@link #getLeadingEdgeBevelLength()}. */
 	private double leadingEdgeBevelLength = Double.NaN;
+
+	/** Trailing-edge thickness (m); NaN = unknown. See {@link #getTrailingEdgeThickness()}. */
+	private double trailingEdgeThickness = Double.NaN;
 	
 	
 	/*
@@ -312,6 +315,41 @@ public abstract class FinSet extends ExternalComponent
 		if (Double.compare(leadingEdgeBevelLength, sanitized) == 0)
 			return;
 		leadingEdgeBevelLength = sanitized;
+		fireComponentChangeEvent(ComponentChangeEvent.AERODYNAMIC_CHANGE);
+	}
+
+	/**
+	 * Thickness of the blunt part of the trailing edge, in metres; {@link Double#NaN} when
+	 * unknown.
+	 * <p>
+	 * Base pressure acts on this thickness. When it is unknown the cross-section implies it:
+	 * a {@link CrossSection#SQUARE} edge is fully blunt, a {@link CrossSection#ROUNDED} edge
+	 * is charged half its thickness, and {@link CrossSection#AIRFOIL} and
+	 * {@link CrossSection#HEXAGONAL} edges are sharp. Setting it lets an importer describe,
+	 * for example, a rounded-leading-edge plate with a square-cut trailing edge.
+	 * <p>
+	 * Not yet saved to .ork files.
+	 *
+	 * @return trailing-edge thickness in metres, or NaN if unspecified
+	 */
+	public double getTrailingEdgeThickness() {
+		return trailingEdgeThickness;
+	}
+
+	/**
+	 * @param thickness trailing-edge thickness in metres; NaN or negative marks it unknown
+	 */
+	public void setTrailingEdgeThickness(double thickness) {
+		for (RocketComponent listener : configListeners) {
+			if (listener instanceof FinSet) {
+				((FinSet) listener).setTrailingEdgeThickness(thickness);
+			}
+		}
+
+		double sanitized = (Double.isNaN(thickness) || thickness < 0) ? Double.NaN : thickness;
+		if (Double.compare(trailingEdgeThickness, sanitized) == 0)
+			return;
+		trailingEdgeThickness = sanitized;
 		fireComponentChangeEvent(ComponentChangeEvent.AERODYNAMIC_CHANGE);
 	}
 	
@@ -1029,7 +1067,9 @@ public abstract class FinSet extends ExternalComponent
 					continue;
 				}
 				final SymmetricComponent sc = (SymmetricComponent) child;
-				final double xLocal = xFinFront - child.getAxialOffset();
+				// Both positions are relative to the assembly's front; getAxialOffset() would be
+				// relative to the child's own axial method, not to the assembly.
+				final double xLocal = xFinFront - child.getAxialFront();
 				if (xLocal >= -1.0e-9 && xLocal <= sc.getLength() + 1.0e-9) {
 					final double yFinFront = sc.getRadius(MathUtil.clamp(xLocal, 0, sc.getLength()));
 					return new Coordinate(xFinFront, yFinFront);
@@ -1634,6 +1674,7 @@ public abstract class FinSet extends ExternalComponent
 		this.thickness = src.thickness;
 		this.crossSection = src.crossSection;
 		this.leadingEdgeBevelLength = src.leadingEdgeBevelLength;
+		this.trailingEdgeThickness = src.trailingEdgeThickness;
 		this.tabHeight = src.tabHeight;
 		this.tabLength = src.tabLength;
 		this.tabOffsetMethod = src.tabOffsetMethod;
