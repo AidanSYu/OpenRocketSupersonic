@@ -1,6 +1,7 @@
 package info.openrocket.core.aerodynamics;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -10,6 +11,15 @@ import java.util.Map;
  * reducing the effective angle of attack and thus the fin's aerodynamic effectiveness.
  * This model computes an effectiveness factor (eta_ae) that knocks down the rigid-body
  * CNa to account for structural deflection.
+ * <p>
+ * <b>EXPERIMENTAL AND INERT.</b> The model is not validated and is switched off by
+ * {@link #Q_THRESHOLD}; it changes no simulation result. Before it is enabled:
+ * <ul>
+ * <li>the torsion arm passed as {@code xCp} must be the <i>chordwise</i> offset
+ *     between the fin's elastic axis and its aerodynamic centre (the "e" of the
+ *     divergence relation q_div = G J / (S e a)), not a spanwise distance;</li>
+ * <li>the thin-rectangle J = c t^3 / 3 underestimates real fin torsional stiffness.</li>
+ * </ul>
  *
  * References:
  * - DATCOM empirical flutter boundary
@@ -18,39 +28,38 @@ import java.util.Map;
 public class AeroelasticModel {
 
 	/**
-	 * Minimum dynamic pressure (Pa) below which aeroelastic effects are negligible.
-	 * Set very high to effectively disable the aeroelastic model until it is
-	 * validated against real flight data. The current thin-rectangle torsional
-	 * stiffness formula (J = chord * t^3 / 3) dramatically underestimates real
-	 * fin stiffness, causing the model to predict divergence at M~0.7 for typical
-	 * high-power rocket fins (0.125" fiberglass on 6" chord). Real rockets fly
-	 * stably through Mach 3+ with these fin geometries.
-	 * TODO Phase 9a: Validate aeroelastic model against real flutter/divergence data
-	 * before re-enabling (lower this threshold back to ~10 kPa).
+	 * Minimum dynamic pressure (Pa) below which aeroelastic effects are ignored.
+	 * Infinite, i.e. the model is disabled until it is validated against real
+	 * flutter/divergence data. The thin-rectangle torsional stiffness formula
+	 * (J = chord * t^3 / 3) dramatically underestimates real fin stiffness, causing
+	 * the model to predict divergence at M~0.7 for typical high-power rocket fins
+	 * (0.125" fiberglass on 6" chord), while real rockets fly stably through Mach 3+
+	 * with these fin geometries.
 	 */
-	public static final double Q_THRESHOLD = 1.0e12; // Effectively disabled
+	public static final double Q_THRESHOLD = Double.POSITIVE_INFINITY;
 
 	/**
-	 * Material shear modulus lookup table.
-	 * Maps material name patterns to shear modulus in Pascals.
+	 * Material shear modulus lookup table (Pa), keyed by material-name pattern.
+	 * Ordered: more specific patterns precede the generic patterns they contain
+	 * ("G10 Fiberglass" before "Fiberglass", "Birch Plywood" before "Plywood"), and
+	 * the substring lookup takes the first match, so it is deterministic. (It was a
+	 * HashMap, whose iteration order made e.g. "Kraft phenolic" vs "Phenolic"
+	 * an arbitrary choice.)
 	 */
-	private static final Map<String, Double> SHEAR_MODULUS_TABLE = new HashMap<>();
+	private static final Map<String, Double> SHEAR_MODULUS_TABLE = new LinkedHashMap<>();
 
 	static {
 		// G values in Pa
 		SHEAR_MODULUS_TABLE.put("G10 Fiberglass", 5.5e9);
-		SHEAR_MODULUS_TABLE.put("Fiberglass", 5.5e9);
 		SHEAR_MODULUS_TABLE.put("Carbon Fiber", 25.0e9);
-		SHEAR_MODULUS_TABLE.put("Carbon fiber", 25.0e9);
 		SHEAR_MODULUS_TABLE.put("Birch Plywood", 0.7e9);
-		SHEAR_MODULUS_TABLE.put("Birch plywood", 0.7e9);
+		SHEAR_MODULUS_TABLE.put("Kraft phenolic", 3.0e9);
+		SHEAR_MODULUS_TABLE.put("Fiberglass", 5.5e9);
 		SHEAR_MODULUS_TABLE.put("Plywood", 0.7e9);
 		SHEAR_MODULUS_TABLE.put("Aluminum", 26.0e9);
 		SHEAR_MODULUS_TABLE.put("Aluminium", 26.0e9);
-		// Defaults
 		SHEAR_MODULUS_TABLE.put("Balsa", 0.2e9);
 		SHEAR_MODULUS_TABLE.put("Basswood", 0.4e9);
-		SHEAR_MODULUS_TABLE.put("Kraft phenolic", 3.0e9);
 		SHEAR_MODULUS_TABLE.put("Phenolic", 3.0e9);
 		SHEAR_MODULUS_TABLE.put("Polycarbonate", 0.9e9);
 		SHEAR_MODULUS_TABLE.put("Mylar", 1.0e9);
@@ -71,14 +80,8 @@ public class AeroelasticModel {
 			return DEFAULT_SHEAR_MODULUS;
 		}
 
-		// Try exact match first
-		Double g = SHEAR_MODULUS_TABLE.get(materialName);
-		if (g != null) {
-			return g;
-		}
-
-		// Try case-insensitive substring match
-		String lower = materialName.toLowerCase();
+		// Try case-insensitive substring match, most specific pattern first
+		String lower = materialName.toLowerCase(Locale.ROOT);
 		for (Map.Entry<String, Double> entry : SHEAR_MODULUS_TABLE.entrySet()) {
 			if (lower.contains(entry.getKey().toLowerCase())) {
 				return entry.getValue();
@@ -123,7 +126,7 @@ public class AeroelasticModel {
 	 * @param q         dynamic pressure (Pa)
 	 * @param finArea   fin planform area (m^2)
 	 * @param cNaRigid  rigid-body CNa (per radian, dimensionless — referenced to rocket ref area)
-	 * @param xCp       distance from fin root (elastic axis) to CP (m)
+	 * @param xCp       chordwise offset between the elastic axis and the aerodynamic centre (m)
 	 * @param G         shear modulus of fin material (Pa)
 	 * @param J         torsional second moment of area (m^4)
 	 * @return effectiveness factor eta_ae in [0, 1], or negative if divergence

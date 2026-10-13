@@ -4,7 +4,9 @@ import static info.openrocket.core.models.atmosphere.AtmosphericConditions.GAMMA
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import info.openrocket.core.aerodynamics.shocks.NormalShockRelations;
 import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
@@ -51,6 +53,16 @@ public class ShockGeometry {
 	 *  Below M=1.0: no shock geometry. Above this: full corrections.
 	 *  Between M=1.0 and this value: corrections are linearly blended toward freestream. */
 	private static final double SHOCK_BLEND_MACH = 1.1;
+
+	/**
+	 * Bounds of the pressure-recovery length downstream of a corner onto a cylinder,
+	 * in body diameters (see {@link #recoveryLength}).
+	 */
+	private static final double MIN_RECOVERY_CALIBERS = 0.25;
+	private static final double MAX_RECOVERY_CALIBERS = 2.0;
+
+	/** Body diameters downstream of a corner sampled at quarter-diameter spacing. */
+	private static final double RECOVERY_SAMPLE_CALIBERS = 8.0;
 
 	/**
 	 * Local flow conditions at a point along the rocket body.
@@ -105,6 +117,9 @@ public class ShockGeometry {
 	 * At subsonic speeds (M &lt; 1.0), returns a no-op passthrough.
 	 * At supersonic speeds, walks the body nose-to-tail computing local flow
 	 * conditions behind shocks and expansion fans.
+	 * <p>
+	 * This is the exact, uncached computation. Aerodynamic calculators evaluated
+	 * many times per flight should go through a {@link Cache} instead.
 	 *
 	 * @param configuration the current flight configuration
 	 * @param conditions    the current flight conditions
@@ -112,9 +127,7 @@ public class ShockGeometry {
 	 */
 	public static ShockGeometry compute(FlightConfiguration configuration,
 			FlightConditions conditions) {
-		// AST 2026-05-02 ablation hook: disable supersonic pre-pass entirely.
-		// Production default is false; only flipped by the model-mechanism ablation
-		// test to measure how much corpus error the local-flow correction prevents.
+		// Model-ablation hook; production default is false (see AblationConfig).
 		if (AblationConfig.disableShockGeometry) {
 			return SUBSONIC;
 		}
@@ -128,10 +141,15 @@ public class ShockGeometry {
 			return SUBSONIC;
 		}
 
-		List<LocalConditions> stations = computeStations(mach, bodyChain, configuration);
+		List<LocalConditions> stations = computeStations(mach, bodyChain);
+		return blendNearSonic(mach, stations);
+	}
 
-		// Smooth activation: blend corrections toward freestream near M=1.0
-		// to eliminate the step discontinuity when shock geometry first activates.
+	/**
+	 * Smooth activation: blend corrections toward freestream near M=1.0
+	 * to eliminate the step discontinuity when shock geometry first activates.
+	 */
+	private static ShockGeometry blendNearSonic(double mach, List<LocalConditions> stations) {
 		if (mach < SHOCK_BLEND_MACH) {
 			double blend = (mach - 1.0) / (SHOCK_BLEND_MACH - 1.0);
 			blend = Math.max(0, Math.min(1, blend));
@@ -144,8 +162,127 @@ public class ShockGeometry {
 				stations.set(i, new LocalConditions(s.x, bMach, bP, bT, bQ));
 			}
 		}
-
 		return new ShockGeometry(mach, stations);
+	}
+
+	/**
+	 * Per-calculator cache of shock geometries.
+	 * <p>
+	 * The geometry depends only on the active body chain and the freestream Mach
+	 * number, but is requested for every aerodynamic evaluation (four times per RK4
+	 * step). The cache solves the exact geometry on a fixed Mach grid of spacing
+	 * {@link #MACH_STEP} and linearly interpolates the station values between the two
+	 * enclosing nodes, so the result stays continuous in Mach (no staircase) while a
+	 * flight solves each grid node only once. The interpolation error is second order
+	 * in the grid spacing, far below the accuracy of the underlying flow model.
+	 * <p>
+	 * Instances are not thread-safe; each aerodynamic calculator instance (one per
+	 * simulation) owns its own cache. The owner must call {@link #clear()} when the
+	 * rocket geometry changes.
+	 */
+	public static final class Cache {
+		/** Mach grid spacing of the cached nodes. */
+		static final double MACH_STEP = 0.002;
+		/** Maximum number of cached Mach nodes (least recently used are evicted). */
+		private static final int MAX_NODES = 512;
+
+		private List<SymmetricComponent> chainKey = null;
+		private final Map<Long, List<LocalConditions>> nodes =
+				new LinkedHashMap<>(64, 0.75f, true) {
+					@Override
+					protected boolean removeEldestEntry(Map.Entry<Long, List<LocalConditions>> eldest) {
+						return size() > MAX_NODES;
+					}
+				};
+
+		/**
+		 * Shock geometry for the given configuration and conditions, equal to
+		 * {@link ShockGeometry#compute} up to the grid interpolation.
+		 */
+		public ShockGeometry get(FlightConfiguration configuration, FlightConditions conditions) {
+			if (AblationConfig.disableShockGeometry) {
+				return SUBSONIC;
+			}
+			double mach = conditions.getMach();
+			if (mach <= 1.0) {
+				return SUBSONIC;
+			}
+			List<SymmetricComponent> bodyChain = buildBodyChain(configuration);
+			if (bodyChain.isEmpty()) {
+				return SUBSONIC;
+			}
+			if (!sameComponents(bodyChain, chainKey)) {
+				// Staging or a different configuration changes the body chain
+				nodes.clear();
+				chainKey = bodyChain;
+			}
+
+			long index = (long) Math.floor((mach - 1.0) / MACH_STEP);
+			double machLo = 1.0 + index * MACH_STEP;
+			double t = (mach - machLo) / MACH_STEP;
+			List<LocalConditions> lo = node(index, bodyChain);
+			List<LocalConditions> hi = node(index + 1, bodyChain);
+
+			List<LocalConditions> stations;
+			if (sameLayout(lo, hi)) {
+				stations = new ArrayList<>(lo.size());
+				for (int i = 0; i < lo.size(); i++) {
+					LocalConditions a = lo.get(i);
+					LocalConditions b = hi.get(i);
+					double localMach = a.localMach + t * (b.localMach - a.localMach);
+					double p = a.pressureRatio + t * (b.pressureRatio - a.pressureRatio);
+					double temp = a.temperatureRatio + t * (b.temperatureRatio - a.temperatureRatio);
+					// q ratio is relative to the freestream Mach, so rebuild it at this Mach
+					stations.add(new LocalConditions(a.x, localMach, p, temp,
+							computeDynamicPressureRatio(localMach, mach, p)));
+				}
+			} else {
+				// The station layout is fixed by the geometry, so this is only a safety net.
+				stations = computeStations(mach, bodyChain);
+			}
+			return blendNearSonic(mach, stations);
+		}
+
+		/** Forget all cached nodes (call when the rocket geometry changes). */
+		public void clear() {
+			nodes.clear();
+			chainKey = null;
+		}
+
+		private List<LocalConditions> node(long index, List<SymmetricComponent> bodyChain) {
+			List<LocalConditions> stations = nodes.get(index);
+			if (stations == null) {
+				// Node 0 sits exactly on M = 1, where no shock can form; evaluate it just above.
+				double nodeMach = Math.max(1.0 + index * MACH_STEP, 1.0 + 1e-6);
+				stations = Collections.unmodifiableList(computeStations(nodeMach, bodyChain));
+				nodes.put(index, stations);
+			}
+			return stations;
+		}
+
+		private static boolean sameLayout(List<LocalConditions> a, List<LocalConditions> b) {
+			if (a.size() != b.size()) {
+				return false;
+			}
+			for (int i = 0; i < a.size(); i++) {
+				if (a.get(i).x != b.get(i).x) {
+					return false;
+				}
+			}
+			return true;
+		}
+
+		private static boolean sameComponents(List<SymmetricComponent> a, List<SymmetricComponent> b) {
+			if (b == null || a.size() != b.size()) {
+				return false;
+			}
+			for (int i = 0; i < a.size(); i++) {
+				if (a.get(i) != b.get(i)) {
+					return false;
+				}
+			}
+			return true;
+		}
 	}
 
 	/**
@@ -272,30 +409,93 @@ public class ShockGeometry {
 	// ---- Shock/expansion computation ----
 
 	/**
+	 * Local flow state carried along the body during marching. Pressures are
+	 * normalised by the freestream static pressure, temperatures by the freestream
+	 * static temperature; {@code p0Ratio} is the total-pressure ratio relative to
+	 * freestream accumulated across all shocks crossed so far.
+	 */
+	private static final class FlowState {
+		final double freestreamMach;
+		/** Freestream p0/p and T0/T. */
+		final double p0OverPInf;
+		final double t0OverTInf;
+		double mach;
+		double pRatio = 1.0;
+		double tRatio = 1.0;
+		double p0Ratio = 1.0;
+
+		FlowState(double freestreamMach) {
+			this.freestreamMach = freestreamMach;
+			this.mach = freestreamMach;
+			this.p0OverPInf = isentropicPressureRatio(freestreamMach);
+			this.t0OverTInf = 1.0 + 0.5 * (GAMMA - 1.0) * freestreamMach * freestreamMach;
+		}
+
+		/** Isentropically set the static pressure, keeping p0 and T0. */
+		void setStaticPressure(double p) {
+			pRatio = p;
+			double p0OverP = p0Ratio * p0OverPInf / p;
+			double m2 = 2.0 / (GAMMA - 1.0) * (Math.pow(p0OverP, (GAMMA - 1.0) / GAMMA) - 1.0);
+			mach = Math.sqrt(Math.max(m2, 0));
+			tRatio = t0OverTInf / (1.0 + 0.5 * (GAMMA - 1.0) * mach * mach);
+		}
+
+		/** Isentropically set the Mach number, keeping p0 and T0. */
+		void setMach(double m) {
+			mach = m;
+			pRatio = p0Ratio * p0OverPInf / isentropicPressureRatio(m);
+			tRatio = t0OverTInf / (1.0 + 0.5 * (GAMMA - 1.0) * m * m);
+		}
+
+		LocalConditions at(double x) {
+			return new LocalConditions(x, mach, pRatio, tRatio,
+					computeDynamicPressureRatio(mach, freestreamMach, pRatio));
+		}
+	}
+
+	/** Isentropic p0/p at Mach m. */
+	private static double isentropicPressureRatio(double m) {
+		return Math.pow(1.0 + 0.5 * (GAMMA - 1.0) * m * m, GAMMA / (GAMMA - 1.0));
+	}
+
+	/**
 	 * March along the body computing post-shock flow conditions at each station.
 	 * <p>
 	 * Algorithm:
-	 * 1. At the nose tip, compute the initial shock (oblique shock from tip half-angle)
+	 * 1. At the nose tip, compute the initial shock (Taylor-Maccoll cone shock for the
+	 *    tip half-angle, or a normal shock when it is detached)
 	 * 2. March downstream, tracking local surface angle changes
 	 * 3. Where the surface turns away from flow (convex): Prandtl-Meyer expansion
-	 * 4. Where the surface turns into flow (concave): oblique shock compression
-	 * 5. At body tube junctions: check for shoulder shocks or expansion fans
+	 * 4. Where the surface turns into flow (concave): oblique shock compression, or a
+	 *    normal shock when the turn exceeds the attached-shock limit
+	 * 5. Downstream of a corner onto a cylindrical body: the corner expansion (or
+	 *    compression) is followed by pressure recovery toward freestream static
+	 *    pressure, per the second-order shock-expansion method
+	 *    ({@link #recoveryLength}). The total-pressure loss of the shocks crossed is
+	 *    kept, so the recovered Mach number ends slightly below freestream.
+	 * <p>
+	 * The axial station layout depends on the geometry only, never on Mach, which
+	 * the {@link Cache} relies on.
 	 *
 	 * @param mach      freestream Mach number
 	 * @param bodyChain ordered symmetric components nose-to-tail
-	 * @param config    flight configuration for absolute positions
 	 * @return list of LocalConditions sorted by axial position
 	 */
 	private static List<LocalConditions> computeStations(double mach,
-			List<SymmetricComponent> bodyChain, FlightConfiguration config) {
+			List<SymmetricComponent> bodyChain) {
 		List<LocalConditions> stations = new ArrayList<>();
 
-		double localMach = mach;
-		double pRatio = 1.0;  // cumulative p_local / p_freestream
-		double tRatio = 1.0;  // cumulative T_local / T_freestream
+		FlowState flow = new FlowState(mach);
 
 		double prevSurfaceAngle = 0;
 		boolean hadInitialShock = false;
+
+		// Active pressure recovery along consecutive cylindrical segments: the
+		// relaxation p(x) = 1 + (p2 - 1) * exp(-(x - x2) / lambda) started at x2.
+		boolean recovering = false;
+		double recoveryX = 0;
+		double recoveryP = 1.0;
+		double recoveryLambda = 1.0;
 
 		for (SymmetricComponent comp : bodyChain) {
 			CoordinateIF[] absCoords = comp.toAbsolute(Coordinate.NUL);
@@ -313,6 +513,7 @@ public class ShockGeometry {
 			boolean isTransition = (comp instanceof Transition) && !(comp instanceof BodyTube);
 
 			if (isTransition) {
+				recovering = false;
 				Transition trans = (Transition) comp;
 				double r0 = trans.getForeRadius();
 				double r1 = trans.getAftRadius();
@@ -320,42 +521,8 @@ public class ShockGeometry {
 				// Nose cone (r0 < r1): compute initial shock at tip
 				if (r0 < r1 && !hadInitialShock) {
 					double tipAngle = computeTipHalfAngle(trans);
-					if (tipAngle > MIN_TURN_ANGLE && localMach > 1.0) {
-						try {
-							ObliqueShockSolver.ObliqueShockResult result =
-									ObliqueShockSolver.solveCone(mach, tipAngle, GAMMA);
-							if (Double.isFinite(result.m2) && result.m2 > 0
-									&& Double.isFinite(result.pressureRatio)
-									&& Double.isFinite(result.temperatureRatio)) {
-								localMach = result.m2;
-								pRatio = result.pressureRatio;
-								tRatio = result.temperatureRatio;
-								hadInitialShock = true;
-							} else {
-								log.warn("Non-finite nose cone shock result: m2={}, pRatio={}, tRatio={} — skipping",
-										result.m2, result.pressureRatio, result.temperatureRatio);
-							}
-						} catch (IllegalArgumentException e) {
-							// Detached shock — use normal shock approximation
-							log.debug("Detached nose shock at M={}, tipAngle={}: {}", mach, tipAngle, e.getMessage());
-							try {
-								double nsMach = NormalShockRelations.downstreamMach(mach, GAMMA);
-								double nsP = NormalShockRelations.pressureRatio(mach, GAMMA);
-								double nsT = NormalShockRelations.temperatureRatio(mach, GAMMA);
-								if (Double.isFinite(nsMach) && nsMach > 0
-										&& Double.isFinite(nsP) && Double.isFinite(nsT)) {
-									localMach = nsMach;
-									pRatio = nsP;
-									tRatio = nsT;
-									hadInitialShock = true;
-								} else {
-									log.warn("Non-finite normal shock fallback: m2={}, pRatio={}, tRatio={} — keeping freestream",
-											nsMach, nsP, nsT);
-								}
-							} catch (Exception e2) {
-								log.warn("Normal shock fallback failed at M={}: {}", mach, e2.getMessage());
-							}
-						}
+					if (tipAngle > MIN_TURN_ANGLE && mach > 1.0) {
+						hadInitialShock = noseShock(flow, tipAngle);
 					}
 					// For marching consistency, prevSurfaceAngle starts at tipAngle.
 					// For shaped noses (ogive, Von Karman) the local slope at x=0 is
@@ -395,133 +562,224 @@ public class ShockGeometry {
 
 					// Compute turning from previous station
 					double turnAngle = prevSurfaceAngle - surfAngle;
-
-					if (localMach >= 1.0 && Math.abs(turnAngle) > MIN_TURN_ANGLE) {
-						if (turnAngle > 0) {
-							// Surface turns away from flow → expansion
-							try {
-								double newMach = PrandtlMeyerExpansion.downstreamMach(
-										localMach, turnAngle, GAMMA);
-								double pExpRatio = PrandtlMeyerExpansion.pressureRatio(
-										localMach, newMach, GAMMA);
-								double tExpRatio = PrandtlMeyerExpansion.temperatureRatio(
-										localMach, newMach, GAMMA);
-								// FIX 1: Guard NaN/Inf BEFORE accumulating into pRatio/tRatio
-								if (Double.isFinite(newMach) && newMach > 0
-										&& Double.isFinite(pExpRatio) && Double.isFinite(tExpRatio)) {
-									pRatio *= pExpRatio;
-									tRatio *= tExpRatio;
-									localMach = newMach;
-								} else {
-									log.warn("Non-finite expansion result at x={}: newMach={}, pExpRatio={}, tExpRatio={} — skipping",
-											xAbs, newMach, pExpRatio, tExpRatio);
-								}
-							} catch (IllegalArgumentException e) {
-								log.warn("PM expansion failed at x={}: {}", xAbs, e.getMessage());
-							}
-						} else {
-							// Surface turns into flow → compression (oblique shock)
-							try {
-								ObliqueShockSolver.ObliqueShockResult result =
-										ObliqueShockSolver.solve(localMach,
-												Math.abs(turnAngle), GAMMA, true);
-								// FIX 1: Guard NaN/Inf BEFORE accumulating into pRatio/tRatio
-								if (Double.isFinite(result.m2) && result.m2 > 0
-										&& Double.isFinite(result.pressureRatio)
-										&& Double.isFinite(result.temperatureRatio)) {
-									pRatio *= result.pressureRatio;
-									tRatio *= result.temperatureRatio;
-									localMach = result.m2;
-								} else {
-									log.warn("Non-finite oblique shock result at x={}: m2={}, pRatio={}, tRatio={} — skipping",
-											xAbs, result.m2, result.pressureRatio, result.temperatureRatio);
-								}
-							} catch (IllegalArgumentException e) {
-								log.warn("Oblique shock failed at x={}: {}", xAbs, e.getMessage());
-							}
-						}
+					if (flow.mach >= 1.0) {
+						turn(flow, turnAngle);
 					}
 
-					double qRatio = computeDynamicPressureRatio(localMach, mach, pRatio);
-					stations.add(new LocalConditions(xAbs, localMach, pRatio, tRatio, qRatio));
-
+					stations.add(flow.at(xAbs));
 					prevSurfaceAngle = surfAngle;
 				}
 			} else {
-				// Body tube: constant radius, surface angle = 0
+				// Cylindrical segment (body tube): surface angle 0
+				double radius = (comp instanceof BodyTube) ? ((BodyTube) comp).getOuterRadius()
+						: comp.getForeRadius();
+				double turnAngle = prevSurfaceAngle;
 
-				// Flow recovery after detached shock: if the nose shock was detached,
-				// the normal shock fallback sets localMach to subsonic, and the surface
-				// marching skips all expansion fans (they require localMach >= 1.0).
-				// This incorrectly propagates deep-subsonic conditions to downstream
-				// components (fins). In reality, the flow re-accelerates around the
-				// nose and is near-freestream by the body tube. Reset to freestream.
-				if (localMach < 1.0 && mach > 1.0) {
-					log.debug("Flow recovery at body tube compX={}: localMach={} reset to freestream M={}",
-							compX, localMach, mach);
-					localMach = mach;
-					pRatio = 1.0;
-					tRatio = 1.0;
+				if (!recovering || Math.abs(turnAngle) > MIN_TURN_ANGLE) {
+					// Corner onto the cylinder. Behind a detached (normal) shock or a
+					// detached compression the surface flow is subsonic and accelerates
+					// to sonic at the shoulder before turning the corner, as on a blunt
+					// body (Anderson, "Modern Compressible Flow", sec. 4.16 / 12.6).
+					if (flow.mach < 1.0) {
+						flow.setMach(1.0);
+					}
+					double upstreamMach = flow.mach;
+					turn(flow, turnAngle);
+
+					recovering = true;
+					recoveryX = compX;
+					recoveryP = flow.pRatio;
+					recoveryLambda = recoveryLength(upstreamMach, turnAngle, flow, radius);
 				}
 
-				// Check for junction with previous component
-				double surfAngle = 0;
-				double turnAngle = prevSurfaceAngle - surfAngle;
-
-				if (localMach >= 1.0 && turnAngle > MIN_TURN_ANGLE) {
-					// Shoulder expansion (transition to body tube)
-					try {
-						double newMach = PrandtlMeyerExpansion.downstreamMach(
-								localMach, turnAngle, GAMMA);
-						double pExpRatio = PrandtlMeyerExpansion.pressureRatio(
-								localMach, newMach, GAMMA);
-						double tExpRatio = PrandtlMeyerExpansion.temperatureRatio(
-								localMach, newMach, GAMMA);
-						if (Double.isFinite(newMach) && newMach > 0
-								&& Double.isFinite(pExpRatio) && Double.isFinite(tExpRatio)) {
-							pRatio *= pExpRatio;
-							tRatio *= tExpRatio;
-							localMach = newMach;
-						} else {
-							log.warn("Non-finite shoulder expansion result at compX={}: newMach={}, pExpRatio={}, tExpRatio={} — skipping",
-									compX, newMach, pExpRatio, tExpRatio);
-						}
-					} catch (IllegalArgumentException e) {
-						log.warn("Shoulder PM expansion failed at compX={}: {}", compX, e.getMessage());
+				// Fixed (Mach-independent) station spacing of a quarter diameter over the
+				// first RECOVERY_SAMPLE_CALIBERS calibers, then the segment end.
+				double spacing = 0.5 * radius;
+				int nSamples = (int) Math.ceil(RECOVERY_SAMPLE_CALIBERS * 2 * radius / spacing);
+				for (int k = 0; k <= nSamples; k++) {
+					double s = k * spacing;
+					if (s >= compLength) {
+						break;
 					}
-				} else if (localMach >= 1.0 && turnAngle < -MIN_TURN_ANGLE) {
-					// Compression at junction
-					try {
-						ObliqueShockSolver.ObliqueShockResult result =
-								ObliqueShockSolver.solve(localMach,
-										Math.abs(turnAngle), GAMMA, true);
-						if (Double.isFinite(result.m2) && result.m2 > 0
-								&& Double.isFinite(result.pressureRatio)
-								&& Double.isFinite(result.temperatureRatio)) {
-							pRatio *= result.pressureRatio;
-							tRatio *= result.temperatureRatio;
-							localMach = result.m2;
-						} else {
-							log.warn("Non-finite junction shock result at compX={}: m2={}, pRatio={}, tRatio={} — skipping",
-									compX, result.m2, result.pressureRatio, result.temperatureRatio);
-						}
-					} catch (IllegalArgumentException e) {
-						log.warn("Junction oblique shock failed at compX={}: {}", compX, e.getMessage());
-					}
+					stations.add(recoveredState(flow, compX + s, recoveryX, recoveryP, recoveryLambda));
 				}
-
-				double qRatio = computeDynamicPressureRatio(localMach, mach, pRatio);
-
-				// Add start and end stations for body tube
-				stations.add(new LocalConditions(compX, localMach, pRatio, tRatio, qRatio));
-				stations.add(new LocalConditions(compX + compLength,
-						localMach, pRatio, tRatio, qRatio));
+				stations.add(recoveredState(flow, compX + compLength, recoveryX, recoveryP, recoveryLambda));
 
 				prevSurfaceAngle = 0;
 			}
 		}
 
 		return stations;
+	}
+
+	/**
+	 * Apply the initial nose shock to the flow state.
+	 *
+	 * @return true if a shock was applied
+	 */
+	private static boolean noseShock(FlowState flow, double tipAngle) {
+		double mach = flow.freestreamMach;
+		try {
+			ObliqueShockSolver.ObliqueShockResult result =
+					ObliqueShockSolver.solveCone(mach, tipAngle, GAMMA);
+			if (Double.isFinite(result.m2) && result.m2 > 0
+					&& Double.isFinite(result.pressureRatio)
+					&& Double.isFinite(result.temperatureRatio)) {
+				flow.mach = result.m2;
+				flow.pRatio = result.pressureRatio;
+				flow.tRatio = result.temperatureRatio;
+				flow.p0Ratio = result.totalPressureRatio;
+				return true;
+			}
+			log.debug("Non-finite nose cone shock result: m2={}, pRatio={}, tRatio={} — skipping",
+					result.m2, result.pressureRatio, result.temperatureRatio);
+			return false;
+		} catch (IllegalArgumentException e) {
+			// Detached shock — the surface streamline crosses the normal part of the bow shock
+			log.debug("Detached nose shock at M={}, tipAngle={}: {}", mach, tipAngle, e.getMessage());
+			return normalShock(flow);
+		}
+	}
+
+	/**
+	 * Turn the (supersonic) flow by {@code turnAngle}: positive turns away from the
+	 * flow expand it (Prandtl-Meyer), negative turns compress it through an oblique
+	 * shock. A compression beyond the attached-shock limit falls back to a normal
+	 * shock, which bounds the pressure rise of the detached shock ahead of the corner
+	 * (e.g. a 5 deg flare at M 1.2, where theta_max is 3.9 deg).
+	 */
+	private static void turn(FlowState flow, double turnAngle) {
+		if (Math.abs(turnAngle) <= MIN_TURN_ANGLE || flow.mach < 1.0) {
+			return;
+		}
+		if (turnAngle > 0) {
+			try {
+				double newMach = PrandtlMeyerExpansion.downstreamMach(flow.mach, turnAngle, GAMMA);
+				if (Double.isFinite(newMach) && newMach > 0) {
+					flow.setMach(newMach);
+				} else {
+					log.debug("Non-finite expansion result: M={}, turn={} — skipping", flow.mach, turnAngle);
+				}
+			} catch (IllegalArgumentException e) {
+				log.debug("PM expansion failed: {}", e.getMessage());
+			}
+			return;
+		}
+
+		double compression = -turnAngle;
+		if (flow.mach <= 1.0 || compression > ObliqueShockSolver.maxDeflectionAngle(flow.mach, GAMMA)) {
+			log.debug("Detached compression of {} rad at M={}; using a normal shock",
+					compression, flow.mach);
+			normalShock(flow);
+			return;
+		}
+		try {
+			ObliqueShockSolver.ObliqueShockResult result =
+					ObliqueShockSolver.solve(flow.mach, compression, GAMMA, true);
+			if (Double.isFinite(result.m2) && result.m2 > 0
+					&& Double.isFinite(result.pressureRatio)
+					&& Double.isFinite(result.temperatureRatio)
+					&& Double.isFinite(result.totalPressureRatio)) {
+				flow.pRatio *= result.pressureRatio;
+				flow.tRatio *= result.temperatureRatio;
+				flow.p0Ratio *= result.totalPressureRatio;
+				flow.mach = result.m2;
+			} else {
+				log.debug("Non-finite oblique shock result: m2={} — skipping", result.m2);
+			}
+		} catch (IllegalArgumentException e) {
+			log.debug("Oblique shock failed at M={}: {}; using a normal shock", flow.mach, e.getMessage());
+			normalShock(flow);
+		}
+	}
+
+	/**
+	 * Apply a normal shock at the current local Mach number.
+	 *
+	 * @return true if it was applied
+	 */
+	private static boolean normalShock(FlowState flow) {
+		double m1 = flow.mach;
+		if (m1 <= 1.0) {
+			return false;
+		}
+		double m2 = NormalShockRelations.downstreamMach(m1, GAMMA);
+		double p = NormalShockRelations.pressureRatio(m1, GAMMA);
+		double t = NormalShockRelations.temperatureRatio(m1, GAMMA);
+		double p0 = NormalShockRelations.totalPressureRatio(m1, GAMMA);
+		if (!(Double.isFinite(m2) && m2 > 0 && Double.isFinite(p) && Double.isFinite(t) && Double.isFinite(p0))) {
+			log.debug("Non-finite normal shock at M={} — keeping upstream state", m1);
+			return false;
+		}
+		flow.mach = m2;
+		flow.pRatio *= p;
+		flow.tRatio *= t;
+		flow.p0Ratio *= p0;
+		return true;
+	}
+
+	/**
+	 * Characteristic length of the pressure recovery downstream of a corner onto a
+	 * cylinder.
+	 * <p>
+	 * Second-order shock-expansion method (Syvertson &amp; Dennis, NACA TR 1328, 1957):
+	 * downstream of a corner the surface pressure relaxes exponentially toward the
+	 * tangent-cone pressure p_c, which for a cylinder is the freestream pressure,
+	 * <pre>
+	 *   p = p_c - (p_c - p_2) exp(-eta),  eta = (dp/ds)_2 (s - s_2) / (p_c - p_2)
+	 *   (dp/ds)_2 = (B_2 / r) (Omega_1 sin(delta_1) - Omega_2 sin(delta_2))
+	 *   B = gamma p M^2 / (2 (M^2 - 1))
+	 *   Omega = (1/M) [(1 + (gamma-1)/2 M^2) / ((gamma+1)/2)]^((gamma+1)/(2(gamma-1)))
+	 * </pre>
+	 * with delta_2 = 0 on the cylinder. The upstream pressure-gradient term of the
+	 * method is omitted (zero on a cone, the dominant case). For a 3:1 cone-cylinder
+	 * at M 2 this gives a recovery length of about one body diameter, matching the
+	 * cone-cylinder pressure distributions of NACA TR 1328. The result is bounded to
+	 * [{@link #MIN_RECOVERY_CALIBERS}, {@link #MAX_RECOVERY_CALIBERS}] diameters, the
+	 * upper bound standing in for the method's infinite length where the corner angle
+	 * vanishes (e.g. a tangent ogive with an over-expanded shoulder).
+	 *
+	 * @param upstreamMach Mach number just upstream of the corner
+	 * @param delta1       surface angle just upstream of the corner (rad, positive = expansion)
+	 * @param flow         flow state just downstream of the corner
+	 * @param radius       cylinder radius (m)
+	 * @return recovery length (m)
+	 */
+	private static double recoveryLength(double upstreamMach, double delta1, FlowState flow, double radius) {
+		double diameter = 2.0 * radius;
+		double maxLength = MAX_RECOVERY_CALIBERS * diameter;
+		double minLength = MIN_RECOVERY_CALIBERS * diameter;
+		double m2 = flow.mach;
+		double deficit = 1.0 - flow.pRatio;
+		double lambda = maxLength;
+		if (m2 > 1.0 && radius > 0) {
+			double b2 = GAMMA * flow.pRatio * m2 * m2 / (2.0 * (m2 * m2 - 1.0));
+			double dpds = b2 / radius * omega(upstreamMach) * Math.sin(delta1);
+			double candidate = deficit / dpds;
+			if (candidate > 0 && Double.isFinite(candidate)) {
+				lambda = candidate;
+			}
+		}
+		return Math.max(minLength, Math.min(maxLength, lambda));
+	}
+
+	/** Omega(M) of the second-order shock-expansion method (NACA TR 1328). */
+	private static double omega(double m) {
+		double base = (1.0 + 0.5 * (GAMMA - 1.0) * m * m) / (0.5 * (GAMMA + 1.0));
+		return Math.pow(base, (GAMMA + 1.0) / (2.0 * (GAMMA - 1.0))) / m;
+	}
+
+	/**
+	 * Station on a cylindrical segment during pressure recovery. The static pressure
+	 * relaxes toward freestream; Mach and temperature follow isentropically from the
+	 * total pressure and total temperature of the local flow. The flow state is
+	 * updated to the returned station.
+	 */
+	private static LocalConditions recoveredState(FlowState flow, double x, double recoveryX,
+			double recoveryP, double recoveryLambda) {
+		double p = 1.0 + (recoveryP - 1.0) * Math.exp(-(x - recoveryX) / recoveryLambda);
+		flow.setStaticPressure(p);
+		return flow.at(x);
 	}
 
 	/**

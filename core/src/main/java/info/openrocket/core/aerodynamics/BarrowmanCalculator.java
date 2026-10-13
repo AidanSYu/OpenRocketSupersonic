@@ -14,6 +14,7 @@ import info.openrocket.core.rocketcomponent.InstanceMap;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.MathUtil;
 import info.openrocket.core.util.ModID;
 
 /**
@@ -26,6 +27,9 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 	private final StabilityCalculator stabilityCalculator;
 	private final DragCalculator dragCalculator;
 	private int nanWarningCount = 0;
+
+	/** Shock geometries of this calculator's rocket, reused across evaluations. */
+	private final ShockGeometry.Cache shockGeometryCache = new ShockGeometry.Cache();
 
 	public BarrowmanCalculator() {
 		this(new BarrowmanStabilityCalculator(), new BarrowmanDragCalculator());
@@ -54,7 +58,31 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 							  WarningSet warnings) {
 		checkCache(configuration);
 		WarningSet actualWarnings = (warnings != null) ? warnings : ignoreWarningSet;
+		// The CP depends on the local flow at the fins, so the shock geometry must be
+		// that of these conditions, not whatever an earlier evaluation left behind.
+		prepareShockGeometry(configuration, conditions);
 		return stabilityCalculator.getCP(configuration, conditions, actualWarnings);
+	}
+
+	/**
+	 * Hand the stability calculator the shock geometry for the given conditions.
+	 */
+	private void prepareShockGeometry(FlightConfiguration configuration, FlightConditions conditions) {
+		if (stabilityCalculator instanceof BarrowmanStabilityCalculator) {
+			ShockGeometry shockGeometry = shockGeometryCache.get(configuration, conditions);
+			((BarrowmanStabilityCalculator) stabilityCalculator).setShockGeometry(shockGeometry);
+		}
+	}
+
+	/**
+	 * Flag results computed while a model-sensitivity knob of {@link AblationConfig}
+	 * is away from its production default, so they can never silently alter a user's
+	 * results.
+	 */
+	private static void checkAblationConfig(WarningSet warnings) {
+		if (AblationConfig.anyActive()) {
+			warnings.add(Warning.ABLATION_ACTIVE);
+		}
 	}
 
 	@Override
@@ -63,12 +91,10 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		checkCache(configuration);
 
 		WarningSet actualWarnings = (warnings != null) ? warnings : ignoreWarningSet;
+		checkAblationConfig(actualWarnings);
 
-		// Compute shock geometry once per aero calculation (Phase 3b)
-		ShockGeometry shockGeometry = ShockGeometry.compute(configuration, conditions);
-		if (stabilityCalculator instanceof BarrowmanStabilityCalculator) {
-			((BarrowmanStabilityCalculator) stabilityCalculator).setShockGeometry(shockGeometry);
-		}
+		// Shock geometry for these conditions (Phase 3b)
+		prepareShockGeometry(configuration, conditions);
 
 		StabilityForceBreakdown breakdown = stabilityCalculator.getForceAnalysis(configuration, conditions,
 				actualWarnings);
@@ -140,12 +166,10 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		checkCache(configuration);
 
 		WarningSet actualWarnings = (warnings != null) ? warnings : ignoreWarningSet;
+		checkAblationConfig(actualWarnings);
 
-		// Compute shock geometry once per aero calculation (Phase 3b)
-		ShockGeometry shockGeometry = ShockGeometry.compute(configuration, conditions);
-		if (stabilityCalculator instanceof BarrowmanStabilityCalculator) {
-			((BarrowmanStabilityCalculator) stabilityCalculator).setShockGeometry(shockGeometry);
-		}
+		// Shock geometry for these conditions (Phase 3b)
+		prepareShockGeometry(configuration, conditions);
 
 		AerodynamicForces total = stabilityCalculator.calculateNonAxialForces(configuration, conditions, actualWarnings);
 
@@ -157,11 +181,15 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		sanitizeForces(total, conditions, actualWarnings);
 
 		stabilityCalculator.calculateDampingMoments(configuration, conditions, total);
+		// Both damping moments carry the sign of their rate. A positive pitch moment
+		// accelerates positive pitch rate, so it is subtracted from Cm; the stepper
+		// applies the yaw moment as -Cyaw about the yaw axis, so it is added to Cyaw.
+		// (Subtracting it, as before, would have made yaw damping destabilising.)
 		total.setCm(total.getCm() - total.getPitchDampingMoment());
-		total.setCyaw(total.getCyaw() - total.getYawDampingMoment());
+		total.setCyaw(total.getCyaw() + total.getYawDampingMoment());
 
 		// Phase 8d: Asymmetric vortex shedding at high AoA
-		applyAsymmetricVortexShedding(conditions, total, actualWarnings);
+		applyAsymmetricVortexShedding(conditions, total);
 
 		// Phase 4e: the high-AoA advisories (Warning.HIGH_AOA, Warning.HIGH_AOA_VORTEX)
 		// are raised by BasicEventSimulationEngine rather than here. This calculator is
@@ -181,6 +209,7 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 	@Override
 	protected void voidAerodynamicCache() {
 		super.voidAerodynamicCache();
+		shockGeometryCache.clear();
 		stabilityCalculator.voidAerodynamicCache();
 		dragCalculator.voidAerodynamicCache();
 	}
@@ -338,40 +367,102 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		}
 	}
 
-	/** AoA threshold for asymmetric vortex shedding onset (20 degrees). */
+	/** AoA at which the asymmetric forebody vortices start to form (20 deg). */
 	private static final double VORTEX_AOA_ONSET = Math.toRadians(20.0);
-	/** AoA at which vortex side force saturates (40 degrees). */
+	/** AoA at which the vortex side force reaches its plateau (40 deg). */
 	private static final double VORTEX_AOA_SATURATE = Math.toRadians(40.0);
-	/** Vortex asymmetry coefficient (Champigny-Lacau empirical). */
+	/** AoA above which the side force starts to fade out (60 deg). */
+	private static final double VORTEX_AOA_FADE_START = Math.toRadians(60.0);
+	/** AoA above which the wake sheds periodically and the steady side force is gone (80 deg). */
+	private static final double VORTEX_AOA_FADE_END = Math.toRadians(80.0);
+	/** Peak side force as a fraction of the forebody normal force. */
 	private static final double VORTEX_KV = 0.20;
+	/** Non-dimensional roll rate p d / (2V) below which spin does not disturb the vortices. */
+	private static final double VORTEX_SPIN_ONSET = 0.005;
+	/** Non-dimensional roll rate above which spin has removed the steady asymmetry. */
+	private static final double VORTEX_SPIN_SUPPRESSED = 0.02;
 
 	/**
-	 * Apply asymmetric vortex shedding side force at high angle of attack.
-	 * At AoA > 20 deg, body vortex shedding becomes asymmetric, generating
-	 * a side force proportional to the body normal force.
-	 * Reference: Champigny & Lacau (1994), "Lateral Aerodynamics of a Missile
-	 * at High Angles of Attack", AGARD CP-536.
+	 * Apply the asymmetric forebody vortex side force at high angle of attack.
+	 * <p>
+	 * Above about 20 deg the vortex pair shed from a slender forebody becomes
+	 * asymmetric, producing a side force of the order of the forebody normal force.
+	 * The model follows the trends of Ericsson &amp; Reding ("Asymmetric Vortex
+	 * Shedding from Bodies of Revolution", AIAA Progress in Astronautics and
+	 * Aeronautics Vol. 104, 1986) and Champigny ("Lateral Aerodynamics of a Missile at
+	 * High Angles of Attack", AGARD CP-536, 1994):
+	 * <ul>
+	 * <li>magnitude up to {@link #VORTEX_KV} times the forebody normal force, ramping in
+	 *     from 20 to 40 deg and fading out from 60 to 80 deg, where the wake turns to
+	 *     periodic shedding with no mean side force;</li>
+	 * <li>direction fixed to the body: the asymmetry is triggered by nose
+	 *     micro-asymmetries, so the side force varies with the roll orientation of the
+	 *     body relative to the crossflow. It is modelled as proportional to
+	 *     sin(theta), theta being the crossflow direction in body coordinates, which
+	 *     is deterministic and averages to zero over a roll revolution, so a rolling
+	 *     vehicle gets no systematic one-sided force;</li>
+	 * <li>suppressed by spin, which smears the separation lines (p d / 2V of about
+	 *     0.01-0.02);</li>
+	 * <li>acting at the forebody load centre, with the matching yawing moment.</li>
+	 * </ul>
 	 */
-	static void applyAsymmetricVortexShedding(FlightConditions conditions,
-			AerodynamicForces total, WarningSet warnings) {
+	static void applyAsymmetricVortexShedding(FlightConditions conditions, AerodynamicForces total) {
 		double alpha = conditions.getAOA();
-		if (alpha <= VORTEX_AOA_ONSET) {
+		if (alpha <= VORTEX_AOA_ONSET || alpha >= VORTEX_AOA_FADE_END) {
+			return;
+		}
+		double cnForebody = total.getForebodyCN();
+		double xForebody = total.getForebodyX();
+		if (!Double.isFinite(cnForebody) || !Double.isFinite(xForebody) || cnForebody == 0) {
 			return;
 		}
 
-		double cnBody = total.getCN();
-		double cy;
+		double alphaFactor;
 		if (alpha < VORTEX_AOA_SATURATE) {
-			// Linear ramp from 0 to k_v * CN_body
-			double f = (alpha - VORTEX_AOA_ONSET) / (VORTEX_AOA_SATURATE - VORTEX_AOA_ONSET);
-			cy = VORTEX_KV * cnBody * f;
+			alphaFactor = smoothStep((alpha - VORTEX_AOA_ONSET) / (VORTEX_AOA_SATURATE - VORTEX_AOA_ONSET));
+		} else if (alpha <= VORTEX_AOA_FADE_START) {
+			alphaFactor = 1.0;
 		} else {
-			cy = VORTEX_KV * cnBody;
+			alphaFactor = 1.0 - smoothStep((alpha - VORTEX_AOA_FADE_START)
+					/ (VORTEX_AOA_FADE_END - VORTEX_AOA_FADE_START));
+		}
+
+		double velocity = conditions.getVelocity();
+		double spinFactor = 1.0;
+		if (velocity > MathUtil.EPSILON) {
+			double pHat = Math.abs(conditions.getRollRate()) * conditions.getRefLength() / (2.0 * velocity);
+			spinFactor = 1.0 - smoothStep((pHat - VORTEX_SPIN_ONSET) / (VORTEX_SPIN_SUPPRESSED - VORTEX_SPIN_ONSET));
+		}
+
+		double cy = VORTEX_KV * cnForebody * alphaFactor * spinFactor * Math.sin(conditions.getTheta());
+		if (cy == 0) {
+			return;
 		}
 
 		// The side force is always applied; the accompanying HIGH_AOA_VORTEX advisory is
 		// raised by BasicEventSimulationEngine, which can inhibit it while tumbling, under
 		// a deployed recovery device, or on the ground.
 		total.setCside(total.getCside() + cy);
+		total.setCyaw(total.getCyaw() + cy * xForebody / conditions.getRefLength());
+	}
+
+	/**
+	 * Former signature, kept for existing callers; the warning set is not used (the
+	 * advisory is raised by BasicEventSimulationEngine).
+	 */
+	static void applyAsymmetricVortexShedding(FlightConditions conditions, AerodynamicForces total,
+			WarningSet warnings) {
+		applyAsymmetricVortexShedding(conditions, total);
+	}
+
+	/** C1 smooth step from 0 at u &lt;= 0 to 1 at u &gt;= 1. */
+	private static double smoothStep(double u) {
+		if (u <= 0) {
+			return 0;
+		}
+		if (u >= 1) {
+			return 1;
+		}
+		return u * u * (3.0 - 2.0 * u);
 	}
 }

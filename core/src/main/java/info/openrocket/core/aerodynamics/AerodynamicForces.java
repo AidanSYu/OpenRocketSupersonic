@@ -62,10 +62,18 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 	private double pitchDampingMoment = Double.NaN;
 	private double yawDampingMoment = Double.NaN;
 
-	/** Phase 8a: Pitch damping derivative Cmq */
+	/**
+	 * Pitch damping derivative Cmq = dCm / d(q d / 2V) about the pitch centre,
+	 * per radian (strip theory with transonic augmentation on a total).
+	 */
 	private double cmq = 0;
-	/** Phase 8a: Pitch moment due to alpha-dot */
+	/** Pitch moment derivative due to alpha-dot, dCm / d(alpha-dot d / 2V). */
 	private double cmAlphaDot = 0;
+
+	/** Normal force coefficient acting on the forebody (nose and first calibers of body). */
+	private double forebodyCN = Double.NaN;
+	/** Axial position (from the rocket nose) at which the forebody normal force acts. */
+	private double forebodyX = Double.NaN;
 
 	/** Phase 11a: Magnus side force slope (per radian AoA, per unit non-dim roll rate). */
 	private double cyPa = Double.NaN;
@@ -373,6 +381,35 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 
 	public double getCmAlphaDot() { return cmAlphaDot; }
 
+	/**
+	 * Combined pitch damping derivative Cmq + Cm_alpha-dot (per radian of q d / 2V),
+	 * the quantity measured by free-flight ranges and applied by the linear damping
+	 * model. It is the derivative itself, not the damping moment at the current rate
+	 * (see {@link #getPitchDampingMoment()} for that).
+	 */
+	public double getPitchDampingDerivative() {
+		return cmq + cmAlphaDot;
+	}
+
+	/**
+	 * Set the forebody normal force and the axial position at which it acts.
+	 *
+	 * @param cn normal force coefficient of the forebody
+	 * @param x  axial position from the rocket nose (m)
+	 */
+	public void setForebodyNormalForce(double cn, double x) {
+		if (this.forebodyCN == cn && this.forebodyX == x) return;
+		this.forebodyCN = cn;
+		this.forebodyX = x;
+		modID = new ModID();
+	}
+
+	/** @return the forebody normal force coefficient, or NaN if not computed. */
+	public double getForebodyCN() { return forebodyCN; }
+
+	/** @return the axial position of the forebody normal force (m), or NaN if not computed. */
+	public double getForebodyX() { return forebodyX; }
+
 	public void setCyPa(double cyPa) {
 		if (this.cyPa == cyPa) return;
 		this.cyPa = cyPa;
@@ -411,6 +448,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 		setCmAlphaDot(Double.NaN);
 		setCyPa(Double.NaN);
 		setCnPa(Double.NaN);
+		setForebodyNormalForce(Double.NaN, Double.NaN);
 	}
 
 	/**
@@ -436,6 +474,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 		setCmAlphaDot(0);
 		setCyPa(0);
 		setCnPa(0);
+		setForebodyNormalForce(0, 0);
 
 		return this;
 	}

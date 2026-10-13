@@ -154,8 +154,8 @@ public class AtmosphericConditions implements Cloneable, Monitorable {
 	 * @return The current air density in kg/m3
 	 */
 	public double getDensity() {
-		// JSR 2026-05-11 sensitivity sweep: optional density scaling. Default = 1.0
-		// (production-identical). Used by the corpus parameter-sensitivity test.
+		// Model-sensitivity scale (AblationConfig); exactly 1.0 in production, and any
+		// other value raises Warning.ABLATION_ACTIVE.
 		double rho = getPressure() / (getGasConstant() * getTemperature());
 		return rho * info.openrocket.core.aerodynamics.AblationConfig.atmosphericDensityScale;
 	}
@@ -225,17 +225,41 @@ public class AtmosphericConditions implements Cloneable, Monitorable {
 	}
 
 	/**
+	 * Temperature below which the vibrational modes are taken as frozen, so that
+	 * gamma is exactly 1.4 at and below ambient temperatures.
+	 */
+	private static final double VIBRATION_ONSET_TEMPERATURE = 300.0;
+
+	/**
+	 * Temperature by which the full harmonic-oscillator vibrational heat capacity
+	 * applies; the contribution is phased in with a C1 smooth step from
+	 * {@link #VIBRATION_ONSET_TEMPERATURE}.
+	 */
+	private static final double VIBRATION_FULL_TEMPERATURE = 600.0;
+
+	/** Lower bound of the effective gamma (dissociation is not modelled). */
+	private static final double GAMMA_FLOOR = 1.3;
+
+	/** Half-width of the C1 rounding of {@link #GAMMA_FLOOR}. */
+	private static final double GAMMA_FLOOR_ROUNDING = 0.01;
+
+	/**
 	 * Compute the effective ratio of specific heats accounting for
 	 * vibrational excitation at high temperatures (Phase 4c).
 	 * <p>
-	 * At temperatures below ~800 K, air behaves as a diatomic ideal gas
-	 * with gamma = 1.4 (5 degrees of freedom: 3 translational + 2 rotational).
-	 * Above ~800 K, vibrational modes of N2 and O2 become excited, adding
-	 * energy storage capacity and reducing gamma toward ~1.3.
+	 * Air is a diatomic ideal gas with gamma = 1.4 (3 translational + 2 rotational
+	 * degrees of freedom) at ambient temperature. As the temperature rises the
+	 * vibrational modes of N2 and O2 are excited, adding heat capacity and reducing
+	 * gamma: the harmonic-oscillator (Einstein) contribution with characteristic
+	 * vibrational temperatures of 3371 K (N2) and 2256 K (O2), weighted by the mole
+	 * fractions 0.79 / 0.21 (Anderson, "Hypersonic and High-Temperature Gas Dynamics",
+	 * ch. 11). It gives about 1.39 at 500 K, 1.35 at 800 K and 1.32 at 1500 K, close to
+	 * tabulated equilibrium air.
 	 * <p>
-	 * This uses a simplified model based on the characteristic vibrational
-	 * temperatures of N2 (3371 K) and O2 (2256 K), weighted by their
-	 * atmospheric fractions (0.79 N2, 0.21 O2).
+	 * The result is C1 continuous in temperature: exactly 1.4 up to ambient
+	 * (300 K), with the vibrational contribution phased in by a smooth step up to
+	 * 600 K (where it is still under 2 % of Cv), and a rounded floor at 1.3. The
+	 * former hard onset at 800 K stepped gamma from 1.400 to 1.354.
 	 * <p>
 	 * Note: This does NOT account for dissociation (O2 above ~2500 K,
 	 * N2 above ~4000 K) or ionization. Those effects require a full
@@ -245,7 +269,7 @@ public class AtmosphericConditions implements Cloneable, Monitorable {
 	 * @return effective gamma, in range [1.3, 1.4]
 	 */
 	public static double effectiveGamma(double stagnationTemp) {
-		if (stagnationTemp <= 800.0) {
+		if (stagnationTemp <= VIBRATION_ONSET_TEMPERATURE) {
 			return GAMMA;
 		}
 
@@ -258,8 +282,11 @@ public class AtmosphericConditions implements Cloneable, Monitorable {
 		double cvVibN2 = vibrationalCv(stagnationTemp, thetaN2);
 		double cvVibO2 = vibrationalCv(stagnationTemp, thetaO2);
 
-		// Weighted average (79% N2, 21% O2)
-		double cvVib = 0.79 * cvVibN2 + 0.21 * cvVibO2;
+		// Weighted average (79% N2, 21% O2), phased in smoothly above ambient
+		double u = (stagnationTemp - VIBRATION_ONSET_TEMPERATURE)
+				/ (VIBRATION_FULL_TEMPERATURE - VIBRATION_ONSET_TEMPERATURE);
+		double phaseIn = (u >= 1.0) ? 1.0 : u * u * (3.0 - 2.0 * u);
+		double cvVib = phaseIn * (0.79 * cvVibN2 + 0.21 * cvVibO2);
 
 		// Base Cv for diatomic gas: 5/2 R (translational + rotational)
 		// gamma = (Cv + R) / Cv = 1 + R/Cv
@@ -267,8 +294,16 @@ public class AtmosphericConditions implements Cloneable, Monitorable {
 		double cvTotal = 2.5 + cvVib;
 		double gamma = (cvTotal + 1.0) / cvTotal;
 
-		// Clamp to physically reasonable range
-		return Math.max(1.3, Math.min(GAMMA, gamma));
+		// C1 floor at GAMMA_FLOOR: quadratic blend over +/- GAMMA_FLOOR_ROUNDING
+		double excess = gamma - GAMMA_FLOOR;
+		double w = GAMMA_FLOOR_ROUNDING;
+		if (excess >= w) {
+			return Math.min(GAMMA, gamma);
+		}
+		if (excess <= -w) {
+			return GAMMA_FLOOR;
+		}
+		return GAMMA_FLOOR + (excess + w) * (excess + w) / (4.0 * w);
 	}
 
 	/**

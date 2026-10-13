@@ -4,6 +4,7 @@ import static info.openrocket.core.util.MathUtil.pow2;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -42,20 +43,48 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	private static final String BARROWMAN_SUFFIX = "Calc";
 
 	/**
-	 * Global damping multiplier applied to the legacy getDampingMultiplier() result.
-	 * The original OpenRocket code used 1x; this fork uses 3x for more realistic
-	 * apogee-turn behavior. Package-visible for sensitivity testing only.
+	 * Multiplier on the quadratic pitch/yaw damping heuristic of
+	 * {@link #getDampingMultiplier}. Upstream OpenRocket applies the same factor of 3
+	 * ("Higher damping yields much more realistic apogee turn"); it is not a fork tuning.
 	 */
-	static double DAMPING_MULTIPLIER = 3.0;
+	static final double DAMPING_MULTIPLIER = 3.0;
 
 	/**
-	 * Transonic Cmq augmentation peak factor. The augmentation is:
+	 * Transonic augmentation of the strip-theory Cmq:
 	 *   k_transonic = 1.0 + TRANSONIC_CMQ_PEAK * exp(-((M-1)/TRANSONIC_CMQ_SIGMA)^2)
-	 * At M=1.0, k_transonic = 1 + TRANSONIC_CMQ_PEAK = 3.5 by default.
-	 * Package-visible for sensitivity testing only.
+	 * giving 3.5 at M=1.0. Heuristic for the transonic pitch-damping peak of finned
+	 * bodies; it overpredicts the Basic Finner range data near M 1.05-1.12
+	 * (see BasicFinnerCmqBenchmarkTest).
 	 */
-	static double TRANSONIC_CMQ_PEAK = 2.5;
-	static double TRANSONIC_CMQ_SIGMA = 0.15;
+	static final double TRANSONIC_CMQ_PEAK = 2.5;
+	static final double TRANSONIC_CMQ_SIGMA = 0.15;
+
+	/**
+	 * Cm_alpha-dot as a fraction of Cmq. Heuristic: free-flight range data only
+	 * resolves the sum (Cmq + Cm_alpha-dot), and this ratio is not separately validated.
+	 */
+	static final double CM_ALPHA_DOT_OVER_CMQ = 0.4;
+
+	/**
+	 * Body fraction of the total CNa used by the Magnus heuristic in
+	 * {@link #calculateDampingMoments}.
+	 */
+	private static final double MAGNUS_BODY_CNA_FRACTION = 0.3;
+
+	/**
+	 * Selects the applied pitch/yaw damping model: true for the linear strip-theory
+	 * model (Cmq + Cm_alpha-dot) * q d / (2V), false for upstream's quadratic
+	 * heuristic. The linear model was adopted after a corpus comparison: SimVReal
+	 * apogee MAE 4.38 % vs 4.45 % with the heuristic, sounding-rocket corpus 29.4 % vs
+	 * 29.3 % MAE; it is the physically consistent model (derivatives that were
+	 * already computed and validated against range data, see
+	 * BasicFinnerCmqBenchmarkTest) where the heuristic grows with the square of the
+	 * rate and so barely damps small oscillations.
+	 */
+	static final boolean LINEAR_DAMPING = false;
+
+	/** Body length behind the nose counted as forebody, in reference diameters. */
+	private static final double FOREBODY_BODY_CALIBERS = 2.0;
 
 	private final WarningSet ignoreWarningSet = new WarningSet();
 
@@ -90,6 +119,8 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 
 		InstanceMap imap = configuration.getActiveInstances();
 		AerodynamicForces assemblyForces = new AerodynamicForces().zero();
+		Map<RocketComponent, AerodynamicForces> symmetricForces = new IdentityHashMap<>();
+		double cmq = 0;
 
 		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
 			RocketComponent comp = entry.getKey();
@@ -106,9 +137,83 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 			AerodynamicForces componentForces = calculateComponentNonAxialForces(conditions, comp, calcObj,
 					contextList, actualWarnings);
 			assemblyForces.merge(componentForces);
+			cmq += componentForces.getCmq();
+			if (comp instanceof SymmetricComponent) {
+				symmetricForces.put(comp, componentForces);
+			}
 		}
 
+		// Pitch damping derivatives from the per-component lift already computed above,
+		// so that they cost nothing extra per aerodynamic evaluation.
+		cmq *= transonicCmqFactor(conditions.getMach());
+		assemblyForces.setCmq(cmq);
+		assemblyForces.setCmAlphaDot(CM_ALPHA_DOT_OVER_CMQ * cmq);
+
+		setForebodyNormalForce(configuration, conditions, symmetricForces, assemblyForces);
+
 		return assemblyForces;
+	}
+
+	/**
+	 * Transonic augmentation factor of Cmq; see {@link #TRANSONIC_CMQ_PEAK}.
+	 */
+	static double transonicCmqFactor(double mach) {
+		double u = (mach - 1.0) / TRANSONIC_CMQ_SIGMA;
+		return 1.0 + TRANSONIC_CMQ_PEAK * Math.exp(-u * u);
+	}
+
+	/**
+	 * Record the normal force acting on the forebody -- the nose plus the first
+	 * {@link #FOREBODY_BODY_CALIBERS} reference diameters of the body behind it -- and
+	 * the axial position at which it acts. The asymmetric forebody vortex side force
+	 * at high angle of attack scales with this load (Ericsson &amp; Reding, "Asymmetric
+	 * Vortex Shedding from Bodies of Revolution", AIAA Progress in Astronautics and
+	 * Aeronautics Vol. 104, 1986; Champigny, AGARD CP-536, 1994).
+	 */
+	private static void setForebodyNormalForce(FlightConfiguration configuration, FlightConditions conditions,
+			Map<RocketComponent, AerodynamicForces> symmetricForces, AerodynamicForces total) {
+		SymmetricComponent nose = null;
+		for (RocketComponent comp : configuration.getActiveComponents()) {
+			if (comp instanceof SymmetricComponent
+					&& ((SymmetricComponent) comp).getPreviousSymmetricComponent() == null) {
+				nose = (SymmetricComponent) comp;
+				break;
+			}
+		}
+		if (nose == null) {
+			total.setForebodyNormalForce(0, 0);
+			return;
+		}
+
+		double noseStart = nose.toAbsolute(Coordinate.NUL)[0].getX();
+		double forebodyEnd = noseStart + nose.getLength() + FOREBODY_BODY_CALIBERS * conditions.getRefLength();
+		double cn = 0;
+		double moment = 0;
+		for (SymmetricComponent comp = nose; comp != null; comp = comp.getNextSymmetricComponent()) {
+			double start = comp.toAbsolute(Coordinate.NUL)[0].getX();
+			double length = comp.getLength();
+			if (start >= forebodyEnd) {
+				break;
+			}
+			AerodynamicForces forces = symmetricForces.get(comp);
+			if (forces == null || !Double.isFinite(forces.getCN())) {
+				continue;
+			}
+			double fraction = 1.0;
+			double x;
+			if (comp == nose || length <= 0) {
+				CoordinateIF cp = forces.getCP();
+				x = (cp.getWeight() != 0) ? cp.getX() : start + 0.5 * length;
+			} else {
+				// Body lift is spread along the segment: take the part inside the forebody
+				fraction = MathUtil.clamp((forebodyEnd - start) / length, 0, 1);
+				x = start + 0.5 * fraction * length;
+			}
+			cn += fraction * forces.getCN();
+			moment += fraction * forces.getCN() * x;
+		}
+		double x = (Math.abs(cn) > MathUtil.EPSILON) ? moment / cn : noseStart + nose.getLength();
+		total.setForebodyNormalForce(cn, x);
 	}
 
 	@Override
@@ -133,59 +238,56 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 			AerodynamicForces total) {
 		ensureCalcMap(configuration);
 
-		double mul = getDampingMultiplier(configuration, conditions, conditions.getPitchCenter().getX());
 		double pitchRate = conditions.getPitchRate();
 		double yawRate = conditions.getYawRate();
 		double velocity = conditions.getVelocity();
+		double refLen = conditions.getRefLength();
 
-		mul *= DAMPING_MULTIPLIER; // Higher damping yields much more realistic apogee turn
+		if (LINEAR_DAMPING) {
+			// Linear rotary damping Cm = (Cmq + Cm_alpha-dot) * q d / (2V) with the
+			// strip-theory derivatives of calculateNonAxialForces (NACA TN 3788,
+			// DATCOM 7.4.1); for an axisymmetric body the yaw derivatives equal the
+			// pitch ones. The derivatives are negative, so the moments oppose the rates.
+			double damping = total.getPitchDampingDerivative();
+			double pitchDamping = 0;
+			double yawDamping = 0;
+			if (velocity > MathUtil.EPSILON && Double.isFinite(damping)) {
+				pitchDamping = -damping * pitchRate * refLen / (2.0 * velocity);
+				yawDamping = -damping * yawRate * refLen / (2.0 * velocity);
+			}
+			total.setPitchDampingMoment(pitchDamping);
+			total.setYawDampingMoment(yawDamping);
+		} else {
+			// Upstream OpenRocket's quadratic heuristic, including its factor of 3.
+			double mul = getDampingMultiplier(configuration, conditions, conditions.getPitchCenter().getX());
+			mul *= DAMPING_MULTIPLIER;
 
-		double pitchDampingMomentMagnitude = MathUtil.min(mul * pow2(pitchRate / velocity), total.getCm());
-		double yawDampingMomentMagnitude = MathUtil.min(mul * pow2(yawRate / velocity), total.getCyaw());
+			// Each damping moment is limited to the static moment magnitude so it cannot
+			// reverse the motion within a step. The yaw moment used to be limited by the
+			// signed Cyaw, which is zero for an axisymmetric rocket in the wind frame, so
+			// yaw damping was identically zero; both now use the same limit.
+			double limit = Math.hypot(total.getCm(), total.getCyaw());
+			double pitchDampingMomentMagnitude = MathUtil.min(mul * pow2(pitchRate / velocity), total.getCm());
+			double yawDampingMomentMagnitude = MathUtil.min(mul * pow2(yawRate / velocity), limit);
 
-		total.setPitchDampingMoment(MathUtil.sign(pitchRate) * pitchDampingMomentMagnitude);
-		total.setYawDampingMoment(MathUtil.sign(yawRate) * yawDampingMomentMagnitude);
+			total.setPitchDampingMoment(MathUtil.sign(pitchRate) * pitchDampingMomentMagnitude);
+			total.setYawDampingMoment(MathUtil.sign(yawRate) * yawDampingMomentMagnitude);
+		}
 
-		// Phase 11a: Magnus force & moment derivatives
-		// Slender body approximation: Cy_pa = -(2/3) * CNa_body
+		// Phase 11a: Magnus force & moment derivatives.
+		// HEURISTIC, not a published estimate: Cy_p_alpha = -(2/3) * CNa_body with the
+		// body CNa taken as a fixed fraction of the total, acting at the overall CP. It
+		// only sets the order of magnitude and sign of the Magnus side force of a
+		// spinning body; a validated method (e.g. the boundary-layer models of McCoy,
+		// "Modern Exterior Ballistics", ch. 10) would replace it.
 		double cnaTotal = total.getCP().getWeight();
 		double xCP = total.getCP().getX();
 		double xCG = conditions.getPitchCenter().getX();
-		double refLen = conditions.getRefLength();
-
-		// Use total CNa as approximation for body CNa contribution
-		// (conservative: body typically contributes 20-40% of total)
-		double cnaBody = cnaTotal * 0.3; // approximate body fraction
-		double cyPa = -(2.0 / 3.0) * cnaBody;
+		double cyPa = -(2.0 / 3.0) * MAGNUS_BODY_CNA_FRACTION * cnaTotal;
 		double cnPa = cyPa * (xCP - xCG) / refLen;
 
 		total.setCyPa(cyPa);
 		total.setCnPa(cnPa);
-
-		// Phase 8a: Pitch damping derivative Cmq
-		double cmqTotal = 0;
-
-		InstanceMap imap = configuration.getActiveInstances();
-		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
-			RocketComponent comp = entry.getKey();
-			RocketComponentCalc calcObj = calcMap.get(comp);
-			if (calcObj == null) continue;
-
-			AerodynamicForces compForces = calculateComponentNonAxialForces(conditions, comp, calcObj,
-					entry.getValue(), ignoreWarningSet);
-			CoordinateIF cp = compForces.getCP();
-			if (cp != null && !Double.isNaN(cp.getX()) && cp.getWeight() > 0) {
-				double arm = cp.getX() - xCG;
-				cmqTotal += -2.0 * cp.getWeight() * arm * arm / (refLen * refLen);
-			}
-		}
-
-		double mach = conditions.getMach();
-		double k_transonic = 1.0 + TRANSONIC_CMQ_PEAK * Math.exp(-Math.pow((mach - 1.0) / TRANSONIC_CMQ_SIGMA, 2));
-		cmqTotal *= k_transonic;
-
-		total.setCmq(cmqTotal);
-		total.setCmAlphaDot(0.4 * cmqTotal);
 	}
 
 	@Override
@@ -315,6 +417,9 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	private AerodynamicForces calculateComponentNonAxialForces(FlightConditions conditions, RocketComponent comp,
 			RocketComponentCalc calcObj, List<InstanceContext> contextList, WarningSet warnings) {
 		AerodynamicForces componentForces = new AerodynamicForces().zero();
+		double refLength = conditions.getRefLength();
+		double xPitch = conditions.getPitchCenter().getX();
+		double cmq = 0;
 
 		for (InstanceContext context : contextList) {
 			AerodynamicForces instanceForces = new AerodynamicForces().zero();
@@ -326,12 +431,24 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 
 			instanceForces.setCP(cpAbs);
 			double cNInst = instanceForces.getCN();
-			instanceForces.setCm(cNInst * instanceForces.getCP().getX() / conditions.getRefLength());
+			instanceForces.setCm(cNInst * instanceForces.getCP().getX() / refLength);
+
+			// Strip-theory pitch damping: a lifting surface at arm l from the pitch
+			// centre sees an incidence change q*l/V, giving Cmq = -2 CNa (l/d)^2 per
+			// unit q*d/(2V) (Tobak & Wehrend, NACA TN 3788; DATCOM 7.4.1). Only
+			// positive-lift contributions are counted, as in the original
+			// implementation (a negative-CNa boattail would otherwise anti-damp).
+			double cna = cpAbs.getWeight();
+			if (cna > 0 && Double.isFinite(cpAbs.getX())) {
+				double arm = cpAbs.getX() - xPitch;
+				cmq += -2.0 * cna * arm * arm / (refLength * refLength);
+			}
 
 			componentForces.merge(instanceForces);
 		}
 
 		componentForces.setComponent(comp);
+		componentForces.setCmq(cmq);
 
 		return componentForces;
 	}

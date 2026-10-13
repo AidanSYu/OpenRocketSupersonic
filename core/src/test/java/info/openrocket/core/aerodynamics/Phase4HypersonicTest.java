@@ -165,10 +165,13 @@ public class Phase4HypersonicTest {
 
 	@Test
 	void testEffectiveGammaColdAir() {
-		// Below 800K, gamma should be exactly 1.4
+		// Up to ambient temperature gamma is exactly 1.4
+		assertEquals(1.4, AtmosphericConditions.effectiveGamma(250.0), 1e-10);
 		assertEquals(1.4, AtmosphericConditions.effectiveGamma(300.0), 1e-10);
-		assertEquals(1.4, AtmosphericConditions.effectiveGamma(500.0), 1e-10);
-		assertEquals(1.4, AtmosphericConditions.effectiveGamma(800.0), 1e-10);
+		// Vibrational excitation sets in smoothly above ambient (tabulated air:
+		// 1.387 at 500 K, 1.368 at 800 K); there is no longer a hard onset at 800 K
+		assertEquals(1.39, AtmosphericConditions.effectiveGamma(500.0), 0.005);
+		assertEquals(1.36, AtmosphericConditions.effectiveGamma(800.0), 0.01);
 	}
 
 	@Test
@@ -191,7 +194,7 @@ public class Phase4HypersonicTest {
 	@Test
 	void testEffectiveGammaMonotonic() {
 		double prevGamma = 1.4;
-		for (double T = 800; T <= 6000; T += 100) {
+		for (double T = 300; T <= 6000; T += 100) {
 			double gamma = AtmosphericConditions.effectiveGamma(T);
 			assertTrue(gamma <= prevGamma + 1e-10,
 					String.format("gamma should be non-increasing: T=%.0f gave %.4f > prev %.4f",
@@ -365,6 +368,12 @@ public class Phase4HypersonicTest {
 				"Should not contain HYPERSONIC_EXTREME warning at M=3. Warnings: " + warnings);
 	}
 
+	/**
+	 * Since commit 98d22bad8 the HIGH_AOA / HIGH_AOA_VORTEX advisories are raised by
+	 * BasicEventSimulationEngine, which can inhibit them under a deployed recovery
+	 * device or on the ground. The aerodynamic calculator, evaluated for every RK4
+	 * sub-step and blind to that state, must no longer raise them itself.
+	 */
 	@Test
 	void testHighAoAWarning() {
 		var rocket = SupersonicTestRockets.makeConeCylinder();
@@ -374,13 +383,14 @@ public class Phase4HypersonicTest {
 
 		var conditions = new FlightConditions(config);
 		conditions.setMach(2.0);
-		conditions.setAOA(Math.toRadians(20));
+		conditions.setAOA(Math.toRadians(25));
 
 		calc.getAerodynamicForces(config, conditions, warnings);
 
-		// Check using Warning constant equality (most reliable)
-		assertTrue(warnings.contains(Warning.HIGH_AOA),
-				"Should contain HIGH_AOA warning at 20°. Warnings: " + warnings);
+		assertFalse(warnings.contains(Warning.HIGH_AOA),
+				"HIGH_AOA is raised by the simulation engine, not the calculator. Warnings: " + warnings);
+		assertFalse(warnings.contains(Warning.HIGH_AOA_VORTEX),
+				"HIGH_AOA_VORTEX is raised by the simulation engine, not the calculator. Warnings: " + warnings);
 	}
 
 	// ================================================================

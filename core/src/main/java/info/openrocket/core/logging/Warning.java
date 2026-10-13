@@ -524,4 +524,7 @@ public abstract class Warning extends Message {
 
 	/** Aerodynamic force coefficient was clamped due to numerical blow-up (e.g. transonic singularity) */
 	public static final Warning FORCE_COEFFICIENT_CLAMPED = new Other(trans.get("Warning.FORCE_COEFFICIENT_CLAMPED"), MessagePriority.HIGH);
+
+	/** A model-sensitivity knob (AblationConfig) is away from its production default. */
+	public static final Warning ABLATION_ACTIVE = new Other(trans.get("Warning.ABLATION_ACTIVE"), MessagePriority.HIGH);
 }

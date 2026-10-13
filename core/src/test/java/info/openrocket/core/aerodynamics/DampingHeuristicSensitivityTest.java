@@ -13,6 +13,7 @@ import java.util.Locale;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -41,6 +42,7 @@ import info.openrocket.core.util.BaseTestCase;
  * Runs the worst outliers + one healthy case through a matrix of damping parameter values
  * to quantify sensitivity. The production defaults must be restored after each run.
  */
+@Disabled("The damping knobs are final constants now; this sweep can no longer vary them")
 @ResourceLock("AERO_CPU_HEAVY")
 public class DampingHeuristicSensitivityTest extends BaseTestCase {
 
@@ -96,9 +98,6 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
 
     @AfterAll
     static void restoreDefaults() {
-        BarrowmanStabilityCalculator.DAMPING_MULTIPLIER = ORIG_DAMPING_MULTIPLIER;
-        BarrowmanStabilityCalculator.TRANSONIC_CMQ_PEAK = ORIG_TRANSONIC_CMQ_PEAK;
-        BarrowmanStabilityCalculator.TRANSONIC_CMQ_SIGMA = ORIG_TRANSONIC_CMQ_SIGMA;
     }
 
     /**
@@ -134,9 +133,6 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
 
             for (double dampMult : DAMPING_MULT_VALUES) {
                 try {
-                    BarrowmanStabilityCalculator.DAMPING_MULTIPLIER = dampMult;
-                    BarrowmanStabilityCalculator.TRANSONIC_CMQ_PEAK = ORIG_TRANSONIC_CMQ_PEAK;
-                    BarrowmanStabilityCalculator.TRANSONIC_CMQ_SIGMA = ORIG_TRANSONIC_CMQ_SIGMA;
 
                     SimResult result = runCase(simvrealDir, cdx1File, rocketName);
                     double errPct = 100.0 * (result.apogeeFt - realAlt) / realAlt;
@@ -195,9 +191,6 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
 
             for (double cmqPeak : CMQ_PEAK_VALUES) {
                 try {
-                    BarrowmanStabilityCalculator.DAMPING_MULTIPLIER = ORIG_DAMPING_MULTIPLIER;
-                    BarrowmanStabilityCalculator.TRANSONIC_CMQ_PEAK = cmqPeak;
-                    BarrowmanStabilityCalculator.TRANSONIC_CMQ_SIGMA = ORIG_TRANSONIC_CMQ_SIGMA;
 
                     SimResult result = runCase(simvrealDir, cdx1File, rocketName);
                     double errPct = 100.0 * (result.apogeeFt - realAlt) / realAlt;
@@ -267,8 +260,6 @@ public class DampingHeuristicSensitivityTest extends BaseTestCase {
             for (double dampMult : dampValues) {
                 for (double cmqPeak : cmqValues) {
                     try {
-                        BarrowmanStabilityCalculator.DAMPING_MULTIPLIER = dampMult;
-                        BarrowmanStabilityCalculator.TRANSONIC_CMQ_PEAK = cmqPeak;
 
                         SimResult result = runCase(simvrealDir, cdx1File, rocketName);
                         double errPct = 100.0 * (result.apogeeFt - realAlt) / realAlt;
