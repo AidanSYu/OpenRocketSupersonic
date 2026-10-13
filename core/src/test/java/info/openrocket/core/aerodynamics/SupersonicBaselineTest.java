@@ -74,11 +74,11 @@ public class SupersonicBaselineTest {
 			"0.3,  0.412511",
 			"0.5,  0.429127",
 			"0.9,  0.539050", // B2: upstream subsonic nose pressure drag restored (was 0.482754)
-			"1.1,  0.696012",
-			"1.5,  0.450111",
-			"2.0,  0.361089",
-			"3.0,  0.266294",
-			"5.0,  0.187796",
+			"1.1,  0.686979", // release-fix review re-capture (was 0.696012)
+			"1.5,  0.438275", // release-fix review re-capture (was 0.450111)
+			"2.0,  0.353350", // release-fix review re-capture (was 0.361089)
+			"3.0,  0.262312", // release-fix review re-capture (was 0.266294)
+			"5.0,  0.176455", // release-fix review re-capture (was 0.187796)
 	})
 	public void testConeCylinderCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeConeCylinder(), mach);
@@ -87,20 +87,26 @@ public class SupersonicBaselineTest {
 
 	@ParameterizedTest(name = "Ogive-Cylinder CD at M{0}")
 	@CsvSource({
-			"0.3,  0.436712",
-			"0.5,  0.453169",
-			"0.9,  0.481411",
+			"0.3,  0.400712", // release-fix review re-capture (was 0.436712)
+			"0.5,  0.417169", // release-fix review re-capture (was 0.453169)
+			"0.9,  0.473367", // release-fix review re-capture (was 0.481411)
 			"1.1,  0.544110",
-			"1.5,  0.452641",
+			"1.5,  0.447245", // release-fix review re-capture (was 0.452641)
 			"2.0,  0.378160",
-			"3.0,  0.268111",
-			"5.0,  0.198488",
+			"3.0,  0.277929", // release-fix review re-capture (was 0.268111)
+			"5.0,  0.191877", // release-fix review re-capture (was 0.198488)
 	})
 	public void testOgiveCylinderCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeOgiveCylinder(), mach);
 		assertRelativeEquals("Ogive-Cylinder CD at M" + mach, expectedCD, cd, TOLERANCE_CD);
 	}
 
+	// Every row was re-captured in the release-fix review: rows that had moved by more than
+	// 1 % (CP: 1 mm) since their capture carry "release-fix review re-capture" and their old
+	// value. They moved with the release fixes as a whole (B1/S1 body lift and recompression,
+	// B2 nose drag, D3 boattail base drag, D11 boundary-layer base factor, F2/F10 fin drag),
+	// so the 10 % band is centred on current behaviour again. Unmarked rows are within 1 %.
+	//
 	// Transonic/supersonic fin-bearing CD locks re-baselined 2026-06-02 to the
 	// current production model: the fin wave-drag / finned-base path strengthened
 	// by ~12-18% in M0.9-3.0 since these snapshots were first captured. The current
@@ -109,14 +115,14 @@ public class SupersonicBaselineTest {
 	// regression locks, not external truth.
 	@ParameterizedTest(name = "Cone-Cylinder-Fins CD at M{0}")
 	@CsvSource({
-			"0.3,  0.666307",
-			"0.5,  0.660039",
+			"0.3,  0.652347", // release-fix review re-capture (was 0.666307)
+			"0.5,  0.691951", // release-fix review re-capture (was 0.660039)
 			"0.9,  0.889115", // B2 nose drag restored; F2/F10 transonic fin terms (was 0.772317)
-			"1.1,  1.148272",
-			"1.5,  0.861956",
-			"2.0,  0.757102",
-			"3.0,  0.592231",
-			"5.0,  0.512342",
+			"1.1,  1.098729", // release-fix review re-capture (was 1.148272)
+			"1.5,  0.829207", // release-fix review re-capture (was 0.861956)
+			"2.0,  0.733411", // release-fix review re-capture (was 0.757102)
+			"3.0,  0.632566", // release-fix review re-capture (was 0.592231)
+			"5.0,  0.523796", // release-fix review re-capture (was 0.512342)
 	})
 	public void testConeCylinderFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeConeCylinderFins(), mach);
@@ -125,14 +131,14 @@ public class SupersonicBaselineTest {
 
 	@ParameterizedTest(name = "Ogive-Boattail-Fins CD at M{0}")
 	@CsvSource({
-			"0.3,  0.580737",
-			"0.5,  0.593828",
-			"0.9,  0.680260",
-			"1.1,  0.805694",
+			"0.3,  0.528638", // release-fix review re-capture (was 0.580737)
+			"0.5,  0.545167", // release-fix review re-capture (was 0.593828)
+			"0.9,  0.605786", // release-fix review re-capture (was 0.680260)
+			"1.1,  0.705785", // release-fix review re-capture (was 0.805694)
 			"1.5,  0.673388",
-			"2.0,  0.679300",
-			"3.0,  0.540661",
-			"5.0,  0.478152",
+			"2.0,  0.632823", // release-fix review re-capture (was 0.679300)
+			"3.0,  0.553113", // release-fix review re-capture (was 0.540661)
+			"5.0,  0.471166", // release-fix review re-capture (was 0.478152)
 	})
 	public void testOgiveBoattailFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeOgiveBoattailFins(), mach);
@@ -141,14 +147,14 @@ public class SupersonicBaselineTest {
 
 	@ParameterizedTest(name = "VonKarman-Fins CD at M{0}")
 	@CsvSource({
-			"0.3,  0.462336",
-			"0.5,  0.492205",
-			"0.9,  0.659554",
-			"1.1,  0.870680",
-			"1.5,  0.725368",
-			"2.0,  0.619032",
-			"3.0,  0.509662",
-			"5.0,  0.384010",
+			"0.3,  0.432102", // release-fix review re-capture (was 0.462336)
+			"0.5,  0.470366", // release-fix review re-capture (was 0.492205)
+			"0.9,  0.701826", // release-fix review re-capture (was 0.659554)
+			"1.1,  0.850167", // release-fix review re-capture (was 0.870680)
+			"1.5,  0.713917", // release-fix review re-capture (was 0.725368)
+			"2.0,  0.607128", // release-fix review re-capture (was 0.619032)
+			"3.0,  0.502625", // release-fix review re-capture (was 0.509662)
+			"5.0,  0.399909", // release-fix review re-capture (was 0.384010)
 	})
 	public void testVonKarmanFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeVonKarmanFins(), mach);
@@ -161,12 +167,13 @@ public class SupersonicBaselineTest {
 	// restored it at every Mach (Galejs K = 1.1 subsonically as upstream, Jorgensen
 	// eta Cd_c supersonically); the fork had set it to zero from M 1.3. S1 also lets the fins
 	// see the recompressed free stream instead of the over-expanded shoulder flow, which
-	// raises their supersonic CNa. Rows re-baselined for those two fixes are marked.
+	// raises their supersonic CNa. Rows re-baselined for those two fixes are marked, as are
+	// rows re-captured in the release-fix review; unmarked rows are within 1 % of current.
 	@ParameterizedTest(name = "Cone-Cylinder-Fins CNa at M{0}")
 	@CsvSource({
 			"0.3,  8.471678",
 			"1.0,  9.414960", // B1/S1 (was 8.378323)
-			"1.5,  5.881658",
+			"1.5,  6.414273", // release-fix review re-capture (was 5.881658)
 			"2.0,  5.008001", // B1/S1 (was 4.295673)
 			"3.0,  4.053841", // B1/S1 (was 3.297713)
 			"5.0,  3.421468", // B1/S1 (was 2.735046)
@@ -190,8 +197,8 @@ public class SupersonicBaselineTest {
 			"0.3,  0.443436",
 			"1.0,  0.476853", // B1/S1 (was 0.465690)
 			"1.5,  0.433068", // B1/S1 (was 0.439577)
-			"2.0,  0.382560",
-			"3.0,  0.316888",
+			"2.0,  0.378891", // release-fix review re-capture (was 0.382560)
+			"3.0,  0.320292", // release-fix review re-capture (was 0.316888)
 			"5.0,  0.263184", // B1/S1 (was 0.251900)
 	})
 	public void testOgiveBoattailFinsCPx(double mach, double expectedCPx) {

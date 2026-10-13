@@ -236,6 +236,71 @@ public class SoundingRocketCorpusV2Test {
             assertTrue(Double.isFinite(r.apogeeOrpFt) && r.apogeeOrpFt > 0,
                     r.vehicle + " produced non-finite or non-positive apogee: " + r.apogeeOrpFt);
         }
+        checkAccuracy(rows, SOUNDING_KNOWN_FAILURES, SOUNDING_ROW_CEILING_PCT, SOUNDING_MEAN_CEILING_PCT, 0);
+    }
+
+    /**
+     * Known failures of the sounding-rocket set, with the reason. They must still fly (finite
+     * apogee) and stay within {@link #KNOWN_FAILURE_CEILING_PCT}, but are exempt from the
+     * per-vehicle ceiling. Every other vehicle must meet it.
+     */
+    private static final Set<String> SOUNDING_KNOWN_FAILURES = Set.of(
+            // OpenRocket lumps the N2O at the aft mount; the loaded CG is far aft of the real one.
+            "HEROS 3",
+            // Negative linear static margin near peak Mach in this model: the vehicles tumble
+            // (release-fixes integration report, section 4.1).
+            "Arcas Performance Flight 2 (blunt)",
+            "Arcas Performance Flight 3 (blunt)",
+            "Arcas Performance Flight 4 (secant)",
+            "Arcas Performance Flight 5 (secant)");
+    /** Per-vehicle |error| ceiling for the other sounding rockets (worst now about 26 %). */
+    private static final double SOUNDING_ROW_CEILING_PCT = 35.0;
+    /** Mean |error| ceiling over all seven sounding rockets (about 55 % now, 43.8 % at baseline). */
+    private static final double SOUNDING_MEAN_CEILING_PCT = 60.0;
+
+    /** Known failures of the historical solids; see {@link #SOUNDING_KNOWN_FAILURES}. */
+    private static final Set<String> HISTORICAL_KNOWN_FAILURES = Set.of(
+            // Regressed from -1 % to about -35 % with the release fixes; under investigation.
+            "Nike-Deacon no.1 (Wallops 1955)",
+            "Nike-Deacon no.2 (Wallops 1955)");
+    /** Per-vehicle |error| ceiling for the other historical solids (worst now about 33 %). */
+    private static final double HISTORICAL_ROW_CEILING_PCT = 40.0;
+    /** Mean |error| ceiling over the historical solids that flew (about 25 % now). */
+    private static final double HISTORICAL_MEAN_CEILING_PCT = 30.0;
+    /**
+     * Known nondeterminism: from run to run a few Nike-Apache 1965 flights end at t = 0 with
+     * zero apogee (which ones changes between runs, already at baseline). At most this many
+     * such rows are tolerated, and only for those flights.
+     */
+    private static final int MAX_ZERO_APOGEE_NIKE_APACHE_1965 = 3;
+    /** Ceiling for a known failure: beyond it the failure has got materially worse. */
+    private static final double KNOWN_FAILURE_CEILING_PCT = 90.0;
+
+    private static boolean isZeroApogee(Row r) {
+        return r.note != null && r.note.startsWith("ZERO APOGEE");
+    }
+
+    private static void checkAccuracy(List<Row> rows, Set<String> knownFailures, double rowCeilingPct,
+            double meanCeilingPct, int maxZeroApogee) {
+        int zeroApogee = 0;
+        double sum = 0;
+        int n = 0;
+        for (Row r : rows) {
+            if (isZeroApogee(r) && r.vehicle.startsWith("Nike-Apache NASA") && r.vehicle.contains("1965")) {
+                zeroApogee++;
+                continue;
+            }
+            double err = Math.abs(r.errPct());
+            assertTrue(Double.isFinite(err), r.vehicle + " did not fly: " + r.note);
+            double ceiling = knownFailures.contains(r.vehicle) ? KNOWN_FAILURE_CEILING_PCT : rowCeilingPct;
+            assertTrue(err <= ceiling, String.format(Locale.US, "%s apogee error %.1f %% exceeds %.0f %%",
+                    r.vehicle, r.errPct(), ceiling));
+            sum += err;
+            n++;
+        }
+        assertTrue(zeroApogee <= maxZeroApogee, zeroApogee + " Nike-Apache 1965 flights ended at t = 0");
+        assertTrue(n > 0 && sum / n <= meanCeilingPct, String.format(Locale.US,
+                "mean apogee error %.1f %% exceeds %.0f %%", sum / n, meanCeilingPct));
     }
 
     private static Row simulate(File ork, String vehicle, double apogeeRealFt, String sourceDoc,
@@ -396,6 +461,8 @@ public class SoundingRocketCorpusV2Test {
         assertTrue(nFinite >= rows.size() / 2,
                 "fewer than half of historical-solid candidates produced a finite apogee: "
                         + nFinite + " of " + rows.size());
+        checkAccuracy(rows, HISTORICAL_KNOWN_FAILURES, HISTORICAL_ROW_CEILING_PCT, HISTORICAL_MEAN_CEILING_PCT,
+                MAX_ZERO_APOGEE_NIKE_APACHE_1965);
     }
 
     private static Row simulate(File ork, String vehicle, double apogeeRealFt, String sourceDoc,
@@ -572,6 +639,7 @@ public class SoundingRocketCorpusV2Test {
     @Test
     void testNikeApacheDeepVerification() throws Exception {
         File orkDir = findDir(ORK_DIR_REL);
+        assertNotNull(orkDir, "could not locate " + ORK_DIR_REL);
         File ork = new File(orkDir, "nike_apache.ork");
         assertTrue(ork.exists(), "nike_apache.ork missing");
 
@@ -660,6 +728,7 @@ public class SoundingRocketCorpusV2Test {
     @Test
     void testBBVDeepVerification() throws Exception {
         File orkDir = findDir(ORK_DIR_REL);
+        assertNotNull(orkDir, "could not locate " + ORK_DIR_REL);
         File ork = new File(orkDir, "bbv.ork");
         assertTrue(ork.exists(), "bbv.ork missing");
 
@@ -897,8 +966,9 @@ public class SoundingRocketCorpusV2Test {
                 label, spec, model, diffPct);
     }
 
+    /** The corpus is part of the repository: a missing directory fails the slow tier. */
     private static File findDir(String relativePath) {
-        return TestRepo.require(relativePath);
+        return TestRepo.find(relativePath);
     }
 
     private static final class Row {

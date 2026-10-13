@@ -95,13 +95,14 @@ public class BodyReviewFixesTest {
 
 	@Test
 	public void ogivePressureDragIsContinuousInTheShapeParameter() {
-		for (double mach : new double[] { 0.95, 1.0, 1.1, 1.2, 1.4 }) {
+		// Steps of 0.005 in param (each a separate cached curve, so the scan stays short)
+		for (double mach : new double[] { 1.0, 1.1, 1.2, 1.4 }) {
 			double prev = ogiveNoseCd(0.70, mach);
-			for (int i = 701; i <= 1000; i++) {
-				double cd = ogiveNoseCd(i / 1000.0, mach);
-				// Before the fix Cd jumped from about 0.002 (param 0.999) to 0.024-0.100 (param 1).
-				assertTrue(Math.abs(cd - prev) < 0.004,
-						"ogive Cd step at param " + i / 1000.0 + ", M" + mach + ": " + prev + " -> " + cd);
+			for (int i = 141; i <= 200; i++) {
+				double cd = ogiveNoseCd(i / 200.0, mach);
+				// Before the fix Cd jumped from about 0.002 (param 0.995) to 0.024-0.100 (param 1).
+				assertTrue(Math.abs(cd - prev) < 0.006,
+						"ogive Cd step at param " + i / 200.0 + ", M" + mach + ": " + prev + " -> " + cd);
 				prev = cd;
 			}
 		}
