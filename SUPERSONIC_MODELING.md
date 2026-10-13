@@ -2,11 +2,13 @@
 
 ## Overview
 
-OpenRocket Plus extends the classical Barrowman aerodynamic calculator with physics-based models for supersonic (M > 1) and hypersonic (M > 5) flight. The original OpenRocket implementation uses subsonic Barrowman theory augmented with NASA TR-R-100 empirical tables that max out around Mach 2-3.6 depending on nose shape. This extension replaces those limitations with analytical solutions valid to Mach 10+.
+OpenRocket Plus extends the classical Barrowman aerodynamic calculator with physics-based models for supersonic (M > 1) and hypersonic (M > 5) flight. The original OpenRocket implementation uses subsonic Barrowman theory augmented with NASA TR-R-100 empirical tables that max out around Mach 2-3.6 depending on nose shape. This extension replaces those limitations with analytical methods that are tabulated to Mach 10.
 
-**Design philosophy:** Each supersonic model integrates into the existing calculator architecture through smooth C1-continuous blending, so subsonic results are unchanged while supersonic accuracy is dramatically improved. At subsonic speeds, the new code paths are either inactive or reduce to the original formulas.
+**Design philosophy:** Each supersonic model enters the existing calculator architecture through a blend (smoothstep or cubic Hermite in most places; the exceptions are listed under [Mach Regime Transitions](#mach-regime-transitions)), so that drag and normal-force coefficients have no steps in Mach that would upset the trajectory stepper.
 
-**Current status (2026-04-14):** Phases 0-5 complete (foundation, drag, stability, hypersonic, integration). Phase 6 models partially implemented (Jorgensen crossflow, PNK interference, DahlemBuck nose drag, TransonicSimilarity, RationalBlend, power-on base drag, SBLI, aeroelastic coupling framework). 22 A-level externally benchmarked subsystems. First finned-vehicle total-drag benchmark (Basic Finner, MAPE 22.7%).
+**Subsonic behaviour is not identical to upstream OpenRocket.** Subsonic *static stability* (CN, CNa, CP, Cm at M <= 0.7, alpha <= 2 deg) matches upstream exactly; this is enforced by `SubsonicUpstreamParityTest`, whose stability allow-list is empty. Subsonic *drag* differs on purpose in the component terms listed under [Intentional subsonic differences from upstream](#intentional-subsonic-differences-from-upstream), and several simulation-level models (power-on base drag, yaw damping, the gyroscopic term, the forebody vortex side force, the atmosphere-based Reynolds number) also act at subsonic speed. Every drag-term difference is pinned row by row in `core/src/test/resources/upstream-golden/subsonic_fork_deltas.csv`.
+
+**Current status (2026-10-13):** Release fixes D1-D12 (drag), F1-F14 (fins), B1-B10 (body), S1-S12 (stability), G1-G16 (simulation/files) and T1-T6 (tests) are merged on `release-fixes`, followed by an integration pass and a review pass; see [Release fixes (2026-10-13)](#release-fixes-2026-10-13). Default test tier passes; the slow tier has two known failures (SimVReal mean apogee error 6.25% against its 5.0% gate, and the MESOS 293K flight, whose sustainer tumbles). Corpus headline numbers are under [Corpus results](#corpus-results).
 
 ---
 
@@ -15,33 +17,38 @@ OpenRocket Plus extends the classical Barrowman aerodynamic calculator with phys
 ```
 BarrowmanCalculator (orchestrator)
   |
-  +-- ShockGeometry.compute()          [Phase 3b: supersonic pre-pass]
+  +-- ShockGeometry (per-calculator Mach-grid Cache)   [supersonic pre-pass]
   |     Uses: ObliqueShockSolver, PrandtlMeyerExpansion, NormalShockRelations
   |     Output: local Mach, pressure, temperature at each axial station
+  |     Second-order shock-expansion pressure recovery behind shoulders (NACA TR 1328)
   |
-  +-- BarrowmanStabilityCalculator     [Phase 3a: supersonic stability]
-  |     |-- setShockGeometry(sg)       [passes to component calcs]
-  |     |-- SymmetricComponentCalc     [body CNa/CP with Mach correction, Jorgensen crossflow]
-  |     |-- FinSetCalc                 [fin CNa with local flow, PNK interference, TransonicSimilarity]
-  |     +-- calculateDampingMoments    [Cmq strip theory, Magnus, vortex sideforce]
+  +-- BarrowmanStabilityCalculator     [supersonic stability]
+  |     |-- SymmetricComponentCalc     [Galejs -> Jorgensen crossflow lift, separate potential/crossflow CPs]
+  |     |-- FinSetCalc                 [closed-form Busemann K1/K2/K3, subsonic-LE lift ratio,
+  |     |                               transonic similarity, local Mach at the fin, Barrowman 1 + tau]
+  |     +-- calculateDampingMoments    [upstream damping heuristic applied; Cmq + Cm_alpha-dot reported only;
+  |                                     Magnus heuristic; forebody vortex side force]
   |
-  +-- BarrowmanDragCalculator          [Phase 2: drag model overhaul]
-        |-- Friction: Van Driest II compressible transformation  [replaces Eckert]
-        |-- Pressure: analytical wave drag + DahlemBuck          [Taylor-Maccoll, shock-expansion]
-        |-- Pressure: DATCOM 4.1.5.1 fin wave drag              [replaces cos^2 Ackeret]
-        |-- Base: Devan-Ashwood + Chapman laminar + Viswanath boattail
-        |-- Base: Power-on reduction during motor burn
-        +-- SBLI: FreeInteractionSBLI chord reduction at fin root
+  +-- BarrowmanDragCalculator          [drag]
+        |-- Friction: Van Driest II average Cf (+ Eckert laminar part for perfect finish), Hoerner form factor
+        |-- Pressure: TR-R-100 tables -> Taylor-Maccoll / second-order shock-expansion -> Modified Newtonian
+        |-- Pressure: linear-theory fin wave drag with sweep factor g(m), bevel-dependent section factor
+        |-- Pressure: forward-facing step stagnation drag (charged once), slender-body term (Fix C)
+        |-- Base: Devan-Ashwood / Hart polynomial, Chapman laminar, BL-thickness factor,
+        |         Viswanath boattail, finned-base augmentation, power-on reduction on the plume base
+        +-- GeometryCache (per calculator, keyed on configuration + modIDs + stage mask)
 ```
 
 ### Key Flow
 
 1. `BarrowmanCalculator.getAerodynamicForces()` is called with flight conditions
-2. If M > 1.0, `ShockGeometry.compute()` walks the body nose-to-tail, computing post-shock flow at each station
-3. The shock geometry is passed to component calculators alongside flight conditions
-4. Each component reads local post-shock conditions at its axial position
-5. Stability and drag are computed using the corrected local conditions
-6. At subsonic speeds, `ShockGeometry` is an inert passthrough -- zero overhead
+2. If M > 1.0, the shock geometry is taken from the calculator's `ShockGeometry.Cache`: exact solutions on a 0.002 Mach grid, linearly interpolated between nodes so the result is continuous in Mach
+3. The shock geometry is passed to component calculators alongside flight conditions; `getCP`, `getForceAnalysis` and `getWorstCP` use the geometry of their own conditions
+4. Fin calculators read the local Mach at their axial position; nose and flare pressure drag read local conditions upstream of a flare
+5. Stability and drag are computed
+6. At subsonic speeds `ShockGeometry` is an inert passthrough
+
+Total CD is exactly CDfriction + CDpressure + CDbase (+ any user override). The former lift-induced term CN sin(alpha) is no longer added to CD or to the axial drag (D1); upstream does not report one either.
 
 ---
 
@@ -53,9 +60,15 @@ BarrowmanCalculator (orchestrator)
 |----------|-------|-------------|-----------|
 | Speed of sound | `a = sqrt(gamma * R * T)` | All T where air is ideal gas | US Standard Atmosphere 1976; validated to max error 0.009% at 20 altitudes 0-80 km |
 | Dynamic viscosity | Sutherland's law: `mu = mu_ref * (T/T_ref)^1.5 * (T_ref + S)/(T + S)` | 100-1900 K | Validated against Incropera Table A.4 (NIST/REFPROP), MAPE 0.54% for 150-500 K |
-| Effective gamma | Einstein vibrational model for N2/O2 | Up to ~5000 K stagnation | Anderson Ch. 16 |
+| Effective gamma | Einstein vibrational model for N2/O2 | Up to ~2500 K (no dissociation) | Anderson, *Hypersonic and High-Temperature Gas Dynamics*, Ch. 11 |
 
-**Effective gamma** accounts for vibrational excitation of N2 (theta_v = 3371 K) and O2 (theta_v = 2256 K) at high stagnation temperatures. Below 800 K, gamma = 1.4 (diatomic ideal gas). Above 800 K, gamma decreases toward 1.3 as vibrational modes absorb energy. This affects shock relations and all pressure calculations at M > 5.
+Upstream OpenRocket computes viscosity and speed of sound from linear fits; the Sutherland / ideal-gas forms change the Reynolds number slightly at every Mach (see the subsonic table).
+
+**Effective gamma** accounts for vibrational excitation of N2 (theta_v = 3371 K) and O2 (theta_v = 2256 K), weighted 0.79/0.21. It is exactly 1.4 up to 300 K, the vibrational heat capacity is phased in by a C1 smoothstep between 300 and 600 K, and there is a C1-rounded floor at 1.3. Values: 1.3895 at 500 K, 1.354 at 800 K, 1.312 at 1500 K (S7; the former hard onset at 800 K stepped gamma from 1.400 to 1.354).
+
+**Where it is used:** only in the Modified Newtonian Cp_max (Section 4f), for the isentropic compression behind the normal shock. Shock relations, the shock-geometry march, Prandtl-Meyer and skin friction all use gamma = 1.4.
+
+**Atmospheric soundings** (`AtmosphericSounding`) interpolate pressure log-linearly and extrapolate hydrostatically (isothermal) above the top and below the bottom level (S11).
 
 ### 2. Compressibility Factor Beta (`FlightConditions.java`)
 
@@ -65,7 +78,7 @@ BarrowmanCalculator (orchestrator)
 | Supersonic (M > 1.05) | `beta = sqrt(M^2 - 1)` | Ackeret |
 | Transonic (M 0.95-1.05) | Cubic Hermite spline | C1-continuous, positive floor |
 
-The old implementation clamped beta at `MIN_BETA = 0.25`, which distorted all supersonic calculations (beta should be ~4.9 at M=5). The new smooth blending through M=1 eliminates this distortion and prevents the zero crossing that caused numerical instability.
+The old implementation clamped beta at `MIN_BETA = 0.25`, which distorted all supersonic calculations (beta should be ~4.9 at M=5). The smooth blending through M=1 eliminates this distortion and prevents the zero crossing that caused numerical instability.
 
 ### 3. Shock Relations (`aerodynamics/shocks/` package)
 
@@ -81,8 +94,8 @@ Validated against NACA Report 1135 tables to < 0.1%.
 #### 3b. Oblique Shock Solver (`ObliqueShockSolver.java`)
 
 Solves the theta-beta-Mach relation for oblique shocks:
-- **2D wedge shocks**: iterative solution of `tan(theta) = 2*cot(beta) * (M1^2*sin^2(beta) - 1) / (M1^2*(gamma + cos(2*beta)) + 2)`
-- **Cone shocks (Taylor-Maccoll)**: iterative cone-flow solution using the Taylor-Maccoll ODE
+- **2D wedge shocks**: iterative solution of `tan(theta) = 2*cot(beta) * (M1^2*sin^2(beta) - 1) / (M1^2*(gamma + cos(2*beta)) + 2)`. Near detachment the bracket scan runs to pi/2 and a golden-section search locates the residual extremum where the weak and strong roots merge (S9).
+- **Cone shocks (Taylor-Maccoll)**: iterative cone-flow solution of the Taylor-Maccoll ODE (1e-9 tolerance, allocation-free stepper, cached). Cones of 57.6 deg or more are rejected immediately.
 - **Pressure coefficients**: exact surface Cp from post-shock conditions
 - **Detached shock handling**: falls back to normal shock when the deflection angle exceeds the maximum for attached shock
 
@@ -95,113 +108,135 @@ Isentropic expansion fan relations:
 
 #### 3d. Rayleigh Pitot Cp,max
 
-Maximum pressure coefficient from Rayleigh pitot tube formula, used by Modified Newtonian theory. Independently computed via `NormalShockRelations` + isentropic recovery at 15 Mach points. Validated against NACA Report 1135 Tables I and II.
+Maximum pressure coefficient from the Rayleigh pitot tube formula (`SymmetricComponentCalc.calculateCpMax`). Independently computed via `NormalShockRelations` + isentropic recovery at 15 Mach points. Validated against NACA Report 1135 Tables I and II.
 
 ### 4. Wave Drag -- Nose/Body (`SymmetricComponentCalc.java`)
 
+Nose cones and **expanding transitions** (shoulders, flares) share one pressure-drag curve, applied to the annulus area: an expanding transition is a concave turn into the flow and compresses it as a nose does (B3). Curves are tabulated once per geometry in a bounded static cache (256 entries, keyed on shape, parameter, fineness, tip angle, radius ratio, clip flag and base slope; B10). A flare reads the local Mach and dynamic pressure upstream of it from the shock geometry.
+
 #### 4a. Taylor-Maccoll Cone Solution
 
-For conical nose cones, the wave drag is computed from the exact Taylor-Maccoll solution via `ObliqueShockSolver.conePressureCoefficient()`. This gives the surface pressure coefficient directly, which equals the drag coefficient for a cone at zero AoA.
+For conical noses and conical flares, the supersonic wave drag is the exact Taylor-Maccoll surface pressure coefficient (tabulated by Mach). Past the cone detachment angle a detached-shock law `Cp_det + (Cp_max - Cp_det)(sin^2 theta - sin^2 theta_det)/(1 - sin^2 theta_det)` takes over, so Cp stays continuous in angle.
 
-**Valid range:** Any Mach where the cone shock is attached (cone half-angle < max deflection angle for the given Mach).
+**Valid range:** M 1.3-10 (tables below M 1.3; curves end at M 10 and are held constant above).
 
-#### 4b. Shock-Expansion Method
+#### 4b. Second-Order Shock-Expansion Method
 
-For ogive and other non-conical nose shapes, a strip-integration approach:
+For ogive, power, parabolic, Haack and ellipsoid noses, the second-order shock-expansion method (Syvertson & Dennis, NACA Report 1328, 1957) marches along the **real profile** (B5):
 
-1. Compute the initial shock at the nose tip (Taylor-Maccoll cone approximation using the local tip half-angle)
-2. March downstream along the surface in N = 100 strips
-3. At each strip, compute the turning angle from the previous station
-4. Positive turning (surface turns away from flow): apply Prandtl-Meyer expansion
-5. Negative turning (surface turns into flow): apply oblique shock compression
-6. Integrate the surface pressure distribution: `Cd = 2 * integral(Cp * r * dr) / (R_aft^2 - R_fore^2)`
+1. Strips (N = 100) are clustered toward the tip
+2. Strips ahead of the sonic angle take tangent-cone pressure, blended to Modified Newtonian near detachment; the two possible starting strips are weighted so the result is continuous in Mach and in the shape parameter
+3. Downstream, the surface pressure follows the second-order shock-expansion relaxation (Prandtl-Meyer turn, then the Syvertson-Dennis pressure gradient)
+4. `Cd = 2 * integral(Cp * r * dr) / (R_aft^2 - R_fore^2)`
 
-**Valid range:** M > 1.0, any nose shape with `foreRadius < aftRadius`.
+The cone tables (detachment angle, sonic angle, Cp, surface Mach) are built once by Taylor-Maccoll. Ogives between shape parameter 0.75 and 1 blend the secant and tangent curves (review fix B2-ogive), so drag is continuous in the parameter.
 
-**Validation:** NACA RM A52H28 benchmark -- 5 nose shapes (cone, paraboloid, quarter-power, L-D Haack, L-V ogive) at L/D=3, aggregate MAE = 0.029 (gate < 0.035).
+**Validation:** NACA RM A52H28 benchmark -- 5 nose shapes (cone, paraboloid, quarter-power, L-D Haack, L-V ogive) at L/D=3, aggregate MAE = **0.024** over 25 points (gate < 0.035). Against TR-R-100 at M 2 the march is within 5-10% for Von Karman, LV-Haack and x^3/4, and 17% high for x^1/4.
 
-#### 4c. Dahlem-Buck Shape Factors (`DahlemBuckShapeFactors.java`)
+#### 4c. Dahlem-Buck Shape Factors (removed)
 
-For nose shapes where the shock-expansion strip method is not directly applicable, the Dahlem-Buck semi-empirical method extends the cone result:
-
-```
-Cd_wave = Cd_cone(M, theta_equiv) * K_shape(nose_type, param, M) * finenessRatioCorrection(f)
-```
-
-Shape factors (base values, mild Mach dependence above M 1.5):
-- Cone: 1.00 (reference)
-- Ogive: 0.85
-- Power-law: 0.60 + 0.40 * n (n = exponent)
-- Parabolic: 1.00 - 0.30 * k (k = shape parameter)
-- Haack (Von Karman): ~0.60; LV-Haack: ~0.70-0.90
-- Ellipsoid: 1.00 (falls back to Newtonian at high M)
-
-Fineness ratio correction: `(3/f)^1.6` -- slender noses (f > 3) have lower drag.
-
-Used in `SymmetricComponentCalc` for power-law, parabolic, and Haack noses at M > 1.3, blended with TR-R-100 tables through M 1.3-1.5.
+The Dahlem-Buck override (`Cd_cone * K_shape * (3/f)^1.6`) and `DahlemBuckShapeFactors.java` were removed (B5, review dead-code): its fixed shape factors produced a step at n = 0.25/0.26 and did not scale with fineness. Power, parabolic and Haack noses now use the shock-expansion march above M 1.5.
 
 #### 4d. Empirical Tables (NASA TR-R-100)
 
-Retained for transonic regime and as baseline for shapes where analytical methods blend from. The tables provide pressure drag coefficients at fineness ratio 3, extrapolated to other fineness ratios.
+Retained up to M 1.3, extrapolated from fineness ratio 3 to the actual fineness as upstream does, and blended into the analytical curve by a smoothstep over M 1.3-1.5. Ellipsoids and tangent ogives keep their full tables and are extended past the last table point with the strip march (blended over 0.5 Mach).
 
-#### 4e. Transonic Drag Rise
+#### 4e. Subsonic and Transonic Nose Drag
 
-Below the drag divergence Mach (Mdd), wave drag is zero. Above Mdd, a C1-continuous cubic Hermite polynomial connects zero drag at Mdd to the first empirical/analytical data point.
+Below the first transonic table point, upstream's law `Cd = a*M^b + 0.8 sin^2(phi)` is used, with a and b matching the value and slope of the first table point (B2). Subsonic nose and flare pressure drag therefore equal upstream exactly. The former drag-divergence estimate `Mdd = 0.95 - 0.15 sin(theta_tip)^0.4` and its polynomial were removed (review dead-code).
 
-Mdd is estimated from the nose tip geometry:
-```
-Mdd = 0.95 - 0.15 * sin(theta_tip)^0.4
-```
-Calibrated against TR-R-100 onset data: Von Karman ~ M 0.92, x=3/4 Power ~ M 0.83.
+#### 4f. Modified Newtonian Theory (M > 4)
 
-#### 4f. Modified Newtonian Theory (M > 5)
+For hypersonic flow `Cp = Cp_max * sin^2(theta)`, blended in from the shock-expansion result by a smoothstep over M 4-6. Cp_max (`calculateNewtonianCpMax`) is the stagnation pressure behind a frozen (gamma = 1.4) normal shock, compressed isentropically to stagnation with the **effective gamma at the post-shock static temperature** (computed from the ambient temperature at run time), and normalised by free-stream q with gamma = 1.4 (B9). The geometric integral is stored with the curve; Cp_max is applied at evaluation time.
 
-For hypersonic flow:
-```
-Cp = Cp_max * sin^2(theta)
-```
-where `Cp_max` is computed from the Rayleigh pitot tube formula. Blended with shock-expansion results through M 4-6 using smoothstep interpolation. At M > 5, uses effective gamma from the real-gas model.
-
-**Validation:** Hypersonic cone foredrag benchmarked against DTIC AD0487365 (Grabow 1965): 11 points, 3 cone angles (8/12/16 deg), M 6.5-17.2, MAPE 16.7%. Pressure-drag agreement within 11% for 16-degree cones.
+**Validation:** Hypersonic cone drag benchmarked against DTIC AD0487365 (Grabow 1965): 11 points, 3 cone angles (8/12/16 deg), M 6.5-17.2, MAPE **15.3%** (gate < 20%). Worst point: 12 deg cone at M 17.2, -34.7%, beyond the M 10 end of the tabulated curves.
 
 ### 5. Base Drag (`BarrowmanDragCalculator.java`, `ChapmanKorstBaseDrag.java`)
 
-#### 5a. Devan-Ashwood Turbulent Correlation
+Per exposed base, in order:
+
+```
+Cd_b = [ f_lam * Cd_lam + (1 - f_lam) * Cd_turb * f_BL ] * eta_boattail * F_finned * k_power(plume base only)
+```
+
+#### 5a. Turbulent Base Pressure (Devan-Ashwood / Hart)
 
 | Regime | Model | Reference |
 |--------|-------|-----------|
-| Subsonic (M < 0.85) | `Cd_base = 0.12 + 0.13*M^2` | Hoerner Ch. 3 |
-| Transonic (M 0.85-1.3) | C1 degree-4 polynomial, peak at M=1.05 (Cd=0.25) | Fitted to experimental data |
-| Supersonic (M > 1.3) | `Cd_base = 0.064 + 0.186/M^2` (Devan-Ashwood) | NASA TN D-721 |
+| Subsonic (M <= 0.85) | `Cd_base = 0.12 + 0.13*M^2` | Upstream OpenRocket / Hoerner Ch. 3 |
+| Transonic (M 0.85-1.5) | C1 polynomial: peak 0.25 at M 1.05, 0.230 at M 1.3 | Hart, NACA RM L52E06 (free-flight, finless) |
+| Supersonic (M >= 1.5) | `Cd_base = 0.064 + 0.186/M^2` (Devan-Ashwood) | NASA TN D-721 |
 
-**Validation:** NACA TN 3393 (Reller & Hamaker 1955): 4 turbulent points M 2.73-4.48, MAPE = 15.9%.
+The transonic polynomial is rebuilt from the effective Devan-Ashwood intercept when the `AblationConfig.baseDragAOverride` knob is set, so the curve stays continuous at M 1.5 (D8).
+
+**Validation:** NACA TN 3393 (Reller & Hamaker 1955): 4 turbulent points M 2.73-4.48, MAPE = 15.9% (formula unchanged by the release fixes).
 
 #### 5b. Chapman Laminar Base Drag
 
-For "perfect finish" rockets where the boundary layer stays laminar:
+For "perfect finish" rockets (and not when the simulation forces a turbulent boundary layer):
 ```
 Cpb_lam = C_LAM / (M^2 * sqrt(Re_L))
 ```
-with `C_LAM = 1870`, fitted to TN 3393 laminar data.
-
-**Implementation:** `ChapmanKorstBaseDrag.laminarBaseDragCoefficient()` and `blendedLaminarBaseDrag()`. Applied in `BarrowmanDragCalculator` for `isPerfectFinish()` rockets, weighted by the local laminar fraction. Blends with Devan-Ashwood at M 1.3-2.5.
+with `C_LAM = 1870`, fitted to TN 3393 laminar data. Weighted by the laminar fraction from the Michel transition Reynolds number `3e6 / (1 + 0.045 M^2)`, blended with Devan-Ashwood over M 1.3-2.5.
 
 **Validation:** MAPE = 4.4% vs TN 3393 laminar data (4 points M 2.73-4.48), compared to 44% for Devan-Ashwood on the same laminar data.
 
-#### 5c. Chapman-Korst Turbulent Model
+#### 5c. Boundary-Layer Thickness Factor (Chapman-Korst / ESDU 77021)
 
-`ChapmanKorstBaseDrag.baseDragCoefficient()` implements the Chapman-Korst free shear layer recompression theory with ESDU 77021 parametric corrections for boundary layer thickness effects. The baseline thin-BL formula is `Cd_base = 0.060 + 0.190/M^2 + 0.005/M^4`, with a BL thickness reduction factor. Blends with Devan-Ashwood at M 1.2-1.4.
+A boundary layer thicker than that of the base-drag calibration bodies raises base pressure and **lowers** base drag (D11). The factor applies to the turbulent part only (review fix D11-laminar-double-BL):
+```
+f_BL = 1 + ramp(M) * (min(1, g(theta/R) / g(theta_ref/R)) - 1)
+g    = 1 - k(M) sqrt(theta/R),  k = 0.8 + 0.2/M      (ChapmanKorstBaseDrag.blReduction, ESDU 77021)
+```
+theta is the turbulent flat-plate momentum thickness at the base station, R the core-stack maximum radius (so a boattail does not inflate theta/R), theta_ref/R = 0.0165 the estimated BL of the TN 3393 calibration bodies (x/R ~ 10, Re_x ~ 5e6), and ramp(M) a smoothstep over M 0.9-1.1. Subsonic base drag is unaffected. f_BL <= 1 always.
 
-#### 5d. Viswanath Boattail Correction
+This replaces the former corpus-tuned `THICK_BL` amplifier (up to x1.8), which had the wrong sign. Hoerner's subsonic `CDb = 0.029/sqrt(CDf)` is **not** applied, because it would move every rocket's subsonic base drag away from upstream.
 
-`BarrowmanDragCalculator.calculateViswanathBoattailFactor()` applies a Viswanath (1996) correction for boattails (transitions with aftRadius < foreRadius). The correction factor eta_bt depends on boattail half-angle:
-- theta < 6 deg: 0.25 + 0.05 * theta (mild benefit)
-- theta 6-16 deg: 0.55 + 0.04 * (theta - 6), with Mach enhancement at M > 1
-- theta > 16 deg: decreasing (flow separation)
+The Chapman-Korst turbulent base-drag path (`baseDragCoefficient`, `blendedBaseDrag`, thin-BL baseline `0.060 + 0.190/M^2 + 0.005/M^4`) is **not used in production**: its baseline is within a few percent of Devan-Ashwood. Only `blReduction` and `momentumThickness` are wired in.
 
-#### 5e. Power-On Base Drag Reduction
+#### 5d. Viswanath Boattail Factor
 
-`BarrowmanDragCalculator.computePowerOnBaseDragMultiplier()` reduces base drag during motor burn. The thrust level and nozzle area ratio are read from `FlightConditions`. When nozzle geometry is unavailable, uses a default reduction factor of 0.15 (85% reduction). The detailed model `powerOnBaseDragFactorDetailed()` implements the NASA SP-8050 piecewise correlation based on nozzle exit area / base area ratio.
+`calculateViswanathBoattailFactor()` (D3, review fix D3-geometry-step), after the trends reviewed by Viswanath (1996, *Prog. Aerospace Sci.* 32):
+```
+eta = 1 - 0.5 * f(theta) * h(l_b/D) * p
+f   = (theta/8deg) exp(1 - theta/8deg)     zero at 0 deg, peak near 8 deg, decays where the boattail separates
+h   = 1 - exp(-(l_b/D) / 0.5)              saturates by about one caliber of boattail length
+p   = 1 on the boattail's own base; on the component behind it,
+      fades from 1 to 0 as that component's length goes from 1 to 2 base calibers
+```
+It is purely geometric (no Mach dependence) and active at every Mach, including subsonic. A reducer far upstream of the base (e.g. a payload section wider than the booster) gets exactly 1. The former piecewise form (with a jump at 6 deg) and Hoerner's milder boattail factor were removed.
+
+#### 5e. Finned-Base Augmentation
+
+Fins whose trailing edge lies at the base disrupt wake recompression:
+```
+F_finned = 1 + K * finFactor(N) * spanFactor * machFactor(M)
+```
+- K = 0.55 (4-fin Basic Finner anchor, ADA636861); rounded fins use 1.00 (0.70 with an expanding fin-can sleeve), handed back to 0.55 by a smoothstep over M 1.2-1.4 (D4); 4+ fins on an expanding sleeve use 1.35
+- finFactor = (1 - exp(-N/1.4)) normalised to 1 at N = 4, capped at 1.25
+- spanFactor = clamp(span/R, 0.3, 1)
+- machFactor: 0 below M 0.2, linear to 0.30 at M 0.8, linear to 1 at M 1.3, 1 to M 3, then 3/M (larger subsonic ramps for rounded fins and for 4+ fins)
+
+This term is active from M 0.2 and is the largest subsonic difference from upstream (see the subsonic table). Its constants are corpus-calibrated (see [Calibrated constants](#calibrated-constants)), and `machFactor` is piecewise linear, so CD is continuous but has slope kinks at M 0.8, 1.3 and 3.
+
+#### 5f. Power-On Base Drag Reduction
+
+During burn the plume raises the pressure on the base it fills (D6, G9):
+```
+multiplier = 1 - thrustLevel * (1 - k_base(A_e/A_b))
+k_base(0.3) = 0.4    (piecewise-linear fit, 1.0 at A_e/A_b = 0 to 0 at >= 0.8)
+```
+- k_base is a piecewise-linear fit to the trend of Brazzel & Henderson (AGARD CP-10, 1966) and Dempsey (1976) power-on base-pressure data (Hoerner Ch. 3)
+- applied **only to the plume base**: the exposed base of the aft-most on-axis core component; fin trailing edges, forward steps and pod bases are not reduced. If that component has no exposed base, there is no reduction
+- applied after the Chapman laminar blend
+- `thrustLevel` = smoothstep(T / (0.15 T_max)) of the burning **core** motors (coaxial pods count as core), so it is 1 throughout the burn and ramps to 0 only in the tail-off; set by the shared stepper class, so RK4 and RK6 both fill it
+- nozzle ratio = total nozzle exit area of the burning core motors / aft base area of the aft-most core component; NaN (unknown) unless the RASAero import supplied nozzle exit diameters, in which case A_e/A_b = 0.3 is assumed (retained base drag 0.4; the old default was 0.15)
+
+The reduction applies at all Mach, including subsonic flights. On the merged model switching it off raises the SimVReal mean apogee error from 6.25% to 6.92% (supersonic flights over-dragged without it; Proteus 6 and the over-predicted subsonic flights get worse with it).
+
+#### 5g. Forward-Facing Steps
+
+A forward-facing step annulus is charged once, in `BarrowmanDragCalculator.calculatePressureCD`, as `calculateStagnationCD(M) * A_step`. `calculateStagnationCD` is a fit to the Rayleigh pitot Cp_max (tends to 1.839) times Hoerner's 0.85 disk factor; a test checks it against `NormalShockRelations` to within 1% for M 1.1-6 (D9). The former second stagnation and "recovery" terms in `SymmetricComponentCalc` were removed (B4). A step modelled as a zero-length expanding transition is still charged both ways, exactly as upstream does; this is kept for parity and noted in the code.
 
 ### 6. Skin Friction (`BarrowmanDragCalculator.java`)
 
@@ -209,48 +244,64 @@ with `C_LAM = 1870`, fitted to TN 3393 laminar data.
 
 | Regime | Model | Reference |
 |--------|-------|-----------|
-| Subsonic (M < 0.9) | Incompressible Cf with empirical Mach correction | Original OpenRocket |
-| Transonic (M 0.9-1.1) | Linear blend | -- |
-| Supersonic (M > 1.1) | Van Driest II transformation | NASA TN D-6945, Hopkins (1972) |
+| Subsonic (M <= 0.9) | Upstream incompressible Cf with `1 - 0.1 M^2` correction | Original OpenRocket |
+| Transonic (M 0.9-1.1) | Smoothstep blend (C1) | -- |
+| Supersonic (M >= 1.1) | Van Driest II average Cf | NASA TN D-6945, Hopkins (1972) |
 
-**Van Driest II method** (`vanDriestIICf()` in `BarrowmanDragCalculator`): Transforms compressible Reynolds number to an equivalent incompressible Re via three transformation functions (Fc, Ftheta, Fx from TN D-6945 Eqs. 1-18), solves the Schoenherr (Karman-Schoenherr) implicit formula for incompressible Cf via Newton-Raphson iteration, then transforms back.
+**Van Driest II method** (`vanDriestIICf()`): the length Reynolds number is transformed to an incompressible one, `Re_bar = F_x Re` (Eq. 7), the Karman-Schoenherr formula `0.242/sqrt(CF) = log10(Re CF)` (Eq. 1) is solved by Newton-Raphson for the incompressible **average** coefficient, and `CF = CF_bar / Fc` (Eq. 4) transforms back (D2). The average, not the local cf of Eq. 2, is returned because it multiplies the whole wetted area.
 
 Key parameters:
-- Recovery factor: r = 0.88 (TN D-6945 recommendation, not 1.0)
+- Recovery factor: r = 0.88 (TN D-6945 recommendation)
 - Adiabatic wall temperature: `Tw = Te * (1 + r*(gamma-1)/2 * M^2)`
-- Transformation: `Fc = r*m / (arcsin(alpha) + arcsin(beta))^2` (Eq. 8)
-- Viscosity via Sutherland's law for mu_e/mu_w ratio
+- `Fc = r*m / (arcsin(alpha) + arcsin(beta))^2` (Eqs. 8, 12-17)
+- `F_theta = mu_e/mu_w` from Sutherland's law (Eq. 10); the Keyes form is an alternative viscosity law, not an extra factor, and the former extra `sqrt(Te/Tw)` is gone
+- `F_x = F_theta / Fc`
 
-This **replaces the Eckert reference-temperature method** that was used in earlier phases. Hopkins & Inouye (1971 AIAA J.) showed Van Driest II gives the best agreement with experimental data across M 1.5-9.
+With the average Cf and the smoothstep blend, `Cf(1.1)/Cf(0.9)` is 1.01; it was about 0.86 before (a friction dip through the blend).
 
-**Validation:** `VanDriestIISkinFrictionTest` (23 tests). Self-consistency: incompressible limit recovery, monotonic Cf(M) decrease. Cf decreases ~50% at M=5 vs incompressible. Experimental comparison against NASA TN D-5089 floating-element balance data (12 points M 6.5-7.4).
+**Perfect finish:** `compressibleTransitionCf` combines turbulent Van Driest II with a compressible laminar Blasius term `1.328/sqrt(Re*) * Te/T*` (Eckert reference temperature with laminar recovery factor sqrt(Pr), i.e. the Chapman-Rubesin factor), in the Prandtl-Schlichting mixed-plate form, so the laminar benefit continues through Mach 1.
 
-#### 6b. Boundary Layer Transition
+**Rough-wall floor:** `1 - 0.1 M^2` subsonically, Goddard (1959) `1/(1 + r*0.2*M^2)` supersonically, blended with the same weight. At M >= 1.1 it differs from the old `1/(1 + 0.18 M^2)` by under 1%.
 
-`BarrowmanDragCalculator.laminarFraction()` computes the laminar fraction of the wetted length using a Mach-dependent transition Reynolds number `transitionReynoldsNumber(mach)`. For non-perfect-finish rockets (most real HPR airframes), the laminar fraction is capped to a small value (surface roughness trips transition early). For perfect-finish rockets, the Michel transition prediction determines where transition occurs.
+**Validation:** `VanDriestIISkinFrictionTest`, plus a test against a hand-written TN D-6945 reference (`d2VanDriestReturnsAverageCfWithSutherlandFtheta`). Experimental comparison against NASA TN D-5089 floating-element balance data (12 points M 6.5-7.4).
 
-### 7. Fin Wave Drag (`FinSetCalc.java`)
+#### 6b. Boundary Layer Transition and Form Factor
 
-#### 7a. DATCOM 4.1.5.1 Supersonic Wave Drag (Production Method)
+`laminarFraction()` uses the Michel transition Reynolds number `3e6 / (1 + 0.045 M^2)`. For non-perfect-finish rockets the laminar fraction is capped at 0.05 and friction is multiplied by `1 - 0.6 f_lam` (a pragmatic HPR cap; see calibrated constants). Body friction is multiplied by Hoerner's streamlined-body form factor `1 + 1.5/(L/d)^1.5 + 7/(L/d)^3` (Hoerner 1965, Eq. 6-21) in place of upstream's `1 + 1/(2 L/R)`; L and d come from the overall body. For short, wide bodies this is much larger than upstream's factor (+93% body friction on the L/d ~ 1 "Base drag hack" example).
 
-`FinSetCalc.datcomWaveDragCD()` implements the USAF DATCOM Section 4.1.5.1 method for swept fin supersonic wave drag. This replaces the simple `cos^2(Lambda_LE)` Ackeret correction with proper handling of subsonic vs supersonic leading edges:
+### 7. Fin Pressure, Wave and Base Drag (`FinSetCalc.java`)
 
-- **Supersonic LE** (beta * cot(Lambda_LE) >= 1): `Cdw = K / beta * tau^2` (2D flow region, Eq. 4.1.5.1-k)
-- **Subsonic LE** (beta * cot(Lambda_LE) < 1): `Cdw = K * cot(Lambda_LE) * tau^2` (conical flow region, Eq. 4.1.5.1-l)
+#### 7a. Linear-Theory Thickness Wave Drag (Production Method)
 
-Section shape factor K from DATCOM Table p.4.1.5.1-16:
-- HEXAGONAL (double-wedge): K = 4.0
-- AIRFOIL/ROUNDED (biconvex): K = 16/3 = 5.333
+`FinSetCalc.waveDragPlanformCD()` (F10), referenced to planform area:
+```
+C_Dw = K * (t/c)^2 * g(m) / beta,     m = beta * cot(Lambda_LE)
+g(m) = m                          subsonic leading edge, m <= 1   (DATCOM Eq. 4.1.5.1-l)
+g(m) = m / sqrt(m^2 - 1)          m >= 1.5; simple-sweep theory (R.T. Jones, NACA Rep. 863),
+                                  equal to K tau^2 / sqrt(M^2 - sec^2 Lambda); 1 (Ackeret) when unswept
+cubic Hermite bridge (C1) for 1 < m < 1.5
+```
+Section factor `K = c (1/x1 + 1/x3)`:
+- AIRFOIL / ROUNDED (biconvex): K = 16/3
+- HEXAGONAL with unknown bevel: double wedge, x1 = x3 = c/2, K = 4
+- HEXAGONAL with a known bevel length (`FinSet.getLeadingEdgeBevelLength()`, from RASAero `FX1`): x1 = x3 = bevel (a symmetric profile is assumed; the RASAero trailing-edge bevel `FX3`, usually shorter, is not imported)
 
-Blended C1-continuously from zero at M=0.9 to full DATCOM at M=1.2 using cubic Hermite splines.
+For HEXAGONAL fins the drag is split into leading- and trailing-edge wedge terms. The leading-edge term is capped at the square-edge stagnation value `Cp_stag cos^2(Lambda_LE)`; the trailing-edge term is capped at the blunt base CD.
+
+Blended from zero at M 0.9 to the full value at M 1.2 by a cubic Hermite (value and slope matched at M 1.2).
+
+Compared with the former DATCOM implementation (`K/beta tau^2` for supersonic leading edges, `K cot(Lambda) tau^2` for subsonic), swept fins with supersonic leading edges now carry more wave drag (the `m/sqrt(m^2-1)` factor) and steeply beveled fins carry much more. This is the main reason the supersonic beveled HPR flights lost 3-5% apogee (SimVReal MAE 5.96% -> 5.60% with K forced to 4).
 
 **Validation:**
-- `AckeretFinWaveDragBenchmarkTest`: 15 cases, 0.00% error vs independent Ackeret formula
+- `AckeretFinWaveDragBenchmarkTest`: the unswept case equals the independent Ackeret formula; swept cases follow the `m/sqrt(m^2-1)` ratio
 - `NacaTn3650FinWaveDragTest`: 12 free-flight experimental points from NACA TN 3650 (Welsh 1956), 60-degree delta wing, t/c=0.03 and 0.06, M 1.1-1.6; tau^2 scaling verified at 4.00x
 
-#### 7b. Ackeret Thin-Airfoil Theory (Building Block)
+#### 7b. Leading-Edge Bluntness Drag
 
-For unswept fins at supersonic speeds: `Cdw = 4 * tau^2 / sqrt(M^2 - 1)`. Used internally by the DATCOM method for the supersonic LE case.
+- AIRFOIL / ROUNDED: upstream's round-leading-edge correlation
+- SQUARE: stagnation coefficient (Section 5g)
+- HEXAGONAL: `hexagonalLeadingEdgeCD()`, below
+- All times `cos^2(Lambda_LE)` and the `span * thickness` area
 
 #### 7c. Blunt Leading-Edge Wave Drag for HEXAGONAL Fins
 
@@ -264,181 +315,241 @@ Model, applied only when the bevel length is known:
 M_n     = M cos(Lambda)                         simple sweep (Jones, NACA Rep. 863)
 theta_n = atan(tan(theta) / cos(Lambda))
 if M_n <= 1                        -> 0         subsonic LE: no bow shock
-if theta_n <= theta_max(M_n)       -> 0         attached; carried by the Ackeret/DATCOM term
-else Cp = Cp_max(M_n) sin^2(theta_n)            modified Newtonian, Rayleigh pitot Cp_max
+if theta_n <= theta_max(M_n)       -> 0         attached; carried by the wedge term of 7a
+else  max(0, Cp_max(M_n) sin^2(theta_n) - wedge term) * weight
 ```
 
-`theta_max` is the shock-detachment limit from the theta-beta-M relation (NACA Report 1135); `Cp_max` is the same stagnation coefficient the SQUARE branch uses. The caller applies the `cos^2(Lambda)` sweep factor and the `span * thickness` reference-area scaling, so this path stays dimensionally consistent with the ROUNDED branch. Two one-sided smoothstep ramps (LE-normal Mach 1.0-1.15, and detachment over `theta_max` to `1.2 theta_max`) exist purely for `Cd(M)` continuity.
+`theta_max` is the shock-detachment limit from the theta-beta-M relation (NACA Report 1135), tabulated once for M 1-20 (step 0.01) in `FinSetCalc.ThetaMaxTable` (F14); `Cp_max` is the same stagnation coefficient the SQUARE branch uses. When the shock detaches, the attached-wedge drag of Section 7a is **kept** and only the excess of the Newtonian value over it is added (review fix F10-hex-detached-dip), so the leading-edge drag never dips at detachment. The caller applies the `cos^2(Lambda)` sweep factor and the `span * thickness` reference-area scaling. Two one-sided smoothstep ramps (LE-normal Mach 1.0-1.15, and detachment over `theta_max` to `1.2 theta_max`) exist purely for `Cd(M)` continuity.
 
-**Where the bevel length is unknown the original sharp-edge assumption is retained**, so no existing rocket changes.
+**Where the bevel length is unknown the original sharp-edge assumption is retained.**
 
-**Persistence.** The bevel is saved to `.ork` as `<leadingedgebevellength>` and written back to RASAero as `FX1`, but only when it is actually known: fins that never specified one stay `NaN` and emit no element, so existing files round-trip unchanged and older readers see nothing unfamiliar. It is also carried through `FinSet.copyFrom`, which covers undo/redo and the trapezoid-to-freeform conversion that the CDX1 importer performs for any fin mounted on a transition. `FinSetBevelPersistenceTest` pins all of these, including the consequence that actually matters: fin pressure drag at M = 2.5 is bit-identical across a save/reload cycle.
+**Persistence.** The bevel is saved to `.ork` as `<leadingedgebevellength>` and written back to RASAero as `FX1`, but only when it is actually known: fins that never specified one stay `NaN` and emit no element. It is also carried through `FinSet.copyFrom`, which covers undo/redo and the trapezoid-to-freeform conversion that the CDX1 importer performs for any fin mounted on a transition. `FinSetBevelPersistenceTest` pins all of these. The bevel is not editable in the GUI -- it is import-only.
 
-The bevel is not editable in the GUI -- it is import-only, and a fin built by hand in OpenRocket keeps the sharp-edge assumption it always had.
+**Validation:** `HexagonalFinLeadingEdgeTest` (now isolating the blunt-edge term with fin wave drag switched off) -- the term matches a hand-computed modified-Newtonian value to within 10%; it is identically zero for a subsonic leading edge, for a sharp (< 5 deg) wedge, and for unspecified geometry; it is monotonic in bluntness; and the sampled slope stays within the smoothstep bound.
 
-**Validation:** `HexagonalFinLeadingEdgeTest` -- the term matches a hand-computed modified-Newtonian value to within 10%; it is identically zero for a subsonic leading edge, for a sharp (< 5 deg) wedge, and for unspecified geometry; it is monotonic in bluntness; and the sampled slope stays within the smoothstep bound.
+**Corpus effect.** When this term was introduced (before the release fixes) A-601 Kinsel moved from +8.7% to +4.2%. After the release fixes (F10 wave drag, power-on base drag) Kinsel is at **-2.2%**.
 
-**Corpus effect (pre-registered before running):** all 16 subsonic/transonic SimVReal flights moved *exactly* 0.00, as required by the `M_n > 1` gate. A-601 Kinsel moved +8.7% to **+4.2%**. Vehicles with small bevels moved 0.1-1.1 pp, and those already over-dragged moved slightly further negative, as predicted. Corpus mean absolute apogee error is **4.52%** against RASAero II's 5.55% over 24 flights (62.5% within +/-5%, 100% within +/-10%).
+#### 7d. Fin Base and Junction Drag
 
-The Kinsel figure is +4.2% rather than the +3.7% first measured because `HEX_LE_MACH_FULL` was widened from 1.05 to 1.15 afterwards, on stepper-stability grounds: the narrower ramp left a visible step in `Cd(M)`. The corpus number quoted here is the re-measured, slightly worse one.
-
-This is an improvement, not a demonstration of superiority: the paired difference over the supersonic subset is not statistically significant at n = 8 (p ~ 0.21).
+- **Trailing-edge base drag** (F3, F4): per fin, `baseCD * span * t_te / Sref`, multiplied once by the fin count by the caller (the former N^2 term is gone). t_te = t for SQUARE, t/2 for ROUNDED (upstream's value), 0 for AIRFOIL/HEXAGONAL, or the explicit `FinSet.getTrailingEdgeThickness()` when set (saved in `.ork`; no importer or GUI sets it yet).
+- **Fin-body junction drag** (Hoerner Ch. 8): `Cf * 0.28 (t/c_root)^0.33 * c_root * t / Sref` **per fin** (F5; the former extra fin-count factor made it N^2).
 
 ### 8. Shock Geometry Pre-Pass (`ShockGeometry.java`)
 
-At supersonic speeds, computes local flow conditions along the entire rocket body:
+At supersonic speeds, computes local flow conditions along the core body chain (S1, S5):
 
-1. **Nose shock:** oblique shock from tip half-angle (Taylor-Maccoll for cone tip, or wedge approximation)
-2. **Surface marching:** tracks local Mach/pressure/temperature as the surface angle changes (20 strips per component)
-3. **Expansion fans:** where the surface turns away from flow (e.g., shoulder of nose-to-body junction)
-4. **Compression shocks:** where the surface turns into flow (e.g., transition that increases radius)
-5. **Dynamic pressure ratio:** `q_local/q_free = (p_local/p_free) * (M_local/M_free)^2`
-6. **Blending:** corrections are linearly blended from M=1.0 to SHOCK_BLEND_MACH=1.1 to avoid abrupt onset
+1. **Nose shock:** Taylor-Maccoll cone shock for the tip half-angle, or a normal shock when detached
+2. **Surface marching:** 20 strips per component, tracking M, p, T and the accumulated total-pressure loss
+3. **Expansions:** Prandtl-Meyer where the surface turns away from the flow
+4. **Compressions:** oblique shock, or a **normal shock** when the turn exceeds theta_max (formerly dropped)
+5. **Pressure recovery downstream of a corner onto a cylinder:** static pressure relaxes exponentially toward freestream, `p = 1 + (p2 - 1) exp(-(x - x2)/lambda)`, with lambda from the second-order shock-expansion method (Syvertson & Dennis, NACA TR 1328 / TN 3527 Eq. 4): `(dp/ds)_2 = (B_2/r)(Omega_1/Omega_2) sin(delta_1)`. lambda is bounded to 0.25-2 body diameters; the upper bound caps the computed length for most cases above about M 3. Recovery carries across consecutive tubes.
+6. **Behind a detached shock** the surface flow accelerates to sonic at the shoulder before turning, so there is no jump at shock attachment.
+7. Because the total-pressure loss of the shocks crossed is kept, **the recovered Mach ends slightly below freestream** (3:1 cone-cylinder at M 2: 2.19 at the shoulder, 2.004 three calibers aft, 1.99998 far aft). Fins at M 1.02-1.12 read within 2% of freestream. Before S1, there was no recompression and the fins of Full Metal Jacket read local M 2.3-3.6 at freestream M 1.1-2.1.
+8. **Dynamic pressure ratio** `q_local/q_free = (p_local/p_free) * (M_local/M_free)^2` is reported but not applied to fins (Section 9b).
+9. **Blending:** all station values are blended **linearly** toward freestream between M 1.0 and 1.1 (continuous, not C1).
 
-Component calculators query the shock geometry at their axial position via `getConditionsAt(x)`, which returns interpolated local conditions.
+The station layout depends only on geometry, which the per-calculator `ShockGeometry.Cache` (0.002 Mach grid, 512-node LRU, cleared on `voidAerodynamicCache`) relies on (S6).
 
-**Validation:** `ShockGeometryLocalFlowValidationTest` -- cone surface Mach error: 0.00e+00% vs Taylor-Maccoll; shoulder expansion Mach error: < 4e-11% vs Prandtl-Meyer; 6 cases M 2-5, theta 10-20 deg.
+**Validation:** `ShockGeometryLocalFlowValidationTest` -- cone surface Mach matches Taylor-Maccoll exactly and the shoulder expansion matches Prandtl-Meyer, 6 cases M 2-5, theta 10-20 deg (sample point at the shoulder); `ShockRecoveryLengthTest` checks the recovery length against a hand computation (not against the report's tabulated pressures).
 
 ### 9. Supersonic Stability Corrections
 
 #### 9a. Body CNa/CP (`SymmetricComponentCalc.java`)
 
-At supersonic speeds:
-- **Body lift coefficient** increases modestly (K from 1.1 to max 1.3) based on crossflow drag coefficient enhancement
-- **CP shifts aft** toward the planform centroid, consistent with the crossflow analogy (Allen & Perkins)
-- Both transitions are C1-continuous through M 0.8-1.3 using smoothstep blending
-- **Jorgensen crossflow Cd_c** (`getCrossflowDragCoefficient()`): Mach-dependent crossflow drag coefficient from linear interpolation table (Jorgensen, NASA TR R-474, 1977). At low crossflow Mach, Cd_c = 1.20 (circular cylinder). At supersonic crossflow Mach (M*sin(alpha) > 1), rises to 2.0. Validated: exact match to Jorgensen Table 1 value of 1.20.
+- **Potential term:** Barrowman area-change CNa at the Barrowman CP, at all Mach. For contracting transitions (boattails) the negative CNa is faded to zero by a smoothstep over M 0.8-1.3 (as RASAero II does).
+- **Viscous crossflow term** at the planform centroid, `k * (A_plan/A_ref) * sin^2(alpha)`: k = 1.1 (Galejs, upstream) up to M 0.8, blended by a smoothstep over M 0.8-1.2 into Jorgensen's `eta * Cd_c(M sin alpha)` (NASA TR R-474, Eq. 1), used at every Mach above (B1). eta comes from an Allen & Perkins / TR R-474 table on the L/D of the whole symmetric-component chain; Cd_c from a table (1.20 at low crossflow Mach, rising to 2.0 at supersonic crossflow Mach). Body tubes get the crossflow term again (upstream behaviour).
+- The component CP is the normal-force-weighted mean of the two terms at every Mach; the former 30% shift toward the planform centroid is gone (B8).
 
-#### 9b. Fin CNa with Local Flow (`FinSetCalc.java`)
+Before B1 the fork set the crossflow factor to 0 from M 1.3. Restoring it is physically standard (upstream applies K = 1.1 at all Mach) but moves the CP forward with alpha at supersonic speed. Proteus 6, the MESOS sustainer, Arcas and Nike-Cajun Hurricane already had a negative linear static margin near peak Mach in this model (Proteus CP 2.552 m vs CG 2.61 m at M 3); without crossflow lift they flew a bounded limit cycle, with it MESOS and Arcas diverge. See Known limitations.
 
-Behind the body shock, the local Mach is reduced and local pressure is increased. The existing K1/K2/K3 supersonic fin CNa computation receives the corrected local Mach from `ShockGeometry`, and the normal force is scaled by the local dynamic pressure ratio. This typically reduces fin CNa by 5-15% at M=2-3 compared to uncorrected freestream values.
+#### 9b. Fin CNa (`FinSetCalc.java`)
 
-**Mach-dependent K1 floor:** The K1 floor decays exponentially once the leading edge goes supersonic (mLe > 1):
+**Supersonic (M >= 1.5):** Busemann second-order coefficients in **closed form at any Mach** (F8; the tables and their interpolator are gone):
 ```
-k1_floor = min(K1_FLOOR_MAX, K1_FLOOR_ASYMPTOTE
-                          + (K1_FLOOR_MAX - K1_FLOOR_ASYMPTOTE)
-                            * exp(-K1_FLOOR_DECAY * (mLe - 1)))
+K1 = 2/beta
+K2 = ((gamma+1) M^4 - 4 beta^2) / (4 beta^4)
+K3 = ((gamma+1) M^8 + (2 gamma^2 - 7 gamma - 5) M^6 + 10 (gamma+1) M^4 + 8) / (6 beta^7)
+CNa1 = A_fin (K1_eff + K2 alpha + K3 alpha^2) / A_ref
 ```
-Constants: K1_FLOOR_MAX = 0.85, K1_FLOOR_ASYMPTOTE = 0.40, K1_FLOOR_DECAY = 1.480. Calibrated against NASA TM X-653 NSCFB data (4 points M 3.0-5.82).
+At M 8, K1 = 0.252 (the old table gave 0.417), and an unswept fin now gives CNa(8)/CNa(6) = sqrt(35/63).
 
-**Validation:** CNa MAPE <= 8%, xCP MAPE <= 7.1% across M 0.6-5.82 range (NASA TM X-653).
+**Subsonic leading edge** (F9): `K1_eff = K1 * pi m / (2 E(sqrt(1 - m^2)))` for m = beta cot(Lambda_LE) < 0.9 (Stewart 1946; Puckett & Stewart, NACA TN 1424; E by the arithmetic-geometric mean), 1 (Ackeret) for m > 1.1, cubic Hermite bridge between. This replaces the fitted exponential "K1 floor" (K1_FLOOR_MAX/ASYMPTOTE/DECAY). A 70 deg fin at M 5.82 now gives K1 = 2/beta exactly, where the old floor was 44% higher.
 
-#### 9c. Pitts-Nielsen-Kaattari Fin-Body Interference (`PittsNielsenKaattari.java`)
+**Transonic (M 0.9-1.5):** cubic Hermite between the Barrowman subsonic value at M 0.9 and the supersonic value at M 1.5, matching value and slope (the slope includes the K2/K3 alpha terms). This replaces Barrowman's quartic with a forced zero second derivative.
 
-Mach-dependent correction factors for fin-body aerodynamic interference, reducing interference lift at supersonic speeds where the Mach cone limits the fin's exposure to the body's upwash field.
+**Local flow (F6, review fix F-local-q):** CNa, SBLI and CP are evaluated at `M + w * (M_local - M)` with `w = smoothstep(|M_local - M| / 0.1)`. The body-surface dynamic-pressure ratio is **not** applied: ShockGeometry describes the stream tube at the body surface (the entropy layer behind a shoulder), while most of the fin span lies outside it; applying it moved the CP of fins behind the MESOS flare forward by about 17 cm at M 3. With shoulder recompression (Section 8) local Mach at most fins is within a few percent of freestream, so the correction is small except behind strong compressions.
 
-- **F_WB** (fin carryover onto body): `1.0 - 0.3 * (1 - 1/beta_s) * sqrt(r/s)`, clamped to [0.5, 1.0]
-- **F_BW** (body carryover onto fin): `1.0 - 0.15 * (1 - 1/beta_s) * (r/s)^0.3`, clamped to [0.7, 1.0]
-- Where `beta_s = sqrt(M^2-1) * s / c_root` is the supersonic similarity parameter
-- Transonic blend M 0.85-1.15 using smoothstep
-- At M < 0.85, both return 1.0 (no correction to subsonic Barrowman values)
+**CP position:** upstream Barrowman (quarter chord to M 0.5, polynomial to M 2, `(A beta - 0.67)/(2 A beta - 1)` above).
 
-Applied in `FinSetCalc.calculateNonaxialForces()` as multipliers on the existing K_WB and K_BW values.
+**Roll damping:** subsonic and supersonic branches with the same closed-form K1-K3; the transonic value interpolates linearly between the subsonic branch evaluated at exactly M 0.9 and the supersonic branch at exactly M 1.5, so it is continuous at both ends (F11). Mach-cone effective span `min(span, c_root sqrt(M^2 - 1))` supersonically.
 
-#### 9d. ESDU Transonic Similarity (`TransonicSimilarity.java`)
+**Validation:** `NasaTmX653K1FloorTest` passes its gates against NASA TM X-653 (4 points M 3.0-5.82): every point within 9% (8% at M 5.82), MAPE < 8%. With ShockGeometry disabled the fins lane measured 2.889/2.643/2.505/2.441 per rad (errors 0.8/3.9/6.9/7.4%, MAPE 4.8%). `FinCNaMachContinuityTest`: 16 configurations, M 0.1-8 in steps of 0.005, largest step 1.66% (the old code failed 11 of 16, with 56-67% steps at M 2.0).
 
-Collapses fin CNa data onto a universal curve using:
+#### 9c. Fin-Body Interference
+
+`FinSetCalc` uses Barrowman's `1 + tau`, `tau = r/(s + r)`, **at every Mach** (integration decision). NACA Report 1307 (Pitts, Nielsen & Kaattari) puts the fin-body lift at `(K_W(B) + K_B(W))` times the exposed-wing lift; `1 + tau` approximates the slender-body K_W(B) to within 3.6% at every tau, and the model lacks the body carry-over K_B(W). The fins lane briefly replaced `1 + tau` by the slender-body K_W(B) alone above M 1.2; that changed fin CNa by at most 3.6% and coincided with Proteus 6 tumbling, a vehicle whose margin was already near zero, so it was reverted until the supersonic K_B(W) charts (function of `beta A (1 + lambda)(1 + 1/m)`) are implemented.
+
+`PittsNielsenKaattari.java` now implements the NACA Report 1307 slender-body `K_W(B)(tau)` and `K_B(W) = (1 + tau)^2 - K_W(B)` (checked against hand values at tau = 0.5: 1.4503 and 0.7997). It is a **reference implementation and is not applied**. The former `F_WB`/`F_BW` heuristic, the `disablePNK` toggle and the `NO_PNK` ablation entry were removed.
+
+#### 9d. Transonic Similarity (`TransonicSimilarity.java`)
+
+Collapses fin CNa onto a universal curve (F1):
 ```
-K_trans = (M_eff^2 - 1) / (t/c)^(2/3)
+K_trans = (M^2 - 1) / (t/c)^(2/3)       freestream Mach, streamwise t/c (NACA Report 1153, finite span)
+CNa_TS  = CNa_peak(A, t/c, Lambda_mid) * h(K_trans)
 ```
-where `M_eff = M * cos(Lambda_LE)` accounts for leading-edge sweep.
+- CNa_peak: Helmbold-Diederich at beta = 0 with the mid-chord sweep (USAF DATCOM 4.1.3.2); the former unsourced thickness factor `(1 + 2.5 tau + 8 tau^2)` was removed
+- h(K): monotone C1 cubic through a hand table (1.00 at K = 0, 0.70 at K = -2, 0.62 at K = 3); see calibrated constants
+- weight = onset(K) (smoothstep over K -2..0) * decay(K) (0..8) * Mach fade (smoothstep over M 0.9-1.3) * thickness fade (smoothstep over t/c 0.005-0.015); the override is fully off by K = 8 (M 1.33 for t/c = 0.03, M 1.72 for t/c = 0.12)
+- The old M < 2 gate and the sweep-normal `M cos(Lambda)` form are gone; the normal-plane form put a false second peak at M ~ 1/cos(Lambda) (2.3x linear theory for the TM X-653 fin at M 1.7). `computeKTrans` still offers it for infinite swept wings.
 
-Active when `K_trans` is in [-2, +3] and thickness ratio > 0.01. The universal curve `h(K_trans)` peaks at K_trans = 0 (M ~ 1). Applied in `FinSetCalc` at M < 2.0 as a corrective blend for the transonic CNa peak.
+Below M 0.9 fin CNa is exactly Barrowman (F2).
 
 ### 10. Dynamic Stability (`BarrowmanStabilityCalculator.java`)
 
-#### 10a. Pitch Damping Cmq (Strip Theory)
+#### 10a. Pitch and Yaw Damping
 
-Computed by strip-theory accumulation over all components:
-```
-Cmq = sum over components: -2.0 * CNa_comp * arm^2 / d_ref^2
-```
-where `arm = xCP_comp - xCG`. Multiplied by a transonic augmentation factor:
-```
-k_transonic = 1.0 + 2.5 * exp(-((M-1.0)/0.15)^2)
-```
+**Applied model: upstream OpenRocket's quadratic heuristic, including its factor of 3.** The damping moment is `3 * mul * (q/V)^2`, where `mul` is upstream's `0.275 d_mean (x_cg^4 + (L - x_cg)^4) + 0.6 sum(min(N,4) A_fin |x_fin - x_cg|^3)` over `A_ref d_ref`, limited to the static moment magnitude. The factor of 3 ("Higher damping yields much more realistic apogee turn") is upstream's, **not** a fork calibration. Two fork changes: yaw damping is limited by `hypot(Cm, Cyaw)` instead of the signed Cyaw (which made it identically zero for an axisymmetric rocket), and its sign in `BarrowmanCalculator` was corrected (S2).
 
-A trajectory-calibrated 3x multiplier is applied for realistic apogee-turn dynamics (B-level, not externally validated for pitch damping magnitude).
+**Reported, not applied: strip-theory Cmq + Cm_alpha-dot.**
+```
+Cmq = sum over components: -2.0 * CNa_comp * arm^2 / d_ref^2,     arm = xCP_comp - xCG
+Cmq *= k_transonic = 1.0 + 2.5 * exp(-((M-1.0)/0.15)^2)
+Cm_alpha-dot = 0.4 * Cmq
+```
+Accumulated per instance in the normal-force pass (no second pass) and stored as `TYPE_PITCH_DAMPING_DERIVATIVE` (`Cmq+Cmα̇`, `AerodynamicForces.getPitchDampingDerivative()`); left unset under recovery and on the ground. A linear application `Cm = (Cmq + Cm_alpha-dot) q d/(2V)` exists behind `LINEAR_DAMPING = false`. It was evaluated before the lanes merged: corpus apogee was marginally better (SimVReal 4.38% vs 4.45%), but with the explicit RK4 stepper several stock simulations failed (light separated stages with large fins become stiff) and unstable boosters stopped aborting. It needs a stiffness-aware stepper first.
 
 **Validation:**
 - `DynamicStabilityBenchmarkTest`: Cmq accumulation < 0.5% vs independent strip-theory recomputation (6 Mach points M 0.3-4.0)
-- `TobakCmqBenchmarkTest`: 39% agreement at M=1.5 vs Tobak & Wehrend (NACA TN 3788) exact potential theory; systematically overpredicts (conservative) at higher Mach
+- `TobakCmqBenchmarkTest`: 44% above Tobak & Wehrend (NACA TN 3788) at M 1.5, growing to 155% at M 5; strip theory overpredicts at higher Mach. This does not affect trajectories because the derivative is not applied.
 
 #### 10b. Roll Damping
 
-Computed from fin geometry: analytical integral of `c(y) * (r+y)^2 dy` over fin span.
+Computed from fin geometry: analytical integral of `c(y) * (r+y)^2 dy` over fin span; see Section 9b for the transonic interpolation.
 
 **Validation:** 2.0% agreement vs closed-form analytical integral.
 
 #### 10c. Magnus Effect
 
-Slender body approximation: `Cy_pa = -(2/3) * CNa_body`. Body fraction = 0.3 of total CNa (conservative within BRL 1193 measured range of 0.3-0.8).
+**Uncited heuristic** (S12): `Cy_pa = -(2/3) * 0.3 * CNa_total`, acting at the overall CP. It only sets the order of magnitude and sign of the Magnus side force; a validated method (e.g. McCoy, *Modern Exterior Ballistics*, Ch. 10) would replace it. Applied in the RK4 stepper and stored as `TYPE_MAGNUS_SIDE_FORCE`.
 
-**Validation:** Exact match (0.00%) vs formula. BRL 1193 (Platou 1963) confirms body-alone and finned-body Magnus magnitude ratio.
+**Validation:** Exact match (0.00%) vs formula. The 0.3 body fraction lies within the BRL 1193 (Platou 1963) measured range of 0.3-0.8.
 
 #### 10d. Vortex Asymmetric Sideforce
 
-Constants: Kv = 0.20 (sideforce coefficient), onset = 20 deg AoA, saturation = 40 deg AoA.
+Body-fixed forebody vortex side force (S3), after the trends of Ericsson & Reding (AIAA PAA Vol. 104, 1986) and Champigny (AGARD CP-536, 1994):
+```
+Cy = 0.20 * CN_forebody * f(alpha) * f(spin) * sin(theta)
+```
+- CN_forebody: nose plus the first 2 reference diameters of body; the yaw moment acts at the forebody load centre
+- f(alpha): smoothstep in from 20 deg to 40 deg, plateau, smoothstep out from 60 deg to 80 deg
+- f(spin): smoothstep out over p d/(2V) 0.005-0.02
+- theta is the crossflow direction in body coordinates, so the force is deterministic and averages to zero over a roll revolution
 
-**Validation:** Paul & Wedemeyer (1982) EOARD-TR-82-7: bare-body CY/CN = 0.52; Kv = 0.20 implies 62% fin suppression, within 40-70% expected range.
+**Validation:** Paul & Wedemeyer (1982) EOARD-TR-82-7: bare-body CY/CN = 0.52; Kv = 0.20 implies 62% fin suppression, within the 40-70% expected range.
+
+#### 10e. Gyroscopic Term (RK4 stepper)
+
+The rigid-body gyroscopic term `omega x (I omega)` (Goldstein, *Classical Mechanics*, 3rd ed., Sec. 5.6) is faded in by a smoothstep between 500 and 1000 Pa dynamic pressure, with a precession step bound (G7). Always-on made 10 of 24 SimVReal flights diverge on descent (a flat spin driven by the high-AoA side-force moment with no rotational damping in the aero model).
 
 ### 11. Shock-Boundary Layer Interaction (`FreeInteractionSBLI.java`, `FinSetCalc.java`)
 
-Free-interaction theory (Chapman-Kuehn-Larson 1958, NACA Report 1356) for SBLI at fin roots:
+Free-interaction theory (Chapman, Kuehn & Larson 1958, NACA Report 1356) at fin roots (F12):
 - Critical pressure coefficient: `Cp_critical = 3.5 * sqrt(Cf_local / sqrt(M^2 - 1))`
-- When the fin leading-edge shock exceeds Cp_critical, the BL separates
-- Separation length reduces effective fin chord: `effective_chord = max(chord - L_sep, 0.1 * chord)`
-- The chord reduction is applied to fin CNa in `FinSetCalc.computeSBLIChordReduction()`
-- SBLI pressure drag is disabled (the interaction height is O(10x BL momentum thickness), far smaller than fin span; using full span overestimates drag 5-20x)
-- Active only at M > 1.2
+- Separation is ramped in (smoothstep) as `Cp_shock / Cp_critical` goes from 1 to 1.25
+- Onset ramped in by a smoothstep over M 1.2-1.4 (at the fin's local Mach)
+- Effective chord `max(c - L_sep, 0.1 c)` scales fin CNa
+- SBLI pressure drag is disabled (the interaction height is O(10x BL momentum thickness); using full span overestimates drag 5-20x)
+
+Limitation: because L_sep can exceed the chord, the model can remove up to 90% of a thick fin's CNa; this only matters for t/c above about 15%.
 
 ### 12. Aeroelastic Coupling (`AeroelasticModel.java`, `FinSetCalc.java`)
 
-Framework for fin effectiveness reduction under aerodynamic loading. Currently **disabled** (`Q_THRESHOLD = 1.0e12`) because the thin-rectangle torsional stiffness formula dramatically underestimates real fin stiffness.
-
-When enabled (future validation), computes:
-- Fin twist from aerodynamic moment and structural stiffness: `delta_theta = q * S_fin * CNa * x_cp / (G * J)`
-- Effectiveness factor: `eta_ae = 1 - delta_theta / alpha_eff`
-- Material shear modulus lookup: G10 Fiberglass (5.5 GPa), Carbon Fiber (25 GPa), Birch Plywood (0.7 GPa), Aluminum (26 GPa)
+**Experimental and inert:** `Q_THRESHOLD = +Infinity`, so the effectiveness reduction never runs. The thin-rectangle torsional stiffness formula dramatically underestimates real fin stiffness, and `FinSetCalc` passes a spanwise arm where the model needs the chordwise elastic-axis offset. The material table is now ordered most-specific first with a locale-independent match (S11).
 
 ### 13. Plume-Induced Separation (`PlumeModel.java`, `FinSetCalc.java`)
 
-Models exhaust plume expansion at high altitude:
-- Active when `p_exit / p_ambient > 3.0` (typically above 10 km during burn)
-- Estimates plume diameter, blockage ratio, and separation length
-- Reduces fin effectiveness for fins immersed in separated flow
+`FinSetCalc` reduces fin CNa when `FlightConditions.isPlumeActive()`, but **no simulation code sets the plume state**, so the model is inactive in production. It remains available for future wiring.
 
-### 14. Transonic Area Rule (`TransonicAreaRule.java`)
+### 14. Tube Fins, Rail Buttons and Launch Lugs
 
-Whitcomb transonic area rule wave drag computation. Implemented as a utility class with `computeAreaDistribution()` and `computeWaveDrag()` methods. Computes wave drag from the second derivative S''(x) of the cross-sectional area distribution via the double integral formulation.
+- **Tube fins** (B6): upstream's model at every Mach (interior Darcy-Weisbach friction, `0.7*(stag + base)` on the wall annulus, plus the interstice). The supersonic Ackeret outer term was dropped (a constant-thickness wall has no wedge drag), which removes the former 50% jump at M 1. `KantrowitzLimit` is reference-only; its function was corrected to `(A*/A)/(p02/p01)`.
+- **Rail buttons** (B7): upstream's subsonic model exactly (no h/d < 0.55 zeroing); the supersonic shock/expansion model blends in over M 0.8-1.1 and uses the pitot Cp on the detached front face. RASAero low-profile rail guides are imported with an explicit zero CD override (G16), as RASAero treats them.
 
-**Status:** Utility class exists but is **not yet integrated** into `BarrowmanDragCalculator`. The production drag code still sums component-level wave drags independently at transonic speeds.
+### 15. Removed Utilities
 
-### 15. Rational Blending (`RationalBlend.java`)
+`TransonicAreaRule.java` and `RationalBlend.java` were never wired into the drag calculation and were deleted with their tests (D10). `DahlemBuckShapeFactors.java` was deleted (Section 4c).
 
-AP09-style rational function blending utility for regime transitions. Provides `blend()` and `blendDerivative()` static methods with rational function form `g(M) = (1 + c1*M^2) / (1 + c2*M^2 + c3*M^4)` that naturally captures Prandtl-Glauert/Ackeret asymptotic behavior.
+---
+
+## Intentional subsonic differences from upstream
+
+`SubsonicUpstreamParityTest` compares the fork with upstream `unstable` (6916993f8, identical aerodynamics to the fork's merge base) on 10 bundled example rockets and 3 programmatic ones at M 0.1/0.3/0.5/0.7/0.8 and alpha 0/2/8 deg. Stability must match exactly (empty allow-list). The drag-term allow-list below is the complete set of permitted differences; magnitudes are the pinned fork-minus-upstream deltas in `subsonic_fork_deltas.csv`, relative to the upstream term.
+
+| Component term | Reason (allow-list) | Active from | Range over the parity cases |
+|---|---|---|---|
+| NoseCone / BodyTube / Transition CDfriction | Hoerner Eq. 6-21 body form factor; laminar-run haircut `1 - 0.6 min(f_lam, 0.05)`; Sutherland / ideal-gas Reynolds number | M 0 | -2.7% to -1.2% typical; +93% on the L/d ~ 1 "Base drag hack" rocket |
+| Trapezoid / Freeform / Elliptical FinSet CDfriction | Hoerner Ch. 8 junction drag per fin; laminar haircut; Reynolds number | M 0 | -3.0% to -2.2% |
+| TubeFinSet CDfriction | laminar haircut; Reynolds number | M 0 | -3.0% |
+| LaunchLug / TubeFinSet CDpressure | interior Darcy-Weisbach loss sees the new Reynolds number | M 0 | -0.14% to -0.01% |
+| RailButton CDpressure | BL thickness over the button sees the new Reynolds number | M 0 | +0.50% to +0.53% |
+| BodyTube CDbase | finned-base augmentation (Section 5e) | M 0.2 | +2% to +98% of the base term |
+| Transition CDbase | Viswanath boattail factor (Section 5d), times the finned-base augmentation above M 0.2 | M 0 | -33% to -23% |
+
+Resulting total CD at alpha = 0 (all alpha give the same delta since D1 removed CN sin alpha from CD):
+
+| Rocket | M 0.3 | M 0.8 |
+|---|---|---|
+| A simple model rocket | +4.1% | +21.4% |
+| Chute release | +5.1% | +24.6% |
+| Pods--airframes and winglets | +3.8% | +19.1% |
+| Three stage low power rocket | +1.0% | +9.7% |
+| Two stage high power rocket | -0.8% | +2.1% |
+| Clustered motors | -0.2% | +3.5% |
+| Parallel booster staging | -0.3% | +2.6% |
+| Simulation extensions | -1.0% | +3.3% |
+| Tube fin rocket | -1.0% | -0.9% |
+| Base drag hack (short-wide) | +28.3% | +38.0% |
+| prog: cone-cylinder, 4 square fins | -0.3% | +4.0% |
+| prog: ogive, 3 rounded fins | +5.5% | +23.2% |
+| prog: flare-step-boattail | -4.5% | -4.3% |
+
+The largest subsonic drag increases come from the finned-base augmentation on small model rockets with fins at the base, a corpus-calibrated term.
+
+**Simulation-level differences that also act subsonically** (not covered by the parity table, which compares aerodynamic coefficients): power-on base drag during burn (Section 5f), nonzero yaw damping (Section 10a), the gyroscopic term above 500 Pa (Section 10e), the forebody vortex side force above 20 deg alpha (Section 10d), and the Magnus heuristic. With D1, the Chute release example's sim 3 now deploys its reefed chute at 20 m/s and raises one warning, as upstream does.
 
 ---
 
 ## Mach Regime Transitions
 
-All regime transitions use C1-continuous blending to prevent simulation instability. Discontinuities in Cd or CNa cause the simulation stepper to oscillate or diverge near M=1.
+Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or CNa cause the stepper to oscillate or diverge near M=1. `DragMachContinuityTest` (CD every 0.01 Mach, M 0.1-6, three rockets; fails on any step > 3% of CD or isolated jump > 2%) and `FinCNaMachContinuityTest` guard this.
 
 | Transition | Region | Method |
 |-----------|--------|--------|
-| Beta factor | M 0.95-1.05 | Cubic Hermite spline matching value+slope at both endpoints |
-| Skin friction | M 0.9-1.1 | Linear blend between subsonic correction and Van Driest II |
-| Base drag | M 0.85-1.3 | Degree-4 polynomial matching value+slope at boundaries, peak at M=1.05 |
-| Chapman-Korst turbulent | M 1.2-1.4 | Smoothstep blend from Devan-Ashwood to Chapman-Korst |
-| Chapman laminar | M 1.3-2.5 | Smoothstep blend from Devan-Ashwood to Chapman laminar |
-| Fin wave drag | M 0.9-1.2 | Cubic Hermite from zero to DATCOM 4.1.5.1 formula |
-| Fin CNa | M 0.9-1.5 | Polynomial interpolation between subsonic and supersonic K1/K2/K3 |
-| TransonicSimilarity fin CNa | M ~ 0.9-1.5 | Active when K_trans in [-2, +3], blended with standard CNa |
-| PNK interference | M 0.85-1.15 | Smoothstep from subsonic (F=1.0) to supersonic correction |
-| Nose wave drag | M 1.3-1.5 | Smoothstep blend from empirical tables to analytical/DahlemBuck |
-| Body CNa/CP | M 0.8-1.3 | Smoothstep from Barrowman to supersonic correction |
-| Newtonian theory | M 4.0-6.0 | Smoothstep blend from shock-expansion to Modified Newtonian |
-| Shock geometry | M 1.0-1.1 | Linear blend of corrections toward freestream |
+| Beta factor | M 0.95-1.05 | Cubic Hermite matching value+slope at both endpoints |
+| Skin friction | M 0.9-1.1 | Smoothstep from subsonic correction to Van Driest II |
+| Rough-wall floor | M 0.9-1.1 | Same smoothstep weight |
+| Base drag | M 0.85-1.5 | C1 polynomial, peak 0.25 at M 1.05, Hart anchor at M 1.3 |
+| BL base factor | M 0.9-1.1 | Smoothstep ramp |
+| Chapman laminar base | M 1.3-2.5 | Smoothstep from Devan-Ashwood to Chapman laminar |
+| Finned-base augmentation | M 0.2-0.8-1.3, 3+ | **Piecewise linear** (continuous, slope kinks); rounded-fin scale smoothstep M 1.2-1.4 |
+| Power-on base drag | thrust level | Smoothstep in T/(0.15 T_max) |
+| Slender-body term (Fix C) | M 1.05-1.3 up, M 3-5 down | Smoothstep |
+| Fin wave drag | M 0.9-1.2; m 1-1.5 | Cubic Hermite from zero; Hermite bridge across the sonic leading edge |
+| Hexagonal LE bluntness | M_n 1.0-1.15; theta_max to 1.2 theta_max | Smoothstep ramps |
+| Fin CNa | M 0.9-1.5; m 0.9-1.1 | Cubic Hermite (value+slope); Hermite bridge of the LE lift ratio |
+| Transonic similarity | M 0.9-1.3; K -2..0..8; t/c 0.005-0.015 | Smoothstep weights |
+| Fin local Mach | abs(M_local - M) 0-0.1 | Smoothstep weight |
+| SBLI | M 1.2-1.4; Cp ratio 1-1.25 | Smoothstep |
+| Fin roll damping | M 0.9-1.5 | **Linear** interpolation between branches (continuous) |
+| Fin CP position | M 0.5-2 | Upstream quintic polynomial |
+| Nose wave drag | M 1.3-1.5 | Smoothstep from TR-R-100 tables to analytical curve |
+| Body crossflow lift | M 0.8-1.2 | Smoothstep from Galejs K = 1.1 to Jorgensen eta Cd_c |
+| Boattail CNa fade | M 0.8-1.3 | Smoothstep to zero |
+| Newtonian theory | M 4.0-6.0 | Smoothstep from shock-expansion to Modified Newtonian |
+| Shock geometry | M 1.0-1.1 | **Linear** blend of station values toward freestream (continuous) |
+| Effective gamma | 300-600 K | Smoothstep phase-in, rounded floor at 1.3 |
+| Gyroscopic term | q 500-1000 Pa | Smoothstep |
 
 ---
 
@@ -446,27 +557,72 @@ All regime transitions use C1-continuous blending to prevent simulation instabil
 
 | Model | Valid Range | Confidence | Notes |
 |-------|------------|------------|-------|
-| Barrowman CNa/CP | M < 0.8 | High | Original theory, well-validated |
-| Supersonic fin CNa (K1/K2/K3) | M 1.5-5.8 | High | Validated against TM X-653 |
-| Taylor-Maccoll cone drag | M 1.0-10+ | High | Exact analytical solution |
-| Shock-expansion wave drag | M 1.0-10+ | Moderate-High | Second-order accuracy |
-| Modified Newtonian | M 5-17+ | Moderate | Validated against DTIC AD0487365 |
-| Van Driest II skin friction | M 1.1-9+ | High | Best agreement per Hopkins & Inouye 1971 |
-| Devan-Ashwood base drag | M 1.3-10+ | Moderate | Turbulent cylindrical afterbody |
-| Chapman laminar base drag | M 2.73-4.48 | High | Validated against TN 3393 |
-| Shock geometry pre-pass | M 1.0-10+ | High | Validated building blocks, first-order marching |
-| Body CNa supersonic | M 1.3-5.0 | Moderate | Crossflow analogy + Jorgensen |
-| PNK interference | M 1.15-5.0 | Moderate | Reduces interference 5-20% at M > 2 |
-| DATCOM 4.1.5.1 fin wave drag | M 1.0-5+ | High | Validated against TN 3650 |
-| Effective gamma | Stag. T 800-5000 K | Moderate | Does not include dissociation |
+| Barrowman CNa/CP | M < 0.8 | High | Original theory; matches upstream exactly |
+| Supersonic fin CNa (Busemann K1/K2/K3) | M 1.5-8 continuous; data M 3-5.82 | High in M 3-5.82, unvalidated above | Closed form at any Mach; no wind-tunnel data beyond M 5.82 |
+| Subsonic-LE lift ratio | m = beta cot(Lambda_LE) < 0.9 | Moderate | Linear delta-wing theory applied to trapezoidal panels |
+| Fin-body interference | All Mach | Moderate subsonic, low supersonic | Barrowman 1 + tau; body carry-over K_B(W) missing |
+| Taylor-Maccoll cone drag | M 1.3-10 | High | Exact; curves held constant above M 10 |
+| Second-order shock-expansion wave drag | M 1.5-10 | Moderate-High | RM A52H28 MAE 0.024; 17% high for x^1/4 at M 2 |
+| Modified Newtonian | M 4-10 tabulated | Moderate | DTIC AD0487365 MAPE 15.3% to M 17.2, but curves are constant above M 10 |
+| Van Driest II skin friction | M 1.1-9+ | High | Hopkins & Inouye 1971 |
+| Devan-Ashwood base drag | M 1.5-10+ | Moderate | Turbulent cylindrical afterbody, TN 3393 MAPE 15.9% |
+| Chapman laminar base drag | M 2.73-4.48 | High | TN 3393 laminar MAPE 4.4% |
+| BL base factor | M > 1.1 | Low-Moderate | ESDU 77021 trend relative to an estimated calibration BL |
+| Viswanath boattail factor | All Mach | Low-Moderate | Shape of the reviewed trends, not a fitted correlation |
+| Finned-base augmentation | M > 0.2 | Low (calibrated) | Basic Finner anchor plus corpus-calibrated variants |
+| Power-on base drag | During burn | Low-Moderate | Default A_e/A_b = 0.3 when the nozzle is unknown |
+| Slender-body term (Fix C) | L/D > 15, M 1.05-5 | Low (calibrated) | Corpus-calibrated, see below |
+| Shock geometry pre-pass | M 1.1-10 | Moderate | Axisymmetric core chain; recovery length capped at 2 diameters (binding above about M 3) |
+| Body crossflow (Jorgensen) | M > 1.2 | Moderate | TR R-474 eta and Cd_c tables |
+| Fin wave drag (g(m), bevel K) | M 1.2-5+ | Moderate-High | TN 3650 to M 1.6; symmetric bevel assumed |
+| Transonic similarity | M 0.9-1.7 (t/c dependent) | Low-Moderate | Hand universal curve |
+| Pitch damping | All Mach | Upstream heuristic | Strip-theory Cmq reported only |
+| Magnus, vortex side force | -- | Heuristic | Order of magnitude and sign |
+| Effective gamma | Stag. T 300-2500 K | Moderate | Used only in Newtonian Cp_max; no dissociation |
+| Aeroelastic, plume models | -- | Inactive | Not applied in production |
+
+---
+
+## Calibrated constants
+
+These constants were tuned to make the trajectory corpus (SimVReal, the sounding-rocket corpus) or a single benchmark agree, or chosen by judgement. **None of them is externally validated as a physical quantity**; corpus agreement that depends on them is not independent evidence for the underlying models.
+
+| Constant | Value | Where | Tuned on / basis |
+|---|---|---|---|
+| `FINNED_BASE_K` | 0.55 | Finned-base augmentation | Basic Finner (ADA636861) ~50% base augmentation at M 2 |
+| `ROUNDED_FINNED_BASE_K` | 1.00 | Finned-base augmentation | SimVReal rounded-fin HPR flights (commit 233a38d89) |
+| Fin-can sleeve scales | 0.70 (rounded), 1.35 (4+ fins) | Finned-base augmentation | SimVReal fin-can flights (commit 233a38d89) |
+| Rounded / 4-fin subsonic Mach ramps | 0.95, 1.15 boost, 0.38 | Finned-base augmentation | SimVReal subsonic flights (commit 233a38d89) |
+| Fin-count saturation | 1.4, cap 1.25 | Finned-base augmentation | Chosen to keep the 4-fin Basic Finner anchor while raising 3-fin HPR airframes |
+| Finned-base Mach factor | 0.30 at M 0.8, 1 at M 1.3, 3/M above M 3 | Finned-base augmentation | Hoerner Ch. 16 / ADA636861 magnitudes; breakpoints chosen |
+| `SLENDER_BODY_K`, L/D gate, cap | 0.0025, 15, 25 | Fix C slender-body pressure drag | Raven, Rabia, A-601 Kinsel residuals; removing it worsens Proteus 6 and MESOS |
+| `SLENDER_BODY_MACH_*` | 1.05-1.3 up, 3-5 down | Fix C | Judgement (Mach cone shrinks the shock-radiating area) |
+| Laminar cap / haircut | f_lam <= 0.05, `1 - 0.6 f_lam` | Body/fin friction, non-perfect finish | SimVReal subsonic overshoot cluster |
+| Base drag transonic anchors | 0.25 at M 1.05, 0.230 at M 1.3, blend to M 1.5 | Base drag polynomial | Hart NACA RM L52E06 (external data; anchor set slightly below Hart for C1 continuity) |
+| `C_LAM` | 1870 | Chapman laminar base drag | Fit to NACA TN 3393 laminar points |
+| `BL_REFERENCE_THETA_OVER_R` | 0.0165 | BL base factor | Estimated from the TN 3393 model geometry (x/R ~ 10, Re_x ~ 5e6), not tuned |
+| `DEFAULT_NOZZLE_AREA_RATIO` | 0.3 | Power-on base drag | Typical HPR motor assumption |
+| `FULL_JET_THRUST_FRACTION` | 0.15 | Power-on thrust level | Judgement: jet present above 15% of max thrust |
+| Viswanath shape constants | 0.5, 8 deg, 0.5 cal, 1-2 cal | Boattail factor | Shape of the Viswanath (1996) trends; not fitted |
+| `HEX_LE_MACH_FULL`, detach blend | 1.15, 1.2 theta_max | Hexagonal LE bluntness | Stepper stability, not a result |
+| `TRANSONIC_CMQ_PEAK`, `SIGMA` | 2.5, 0.15 | Reported Cmq | Heuristic transonic peak (not applied to trajectories) |
+| `CM_ALPHA_DOT_OVER_CMQ` | 0.4 | Reported damping derivative | Heuristic (not applied) |
+| `DAMPING_MULTIPLIER` | 3.0 | Applied damping heuristic | Upstream OpenRocket's value, unchanged |
+| `MAGNUS_BODY_CNA_FRACTION` | 0.3 | Magnus heuristic | Lower end of BRL 1193 range |
+| `VORTEX_KV`, alpha 20/40/60/80 deg, spin 0.005-0.02 | 0.20 | Vortex side force | Paul & Wedemeyer ratio; ramps chosen |
+| Transonic-similarity h(K) table | 0.70..1.00..0.62 | Fin CNa | Hand universal curve; decay end K = 8 chosen |
+| `LOCAL_MACH_WEIGHT_SCALE` | 0.10 | Fin local Mach | Judgement: ignore small shoulder expansions |
+| Gyroscopic fade | 500-1000 Pa | RK4 stepper | Chosen to stop descent divergence on the SimVReal corpus |
+| `CROSSFLOW_FIN_CD`, fin crossflow efficiency table | 1.42, by fin count | High-alpha crossflow drag | From upstream's tumble model (techdoc) |
+| Boattail CNa fade | M 0.8-1.3 | Body stability | Follows RASAero II practice |
 
 ---
 
 ## Validation Summary
 
-### 22 A-Level Externally Benchmarked Claims
+### Externally Benchmarked Claims
 
-| # | Subsystem | Primary source | Key metric |
+| # | Subsystem | Primary source | Key metric (2026-10-13) |
 |---|-----------|---------------|------------|
 | 1 | Speed of sound | US Std Atm 1976 | max error 0.009% |
 | 2 | Sutherland viscosity | Incropera Table A.4 (NIST) | MAPE 0.54% |
@@ -475,30 +631,32 @@ All regime transitions use C1-continuous blending to prevent simulation instabil
 | 5 | Prandtl-Meyer expansion | NACA Report 1135 | exact match |
 | 6 | Taylor-Maccoll cone flow | Published tables | exact match |
 | 7 | Rayleigh pitot Cp,max | NACA Report 1135 | 15-point derivation |
-| 8 | Nose/body foredrag | NACA RM A52H28 | MAE 0.029, 5 shapes |
-| 9 | AGARD-B transonic drag | AEDC-TR-70-100 | 6 Mach points |
+| 8 | Nose/body foredrag | NACA RM A52H28 | MAE 0.024, 5 shapes, 25 points (was 0.029) |
+| 9 | AGARD-B transonic drag | AEDC-TR-70-100 | 6 Mach points, gates pass |
 | 10 | Base drag (turbulent) | NACA TN 3393 | MAPE 15.9% |
-| 11 | Base drag (laminar) | Chapman TN 2137 | MAPE 4.4% |
-| 12 | Fin wave drag | DATCOM 4.1.5.1 + TN 3650 | 12 experimental points |
-| 13 | ShockGeometry pre-pass | NACA 1135 + Taylor-Maccoll | 0.00% cone error |
-| 14 | Static stability CNa/xCP | NASA TM X-653 | CNa MAPE 8%, xCP MAPE 7.1% |
-| 15 | Dynamic stability Cmq | Tobak TN 3788 | < 0.5% accumulation |
+| 11 | Base drag (laminar) | Chapman TN 2137 / TN 3393 | MAPE 4.4% |
+| 12 | Fin wave drag | TN 3650 | 12 experimental points, gates pass |
+| 13 | ShockGeometry pre-pass | NACA 1135 + Taylor-Maccoll | exact cone surface Mach |
+| 14 | Static stability CNa/xCP | NASA TM X-653 | CNa MAPE < 8%, each point < 9% (< 8% at M 5.82) (gate); xCP MAPE 7.1% (pre-fix measurement) |
+| 15 | Cmq accumulation | Strip-theory recomputation | < 0.5% (Tobak TN 3788: +44% at M 1.5; not applied) |
 | 16 | Crossflow body Cd | Jorgensen TR R-474 | exact match (1.20) |
 | 17 | Crossflow fin Cd | Hoerner Ch.3 + Jorgensen | 1.42 vs 1.43 |
-| 18 | Transonic Cmq augmentation | AEDC-TR-76-58 | transonic peak confirmed |
+| 18 | Transonic Cmq augmentation | AEDC-TR-76-58 | transonic peak confirmed (not applied) |
 | 19 | Magnus body fraction | BRL 1193 | 0.3 within 0.3-0.8 range |
-| 20 | Vortex sideforce | Paul & Wedemeyer EOARD-TR-82-7 | Kv=0.20 validated |
-| 21 | Hypersonic cone drag | DTIC AD0487365 | MAPE 16.7%, M 6.5-17.2 |
-| 22 | Finned vehicle total drag | ADA636861 Basic Finner | MAPE 22.7%, M 1.08-4.30 |
+| 20 | Vortex sideforce | Paul & Wedemeyer EOARD-TR-82-7 | Kv=0.20 ratio |
+| 21 | Hypersonic cone drag | DTIC AD0487365 | MAPE 15.3%, M 6.5-17.2 (was 16.7%) |
+| 22 | Finned vehicle total drag | ADA636861 Basic Finner | MAPE 12.7%, M 1.08-4.30 (was 22.7% in this document; -20% at M 1.8-2.7) |
 
-Plus: Van Driest II skin friction (A-level, replaces Eckert in production)
+Plus: Van Driest II skin friction (now checked against a hand-computed TN D-6945 reference).
 
-### B-Level Claims (Not Externally Validated)
+### Heuristic Claims (Not Externally Validated)
 
 | Claim | Status |
 |-------|--------|
-| Pitch damping 3x multiplier | Trajectory-calibrated, no Cmq wind-tunnel data |
+| Pitch damping | Upstream's heuristic with upstream's factor of 3; strip-theory Cmq not applied |
+| Magnus | Uncited heuristic, order of magnitude and sign only |
 | Hypersonic thin cones (theta <= 8 deg) | Friction/base dominated; turbulent model on laminar data |
+| Every entry in [Calibrated constants](#calibrated-constants) | Corpus-tuned or judgement |
 
 ### Phase 1: Foundation
 - Shock solver matches NACA 1135 to < 0.1% for M 1.2-10, deflection angles 5-40 deg
@@ -507,41 +665,210 @@ Plus: Van Driest II skin friction (A-level, replaces Eckert in production)
 
 ### Phase 2: Drag Models
 - Cone pressure drag matches Taylor-Maccoll exact solution to < 1%
-- No Cd discontinuities across regime transitions (dCd/dM bounded)
+- No Cd steps across regime transitions (`DragMachContinuityTest`)
 - Base drag trend and magnitude match published data
 - Van Driest II skin friction: ~50% reduction at M=5 vs incompressible
 
 ### Phase 3: Stability & Shock Interaction
-- CP moves aft at supersonic speeds as predicted by crossflow theory
+- CP moves aft at supersonic speeds as predicted by crossflow theory at small alpha
 - Body CNa increases with Mach per slender body theory
-- Fin CNa with shock-corrected local Mach differs from uncorrected by 5-15% at M=2-3
-- No stability discontinuities at regime transitions
+- Fin CNa is continuous M 0.1-8 (`FinCNaMachContinuityTest`, largest step 1.66%)
+- Fin local Mach is within a few percent of freestream behind ordinary shoulders after S1
 
 ### Phase 4: Hypersonic Extensions
-- Modified Newtonian Cp_max matches Rayleigh pitot values to < 1% for M 2-50
-- Effective gamma matches vibrational partition function to < 1%
+- Modified Newtonian Cp_max matches Rayleigh pitot values to < 1% for M 2-50 (gamma = 1.4)
+- Effective gamma is C1 in temperature and matches the vibrational partition function outside the 300-600 K phase-in (up to 0.005 above it inside)
 - No NaN, Infinity, or divergence at M = 0, 0.999, 1.0, 1.001, 10.0, AoA = 0-20 deg
 
 ### Phase 5: Integration
 - All standard rocket geometries produce valid results at M=10
-- ShockGeometry subsonic: < 10 us overhead (effectively zero)
+- ShockGeometry subsonic: no overhead
 - Regime transition continuity verified across full Mach sweep
+
+---
+
+## Corpus results
+
+Trajectory corpus after the release fixes (commit `1c364b857`), with the pre-fix baseline (`f4e93b1ca`) in brackets. These numbers depend on the calibrated constants above.
+
+**SimVReal (24 HPR flights, RASAero II CDX1 imports):**
+
+| Metric | After | Before | RASAero II |
+|---|---|---|---|
+| Mean absolute apogee error | **6.25%** | 4.52% | 5.55% |
+| Within +/-5% | 11/24 | 15/24 | 12/24 |
+| Within +/-10% | 19/24 | 24/24 | 23/24 |
+
+The slow-tier gate (mean < 5.0%) fails.
+
+| Rocket | Real ft | Before err | After err | Peak M |
+|---|---|---|---|---|
+| Byrum | 5732 | +7.5% | +10.6% | 0.76 |
+| Cancer Descending | 6188 | -2.3% | +2.5% | 0.57 |
+| EZI-65 J450ST | 3965 | +4.9% | +9.4% | 0.61 |
+| Gibb | 3913 | +1.9% | +5.2% | 0.55 |
+| Ion Drive | 8027 | -3.7% | -1.4% | 0.79 |
+| Raven | 8815 | +7.6% | +14.8% | 1.11 |
+| Thunder & Lightning | 3577 | +8.4% | +11.6% | 0.55 |
+| Blister | 9026 | -8.4% | -5.9% | 0.84 |
+| Rabia | 12745 | -6.5% | -0.9% | 1.18 |
+| Rabia Short Fin Can | 10584 | -6.3% | -4.1% | 0.87 |
+| Torrent | 12807 | -2.8% | -4.5% | 1.23 |
+| Caliber Isp 04 Team 3 | 3964 | -1.9% | -1.4% | 0.64 |
+| Caliber Isp 04 Team 1 | 3837 | +3.2% | +3.8% | 0.67 |
+| Caliber Isp 04 Team 2 | 3710 | +4.9% | +5.4% | 0.64 |
+| Caliber Isp 05 Columbia | 5085 | -6.1% | -5.5% | 0.85 |
+| Caliber Isp 05 Discovery | 4930 | -3.2% | -2.6% | 0.81 |
+| Kline-Rogers L500 | 24771 | -2.4% | -3.8% | 1.99 |
+| Don't Debate This | 56573 | -6.1% | -9.0% | 3.10 |
+| Qu8k | 121478 | -3.0% | -8.0% | 3.54 |
+| Proteus 6 | 85067 | +7.4% | +16.6% | 2.95 |
+| Full Metal Jacket BALLS 005 | 37981 | -1.9% | -10.9% | 2.31 |
+| Full Metal Jacket Black Rock 6 | 30038 | -2.8% | -8.0% | 2.47 |
+| A-601 Kinsel | 42771 | +4.2% | -2.2% | 2.15 |
+| AeroPac 104K | 104659 | -1.2% | +1.8% | 3.07 |
+
+(Peak Mach from the integration run.)
+
+**Why the corpus regressed:** (1) supersonic static margin: restoring body crossflow lift (B1) exposes the near-zero or negative linear margins of Proteus 6, MESOS, Arcas and Nike-Cajun Hurricane; (2) bevel-dependent fin wave drag (F10) costs 3-5% on beveled supersonic flights; (3) restoring upstream subsonic fin drag (F3/F4/F5, required by the parity gate) and power-on base drag raise the over-predicted subsonic flights 2-4 points; (4) Raven's +14.8% comes mostly from removing the wrong-signed thick-BL amplifier (D11); its residual is likely unmodelled transonic drag rise of an L/D 37 minimum-diameter body near M 1.1, where Fix C has barely turned on.
+
+**MESOS 293K:** real 293,488 ft; before about 290k ft (+0.7%); after **49,702 ft** (sustainer statically unstable from M 3.4 and tumbles; 243,495 ft with supersonic body crossflow switched off). The slow-tier test fails.
+
+**Sounding-rocket corpus (V2):** seven-vehicle MAE **54.8%** (before 43.8%). HEROS 3 -58%, Arcas -61% to -85% (tumble), Black Brant V -2.1%, Nike-Cajun UM +10.6%, Nike-Cajun Hurricane -7.4% (previously a simulation error), Nike-Deacon -33% / -35% (before -1%). The nine Nike-Apache 1965 flights are +19% to +33% (before +24% to +36%); two or three of them end at t = 0 with zero apogee, a different set on each run, a nondeterminism that predates the release fixes and is named in the test. Per-vehicle and mean ceilings with these named known failures are enforced by `SoundingRocketCorpusV2Test`.
+
+**Wall time:** Qu8k about 0.16 s per simulation warm (before 4.08 s), Raven about 0.03 s (before 0.16 s), mainly from the cone-solver and shock-geometry caches and the drag-lane geometry cache.
+
+---
+
+## Known limitations
+
+- **Supersonic static margin.** With physically standard crossflow lift, vehicles whose linear margin is near zero at peak Mach (MESOS sustainer, Proteus 6, Arcas) tumble or lose apogee. The missing fin-body carry-over K_B(W) (Section 9c) is the leading candidate, since adding it would raise supersonic fin lift.
+- **Linear pitch damping** is not applied (stiffness with the explicit RK4 stepper).
+- **Trailing-edge bevel `FX3`** is not imported; F10 assumes a symmetric bevel.
+- **Shock-geometry recovery length** is capped at 2 diameters, which binds for most cases above about M 3.
+- **Analytical nose curves end at M 10** and are held constant above.
+- **Plume and aeroelastic models** are inactive.
+- **Nike-Apache zero-apogee nondeterminism** in the sounding corpus is unexplained.
+
+---
+
+## Release fixes (2026-10-13)
+
+One line per item. Branch `release-fixes`; lane commits 7806c73 (tests), f2ee156 / 951087f (stability), 14cd6fb (drag), a587769 (fins), 2c8c01e (body), 34f6bce / 88c871b / 629b5ea (sim); integration bc284ca, f238dd5; review c599509, 1c364b8.
+
+**Drag**
+- D1: CN sin(alpha) is no longer added to CD or axial drag; CD = friction + pressure + base (+ override).
+- D2: Van Driest II returns the average Cf with Sutherland F_theta; C1 blend over M 0.9-1.1; compressible laminar term for perfect finish; Goddard rough-wall floor.
+- D3: Viswanath boattail factor rewritten (no Mach dependence, no 6 deg jump, applies only next to the base, including the boattail's own base after review).
+- D4: Rounded-fin base scale hands back to 0.55 by a smoothstep over M 1.2-1.4 instead of a step at M 1.3.
+- D5: High-alpha crossflow sums every fin and instance; continuous crossflow Cm rescale.
+- D6: Power-on reduction applied after the laminar blend, only to the plume base; default A_e/A_b 0.3 (retained 0.4).
+- D7: Core-stack length and radius (on-axis, no pod multiplicity) for Fix C and the BL factor.
+- D8: Transonic base polynomial rebuilt from the effective Devan-Ashwood intercept (continuous at M 1.5).
+- D9: Step stagnation drag confirmed as the Rayleigh pitot fit times 0.85 (not a bug; test added).
+- D10: Dead `TransonicAreaRule`, `RationalBlend` and duplicate tables removed.
+- D11: Wrong-signed thick-BL amplifier replaced by the Chapman-Korst / ESDU 77021 factor (<= 1), turbulent part only.
+- D12: Per-calculator geometry cache keyed on configuration identity, modIDs and stage mask.
+
+**Fins**
+- F1: Transonic similarity without the M < 2 gate; C1 weights; Helmbold-Diederich peak; freestream K_trans.
+- F2: Transonic-similarity override faded in only from M 0.9; CNa equals Barrowman at M <= 0.9.
+- F3: Square-fin trailing-edge base drag per fin (N^2 term removed).
+- F4: Rounded fins charged half the square-edge base drag (upstream value); optional explicit trailing-edge thickness.
+- F5: Fin-body junction drag per fin (N^2 removed).
+- F6: Local-flow switch replaced by a smoothstep weight in abs(dM) (q ratio later removed in review).
+- F7: NACA Report 1307 slender-body K_W(B)/K_B(W) implemented in PittsNielsenKaattari (not applied; see integration).
+- F8: Busemann K1/K2/K3 in closed form at any supersonic Mach, also for roll damping.
+- F9: Fitted K1 floor replaced by the subsonic-leading-edge delta-wing lift ratio.
+- F10: Fin wave drag with sweep factor g(m) and bevel-dependent section factor; LE/TE terms capped.
+- F11: Transonic roll damping continuous at M 0.9 and 1.5.
+- F12: SBLI onset and separation smoothed (M 1.2-1.4; Cp ratio 1-1.25).
+- F13: Fin position on pods uses the position relative to the assembly.
+- F14: theta_max tabulated once; FlightConditions clones removed.
+
+**Body**
+- B1: Galejs crossflow lift restored for body tubes, blended into Jorgensen eta Cd_c over M 0.8-1.2 and kept at all supersonic Mach.
+- B2: Upstream subsonic nose law a M^b + 0.8 sin^2(phi) restored; tangent-ogive fix kept.
+- B3: Expanding transitions use the nose curve on the annulus (Taylor-Maccoll, detached-shock law).
+- B4: Forward-step stagnation/recovery drag removed from SymmetricComponentCalc (charged once elsewhere).
+- B5: Dahlem-Buck override replaced by the second-order shock-expansion march on the real profile.
+- B6: Tube fins use upstream's model at all Mach; Kantrowitz function corrected.
+- B7: Rail buttons use upstream's subsonic model; supersonic model blended in from M 0.8.
+- B8: 30% CP shift removed; potential and crossflow terms keep their own CPs.
+- B9: Newtonian Cp_max from a frozen normal shock with effective gamma only for the stagnation compression.
+- B10: Bounded static cache of pressure-drag curves.
+
+**Stability**
+- S1: Shoulder pressure recovery (NACA TR 1328), total-pressure loss kept, sonic shoulder behind detached shocks.
+- S2: Linear damping implemented but left off; upstream heuristic applied; yaw damping limit and sign fixed.
+- S3: Forebody, body-fixed, spin-suppressed vortex side force with yaw moment.
+- S4: getCP / getForceAnalysis / getWorstCP use the shock geometry of their own conditions.
+- S5: Detached compressions use a normal shock instead of being dropped; logging at debug level.
+- S6: Per-calculator shock-geometry cache on a 0.002 Mach grid with interpolation.
+- S7: Effective gamma C1 in temperature (exactly 1.4 to 300 K).
+- S8: AblationConfig without system properties; Warning.ABLATION_ACTIVE when any knob is set.
+- S9: Oblique-shock bracket extended past the wedge limit; near-detachment root search.
+- S10: FlightConditions equals/hashCode/modID cover the new fields.
+- S11: AeroelasticModel deterministic and inert; atmospheric sounding log-pressure interpolation and hydrostatic extrapolation.
+- S12: Magnus documented as an uncited heuristic; evaluation order kept bit-exact.
+
+**Simulation and files**
+- G1: Rocket panel refreshes on motor, event, undo and configuration changes.
+- G2: Nozzle exit diameters and forced-turbulent flag saved to .ork only when set.
+- G3: Override CD computed on a rocket copy without firing change events.
+- G4: Worst-case CP over roll angle computed in the background.
+- G5: RASP loader skips malformed motors whole (and accepts files without separators after review).
+- G6: Duplicate `thrustcurves.db` removed.
+- G7: Gyroscopic term faded in over 500-1000 Pa with a precession step bound.
+- G8: Never-populated flight data types removed; Cmq + Cm_alpha-dot and Cy_pa stored.
+- G9: Power-on thrust state wired (core motors only, level 1 while the jet is present, RK4 and RK6).
+- G10: Rocket panel executor and timers shut down on close.
+- G11: [PERF] and debug prints removed.
+- G12: RASAero motor lookup consults the OpenRocket database on every lookup.
+- G13: Annotation scan failures logged.
+- G14: Unused SixDOFState removed; RocketFigure3d back to upstream invoke.
+- G15: New .ork elements written only when set.
+- G16: RASAero low-profile rail guides imported with an explicit zero CD.
+
+**Tests**
+- T1: Benchmarks can fail (TwoToTango, CDX1 nozzle sensitivity, SimVReal import, CDX1 stability, Ion Drive boattail).
+- T2: Tests write under core/build; paper/data only with -Psweeps.
+- T3: Hard-coded machine paths removed; shared TestRepo resolver.
+- T4: Diagnostic prints routed through TestLog (-Pverbose).
+- T5: Binary test results under build/tmp, pruned after a day.
+- T6: Parity and hypersonic reference tests left unmodified.
+
+**Integration and review**
+- Barrowman 1 + tau kept at every Mach until K_B(W) is implemented (F7 slender-body K_W(B) alone reverted).
+- `TYPE_PITCH_DAMPING_DERIVATIVE` stores Cmq + Cm_alpha-dot; unset under recovery and on the ground.
+- Fin body-surface q ratio no longer applied; hexagonal LE drag kept across shock detachment; smooth t/c fade for transonic similarity; Hermite slope includes alpha terms.
+- Clipped transition profiles in the curve key; ogive curve continuous in parameter; rail-button wave drag on the notched area; dead Dahlem-Buck and drag-divergence code deleted.
+- TR 1328 recovery length uses Omega_1/Omega_2.
+- Trailing-edge thickness persisted in .ork; Cmq label `Cmq+Cmα̇`.
+- Sounding-rocket corpus test enforces per-vehicle and mean ceilings with named known failures; `SupersonicBaselineTest` rows that moved > 1% re-captured; `subsonic_fork_deltas.csv` regenerated for D1, F5 and the boattail change.
 
 ---
 
 ## Future Work
 
-### Remaining Phase 6 Integration
-- **Transonic area rule**: `TransonicAreaRule.java` utility exists but is not integrated into `BarrowmanDragCalculator`. Would capture fin-body interference wave drag at M 0.95-1.3.
-- **Aeroelastic coupling**: `AeroelasticModel.java` exists but is disabled (Q_THRESHOLD = 1e12). Needs validation against real flutter/divergence data before re-enabling.
+### Fin-body carry-over K_B(W)
+Digitize the NACA Report 1307 supersonic afterbody charts (function of `beta A (1 + lambda)(1 + 1/m)`) and apply `K_W(B) + K_B(W)` in place of `1 + tau`. This is expected to raise supersonic fin lift 30-50% above Barrowman's baseline and is the leading candidate to restore the margin of MESOS, Proteus 6 and Arcas.
 
-### Phase 6h: Hoerner cylindrical-afterbody hypersonic pressure drag (NEW, 2026-05-06)
+### Stiffness-aware pitch damping
+Apply the linear `(Cmq + Cm_alpha-dot) q d / (2V)` damping with an implicit or step-limited stepper, then retire the quadratic heuristic.
 
-**Status:** Diagnosed during V2 corpus expansion. Not yet implemented.
+### Remaining integration
+- **Trailing-edge bevel:** import RASAero `FX3` into the trailing-edge wedge length (and the trailing-edge thickness field).
+- **Plume model:** set the plume state from the simulation.
+- **Aeroelastic coupling:** `AeroelasticModel.java` is inert; needs the chordwise arm and validation against real flutter/divergence data.
 
-**Symptom.** Nine independent Nike-Apache flights from NASA X-721-67-103 (1965 Wallops/WSMR set) overshoot apogee by +24% to +38% in ORP. Error scales monotonically with peak Mach: Nike-Deacon (M=5.0) closes at −1%, Nike-Cajun UM (M=6.2) at +17%, Nike-Apache 1965 (M=6.4–7.0) at +24-38%. Motor mass, total impulse, Isp, and burnout velocity have all been verified against NASA X-721-66-568 spec — all correct. The bias accumulates during the ballistic coast from Apache burnout (M=7, ~24 km altitude) to apogee (~200 km, M=0).
+### Phase 6h: Hoerner cylindrical-afterbody hypersonic pressure drag (diagnosed 2026-05-06)
 
-**Diagnosis.** Reference: NASA X-721-66-568 Appendix A p.66 ("APACHE DRAG COEFFICIENTS", Case 1 COASTING):
+**Status:** Diagnosed during V2 corpus expansion. Not yet implemented. The numbers in this subsection were measured before the release fixes.
+
+**Symptom.** Nine independent Nike-Apache flights from NASA X-721-67-103 (1965 Wallops/WSMR set) overshoot apogee by +24% to +38% in ORP (+19% to +33% after the release fixes). Error scaled monotonically with peak Mach before the fixes: Nike-Deacon (M=5.0) closed at -1%, Nike-Cajun UM (M=6.2) at +17%, Nike-Apache 1965 (M=6.4-7.0) at +24-38%. Motor mass, total impulse, Isp, and burnout velocity have all been verified against NASA X-721-66-568 spec. The bias accumulates during the ballistic coast from Apache burnout (M=7, ~24 km altitude) to apogee (~200 km, M=0).
+
+**Diagnosis.** Reference: NASA X-721-66-568 Appendix A p.66 ("APACHE DRAG COEFFICIENTS", Case 1 COASTING), pre-fix ORP values:
 
 | Mach | Cd handbook | Cd ORP | Deficit |
 |---:|---:|---:|---:|
@@ -550,38 +877,36 @@ Plus: Van Driest II skin friction (A-level, replaces Eckert in production)
 | 7.0 | 0.388 | 0.338 | +0.050 |
 | 8.0 | 0.384 | 0.331 | +0.053 |
 
-Mean Cd deficit for M ≥ 5: **+0.0595**. The deficit lives entirely in the pressure-Cd component, which **plateaus flat at 0.234 from M=2 through M=8** in ORP — the handbook curve sits around 0.30 in that regime.
+Mean Cd deficit for M >= 5: **+0.0595**. The deficit lived entirely in the pressure-Cd component, which plateaued at 0.234 from M=2 through M=8 in ORP; the handbook curve sits around 0.30 in that regime.
 
-Root cause: `BarrowmanDragCalculator.java` lines 1453-1489 multiplies the slender-body supersonic pressure-drag correction by a smoothstep that decays to **zero at M=5** (`SLENDER_BODY_MACH_DECAY_END = 5.0`). For high-L/D bodies (Apache L/D = 17.4), Hoerner Ch. 17 documents BL-displacement / viscous-inviscid pressure drag persisting at all supersonic Mach. ORP turns that contribution off entirely above M=5.
+Root cause: `slenderBodyPressureCD` in `BarrowmanDragCalculator.java` multiplies the slender-body supersonic pressure-drag correction by a smoothstep that decays to **zero at M=5** (`SLENDER_BODY_MACH_DECAY_END = 5.0`). For high-L/D bodies (Apache L/D = 17.4), Hoerner Ch. 17 documents BL-displacement / viscous-inviscid pressure drag persisting at all supersonic Mach.
 
 **Proposed fix.**
-1. Extend `SLENDER_BODY_MACH_DECAY_END` from 5.0 to ~12.0 (structural correction, max ~0.006 Cd contribution — small on its own).
-2. Add a new `hypersonicBodyPressureCD` term gated on `bodyLD > 15 AND mach > 3`, magnitude calibrated against the X-721-66-568 Case 1 table (target adds Cd ≈ 0.06 at M=5, decaying gradually). This is the term that actually closes the 0.06 gap.
+1. Extend `SLENDER_BODY_MACH_DECAY_END` from 5.0 to ~12.0 (structural correction, max ~0.006 Cd contribution -- small on its own).
+2. Add a new `hypersonicBodyPressureCD` term gated on `bodyLD > 15 AND mach > 3`, magnitude calibrated against the X-721-66-568 Case 1 table. Any such term would be another calibrated constant.
 
-**Validation gates.** Nike-Deacon corpus (currently −1.06% / −0.89%) must not move > ±2 pp. Apache nine-flight 1965 mean error +24-38% must close to within ±10%. Transonic Raven/Rabia corpus and SimVReal high-L/D outliers (anchored by `Fix C` in BarrowmanDragCalculator) must not regress.
+**Validation gates.** Nike-Deacon (now -33% / -35%, a known failure) must not regress further. Apache nine-flight 1965 mean error must close to within +/-10%. Transonic Raven/Rabia corpus and SimVReal high-L/D outliers (anchored by Fix C) must not regress.
 
-**Existing diagnostic infrastructure.** `core/src/test/java/info/openrocket/core/aerodynamics/NikeApacheCoastCdDiagnosticTest.java` loads `nike_apache.ork`, deactivates the booster, sweeps coast Mach, and prints the comparison table above. This is the fast feedback loop for any fix attempt.
-
-**Why deferred.** Calibration of the new hypersonic-body-pressure term needs corpus-level recalibration across Apache + Cajun + Deacon + transonic HPR + SimVReal in parallel, not a single-vehicle tune. Estimated 1-2 weeks of focused work including new corpus admission of the 9 Nike-Apache 1965 flights and Cajun UM once the bias closes.
+**Existing diagnostic infrastructure.** `core/src/test/java/info/openrocket/core/aerodynamics/NikeApacheCoastCdDiagnosticTest.java` loads `nike_apache.ork`, analyses the Apache stage, sweeps coast Mach, and prints the comparison table above (`-Pdiagnostics -Pverbose`).
 
 ### Phase 7: Advanced Geometries & Multi-Body Dynamics
 - 7a. Multi-body shock interference (parallel staging)
-- 7b. Ring fin / tube fin supersonic model (Kantrowitz limit)
+- 7b. Ring fin / tube fin supersonic model (Kantrowitz limit; `KantrowitzLimit` is reference-only)
 - 7c. Protuberance wave drag (3D isolated bodies)
 - 7d. Interstage stepped base drag (forward-facing steps)
 
 ### Phase 8: High-Fidelity Viscous & Dynamic Stability
 - 8a. Dynamic stability transonic/supersonic pitch damping (Tobak-Wehrend advanced DATCOM)
-- 8b. Shock-boundary layer interaction refinement
+- 8b. Shock-boundary layer interaction refinement (L_sep can exceed the chord on thick fins)
 - 8c. Dynamic boundary layer transition mapping (partially implemented via `laminarFraction()`)
-- 8d. High AoA asymmetric vortex shedding (partially implemented via vortex sideforce model)
+- 8d. High AoA asymmetric vortex shedding (partially implemented via the forebody side force)
 
 ### Phase 9: Modern Extensions & Coupled Physics
-- 9a. Aeroelastic coupling (framework exists, needs validation)
+- 9a. Aeroelastic coupling (framework exists, inert)
 - 9b. Full 6-DOF simulation (inertial asymmetries)
 - 9c. Real atmospheric data ingestion (.rasp, CSV soundings)
 - 9d. Surrogate modeling (data-driven acceleration)
-- 9e. Plume-induced flow separation (`PlumeModel.java` exists, integration partial)
+- 9e. Plume-induced flow separation (`PlumeModel.java` exists, not wired)
 
 ---
 
@@ -589,23 +914,22 @@ Root cause: `BarrowmanDragCalculator.java` lines 1453-1489 multiplies the slende
 
 | File | Purpose |
 |------|---------|
-| `BarrowmanCalculator.java` | Orchestrator: ShockGeometry pre-pass, stability + drag dispatch |
-| `BarrowmanDragCalculator.java` | Drag assembly: Van Driest II friction, Devan-Ashwood/Chapman base drag, power-on reduction, Viswanath boattail |
-| `BarrowmanStabilityCalculator.java` | Stability: Cmq strip theory, Magnus, vortex sideforce, damping moments |
-| `ShockGeometry.java` | Supersonic pre-pass: nose shock, surface marching, local flow at each station |
-| `ChapmanKorstBaseDrag.java` | Chapman-Korst turbulent + Chapman laminar base drag models |
+| `BarrowmanCalculator.java` | Orchestrator: shock-geometry cache, stability + drag dispatch, vortex side force |
+| `BarrowmanDragCalculator.java` | Drag assembly: Van Driest II friction, form factor, base drag (Devan-Ashwood/Hart, Chapman laminar, BL factor, Viswanath, finned base, power-on), step drag, Fix C, geometry cache |
+| `BarrowmanStabilityCalculator.java` | Stability: damping heuristic, reported Cmq + Cm_alpha-dot, Magnus, forebody normal force |
+| `ShockGeometry.java` | Supersonic pre-pass: nose shock, surface marching, TR 1328 recovery, Mach-grid cache |
+| `ChapmanKorstBaseDrag.java` | Chapman laminar base drag; Chapman-Korst BL reduction and momentum thickness |
 | `FlightConditions.java` | Mach, beta (Hermite spline), AoA, thrust level, nozzle area ratio |
 | `AtmosphericConditions.java` | Sutherland viscosity, speed of sound, effective gamma |
-| `TransonicAreaRule.java` | Whitcomb area rule utility (not yet integrated) |
-| `RationalBlend.java` | AP09-style rational function blending |
-| `AeroelasticModel.java` | Fin aeroelastic effectiveness (disabled pending validation) |
-| `PlumeModel.java` | Plume expansion and flow separation model |
+| `AblationConfig.java` | Model-sensitivity knobs (production defaults; any change raises Warning.ABLATION_ACTIVE) |
+| `AeroelasticModel.java` | Fin aeroelastic effectiveness (inert) |
+| `PlumeModel.java` | Plume expansion and fin effectiveness (not wired) |
 | `ObliqueShockSolver.java` | Theta-beta-Mach, Taylor-Maccoll cone flow, pressure coefficients |
 | `NormalShockRelations.java` | Exact normal shock jump conditions |
 | `PrandtlMeyerExpansion.java` | Isentropic expansion fan relations |
-| `FinSetCalc.java` | Fin CNa (K1/K2/K3 + PNK + TransonicSimilarity), DATCOM wave drag, SBLI chord reduction |
-| `SymmetricComponentCalc.java` | Nose/body wave drag (Taylor-Maccoll + shock-expansion + DahlemBuck + Newtonian), Jorgensen crossflow |
-| `PittsNielsenKaattari.java` | Mach-dependent fin-body interference correction |
-| `TransonicSimilarity.java` | ESDU transonic similarity rule for fin CNa |
-| `DahlemBuckShapeFactors.java` | Semi-empirical nose wave drag shape correction factors |
+| `FinSetCalc.java` | Fin CNa (Busemann closed form, subsonic-LE ratio, transonic similarity, local Mach), wave/LE/base/junction drag, SBLI, roll damping |
+| `SymmetricComponentCalc.java` | Nose/flare wave drag (TR-R-100, Taylor-Maccoll, shock-expansion, Newtonian), Galejs/Jorgensen crossflow, pressure-curve cache |
+| `PittsNielsenKaattari.java` | NACA Report 1307 slender-body interference factors (reference, not applied) |
+| `TransonicSimilarity.java` | Transonic similarity rule for fin CNa |
 | `FreeInteractionSBLI.java` | Free-interaction theory for shock-BL interaction at fin roots |
+| `TubeFinSetCalc.java`, `RailButtonCalc.java`, `KantrowitzLimit.java` | Tube fins, rail buttons, inlet start limit (reference) |
