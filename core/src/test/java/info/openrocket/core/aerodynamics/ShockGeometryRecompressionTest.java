@@ -72,10 +72,11 @@ public class ShockGeometryRecompressionTest {
 		assertEquals(mach, aft.localMach, 0.02 * mach, "local Mach 3 calibers aft of the shoulder");
 		assertEquals(1.0, aft.pressureRatio, 0.05);
 
-		// Far aft only the (tiny) nose-shock total-pressure loss remains
+		// Far aft the flow is back at freestream to within the (tiny) nose-shock total-pressure
+		// loss and the last of the exponential recovery (TR 1328 eq. (4) recovery length is
+		// about 1.6 calibers here, so a residual over-expansion of ~1e-4 in Mach remains)
 		ShockGeometry.LocalConditions end = sg.getConditionsAt(CONE_LENGTH + 0.6 - 1e-9);
-		assertTrue(end.localMach < mach && end.localMach > mach - 0.01,
-				"fully recovered Mach should sit just below freestream, got " + end.localMach);
+		assertEquals(mach, end.localMach, 0.01, "fully recovered Mach should sit at freestream");
 		assertEquals(1.0, end.pressureRatio, 1e-3);
 	}
 

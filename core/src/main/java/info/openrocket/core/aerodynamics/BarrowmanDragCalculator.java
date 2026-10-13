@@ -335,8 +335,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// No lift-induced term is added here. The stepper applies CDaxial along the
 		// body axis and CN normal to it, so the wind-axis drag already contains the
 		// CN*sin(alpha) projection; adding it to CD as well counted it twice.
-		// JSR 2026-05-11 sensitivity sweep: multiplicative total-Cd scale.
-		// AblationConfig.cdScale defaults to 1.0; production path unaffected.
+		// Total-Cd scale: model-sensitivity knob (AblationConfig); identity in production,
+		// any other value raises Warning.ABLATION_ACTIVE.
 		double rawTotalCD = frictionCD + pressureCD + baseCD + overrideCD;
 		totalForces.setCD(rawTotalCD * AblationConfig.cdScale);
 		totalForces.setCDaxial(calculateAxialCD(conditions, totalForces.getCD()));
@@ -569,10 +569,9 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				: incompressibleCf(Re, false);
 		double CfSubsonic = CfBase * subsonicCfCorrection(mach, Re, perfectFinish);
 
-		// AST 2026-05-02 ablation hook: disable Van Driest II. Revert to the
-		// pre-VD2 baseline by extending the subsonic incompressible+correction
-		// branch across all Mach (matches the simple PNS baseline used before
-		// 2026-04 introduced the compressible transformation).
+		// Model-sensitivity knob (AblationConfig); off in production, and setting it raises
+		// Warning.ABLATION_ACTIVE. It disables Van Driest II by extending the subsonic
+		// incompressible+correction branch across all Mach.
 		if (AblationConfig.disableVanDriestII) {
 			return CfSubsonic;
 		}
@@ -766,8 +765,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 	/**
 	 * Van Driest II recovery factor (TN D-6945 recommends 0.88). Read from
-	 * {@code AblationConfig.vd2RecoveryOverride} so the JSR 2026-05-11 corpus
-	 * sweep can perturb it; the default is 0.88.
+	 * {@code AblationConfig.vd2RecoveryOverride}, a model-sensitivity knob; the default
+	 * is 0.88, and any other value raises Warning.ABLATION_ACTIVE.
 	 */
 	private static double vd2Recovery() {
 		return AblationConfig.vd2RecoveryOverride;
@@ -1028,6 +1027,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double mach = conditions.getMach();
 		double base = calculateBaseCD(mach, conditions);
 		double total = 0;
+		double fLam = 0;
+		double baseLam = 0;
 
 		// Chapman (1950) NACA TN 2137 laminar base drag correction.
 		//
@@ -1050,10 +1051,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			double L = configuration.getLengthAerodynamic();
 			if (L > 1e-4 && velocity > 1e-3 && nu > 1e-10) {
 				double reL = velocity * L / nu;
-				double fLam = laminarFraction(mach, L, velocity, nu);
-				if (fLam > 0.01) {
-					double baseLam = ChapmanKorstBaseDrag.blendedLaminarBaseDrag(mach, reL);
-					base = fLam * baseLam + (1.0 - fLam) * base;
+				double f = laminarFraction(mach, L, velocity, nu);
+				if (f > 0.01) {
+					fLam = f;
+					baseLam = ChapmanKorstBaseDrag.blendedLaminarBaseDrag(mach, reL);
 				}
 			}
 		}
@@ -1080,27 +1081,23 @@ public class BarrowmanDragCalculator implements DragCalculator {
 					continue;
 				}
 
-				// Boattail correction (Hoerner / DATCOM): when the component itself
-				// tapers down, the converging flow reduces base drag beyond what the
-				// smaller area alone provides.
-				double correctedBase = base;
-				if (bg.taperedBase) {
-					correctedBase *= calculateBoattailFactor(
-							bg.foreRadius, bg.aftRadius, bg.length, mach);
-				}
+				// A boundary layer thicker than that of the base-drag calibration
+				// bodies raises base pressure (Chapman-Korst / ESDU 77021). The factor
+				// uses the turbulent momentum thickness, so it scales only the turbulent
+				// part: Chapman's laminar correlation (NACA TN 2137) already carries its
+				// own Reynolds dependence.
+				double blFactor = boundaryLayerBaseFactor(bg.xBase, geom.referenceBodyRadius, conditions);
+				double correctedBase = fLam * baseLam + (1.0 - fLam) * base * blFactor;
 
-				// Viswanath (1996): a boattail immediately upstream of a short base
-				// component. Geometry-only, so precomputed (1.0 when it does not apply).
+				// Viswanath (1996) boattail factor, for a boattail that is this component
+				// or sits immediately upstream of it. Geometry-only, so precomputed
+				// (1.0 when it does not apply).
 				correctedBase *= bg.viswanathFactor;
 
 				// Finned-body base drag augmentation: fins at the base disrupt wake
 				// recompression, increasing base suction.  ADA636861 (Basic Finner)
 				// and Hoerner Ch.16 show 40-60% higher base drag for finned bodies.
 				correctedBase *= bg.finned.factor(mach);
-
-				// A boundary layer thicker than that of the base-drag calibration
-				// bodies raises base pressure (Chapman-Korst / ESDU 77021).
-				correctedBase *= boundaryLayerBaseFactor(bg.xBase, geom.referenceBodyRadius, conditions);
 
 				if (bg.plumeBase) {
 					correctedBase *= powerOnMultiplier;
@@ -1114,7 +1111,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				}
 			} else if (c.isAerodynamic()) {
 				// Base drag for non-symmetric components (fins, etc.)
-				double cd = calcMap.get(c).calculateComponentBaseCD(conditions, base, warningSet);
+				double cd = calcMap.get(c).calculateComponentBaseCD(conditions,
+						fLam * baseLam + (1.0 - fLam) * base, warningSet);
 				if (cd > 0) {
 					total += cd * instanceCount;
 					AerodynamicForces f = forceMap != null ? forceMap.get(c) : null;
@@ -1266,9 +1264,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		}
 
 		double factor(double mach) {
-			// AST 2026-05-02 ablation hook: disable finned-body base augmentation
-			// (corpus-anchored sleeve / rounded-fin / four-fin ramp). Returning 1.0
-			// reverts to the pre-augmentation baseline used before April 30 closures.
+			// Model-sensitivity knob (AblationConfig); off in production, and setting it
+			// raises Warning.ABLATION_ACTIVE. It disables the finned-body base augmentation.
 			if (AblationConfig.disableFinnedBaseCore) {
 				return 1.0;
 			}
@@ -1375,25 +1372,23 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 	/**
 	 * Boundary-layer base-drag factor for the component {@code s} (see the
-	 * BL_* constants). Kept under its historical name for existing callers; it
-	 * now returns a factor &lt;= 1 because a thicker boundary layer lowers base
-	 * drag.
+	 * BL_* constants), with the same inputs as the production base-drag path:
+	 * the base station X and the core-stack body radius
+	 * ({@code GeometryCache.referenceBodyRadius}). It returns a factor &lt;= 1
+	 * because a thicker boundary layer lowers base drag.
 	 *
 	 * @param s              symmetric component whose base is exposed
 	 * @param sContexts      active instance contexts for s (for absolute X)
 	 * @param configuration  active flight configuration (for the body radius)
 	 * @param conditions     current flight conditions (Mach, velocity, viscosity)
-	 * @param baseRadius     radius at the base station (m), a lower bound on the
-	 *                       body radius
 	 * @return multiplier in (0, 1]
 	 */
 	static double calculateThickBLBaseMultiplier(SymmetricComponent s,
 			ArrayList<InstanceContext> sContexts,
 			FlightConfiguration configuration,
-			FlightConditions conditions,
-			double baseRadius) {
-		double bodyRadius = Math.max(coreStack(configuration).maxRadius, baseRadius);
-		return boundaryLayerBaseFactor(computeBaseStationX(s, sContexts), bodyRadius, conditions);
+			FlightConditions conditions) {
+		return boundaryLayerBaseFactor(computeBaseStationX(s, sContexts),
+				coreStack(configuration).maxRadius, conditions);
 	}
 
 	/**
@@ -1466,7 +1461,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 	private static double slenderBodyPressureCD(double bodyLength, FlightConditions conditions) {
 		double mach = conditions.getMach();
-		// JSR 2026-05-11 sensitivity sweep: decay-end-Mach override (default 5.0).
+		// Decay-end Mach: model-sensitivity knob (AblationConfig); 5.0 in production, any
+		// other value raises Warning.ABLATION_ACTIVE.
 		double decayEnd = AblationConfig.slenderBodyDecayEndOverride;
 		// Decay start must remain <= decay end; clamp defensively.
 		double decayStart = Math.min(SLENDER_BODY_MACH_DECAY_START, decayEnd - 0.01);
@@ -1609,15 +1605,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	/** Exposed base of one symmetric component. */
 	private static final class BaseGeometry {
 		double area;
-		double foreRadius;
-		double aftRadius;
-		double length;
-		/** The component itself tapers to its base (Hoerner boattail factor). */
-		boolean taperedBase;
 		double viswanathFactor = 1.0;
 		FinnedBaseGeometry finned = FinnedBaseGeometry.NONE;
 		double xBase;
-		/** On-axis base with the largest aft X: the base the motor plume fills. */
+		/** Base of the aft-most on-axis body component: the base the motor plume fills. */
 		boolean plumeBase;
 	}
 
@@ -1657,6 +1648,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			double finArea = 0;
 			double bodyArea = 0;
 			BaseGeometry plume = null;
+			double aftMostX = -Double.MAX_VALUE;
 			for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
 				RocketComponent c = entry.getKey();
 				ArrayList<InstanceContext> contexts = entry.getValue();
@@ -1678,6 +1670,18 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				if (!(c instanceof SymmetricComponent)) {
 					continue;
 				}
+				// The plume fills the base of the aft-most core body component. Track it
+				// before the CD-override skip so that an overridden or closed-off aft end
+				// leaves no plume base rather than moving the reduction to a forward step.
+				boolean onAxis = isOnAxis(contexts);
+				double aftX = c.getAxialOffset(AxialMethod.ABSOLUTE) + c.getLength();
+				boolean newAftMost = onAxis && aftX > aftMostX + AFT_MOST_TOL;
+				if (newAftMost) {
+					aftMostX = aftX;
+					plume = null;
+				}
+				boolean atAftMost = onAxis && Math.abs(aftX - aftMostX) <= AFT_MOST_TOL;
+
 				if (c.isCDOverridden() || c.isCDOverriddenByAncestor()) {
 					continue;
 				}
@@ -1689,7 +1693,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				maxX = Math.max(maxX, componentMinX + c.getLength());
 				maxR = Math.max(maxR, Math.max(s.getForeRadius(), s.getAftRadius()));
 
-				// Forward-facing step at the fore face.
+				// Forward-facing step at the fore face. Inherited from upstream: for a
+				// zero-length expanding component SymmetricComponentCalc.calculatePressureCD
+				// also charges stagnation drag on the same annulus, so that case is counted
+				// twice. Kept for subsonic upstream parity.
 				double stepForeRadius = s.getForeRadius();
 				if (s.getLength() == 0) {
 					stepForeRadius = Math.max(stepForeRadius, s.getAftRadius());
@@ -1706,10 +1713,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				BaseGeometry bg = baseGeometry(s, contexts, imap, configuration);
 				if (bg != null) {
 					bases.put(c, bg);
-					CoordinateIF loc = contexts.isEmpty() ? null : contexts.get(0).getLocation();
-					boolean onAxis = loc != null
-							&& Math.abs(loc.getY()) <= AXIS_TOL && Math.abs(loc.getZ()) <= AXIS_TOL;
-					if (onAxis && (plume == null || bg.xBase > plume.xBase)) {
+					if (atAftMost && plume == null) {
 						plume = bg;
 					}
 				}
@@ -1739,17 +1743,22 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		}
 	}
 
+	/** Axial tolerance (m) for components sharing the aft-most station. */
+	private static final double AFT_MOST_TOL = 1e-6;
+
+	private static boolean isOnAxis(ArrayList<InstanceContext> contexts) {
+		CoordinateIF loc = contexts.isEmpty() ? null : contexts.get(0).getLocation();
+		return loc != null && Math.abs(loc.getY()) <= AXIS_TOL && Math.abs(loc.getZ()) <= AXIS_TOL;
+	}
+
 	/**
 	 * Exposed base of {@code s}, or null when the next component covers it.
 	 */
 	private static BaseGeometry baseGeometry(SymmetricComponent s, ArrayList<InstanceContext> contexts,
 			InstanceMap imap, FlightConfiguration configuration) {
-		double foreRadius = s.getForeRadius();
 		double aftRadius = s.getAftRadius();
 		if (s.getLength() == 0) {
-			double componentMaxR = Math.max(foreRadius, aftRadius);
-			foreRadius = componentMaxR;
-			aftRadius = componentMaxR;
+			aftRadius = Math.max(s.getForeRadius(), aftRadius);
 		}
 
 		SymmetricComponent nextComponent = s.getNextSymmetricComponent();
@@ -1782,16 +1791,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 		BaseGeometry bg = new BaseGeometry();
 		bg.area = Math.PI * (pow2(aftRadius) - pow2(nextRadius));
-		bg.foreRadius = foreRadius;
-		bg.aftRadius = aftRadius;
-		bg.length = s.getLength();
-		bg.taperedBase = aftRadius < foreRadius && s.getLength() > 0;
-		// Viswanath applies to the wake downstream of a preceding boattail. It is not
-		// also applied on the boattail component itself: that double-counts the
-		// reduction already given by the Hoerner factor above.
-		if (!isReducingTransition(s)) {
-			bg.viswanathFactor = calculateViswanathBoattailFactor(s, 0.0);
-		}
+		// One boattail model for both topologies: Viswanath on the boattail's own
+		// base, and on a short component behind it with a proximity fade that is 1
+		// at zero length, so a vanishing tail tube leaves the base drag unchanged.
+		bg.viswanathFactor = calculateViswanathBoattailFactor(s, 0.0);
 		bg.finned = finnedBaseGeometry(s, contexts, imap);
 		bg.xBase = computeBaseStationX(s, contexts);
 		return bg;
@@ -1934,9 +1937,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		if (m <= BASE_BLEND_LOW) {
 			return 0.12 + 0.13 * m * m;
 		}
-		// JSR 2026-05-11 sensitivity sweep: Devan-Ashwood A intercept override
-		// (default 0.064). The transonic polynomial is rebuilt from the same A so
-		// the curve stays continuous at BASE_BLEND_HIGH.
+		// Devan-Ashwood A intercept: model-sensitivity knob (AblationConfig); 0.064 in
+		// production, any other value raises Warning.ABLATION_ACTIVE. The transonic
+		// polynomial is rebuilt from the same A so the curve stays continuous at
+		// BASE_BLEND_HIGH.
 		double a = AblationConfig.baseDragAOverride;
 		if (m >= BASE_BLEND_HIGH) {
 			return a + BASE_DRAG_B / (m * m);
@@ -2044,17 +2048,6 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	private static final double VISWANATH_ZERO_CALIBERS = 2.0;
 
 	/**
-	 * Power-on base drag retention factor as a function of the nozzle exit to
-	 * base area ratio; same as {@link #powerOnBaseDragFactor(double)}.
-	 *
-	 * @param areaRatio nozzle exit area / base area
-	 * @return retained base drag fraction in [0, 1]
-	 */
-	public static double powerOnBaseDragFactorDetailed(double areaRatio) {
-		return powerOnBaseDragFactor(areaRatio);
-	}
-
-	/**
 	 * Default power-on retained base drag fraction when the nozzle size is
 	 * unknown: the correlation at {@link #DEFAULT_NOZZLE_AREA_RATIO}.
 	 */
@@ -2086,63 +2079,6 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double nozzleAR = conditions.getNozzleAreaRatio();
 		double kBase = Double.isNaN(nozzleAR) ? DEFAULT_POWER_ON_FACTOR : powerOnBaseDragFactor(nozzleAR);
 		return 1.0 - thrustLevel * (1.0 - kBase);
-	}
-
-	/**
-	 * Calculates the boattail correction factor for base drag.
-	 * <p>
-	 * When a component tapers to a smaller aft radius (boattail), the converging
-	 * flow creates a narrower wake and higher base pressure compared to a
-	 * cylindrical afterbody. This reduces the base drag coefficient beyond
-	 * what the smaller base area alone provides.
-	 * <p>
-	 * For moderate boattail angles (&lt; 12°), the full benefit applies. For steep
-	 * angles (&gt; 20°), flow separation on the boattail surface eliminates the
-	 * benefit. At supersonic speeds, expansion fan effects at the boattail corner
-	 * enhance the base drag reduction.
-	 * <p>
-	 * Based on Hoerner "Fluid-Dynamic Drag" (1965) Ch. 16 and USAF DATCOM
-	 * Section 4.6.3.2.
-	 *
-	 * @param foreRadius forward radius of the tapering component
-	 * @param aftRadius  aft radius of the tapering component (must be &lt; foreRadius)
-	 * @param length     axial length of the tapering component
-	 * @param mach       freestream Mach number
-	 * @return correction factor in [0.3, 1.0] to multiply base drag coefficient
-	 */
-	static double calculateBoattailFactor(double foreRadius, double aftRadius,
-										  double length, double mach) {
-		if (aftRadius >= foreRadius || length <= 0) {
-			return 1.0;
-		}
-
-		double dRatio = aftRadius / foreRadius;
-		double boattailAngle = Math.atan2(foreRadius - aftRadius, length);
-
-		// For moderate boattail angles (< 12°), full benefit applies.
-		// For steep angles (> 20°), flow separation eliminates the benefit.
-		double angleFactor;
-		double angle12 = Math.toRadians(12);
-		double angle20 = Math.toRadians(20);
-		if (boattailAngle <= angle12) {
-			angleFactor = 1.0;
-		} else if (boattailAngle < angle20) {
-			angleFactor = (angle20 - boattailAngle) / (angle20 - angle12);
-		} else {
-			angleFactor = 0.0;
-		}
-
-		// Base drag reduction coefficient increases with Mach number
-		// due to expansion fan effects at supersonic speeds.
-		double reductionCoeff;
-		if (mach <= 1.0) {
-			reductionCoeff = 0.25;
-		} else {
-			reductionCoeff = 0.25 + 0.15 * Math.min(mach - 1.0, 1.0);
-		}
-
-		double factor = 1.0 - angleFactor * reductionCoeff * (1.0 - dRatio);
-		return MathUtil.clamp(factor, 0.3, 1.0);
 	}
 
 	/**

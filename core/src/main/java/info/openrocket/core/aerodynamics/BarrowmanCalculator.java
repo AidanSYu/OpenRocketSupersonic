@@ -446,15 +446,6 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		total.setCyaw(total.getCyaw() + cy * xForebody / conditions.getRefLength());
 	}
 
-	/**
-	 * Former signature, kept for existing callers; the warning set is not used (the
-	 * advisory is raised by BasicEventSimulationEngine).
-	 */
-	static void applyAsymmetricVortexShedding(FlightConditions conditions, AerodynamicForces total,
-			WarningSet warnings) {
-		applyAsymmetricVortexShedding(conditions, total);
-	}
-
 	/** C1 smooth step from 0 at u &lt;= 0 to 1 at u &gt;= 1. */
 	private static double smoothStep(double u) {
 		if (u <= 0) {

@@ -172,7 +172,7 @@ public class RavenThickBLAuditTest {
 
         // --- Call the THICK_BL method through the package-private entry point ---
         double mulAtPeak = BarrowmanDragCalculator.calculateThickBLBaseMultiplier(
-                body, bodyCtxs, config, conditions, baseRadiusM);
+                body, bodyCtxs, config, conditions);
 
         TestLog.println();
         TestLog.println("--- THICK_BL GATE RESULT ---");
@@ -201,7 +201,7 @@ public class RavenThickBLAuditTest {
                                      1.20, 1.30, 1.50, 2.00, 2.50, 3.00, 3.50}) {
             conditions.setMach(m);
             double mul = BarrowmanDragCalculator.calculateThickBLBaseMultiplier(
-                    body, bodyCtxs, config, conditions, baseRadiusM);
+                    body, bodyCtxs, config, conditions);
             // Reconstruct components for display only (method doesn't expose them).
             double vM = m * a;
             double reM = vM * xBase / nu;

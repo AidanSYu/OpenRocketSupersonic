@@ -71,6 +71,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	private static final double CROSSFLOW_BLEND_LOW = 0.8;
 	private static final double CROSSFLOW_BLEND_HIGH = 1.2;
 
+	/** Ogive shape parameter above which the tangent-ogive reference curve is blended in. */
+	private static final double OGIVE_TANGENT_BLEND_START = 0.75;
 	private static final double SUPERSONIC_BLEND_LOW = 1.3;
 	private static final double SUPERSONIC_BLEND_HIGH = 1.5;
 	private static final double MAX_SUPERSONIC_MACH = 10.0;
@@ -107,6 +109,13 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	private final double wetArea;
 	private final double sinphi;
 	private final double tipHalfAngle;
+	/** Clipped transition profile (Transition.isClipped); part of the curve-cache key. */
+	private final boolean clipped;
+	/**
+	 * Radius of the real (possibly clipped) profile at the strip stations
+	 * x_i = length (i / SHOCK_EXPANSION_STRIPS)^2, for an expanding transition; null otherwise.
+	 */
+	private final double[] profileRadius;
 	private final double jorgensenEta;
 
 	public SymmetricComponentCalc(RocketComponent c) {
@@ -144,29 +153,39 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			param = 0;
 			frontalArea = 0;
 			sinphi = 0;
+			clipped = false;
 		} else if (component instanceof Transition) {
 			shape = ((Transition) component).getShapeType();
 			param = ((Transition) component).getShapeParameter();
+			clipped = ((Transition) component).isClipped();
 			frontalArea = Math.abs(Math.PI * (foreRadius * foreRadius - aftRadius * aftRadius));
 
 			double r = component.getRadius(0.99 * length);
 			// Geometric slope at the base of the nose. Upstream OpenRocket forces
 			// sinphi = 0 for tangent ogives, which zeroes their supersonic wave drag
 			// altogether. Tangent ogives here take the LV-Haack reference curve
-			// (calculateNoseInterpolator), whose subsonic part is zero as upstream's
-			// is, so the geometric slope only changes the supersonic result.
+			// (buildOgiveCurve), whose subsonic part is zero as upstream's is, so the
+			// geometric slope only changes the supersonic result.
 			sinphi = (aftRadius - r) / MathUtil.hypot(aftRadius - r, 0.01 * length);
 		} else {
 			throw new UnsupportedOperationException("Unknown component type " +
 					component.getComponentName());
 		}
 
+		// The tip angle, strip march and Newtonian integral use the real profile from
+		// Transition.getRadius, which applies the clip of clipped ELLIPSOID/POWER/HAACK shapes.
 		if (shape != null && foreRadius < aftRadius && length > 0.001) {
 			double dx = length * 1e-4;
-			double rAtDx = foreRadius + shape.getRadius(dx, aftRadius - foreRadius, length, param);
-			tipHalfAngle = Math.atan2(rAtDx - foreRadius, dx);
+			tipHalfAngle = Math.atan2(component.getRadius(dx) - foreRadius, dx);
+			profileRadius = new double[SHOCK_EXPANSION_STRIPS + 1];
+			profileRadius[0] = foreRadius;
+			for (int i = 1; i <= SHOCK_EXPANSION_STRIPS; i++) {
+				double t = (double) i / SHOCK_EXPANSION_STRIPS;
+				profileRadius[i] = component.getRadius(length * t * t);
+			}
 		} else {
 			tipHalfAngle = 0;
+			profileRadius = null;
 		}
 
 		jorgensenEta = jorgensenEtaInterpolator.getValue(computeBodyFineness(component));
@@ -517,11 +536,12 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 
 	/**
 	 * Cache key: the curve depends only on the normalised profile, i.e. the shape,
-	 * its parameter, the fineness and the fore/aft radius ratio (from which the
-	 * tip angle and base slope follow). Values are quantised to 1e-9.
+	 * its parameter, the fineness, the fore/aft radius ratio and whether the shape is
+	 * clipped, plus the tip angle and base slope (sinphi) taken from that profile.
+	 * Values are quantised to 1e-9.
 	 */
 	private record CurveKey(Transition.Shape shape, long param, long fineness, long tipAngle,
-			long radiusRatio) {
+			long radiusRatio, boolean clipped, long sinphi) {
 	}
 
 	private static long quantize(double value) {
@@ -536,7 +556,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	private PressureDragCurve getPressureDragCurve() {
 		if (pressureDragCurve == null) {
 			CurveKey key = new CurveKey(shape, quantize(param), quantize(fineness), quantize(tipHalfAngle),
-					quantize(foreRadius / aftRadius));
+					quantize(foreRadius / aftRadius), clipped, quantize(sinphi));
 			PressureDragCurve curve = CURVE_CACHE.get(key);
 			if (curve == null) {
 				curve = buildPressureDragCurve();
@@ -579,7 +599,9 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * in the shape parameter and extrapolated for fineness ratio) up to M 1.3 and
 	 * blend into the strip march on the actual profile by M 1.5, so the result is
 	 * continuous in the shape parameter. Ellipsoids and tangent ogives keep their
-	 * tables and are extended with the strip march beyond the last table point.
+	 * tables and are extended with the strip march beyond the last table point;
+	 * ogives between param 0.75 and 1 blend the tangent and secant curves
+	 * ({@link #buildOgiveCurve}).
 	 * <p>
 	 * Finally, as in upstream OpenRocket, if the first data points are non-zero,
 	 * the subsonic region is interpolated in the form Cd = a*M^b + Cd(M=0).
@@ -595,17 +617,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				break;
 
 			case OGIVE:
-				if (isTangentOgiveReference()) {
-					// Tangent-ogive A52H28-style bodies are badly under-predicted when the
-					// transonic anchor is derived from the near-zero base slope.  The
-					// existing LV-Haack empirical curve is a much better shape proxy for
-					// this reference family at L/D≈3, and the existing fineness scaling
-					// preserves the low-drag behavior of much more slender ogives.
-					addFinenessScaledReferenceCurve(lvHaackInterpolator);
-					extendWithShockExpansion();
-				} else {
-					buildAnalyticalWaveDragCurve(calculateTransonicInterpolator(param, sinphi), false);
-				}
+				buildOgiveCurve();
 				break;
 
 			case ELLIPSOID:
@@ -711,8 +723,66 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		return scaled;
 	}
 
-	private boolean isTangentOgiveReference() {
-		return shape == Transition.Shape.OGIVE && Math.abs(param - 1.0) < 1.0e-6;
+	/**
+	 * Ogive pressure-drag curve, continuous in the shape parameter.
+	 * <p>
+	 * Near-tangent ogives are badly under-predicted by upstream's sinphi-based transonic
+	 * polynomial, whose anchor Cd(M 1) = sinphi vanishes with the base slope (tangent-ogive
+	 * A52H28-style bodies). The fineness-scaled LV-Haack reference curve (NASA TR-R-100) is a
+	 * much better proxy for that family, so the curve is the sinphi path below
+	 * {@link #OGIVE_TANGENT_BLEND_START}, the LV-Haack path at the tangent ogive (param 1), and a
+	 * smoothstep blend of the two complete curves (drag and Modified Newtonian weight) in
+	 * between, so the result has no step in the parameter.
+	 */
+	private void buildOgiveCurve() {
+		double w = smoothstep((param - OGIVE_TANGENT_BLEND_START) / (1.0 - OGIVE_TANGENT_BLEND_START));
+		if (w <= 0) {
+			buildAnalyticalWaveDragCurve(calculateTransonicInterpolator(param, sinphi), false);
+			return;
+		}
+		if (w >= 1) {
+			buildTangentOgiveCurve();
+			return;
+		}
+		LinearInterpolator[] secant = captureCurve(() -> {
+			buildAnalyticalWaveDragCurve(calculateTransonicInterpolator(param, sinphi), false);
+			addSubsonicPowerLaw();
+		});
+		LinearInterpolator[] tangent = captureCurve(this::buildTangentOgiveCurve);
+		for (int k = 0; k < 2; k++) {
+			LinearInterpolator target = (k == 0) ? interpolator : newtonianWeight;
+			for (LinearInterpolator source : new LinearInterpolator[] { secant[k], tangent[k] }) {
+				for (double m : source.getXPoints()) {
+					target.addPoint(m, (1 - w) * secant[k].getValue(m) + w * tangent[k].getValue(m));
+				}
+			}
+		}
+	}
+
+	private void buildTangentOgiveCurve() {
+		addFinenessScaledReferenceCurve(lvHaackInterpolator);
+		extendWithShockExpansion();
+	}
+
+	/** Runs a curve builder on fresh scratch interpolators and returns {drag, Newtonian weight}. */
+	private LinearInterpolator[] captureCurve(Runnable builder) {
+		LinearInterpolator savedCurve = interpolator;
+		LinearInterpolator savedWeight = newtonianWeight;
+		interpolator = new LinearInterpolator();
+		newtonianWeight = new LinearInterpolator();
+		newtonianWeight.addPoint(0, 0);
+		try {
+			builder.run();
+			return new LinearInterpolator[] { interpolator, newtonianWeight };
+		} finally {
+			interpolator = savedCurve;
+			newtonianWeight = savedWeight;
+		}
+	}
+
+	private static double smoothstep(double t) {
+		double x = MathUtil.clamp(t, 0.0, 1.0);
+		return x * x * (3.0 - 2.0 * x);
 	}
 
 	// ---- Phase 2A: Analytical wave drag methods ----
@@ -904,7 +974,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		for (int i = 1; i <= N; i++) {
 			double s = (double) i / N;
 			x[i] = length * s * s;
-			r[i] = getProfileRadius(x[i]);
+			r[i] = profileRadius[i];
 			angle[i] = Math.max(0, Math.atan2(r[i] - r[i - 1], x[i] - x[i - 1]));
 		}
 
@@ -1057,7 +1127,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		for (int i = 1; i <= N; i++) {
 			double s = (double) i / N;
 			double x = length * s * s;
-			double r = getProfileRadius(x);
+			double r = profileRadius[i];
 			double dr = r - rPrev;
 			if (dr > 0) {
 				double sinTheta = Math.sin(Math.atan2(dr, x - xPrev));
@@ -1212,44 +1282,6 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		for (double m = 0; m < min; m += 0.05) {
 			interpolator.addPoint(m, a * Math.pow(m, b) + cdMach0);
 		}
-	}
-
-	/**
-	 * Estimate the drag divergence Mach number from the nose tip geometry.
-	 * <p>
-	 * The drag divergence Mach is the freestream Mach at which local
-	 * supersonic flow first appears on the nose surface, initiating wave drag.
-	 * Sharper tips (small half-angle) allow higher freestream Mach before
-	 * sonic flow develops; blunter tips cause earlier divergence.
-	 * <p>
-	 * Calibrated against NASA TR-R-100 transonic onset data:
-	 * Von Karman (sharp tip) ≈ M 0.92, x=3/4 Power (moderate) ≈ M 0.83,
-	 * Parabolic 1/2 (blunt) ≈ M 0.80. This is a diagnostic estimate; the
-	 * pressure drag curve itself follows upstream's subsonic power law.
-	 *
-	 * @return estimated drag divergence Mach, clamped to [0.65, 0.96]
-	 */
-	double estimateDragDivergenceMach() {
-		double sinTip = Math.sin(Math.min(tipHalfAngle, Math.PI / 2));
-		return MathUtil.clamp(
-				0.95 - 0.15 * Math.pow(Math.max(sinTip, 0.01), 0.4),
-				0.65, 0.96);
-	}
-
-	/**
-	 * Get the profile radius at axial position x using the shape function.
-	 */
-	private double getProfileRadius(double x) {
-		if (shape == null) {
-			return foreRadius;
-		}
-		if (x <= 0) {
-			return foreRadius;
-		}
-		if (x >= length) {
-			return aftRadius;
-		}
-		return foreRadius + shape.getRadius(x, aftRadius - foreRadius, length, param);
 	}
 
 	/**

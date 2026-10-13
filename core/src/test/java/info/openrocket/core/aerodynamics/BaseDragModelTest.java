@@ -15,7 +15,6 @@ import org.junit.jupiter.params.provider.CsvSource;
  * - C1 continuity at transonic blend boundaries
  * - Correct subsonic and supersonic behavior
  * - Physically reasonable transonic peak
- * - Boattail correction factor
  */
 public class BaseDragModelTest {
 
@@ -210,76 +209,6 @@ public class BaseDragModelTest {
 							m - step, m, jump));
 			prevCd = cd;
 		}
-	}
-
-	// ==================== Boattail Correction Factor ====================
-
-	/**
-	 * No boattail (cylindrical): factor should be 1.0.
-	 */
-	@Test
-	public void testBoattailFactorCylindrical() {
-		// Equal radii — not a boattail
-		assertEquals(1.0, BarrowmanDragCalculator.calculateBoattailFactor(0.025, 0.025, 0.06, 2.0), DELTA);
-		// Flaring (aft > fore) — not a boattail
-		assertEquals(1.0, BarrowmanDragCalculator.calculateBoattailFactor(0.020, 0.025, 0.06, 2.0), DELTA);
-		// Zero length
-		assertEquals(1.0, BarrowmanDragCalculator.calculateBoattailFactor(0.025, 0.020, 0.0, 2.0), DELTA);
-	}
-
-	/**
-	 * Moderate boattail (small angle): factor should be less than 1.0.
-	 */
-	@Test
-	public void testBoattailFactorModerate() {
-		// Typical boattail: 25mm -> 18mm over 60mm length
-		// Angle = atan(7/60) ≈ 6.7° (< 12°, full benefit)
-		double factor = BarrowmanDragCalculator.calculateBoattailFactor(0.025, 0.018, 0.06, 2.0);
-		assertTrue(factor < 1.0, "Boattail should reduce base drag factor");
-		assertTrue(factor > 0.5, "Boattail correction should not be too aggressive");
-	}
-
-	/**
-	 * Boattail correction should increase at supersonic speeds
-	 * (more drag reduction) compared to subsonic.
-	 */
-	@Test
-	public void testBoattailFactorSupersonicEnhancement() {
-		double foreR = 0.025, aftR = 0.018, length = 0.06;
-
-		double factorSubsonic = BarrowmanDragCalculator.calculateBoattailFactor(foreR, aftR, length, 0.5);
-		double factorSupersonic = BarrowmanDragCalculator.calculateBoattailFactor(foreR, aftR, length, 2.0);
-
-		assertTrue(factorSupersonic < factorSubsonic,
-				String.format("Supersonic boattail factor (%.4f) should be less than subsonic (%.4f)",
-						factorSupersonic, factorSubsonic));
-	}
-
-	/**
-	 * Steep boattail angle (> 20°) should have no benefit (factor = 1.0).
-	 */
-	@Test
-	public void testBoattailFactorSteepAngle() {
-		// Very steep: 25mm -> 10mm over 20mm → angle = atan(15/20) ≈ 36.9°
-		double factor = BarrowmanDragCalculator.calculateBoattailFactor(0.025, 0.010, 0.020, 2.0);
-		assertEquals(1.0, factor, DELTA, "Steep boattail should have no base drag benefit");
-	}
-
-	/**
-	 * More aggressive boattail (larger diameter ratio) should give more
-	 * drag reduction than a mild one.
-	 */
-	@Test
-	public void testBoattailFactorScalesWithRatio() {
-		double length = 0.10;  // Long enough for small angles
-		double mach = 1.5;
-
-		double factorMild = BarrowmanDragCalculator.calculateBoattailFactor(0.025, 0.022, length, mach);
-		double factorAggressive = BarrowmanDragCalculator.calculateBoattailFactor(0.025, 0.015, length, mach);
-
-		assertTrue(factorAggressive < factorMild,
-				String.format("More aggressive boattail (%.4f) should have lower factor than mild (%.4f)",
-						factorAggressive, factorMild));
 	}
 
 	// ==================== Devan-Ashwood Validation ====================

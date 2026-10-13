@@ -27,9 +27,12 @@ import info.openrocket.core.util.MathUtil;
  * </ul>
  * The slender-body K_B(W) is provided for reference but is not added to the fin lift.
  * <p>
- * FinSetCalc does not apply F_WB at present: K_W(B) alone is the lower bound of the
- * fin-body lift K_W(B) + K_B(W), and Barrowman's 1 + tau lies between that bound and the
- * slender-body total (1 + tau)^2. F_WB is to be applied together with the supersonic
+ * Reference implementation, not wired into the production model: FinSetCalc applies
+ * Barrowman's 1 + tau at every Mach. 1 + tau is Barrowman's approximation to the
+ * slender-body K_W(B) and stays within 3.6 % of it at every tau (K_W(B) / (1 + tau) is
+ * 0.979, 0.964, 0.967 and 0.993 at tau = 0.1, 0.35, 0.5 and 0.9), so F_WB would change the
+ * fin lift by at most 3.6 %. What the baseline lacks is the body carry-over K_B(W), not a
+ * choice between bounds. These factors are to be applied together with the supersonic
  * K_B(W) once that is implemented.
  */
 public class PittsNielsenKaattari {
@@ -55,10 +58,6 @@ public class PittsNielsenKaattari {
 	 */
 	public static double computeF_WB(double mach, double bodyRadius, double finSemispan,
 									  double rootChord, double sweepAngleLE) {
-		// AST 2026-05-02 ablation hook: disable PNK; revert to original Barrowman.
-		if (info.openrocket.core.aerodynamics.AblationConfig.disablePNK) {
-			return 1.0;
-		}
 		if (mach <= M_BLEND_LOW || bodyRadius <= 0 || finSemispan <= 0) {
 			return 1.0;
 		}

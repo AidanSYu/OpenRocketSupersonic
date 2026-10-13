@@ -129,8 +129,8 @@ public class SubsonicUpstreamParityTest {
 		// Base drag coefficient itself is upstream's 0.12 + 0.13 M^2 below M 0.85; only these multiply it.
 		DRAG_ALLOWLIST.put("BodyTube|CDbase", new Allowance("finned-body base drag augmentation, Hoerner (1965) "
 				+ "Ch. 16 and ADA636861 Basic Finner, zero below M 0.2 (calculateFinnedBaseAugmentation)", 0.2));
-		DRAG_ALLOWLIST.put("Transition|CDbase", new Allowance("boattail base-pressure factor, Hoerner (1965) "
-				+ "Ch. 16 / USAF DATCOM 4.6.3.2 (calculateBoattailFactor), active at every Mach, times the "
+		DRAG_ALLOWLIST.put("Transition|CDbase", new Allowance("boattail base-pressure factor, Viswanath (1996) "
+				+ "Prog. Aerospace Sci. 32 (calculateViswanathBoattailFactor), active at every Mach, times the "
 				+ "finned-body augmentation above M 0.2", 0));
 	}
 

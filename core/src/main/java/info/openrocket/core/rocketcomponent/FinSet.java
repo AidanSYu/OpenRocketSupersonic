@@ -328,7 +328,8 @@ public abstract class FinSet extends ExternalComponent
 	 * {@link CrossSection#HEXAGONAL} edges are sharp. Setting it lets an importer describe,
 	 * for example, a rounded-leading-edge plate with a square-cut trailing edge.
 	 * <p>
-	 * Not yet saved to .ork files.
+	 * Saved to .ork as {@code <trailingedgethickness>} only when it is known, so files for
+	 * fins that never specified one are unchanged. No importer or GUI field sets it yet.
 	 *
 	 * @return trailing-edge thickness in metres, or NaN if unspecified
 	 */

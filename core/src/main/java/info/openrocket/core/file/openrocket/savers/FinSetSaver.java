@@ -30,6 +30,11 @@ public class FinSetSaver extends ExternalComponentSaver {
 			elements.add("<leadingedgebevellength>" + fins.getLeadingEdgeBevelLength()
 					+ "</leadingedgebevellength>");
 		}
+		// Likewise only when a trailing-edge thickness has been set.
+		if (!Double.isNaN(fins.getTrailingEdgeThickness())) {
+			elements.add("<trailingedgethickness>" + fins.getTrailingEdgeThickness()
+					+ "</trailingedgethickness>");
+		}
 
 		// Save fin tabs only if they exist (compatibility with file version < 1.1)
 		if (!MathUtil.equals(fins.getTabHeight(), 0) &&

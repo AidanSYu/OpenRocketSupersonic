@@ -10,7 +10,6 @@ import com.google.inject.Injector;
 import com.google.inject.Module;
 
 import info.openrocket.core.ServicesForTesting;
-import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.AxialStage;
@@ -74,14 +73,11 @@ public class AsymmetricVortexSheddingTest {
 
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(1.5); // some body normal force
-		WarningSet warnings = new WarningSet();
 
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces);
 
 		assertEquals(0.0, forces.getCside(), EPSILON,
 				"No side force below onset AoA");
-		assertFalse(warnings.contains(Warning.HIGH_AOA_VORTEX),
-				"No warning below onset AoA");
 	}
 
 	@Test
@@ -92,9 +88,8 @@ public class AsymmetricVortexSheddingTest {
 
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(1.5);
-		WarningSet warnings = new WarningSet();
 
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces);
 
 		assertEquals(0.0, forces.getCside(), EPSILON,
 				"At exactly onset AoA, side force should be zero");
@@ -112,9 +107,8 @@ public class AsymmetricVortexSheddingTest {
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(cnBody);
 		forces.setForebodyNormalForce(cnBody, 0.1); // S3: scaled by the forebody CN
-		WarningSet warnings = new WarningSet();
 
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces);
 
 		double expectedCY = 0.20 * cnBody * 0.5;
 		assertEquals(expectedCY, forces.getCside(), 0.01,
@@ -133,9 +127,8 @@ public class AsymmetricVortexSheddingTest {
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(cnBody);
 		forces.setForebodyNormalForce(cnBody, 0.1); // S3: scaled by the forebody CN
-		WarningSet warnings = new WarningSet();
 
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces);
 
 		double expectedCY = 0.20 * cnBody;
 		assertEquals(expectedCY, forces.getCside(), 0.01,
@@ -154,9 +147,8 @@ public class AsymmetricVortexSheddingTest {
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(cnBody);
 		forces.setForebodyNormalForce(cnBody, 0.1); // S3: scaled by the forebody CN
-		WarningSet warnings = new WarningSet();
 
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces);
 
 		double expectedCY = 0.20 * cnBody;
 		assertEquals(expectedCY, forces.getCside(), 0.01,
@@ -174,14 +166,12 @@ public class AsymmetricVortexSheddingTest {
 		AerodynamicForces forces1 = new AerodynamicForces().zero();
 		forces1.setCN(1.0);
 		forces1.setForebodyNormalForce(1.0, 0.1); // S3: scaled by the forebody CN
-		WarningSet w1 = new WarningSet();
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces1, w1);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces1);
 
 		AerodynamicForces forces2 = new AerodynamicForces().zero();
 		forces2.setCN(3.0);
 		forces2.setForebodyNormalForce(3.0, 0.1); // S3: scaled by the forebody CN
-		WarningSet w2 = new WarningSet();
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces2, w2);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces2);
 
 		assertEquals(3.0, forces2.getCside() / forces1.getCside(), 0.01,
 				"CY should scale linearly with CN");
@@ -206,9 +196,8 @@ public class AsymmetricVortexSheddingTest {
 		AerodynamicForces forces = new AerodynamicForces().zero();
 		forces.setCN(1.0);
 		forces.setForebodyNormalForce(1.0, 0.1); // S3: scaled by the forebody CN
-		WarningSet warnings = new WarningSet();
 
-		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces, warnings);
+		BarrowmanCalculator.applyAsymmetricVortexShedding(cond, forces);
 
 		assertTrue(Math.abs(forces.getCside()) > 0,
 				"vortex side force should be applied above the 20 deg onset");

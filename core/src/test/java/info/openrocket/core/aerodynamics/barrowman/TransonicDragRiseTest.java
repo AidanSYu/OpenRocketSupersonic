@@ -321,36 +321,6 @@ public class TransonicDragRiseTest {
 		}
 	}
 
-	// ==================== Mdd Estimation Sanity ====================
-
-	/**
-	 * The drag divergence Mach should be reasonable for different tip geometries.
-	 */
-	@Test
-	public void testMddEstimation() {
-		// Sharp cone (FR=6, half-angle ~4.8°)
-		SymmetricComponentCalc sharpCalc = makeCalc(Transition.Shape.CONICAL, 0.30, 0.025);
-		double mddSharp = sharpCalc.estimateDragDivergenceMach();
-		assertTrue(mddSharp > 0.88 && mddSharp < 0.96,
-				String.format("Sharp cone Mdd (%.3f) out of expected range [0.88, 0.96]", mddSharp));
-
-		// Blunt cone (FR=1.5, half-angle ~18.4°)
-		SymmetricComponentCalc bluntCalc = makeCalc(Transition.Shape.CONICAL, 0.075, 0.025);
-		double mddBlunt = bluntCalc.estimateDragDivergenceMach();
-		assertTrue(mddBlunt < mddSharp,
-				String.format("Blunt cone Mdd (%.3f) should be lower than sharp cone (%.3f)",
-						mddBlunt, mddSharp));
-
-		// Ellipsoid (very blunt tip)
-		SymmetricComponentCalc ellipsoidCalc = makeCalc(Transition.Shape.ELLIPSOID, 0.15, 0.025);
-		double mddEllipsoid = ellipsoidCalc.estimateDragDivergenceMach();
-		assertTrue(mddEllipsoid < mddBlunt,
-				String.format("Ellipsoid Mdd (%.3f) should be lower than blunt cone (%.3f)",
-						mddEllipsoid, mddBlunt));
-		assertTrue(mddEllipsoid >= 0.65,
-				String.format("Ellipsoid Mdd (%.3f) should be >= 0.65", mddEllipsoid));
-	}
-
 	// ==================== Helpers ====================
 
 	private double getNosePressureCD(Rocket rocket, double mach) {
@@ -448,12 +418,5 @@ public class TransonicDragRiseTest {
 
 		rocket.enableEvents();
 		return rocket;
-	}
-
-	private static SymmetricComponentCalc makeCalc(Transition.Shape shape,
-												   double noseLength, double radius) {
-		NoseCone nose = new NoseCone(shape, noseLength, radius);
-		nose.setThickness(0.002);
-		return new SymmetricComponentCalc(nose);
 	}
 }

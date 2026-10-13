@@ -32,7 +32,7 @@ import info.openrocket.core.util.TestRepo;
  * This test prints per-component stability breakdowns at each Mach point to
  * identify which component is responsible for the spike.
  */
-@Tag("diagnostic")
+@Tag("slow")
 public class StaticStabilityDiagnosticTest {
 
 	@BeforeAll

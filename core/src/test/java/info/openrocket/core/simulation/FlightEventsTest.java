@@ -81,7 +81,7 @@ public class FlightEventsTest extends BaseTestCase {
 				new FlightEvent(FlightEvent.Type.SIM_WARN, 2.0, null, warn),
 				new FlightEvent(FlightEvent.Type.RECOVERY_DEVICE_DEPLOYMENT, 2.001, parachute),
 				new FlightEvent(FlightEvent.Type.APOGEE, 2.48, rocket),
-				// Upstream expects 42.97 s. Restoring upstream fin base and junction drag
+				// Upstream expects 42.97 s (merge-base 1a6bdda98, unchanged on unstable). Restoring upstream fin base and junction drag
 				// (F3/F5) brings this fork to 43.02 s; the power-on base drag reduction during
 				// the 2 s burn (G9, unknown nozzle so the default A_e/A_b = 0.3) then raises the
 				// apogee slightly, so the descent ends 0.6 s later than upstream. The gap is

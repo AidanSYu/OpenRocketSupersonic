@@ -4,7 +4,6 @@ import static info.openrocket.core.util.MathUtil.pow2;
 
 import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.aerodynamics.FlightConditions;
-import info.openrocket.core.aerodynamics.shocks.NormalShockRelations;
 import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -274,76 +273,26 @@ public class TubeFinSetCalc extends TubeCalc {
 		return frictionCD;
 	}
 
-	// Phase 7b: started/unstarted bore flow
-	private static final double GAMMA = 1.4;
-	private static final double RING_FIN_BLEND_HALF = 0.15;
-	private double startMach = Double.NaN;
-
-	/**
-	 * Get or compute the Kantrowitz starting Mach number of the tube bore. The
-	 * bore is a constant-area duct, so its capture and throat areas are equal.
-	 */
-	private double getStartMach() {
-		if (Double.isNaN(startMach)) {
-			startMach = KantrowitzLimit.computeStartMachForAreaRatio(1.0, GAMMA);
-		}
-		return startMach;
-	}
-
 	/**
 	 * Tube fin pressure drag: upstream OpenRocket's model (interior duct friction,
 	 * 0.7 (stagnation + base) on the wall annulus, and stagnation + base on the
-	 * interstice) at all Mach numbers. Supersonically, while the bore has not
-	 * started, a normal shock stands at the inlet and the total pressure lost
-	 * across it is added as drag of the captured stream tube; it vanishes at M = 1
-	 * with zero slope and fades out across the Kantrowitz starting Mach.
+	 * interstice) at all Mach numbers.
+	 * <p>
+	 * Transonic choking and spillage of the bores are not modelled. A pitot-loss term for
+	 * the unstarted bore was tried and removed: a straight bore starts at M 1.001
+	 * (Kantrowitz, {@link KantrowitzLimit#computeStartMachForAreaRatio}), so the unstarted
+	 * range ends near M 1.15, where the normal-shock loss 1 - p02/p01 is O((M-1)^3) and the
+	 * term stayed below 2e-4 A_bore / S_ref.
 	 */
 	@Override
 	public double calculatePressureCD(FlightConditions conditions,
 					  double stagnationCD, double baseCD, WarningSet warnings) {
-
+		
 	    warnings.addAll(geometryWarnings);
 
-		double cd = super.calculatePressureCD(conditions, stagnationCD, baseCD, warnings) +
-				(stagnationCD + baseCD) * intersticeArea / conditions.getRefArea();
+		final double cd = super.calculatePressureCD(conditions, stagnationCD, baseCD, warnings) +
+					(stagnationCD + baseCD) * intersticeArea / conditions.getRefArea();
 
-		double mach = conditions.getMach();
-		if (mach > 1.0 && innerArea > MathUtil.EPSILON && conditions.getRefArea() > 1e-12) {
-			cd += calculateUnstartedFraction(mach) * calculateUnstartedBoreCD(mach, conditions.getRefArea());
-		}
-		return cd;
-	}
-
-	/**
-	 * Fraction of the flow regime that is unstarted: 1 below the starting Mach,
-	 * 0 above, with a smoothstep of half-width RING_FIN_BLEND_HALF across it.
-	 */
-	private double calculateUnstartedFraction(double mach) {
-		double mStart = getStartMach();
-		if (!Double.isFinite(mStart)) {
-			return 1;
-		}
-		double low = mStart - RING_FIN_BLEND_HALF;
-		double high = mStart + RING_FIN_BLEND_HALF;
-		if (mach <= low) {
-			return 1;
-		}
-		if (mach >= high) {
-			return 0;
-		}
-		double t = (mach - low) / (high - low);
-		return 1 - t * t * (3 - 2 * t);
-	}
-
-	/**
-	 * Drag of an unstarted (spilling) bore: the captured stream tube loses
-	 * p01 - p02 of total pressure across the normal shock at the inlet
-	 * (pitot intake, Seddon &amp; Goldsmith, "Intake Aerodynamics", Ch. 3),
-	 * referenced to the free-stream dynamic pressure and the bore area.
-	 */
-	private double calculateUnstartedBoreCD(double mach, double sRef) {
-		double totalPressureLoss = 1 - NormalShockRelations.totalPressureRatio(mach, GAMMA);
-		double p01OverP = Math.pow(1 + (GAMMA - 1) / 2 * mach * mach, GAMMA / (GAMMA - 1));
-		return totalPressureLoss * p01OverP / (0.5 * GAMMA * mach * mach) * innerArea / sRef;
+	    return cd;
 	}
 }

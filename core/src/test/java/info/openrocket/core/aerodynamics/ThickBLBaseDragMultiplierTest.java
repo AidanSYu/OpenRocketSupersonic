@@ -116,7 +116,7 @@ public class ThickBLBaseDragMultiplierTest {
         ArrayList<InstanceContext> ctxs = imap.get(body);
         assertNotNull(ctxs, "BodyTube must be in the active instance map");
         return BarrowmanDragCalculator.calculateThickBLBaseMultiplier(
-                body, ctxs, config, conditions, body.getAftRadius());
+                body, ctxs, config, conditions);
     }
 
     // ==================== Mach Gate ====================

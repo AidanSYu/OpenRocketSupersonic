@@ -302,10 +302,10 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 		return f.getCP().getWeight();
 	}
 
-	// ---- F6: local Mach and local dynamic pressure both applied ----
+	// ---- F6: local Mach applied; the body-surface dynamic pressure ratio is not ----
 
 	@Test
-	public void localFlowAppliesLocalMachAndDynamicPressureOnce() {
+	public void localFlowAppliesLocalMachOnly() {
 		Rocket rocket = SupersonicTestRockets.makeConeCylinderFins();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 		FinSet fins = null;
@@ -343,12 +343,14 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 		AerodynamicForces freestream = new AerodynamicForces();
 		calc.calculateNonaxialForces(atLocal, Transformation.IDENTITY, freestream, new WarningSet());
 
+		// The surface q ratio describes the stream tube next to the body, not the fin span,
+		// so it must not scale the fin lift.
 		assertTrue(Math.abs(qRatio - 1) > 1e-3, "test premise: dynamic pressure ratio differs from 1");
-		assertEquals(qRatio * freestream.getCP().getWeight(), withLocal.getCP().getWeight(),
+		assertEquals(freestream.getCP().getWeight(), withLocal.getCP().getWeight(),
 				1e-9 * withLocal.getCP().getWeight());
 	}
 
-	// ---- F7: NACA Report 1307 slender-body interference ----
+	// ---- F7: NACA Report 1307 slender-body interference (reference only, not applied) ----
 
 	@Test
 	public void slenderBodyInterferenceFactorsMatchReport1307() {
@@ -356,16 +358,6 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 		assertEquals(1.4502751208182116, PittsNielsenKaattari.kWBSlenderBody(0.5), 1e-12);
 		assertEquals(0.7997248791817884, PittsNielsenKaattari.kBWSlenderBody(0.5), 1e-12);
 		assertEquals(1.0, PittsNielsenKaattari.kWBSlenderBody(0.0), 0.0);
-	}
-
-	@Test
-	public void interferenceCorrectionHasNoStepAtMach13() {
-		// The fin used to drop the correction (0.89 -> 1.0) at M 1.3.
-		double below = PittsNielsenKaattari.computeF_WB(1.2999, 0.05, 0.08, 0.1, 0.5);
-		double above = PittsNielsenKaattari.computeF_WB(1.3001, 0.05, 0.08, 0.1, 0.5);
-		assertEquals(below, above, 1e-12);
-		double tau = 0.05 / 0.13;
-		assertEquals(PittsNielsenKaattari.kWBSlenderBody(tau) / (1 + tau), above, 1e-12);
 	}
 
 	// ---- F14: theta_max table reproduces the shock solver ----

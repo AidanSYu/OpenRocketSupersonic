@@ -156,19 +156,19 @@ public class FinSetCalc extends RocketComponentCalc {
 			return;
 		}
 
-		// Phase 3c: Use local flow conditions at the fin station instead of freestream.
-		// Fin CNa is evaluated at the local Mach number and the resulting normal force is
-		// scaled by q_local / q_inf, so that it stays referenced to freestream dynamic
-		// pressure like every other component. Both corrections are needed: CNa depends on
-		// the local Mach, while the force on the fin is proportional to the local q.
+		// Phase 3c: fin CNa is evaluated at the local Mach number of the fin station.
+		// The body-surface dynamic-pressure ratio is not applied: ShockGeometry gives the
+		// stream tube next to the body surface (behind a shoulder, the entropy layer, where
+		// p is back to p_inf but M stays low), while most of the fin span lies outside that
+		// layer. Applying it over the whole span moved the CP of fins behind a flare forward
+		// by ~17 cm at M3 on MESOS. A span-weighted q needs the layer height, which the
+		// station model does not provide.
 		double mach = conditions.getMach();
 		double localMach = mach;
-		double dynamicPressureRatio = 1.0;
 		ShockGeometry.LocalConditions local = getLocalConditions(shockGeometry);
 		if (local != null) {
 			double w = localFlowWeight(local.localMach - mach);
 			localMach = mach + w * (local.localMach - mach);
-			dynamicPressureRatio = 1.0 + w * (local.dynamicPressureRatio - 1.0);
 		}
 
 		//////// Calculate CNa. /////////
@@ -178,7 +178,7 @@ public class FinSetCalc extends RocketComponentCalc {
 
 		// Apply SBLI on the same local-Mach basis used for fin CNa.
 		double sbliChordRatio = computeSBLIChordReduction(conditions, localMach);
-		cna1 *= sbliChordRatio * dynamicPressureRatio;
+		cna1 *= sbliChordRatio;
 
 		// Multiple fins with fin-fin interference
 		double cna;
@@ -228,12 +228,11 @@ public class FinSetCalc extends RocketComponentCalc {
 		double interferenceFactor = 1 + tau; // Classical Barrowman (subsonic)
 
 		// NACA Report 1307 (Pitts, Nielsen & Kaattari) puts the fin-body lift at
-		// (K_W(B) + K_B(W)) times the exposed-wing lift. The slender-body K_W(B) alone
-		// (PittsNielsenKaattari.computeF_WB) is the lower bound of that total and
-		// (1 + tau)^2 its slender-body upper bound; Barrowman's 1 + tau lies between them.
-		// Until the supersonic K_B(W) charts are implemented, keep 1 + tau at every Mach:
-		// applying K_W(B) without K_B(W) took the lower bound and moved the supersonic CP
-		// forward enough to make Proteus 6 tumble at M 2.9.
+		// (K_W(B) + K_B(W)) times the exposed-wing lift. Barrowman's 1 + tau is an
+		// approximation to the slender-body K_W(B), within 3.6 % of it at every tau; the
+		// body carry-over K_B(W) is what the model lacks. 1 + tau is kept at every Mach until
+		// the supersonic K_B(W) charts are implemented (PittsNielsenKaattari is the
+		// reference for both terms and is not applied here).
 		cna *= interferenceFactor;
 
 		// Phase 9a: Aeroelastic coupling — reduce CNa at high dynamic pressure
@@ -327,7 +326,7 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * Small differences, such as the expansion fan at a 1-2 deg shoulder (|dM| ~ 0.08),
 	 * barely change fin CNa and are weighted down; large ones, such as the Mach drop behind
 	 * a strong body shock, are applied in full. The weight is a smoothstep in |dM|, so the
-	 * effective local Mach and dynamic pressure vary continuously with flight condition.
+	 * effective local Mach varies continuously with flight condition.
 	 *
 	 * @param deltaMach local Mach minus freestream Mach
 	 * @return weight in [0, 1]
@@ -525,6 +524,10 @@ public class FinSetCalc extends RocketComponentCalc {
 	 */
 	private static final double TS_MACH_START = 0.9;
 	private static final double TS_MACH_FULL = 1.3;
+	/** Thickness ratio below which the transonic-similarity override is off. */
+	private static final double TS_THICKNESS_START = 0.005;
+	/** Thickness ratio above which the transonic-similarity override has full weight. */
+	private static final double TS_THICKNESS_FULL = 0.015;
 
 	/**
 	 * Half-width, in m = beta cot(Lambda_LE), of the C1 bridge between subsonic- and
@@ -630,7 +633,8 @@ public class FinSetCalc extends RocketComponentCalc {
 	 */
 	private double k1Effective(double mach) {
 		double k1 = busemannK1(mach);
-		// AST 2026-05-02 ablation hook: the toggle skips the leading-edge correction.
+		// Model-sensitivity knob (AblationConfig); off in production, and setting it raises
+		// Warning.ABLATION_ACTIVE. It skips the leading-edge correction.
 		if (info.openrocket.core.aerodynamics.AblationConfig.disableK1Floor) {
 			return k1;
 		}
@@ -687,10 +691,12 @@ public class FinSetCalc extends RocketComponentCalc {
 					sq * pow2(1 + sq));
 
 			superV = supersonicCNa1(CNA_SUPERSONIC, alpha, ref);
-			// dK1/dM at the supersonic end; equals Barrowman's -2M/beta^3 for an unswept fin
+			// d/dM of the full supersonic value (K1 + K2 alpha + K3 alpha^2), so the slope
+			// also matches at nonzero alpha; dK1/dM equals Barrowman's -2M/beta^3 for an
+			// unswept fin
 			double h = 1e-5;
-			superD = finArea / ref
-					* (k1Effective(CNA_SUPERSONIC + h) - k1Effective(CNA_SUPERSONIC - h)) / (2 * h);
+			superD = (supersonicCNa1(CNA_SUPERSONIC + h, alpha, ref)
+					- supersonicCNa1(CNA_SUPERSONIC - h, alpha, ref)) / (2 * h);
 
 			// Cubic Hermite matching value and slope at both ends. Barrowman's quartic also
 			// forced a zero second derivative at M 0.9, which has no physical basis and makes
@@ -719,9 +725,13 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * a spurious second transonic peak at M = 1/cos(Lambda) on low-aspect-ratio swept fins;
 	 * for the TM X-653 delta fin that is more than twice the linear-theory lift at M 1.7.
 	 * <p>
-	 * The override is weighted by {@link TransonicSimilarity#regimeWeight} in K_trans and
-	 * faded in over M 0.9-1.0, both C1, so the CNa has no step anywhere. It has faded out
-	 * by K_trans = 8, which is M 1.33 for t/c = 0.03 and M 1.72 for t/c = 0.12.
+	 * The override is weighted in K_trans by {@link TransonicSimilarity#onsetWeight} and
+	 * {@link TransonicSimilarity#decayWeight}, faded in over M 0.9-1.3
+	 * ({@code TS_MACH_START}-{@code TS_MACH_FULL}) and faded in over t/c 0.005-0.015, all
+	 * smoothsteps (C1), so the CNa has no step in Mach or thickness. The Mach fade and the
+	 * K_trans decay overlap near M 1: the Mach weight is only 0.156 at M 1.0, so most of the
+	 * similarity peak at K_trans = 0 is suppressed. The override has faded out by
+	 * K_trans = 8, which is M 1.33 for t/c = 0.03 and M 1.72 for t/c = 0.12.
 	 */
 	private double applyTransonicSimilarity(double cna1, double mach, double ref) {
 		if (macLength <= MathUtil.EPSILON) {
@@ -729,11 +739,13 @@ public class FinSetCalc extends RocketComponentCalc {
 		}
 		double wMach = smoothstep((mach - TS_MACH_START) / (TS_MACH_FULL - TS_MACH_START));
 		double thicknessRatio = thickness / macLength;
-		if (wMach <= 0 || thicknessRatio <= 0.01) {
+		// Thickness fade instead of a hard t/c cutoff, so CNa does not jump as t/c crosses it
+		double wThick = smoothstep((thicknessRatio - TS_THICKNESS_START) / (TS_THICKNESS_FULL - TS_THICKNESS_START));
+		if (wMach <= 0 || wThick <= 0) {
 			return cna1;
 		}
 		double kTrans = TransonicSimilarity.computeKTrans(mach, thicknessRatio, 0.0);
-		double onset = wMach * TransonicSimilarity.onsetWeight(kTrans);
+		double onset = wMach * wThick * TransonicSimilarity.onsetWeight(kTrans);
 		if (onset <= 0) {
 			return cna1;
 		}
@@ -1043,8 +1055,10 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * the edge behaves as a blunt body, so modified Newtonian applies:
 	 * {@code Cp = Cp_max(M_n) sin^2(theta_n)}, with Cp_max from the Rayleigh pitot formula --
 	 * the same stagnation coefficient the SQUARE branch uses. Attached wedges return zero here
-	 * because their compression is already carried by the linear-theory thickness term below;
-	 * in the detachment ramp the two are weighted so the leading-edge wedge is counted once.
+	 * because their compression is carried by the linear-theory thickness term. That term is
+	 * kept when the shock detaches, so only the excess of the Newtonian value over it is
+	 * returned, weighted by the detachment ramp; the leading-edge drag never falls below the
+	 * attached-wedge value.
 	 * <p>
 	 * The caller applies the {@code cos^2(Lambda)} sweep factor and the span*thickness
 	 * reference-area scaling, exactly as for the ROUNDED branch, so the two blunt-edge paths
@@ -1061,7 +1075,14 @@ public class FinSetCalc extends RocketComponentCalc {
 		double machNormal = mach * cosGammaLead;
 		double thetaNormal = Math.atan(Math.tan(hexagonalLeadingEdgeHalfAngle()) / cosGammaLead);
 		double cpMax = BarrowmanDragCalculator.calculateStagnationCD(machNormal);
-		return cpMax * pow2(Math.sin(thetaNormal)) * weight;
+		double blunt = cpMax * pow2(Math.sin(thetaNormal));
+		// A detached bow shock is locally normal ahead of the edge, and the pressure behind it
+		// exceeds the attached oblique-shock value (NACA Report 1135), so detachment raises,
+		// not lowers, the edge drag. Hence the linear wedge term stays in the wave drag and
+		// only the excess of the Newtonian value over it is added here. The caller
+		// multiplies by cos^2(Lambda_LE).
+		double wedge = hexagonalWedgeLeadingEdgeCD(mach) / pow2(cosGammaLead);
+		return Math.max(0.0, blunt - wedge) * weight;
 	}
 
 	/** Leading-edge wedge half-angle from the bevel length, or NaN when the bevel is unknown. */
@@ -1231,8 +1252,8 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * each a frontal (span x thickness) coefficient (t/x) g / beta:
 	 * <ul>
 	 * <li>the leading-edge part is bounded by the square-edge stagnation value
-	 * Cp_stag cos^2(Lambda_LE), and is removed in proportion to the detached-shock weight,
-	 * where {@link #hexagonalLeadingEdgeCD} carries the leading edge instead;</li>
+	 * Cp_stag cos^2(Lambda_LE); when the shock detaches it is kept, and
+	 * {@link #hexagonalLeadingEdgeCD} adds any excess blunt-edge drag;</li>
 	 * <li>the trailing-edge part is bounded by the blunt-base value, since a chamfered
 	 * trailing edge cannot draw more suction than a square one of the same thickness.</li>
 	 * </ul>
@@ -1243,7 +1264,8 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * @return wave drag coefficient referenced to the fin planform area
 	 */
 	double waveDragPlanformCD(double mach) {
-		// AST 2026-05-02 ablation hook: zero out fin wave drag.
+		// Model-sensitivity knob (AblationConfig); off in production, and setting it raises
+		// Warning.ABLATION_ACTIVE. It zeroes the fin wave drag.
 		if (info.openrocket.core.aerodynamics.AblationConfig.disableDatcomFinWaveDrag) {
 			return 0.0;
 		}
@@ -1261,13 +1283,8 @@ public class FinSetCalc extends RocketComponentCalc {
 				// Biconvex approximation: K = 16/3
 				return 16.0 / 3.0 * tau * tau * phi;
 			case HEXAGONAL: {
-				double x1 = (Double.isNaN(leadingEdgeBevelLength) || leadingEdgeBevelLength <= MathUtil.EPSILON)
-						? 0.5 * macLength
-						: Math.min(leadingEdgeBevelLength, 0.5 * macLength);
-				double x3 = x1;
-				double leadingEdge = Math.min(thickness / x1 * phi,
-						BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
-				leadingEdge *= 1.0 - hexagonalLeadingEdgeDetachedWeight(mach);
+				double x3 = hexagonalBevelLength();
+				double leadingEdge = hexagonalWedgeLeadingEdgeCD(mach, phi);
 				double trailingEdge = Math.min(thickness / x3 * phi,
 						BarrowmanDragCalculator.calculateBaseCD(mach));
 				return tau * (leadingEdge + trailingEdge);
@@ -1275,6 +1292,33 @@ public class FinSetCalc extends RocketComponentCalc {
 			default:
 				return 0.0;
 		}
+	}
+
+	/** Bevel length of a HEXAGONAL section: the known bevel, else a double wedge (c/2). */
+	private double hexagonalBevelLength() {
+		return (Double.isNaN(leadingEdgeBevelLength) || leadingEdgeBevelLength <= MathUtil.EPSILON)
+				? 0.5 * macLength
+				: Math.min(leadingEdgeBevelLength, 0.5 * macLength);
+	}
+
+	/**
+	 * Linear-theory leading-edge wedge wave drag of a HEXAGONAL fin, as a frontal
+	 * (span x thickness) coefficient (t/x1) g / beta, bounded by the square-edge stagnation
+	 * value Cp_stag cos^2(Lambda_LE).
+	 */
+	private double hexagonalWedgeLeadingEdgeCD(double mach, double phi) {
+		return Math.min(thickness / hexagonalBevelLength() * phi,
+				BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
+	}
+
+	/** {@link #hexagonalWedgeLeadingEdgeCD(double, double)} as counted in the wave drag. */
+	private double hexagonalWedgeLeadingEdgeCD(double mach) {
+		if (info.openrocket.core.aerodynamics.AblationConfig.disableDatcomFinWaveDrag
+				|| mach <= 1.0001 || macLength <= MathUtil.EPSILON || thickness <= 0 || cosGammaLead < 1e-6) {
+			return 0.0;
+		}
+		double beta = Math.sqrt(mach * mach - 1.0);
+		return hexagonalWedgeLeadingEdgeCD(mach, sweptWaveDragFactor(beta, Math.min(1.0, cosGammaLead)) / beta);
 	}
 
 	/**

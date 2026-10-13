@@ -15,9 +15,6 @@ import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.masscalc.RigidBody;
 import info.openrocket.core.motor.ThrustCurveMotor;
-import info.openrocket.core.rocketcomponent.FlightConfiguration;
-import info.openrocket.core.rocketcomponent.RocketComponent;
-import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.simulation.exception.SimulationCalculationException;
 import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.simulation.listeners.SimulationListenerHelper;
@@ -472,21 +469,6 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 	}
 
 	/**
-	 * @return the exit area of one nozzle of the motor cluster, or NaN if its exit diameter is unknown
-	 */
-	private static double nozzleExitArea(SimulationStatus status, MotorClusterState motorState) {
-		if (!(motorState.getMount() instanceof RocketComponent mountComponent)) {
-			return Double.NaN;
-		}
-		int stageNumber = mountComponent.getStageNumber();
-		double nozzleDiameter = status.getSimulationConditions().getNozzleExitDiameterForStage(stageNumber);
-		if (Double.isNaN(nozzleDiameter) || !(nozzleDiameter > 0.0)) {
-			return Double.NaN;
-		}
-		return Math.PI * MathUtil.pow2(nozzleDiameter / 2.0);
-	}
-
-	/**
 	 * @return the ambient pressure at the launch site, from the simulation's atmospheric model
 	 */
 	private static double launchSitePressure(SimulationStatus status) {
@@ -683,65 +665,6 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 	}
 	
 	
-
-	/**
-	 * Populate FlightConditions with thrust level and nozzle area ratio so
-	 * that the drag calculator can apply power-on base drag reduction.
-	 * <ul>
-	 * <li>thrust level: current thrust / average thrust of the burning motors, clamped to [0, 1],
-	 * 	so it is 1 through the sustained burn and ramps to 0 over the tail-off</li>
-	 * <li>nozzle area ratio: total nozzle exit area of the burning motors / aft base area of the
-	 * 	aft-most body component of the active stages; NaN if any burning motor's nozzle exit
-	 * 	diameter is unknown (only the RASAero import provides it)</li>
-	 * </ul>
-	 */
-	private void populateThrustState(SimulationStatus status, DataStore store) {
-		double thrust = 0;
-		double averageThrust = 0;
-		double nozzleArea = 0;
-		for (MotorClusterState mcs : status.getActiveMotors()) {
-			double motorThrust = mcs.getThrust(status.getSimulationTime());
-			if (motorThrust <= 0) {
-				continue;
-			}
-			thrust += motorThrust;
-			averageThrust += mcs.getMotorCount() * mcs.getMotor().getAverageThrustEstimate();
-			nozzleArea += mcs.getMotorCount() * nozzleExitArea(status, mcs);
-		}
-
-		if (thrust <= 0 || !(averageThrust > 0)) {
-			store.flightConditions.setThrustLevel(0);
-			store.flightConditions.setNozzleAreaRatio(Double.NaN);
-			return;
-		}
-		store.flightConditions.setThrustLevel(MathUtil.clamp(thrust / averageThrust, 0.0, 1.0));
-
-		double baseArea = aftBaseArea(status.getConfiguration());
-		if (Double.isNaN(nozzleArea) || !(baseArea > 0)) {
-			store.flightConditions.setNozzleAreaRatio(Double.NaN);
-		} else {
-			store.flightConditions.setNozzleAreaRatio(Math.min(nozzleArea / baseArea, 1.0));
-		}
-	}
-
-	/**
-	 * @return the aft base area of the aft-most body component of the active stages, or 0 if none
-	 */
-	private static double aftBaseArea(FlightConfiguration configuration) {
-		double aftRadius = 0;
-		double aftEnd = Double.NEGATIVE_INFINITY;
-		for (RocketComponent component : configuration.getCoreComponents()) {
-			if (!(component instanceof SymmetricComponent symmetric)) {
-				continue;
-			}
-			double end = component.getComponentLocations()[0].getX() + component.getLength();
-			if (end >= aftEnd) {
-				aftEnd = end;
-				aftRadius = symmetric.getAftRadius();
-			}
-		}
-		return Math.PI * MathUtil.pow2(aftRadius);
-	}
 
 	/** Dynamic pressure from which the gyroscopic term is faded in, Pa. */
 	private static final double GYROSCOPIC_FADE_START = 500.0;

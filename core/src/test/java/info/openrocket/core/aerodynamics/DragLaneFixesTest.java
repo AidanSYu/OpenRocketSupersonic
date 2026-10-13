@@ -428,12 +428,12 @@ public class DragLaneFixesTest {
 		ArrayList<InstanceContext> ctx = config.getActiveInstances().get(body);
 
 		double subsonic = BarrowmanDragCalculator.calculateThickBLBaseMultiplier(body, ctx, config,
-				conditions(config, 0.8, 0.0), 0.02);
+				conditions(config, 0.8, 0.0));
 		assertEquals(1.0, subsonic, 0.0, "subsonic base drag unchanged");
 		double prev = 1.0;
 		for (double m : new double[] { 1.0, 1.1, 1.5, 2.5, 4.0 }) {
 			double f = BarrowmanDragCalculator.calculateThickBLBaseMultiplier(body, ctx, config,
-					conditions(config, m, 0.0), 0.02);
+					conditions(config, m, 0.0));
 			assertTrue(f < 1.0 && f > 0.5, "thick BL must lower base drag at M" + m + ", got " + f);
 			if (m <= 1.1) {
 				assertTrue(f <= prev, "ramps in through the transonic window");

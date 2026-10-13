@@ -122,7 +122,10 @@ public class ExampleFilesTest extends BaseTestCase {
 				.build());
 
 		// Simulation 3 logs one "recovery device deployment at high speed" warning, as it
-		// does upstream. The fork had suppressed it only through drag it no longer adds:
+		// does at the upstream merge-base (1a6bdda98), the reference revision for these
+		// expectations. Current unstable expects none since 48f40ba99, a test-only change
+		// made without a code change on this fork's base ("no idea why it did before").
+		// The fork had suppressed the warning only through drag it no longer adds:
 		// the lift-induced CN sin(alpha) double count (D1) and the wind-fixed vortex side
 		// force (S3) at the post-apogee angles of attack.
 		EXPECTATIONS.put("Chute release.ork", ExpectedWarnings.builder()

@@ -200,7 +200,7 @@ public class FlightDataType implements Comparable<FlightDataType>, Groupable<Fli
 			FlightDataTypeGroup.STABILITY, 4);
 	//// Pitch damping derivative Cmq + Cm_alpha-dot (AerodynamicForces.getPitchDampingDerivative)
 	public static final FlightDataType TYPE_PITCH_DAMPING_DERIVATIVE = newType(
-			trans.get("FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE"), "Cmq", UnitGroup.UNITS_COEFFICIENT,
+			trans.get("FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE"), "Cmq+Cm\u03b1\u0307", UnitGroup.UNITS_COEFFICIENT,
 			FlightDataTypeGroup.STABILITY, 5);
 
 	//// Natural pitch frequency (Hz)

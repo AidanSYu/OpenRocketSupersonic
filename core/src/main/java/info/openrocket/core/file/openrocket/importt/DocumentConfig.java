@@ -283,6 +283,8 @@ class DocumentConfig {
 				Reflection.findMethod(FinSet.class, "setCantAngle", double.class), Math.PI / 180.0));
 		setters.put("FinSet:leadingedgebevellength", new DoubleSetter(
 				Reflection.findMethod(FinSet.class, "setLeadingEdgeBevelLength", double.class)));
+		setters.put("FinSet:trailingedgethickness", new DoubleSetter(
+				Reflection.findMethod(FinSet.class, "setTrailingEdgeThickness", double.class)));
 		setters.put("FinSet:tabheight", new DoubleSetter(
 				Reflection.findMethod(FinSet.class, "setTabHeight", double.class)));
 		setters.put("FinSet:tablength", new DoubleSetter(

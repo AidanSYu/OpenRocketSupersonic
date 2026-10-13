@@ -727,14 +727,15 @@ public class ShockGeometry {
 	 * tangent-cone pressure p_c, which for a cylinder is the freestream pressure,
 	 * <pre>
 	 *   p = p_c - (p_c - p_2) exp(-eta),  eta = (dp/ds)_2 (s - s_2) / (p_c - p_2)
-	 *   (dp/ds)_2 = (B_2 / r) (Omega_1 sin(delta_1) - Omega_2 sin(delta_2))
+	 *   (dp/ds)_2 = (B_2 / r) ((Omega_1 / Omega_2) sin(delta_1) - sin(delta_2))
 	 *   B = gamma p M^2 / (2 (M^2 - 1))
 	 *   Omega = (1/M) [(1 + (gamma-1)/2 M^2) / ((gamma+1)/2)]^((gamma+1)/(2(gamma-1)))
 	 * </pre>
-	 * with delta_2 = 0 on the cylinder. The upstream pressure-gradient term of the
-	 * method is omitted (zero on a cone, the dominant case). For a 3:1 cone-cylinder
-	 * at M 2 this gives a recovery length of about one body diameter, matching the
-	 * cone-cylinder pressure distributions of NACA TR 1328. The result is bounded to
+	 * (TN 3527 / TR 1328 eq. (4)) with delta_2 = 0 on the cylinder. The upstream
+	 * pressure-gradient term of the method is omitted (zero on a cone, the dominant case).
+	 * Omega_2 grows quickly with the expanded Mach number, so the recovery length grows with
+	 * Mach: about 1.2 diameters for a 3:1 cone-cylinder at M 1.5 and 1.6 at M 2. The result
+	 * is bounded to
 	 * [{@link #MIN_RECOVERY_CALIBERS}, {@link #MAX_RECOVERY_CALIBERS}] diameters, the
 	 * upper bound standing in for the method's infinite length where the corner angle
 	 * vanishes (e.g. a tangent ogive with an over-expanded shoulder).
@@ -746,15 +747,22 @@ public class ShockGeometry {
 	 * @return recovery length (m)
 	 */
 	private static double recoveryLength(double upstreamMach, double delta1, FlowState flow, double radius) {
+		return recoveryLength(upstreamMach, delta1, flow.mach, flow.pRatio, radius);
+	}
+
+	/**
+	 * {@link #recoveryLength(double, double, FlowState, double)} with the downstream state
+	 * given as Mach number {@code m2} and static pressure {@code p2} over freestream.
+	 */
+	static double recoveryLength(double upstreamMach, double delta1, double m2, double p2, double radius) {
 		double diameter = 2.0 * radius;
 		double maxLength = MAX_RECOVERY_CALIBERS * diameter;
 		double minLength = MIN_RECOVERY_CALIBERS * diameter;
-		double m2 = flow.mach;
-		double deficit = 1.0 - flow.pRatio;
+		double deficit = 1.0 - p2;
 		double lambda = maxLength;
 		if (m2 > 1.0 && radius > 0) {
-			double b2 = GAMMA * flow.pRatio * m2 * m2 / (2.0 * (m2 * m2 - 1.0));
-			double dpds = b2 / radius * omega(upstreamMach) * Math.sin(delta1);
+			double b2 = GAMMA * p2 * m2 * m2 / (2.0 * (m2 * m2 - 1.0));
+			double dpds = b2 / radius * omega(upstreamMach) / omega(m2) * Math.sin(delta1);
 			double candidate = deficit / dpds;
 			if (candidate > 0 && Double.isFinite(candidate)) {
 				lambda = candidate;

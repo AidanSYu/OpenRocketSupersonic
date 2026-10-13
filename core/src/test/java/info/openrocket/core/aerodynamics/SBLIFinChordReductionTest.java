@@ -73,18 +73,6 @@ public class SBLIFinChordReductionTest {
 	}
 
 	@Test
-	void testIsSeparatedLogic() {
-		double mach = 2.0;
-		double cf = 0.003;
-		double cpCrit = FreeInteractionSBLI.cpCritical(mach, cf);
-
-		assertFalse(FreeInteractionSBLI.isSeparated(mach, cf, cpCrit * 0.5),
-				"Below critical should not separate");
-		assertTrue(FreeInteractionSBLI.isSeparated(mach, cf, cpCrit * 1.5),
-				"Above critical should separate");
-	}
-
-	@Test
 	void testSeparationLengthSubsonic() {
 		// No separation at subsonic
 		assertEquals(0.0, FreeInteractionSBLI.separationLength(0.8, 0.003, 0.001));

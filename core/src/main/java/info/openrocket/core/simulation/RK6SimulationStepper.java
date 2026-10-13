@@ -711,6 +711,9 @@ public class RK6SimulationStepper extends AbstractSimulationStepper {
         // Compute flight conditions
         calculateFlightConditions(status, store);
 
+        // Thrust level and nozzle area ratio for the power-on base drag model
+        populateThrustState(status, store);
+
         /*
          * Check whether to store warnings or not.  Warnings are ignored when on the
          * launch rod or 0.25 seconds after departure, and when the velocity has dropped

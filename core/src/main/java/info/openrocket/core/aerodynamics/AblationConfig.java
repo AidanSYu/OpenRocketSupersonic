@@ -32,13 +32,13 @@ public final class AblationConfig {
 	/** Disable {@link ShockGeometry#compute} pre-pass (force subsonic singleton). */
 	public static volatile boolean disableShockGeometry = false;
 
-	/** Disable Pitts-Nielsen-Kaattari fin-body interference (F_WB = F_BW = 1). */
-	public static volatile boolean disablePNK = false;
-
 	/** Disable Van Driest II compressible skin-friction transformation (use incompressible Cf). */
 	public static volatile boolean disableVanDriestII = false;
 
-	/** Disable Mach-blended K1 floor in {@code FinSetCalc.calculateFinCNa1}. */
+	/**
+	 * Disable the subsonic-leading-edge lift reduction on K1 in {@code FinSetCalc.k1Effective}
+	 * (the fin then uses the Busemann/Ackeret 2/beta). Historical name: it once disabled a K1 floor.
+	 */
 	public static volatile boolean disableK1Floor = false;
 
 	/** Disable corpus-anchored finned-body base augmentation. */
@@ -67,7 +67,6 @@ public final class AblationConfig {
 	/** Reset all knobs to their production defaults. */
 	public static synchronized void reset() {
 		disableShockGeometry = false;
-		disablePNK = false;
 		disableVanDriestII = false;
 		disableK1Floor = false;
 		disableFinnedBaseCore = false;
@@ -82,7 +81,7 @@ public final class AblationConfig {
 
 	/** True iff any knob is away from its production default. */
 	public static boolean anyActive() {
-		return disableShockGeometry || disablePNK || disableVanDriestII
+		return disableShockGeometry || disableVanDriestII
 				|| disableK1Floor || disableFinnedBaseCore || disableDatcomFinWaveDrag
 				|| cdScale != 1.0
 				|| vd2RecoveryOverride != DEFAULT_VD2_RECOVERY
@@ -94,10 +93,6 @@ public final class AblationConfig {
 
 	public static void setDisableShockGeometry(boolean value) {
 		disableShockGeometry = value;
-	}
-
-	public static void setDisablePNK(boolean value) {
-		disablePNK = value;
 	}
 
 	public static void setDisableVanDriestII(boolean value) {

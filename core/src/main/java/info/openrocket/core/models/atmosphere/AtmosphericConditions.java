@@ -258,8 +258,12 @@ public class AtmosphericConditions implements Cloneable, Monitorable {
 	 * <p>
 	 * The result is C1 continuous in temperature: exactly 1.4 up to ambient
 	 * (300 K), with the vibrational contribution phased in by a smooth step up to
-	 * 600 K (where it is still under 2 % of Cv), and a rounded floor at 1.3. The
-	 * former hard onset at 800 K stepped gamma from 1.400 to 1.354.
+	 * 600 K, and a rounded floor at 1.3. The phase-in removes some real heat capacity
+	 * (the vibrational term is 0.3 % of the frozen Cv at 300 K, 2.4 % at 450 K and 6.5 %
+	 * at 600 K), so between 300 and 600 K gamma is up to about 0.005 above the
+	 * harmonic-oscillator value (1.3952 against 1.3906 at 450 K); it keeps gamma exactly
+	 * 1.4 at ambient temperatures. The former hard onset at 800 K stepped gamma from
+	 * 1.400 to 1.354.
 	 * <p>
 	 * Note: This does NOT account for dissociation (O2 above ~2500 K,
 	 * N2 above ~4000 K) or ionization. Those effects require a full

@@ -159,7 +159,7 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 
 		// Validation gate 2: drag-affecting mutations must produce a measurable
 		// apogee delta (>= 0.05 pp) on at least one case; stability-only
-		// mutations (e.g., NO_PNK, NO_K1_FLOOR) legitimately produce zero
+		// mutations (e.g., NO_K1_FLOOR) legitimately produce zero
 		// apogee delta because they alter CN/CP without altering CD. The
 		// stability-only effect is reported in the CSV but not asserted here
 		// because the test fixture only captures apogee, not CN/CP traces.
@@ -378,14 +378,11 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 		NO_SHOCK_GEOMETRY("no_shockgeometry",
 				"ShockGeometry pre-pass disabled",
 				() -> AblationConfig.disableShockGeometry = true, true),
-		NO_PNK("no_pnk",
-				"Pitts-Nielsen-Kaattari interference disabled (F_WB=F_BW=1)",
-				() -> AblationConfig.disablePNK = true, false),
 		NO_VAN_DRIEST_II("no_van_driest_ii",
 				"Van Driest II skin friction disabled (incompressible Cf)",
 				() -> AblationConfig.disableVanDriestII = true, true),
 		NO_K1_FLOOR("no_k1_floor",
-				"Mach-blended K1 floor disabled (no fin CNa floor)",
+				"subsonic-leading-edge K1 reduction disabled (Busemann 2/beta)",
 				() -> AblationConfig.disableK1Floor = true, false),
 		NO_FINNED_BASE("no_finned_base_aug",
 				"Finned-body base augmentation disabled",

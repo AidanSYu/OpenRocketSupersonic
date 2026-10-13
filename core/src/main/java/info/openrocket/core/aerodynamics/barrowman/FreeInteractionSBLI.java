@@ -38,18 +38,6 @@ public final class FreeInteractionSBLI {
 	}
 
 	/**
-	 * Determines whether the boundary layer separates under the given shock.
-	 *
-	 * @param mach     local Mach number
-	 * @param cfLocal  local skin friction coefficient
-	 * @param cpShock  pressure coefficient imposed by the shock
-	 * @return true if cpShock exceeds Cp_critical (separation)
-	 */
-	public static boolean isSeparated(double mach, double cfLocal, double cpShock) {
-		return cpShock > cpCritical(mach, cfLocal);
-	}
-
-	/**
 	 * Separation length upstream of the shock impingement.
 	 * From free-interaction scaling:
 	 *   L_sep = sqrt(2) * 4.2 * theta_BL * M^2 / (sqrt(Cf) * (M^2-1)^0.25)

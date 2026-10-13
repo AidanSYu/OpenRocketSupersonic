@@ -171,7 +171,7 @@ public class RailButtonCalc extends RocketComponentCalc {
 	 *
 	 * @param conditions flight conditions
 	 * @param mach       Mach number to evaluate at (&gt;= 1)
-	 * @param refArea    button reference area (frontal area)
+	 * @param refArea    button frontal area with the notch removed
 	 * @return pressure drag coefficient referenced to vehicle S_ref
 	 */
 	private double calculateSupersonicPressureCD(FlightConditions conditions, double mach, double refArea) {
@@ -227,9 +227,9 @@ public class RailButtonCalc extends RocketComponentCalc {
 			}
 		}
 
-		// Net wave drag = (Cp_front - Cp_rear) * A_frontal / S_ref
-		double aFrontal = buttonHt * outerDiam; // frontal area
-		double cdWave = (cpFront - cpRear) * aFrontal / sRef;
+		// Net wave drag = (Cp_front - Cp_rear) * A_frontal / S_ref, on the same frontal area
+		// as the subsonic model (notch removed) so the M 0.8-1.1 blend joins consistent areas
+		double cdWave = (cpFront - cpRear) * refArea / sRef;
 
 		// Body interference: 20% friction penalty over 3h downstream
 		double cdInterference = calculateInterferenceDrag(conditions);

@@ -88,7 +88,7 @@ public class TelemetryDataTypeTest extends BaseTestCase {
 	public void testPitchDampingDerivativeType() {
 		assertNotNull(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE);
 		assertSame(UnitGroup.UNITS_COEFFICIENT, FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE.getUnitGroup());
-		assertEquals("Cmq", FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE.getSymbol());
+		assertEquals("Cmq+Cm\u03b1\u0307", FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE.getSymbol());
 		assertFalse(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE.getName().isBlank());
 	}
 

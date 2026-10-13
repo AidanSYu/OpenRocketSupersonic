@@ -16,7 +16,10 @@ import info.openrocket.core.masscalc.MassCalculator;
 import info.openrocket.core.masscalc.RigidBody;
 import info.openrocket.core.models.atmosphere.AtmosphericConditions;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
+import info.openrocket.core.rocketcomponent.ParallelStage;
+import info.openrocket.core.rocketcomponent.PodSet;
 import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.simulation.listeners.SimulationListenerHelper;
 import info.openrocket.core.util.BugException;
@@ -338,6 +341,112 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 
 		status.setRocketPosition(new Coordinate(status.getRocketPosition().getX(), status.getRocketPosition().getY(), 0));
 		status.setRocketVelocity(Coordinate.ZERO);
+	}
+
+	/**
+	 * Thrust, as a fraction of the summed maximum thrust of the burning core motors,
+	 * at which the jet counts as fully present for the power-on base drag. Below it the
+	 * thrust level ramps smoothly to 0, which covers the tail-off; ThrustCurveMotor ends
+	 * the burn at 5 % of the maximum thrust.
+	 */
+	static final double FULL_JET_THRUST_FRACTION = 0.15;
+
+	/**
+	 * Populate FlightConditions with thrust level and nozzle area ratio so
+	 * that the drag calculator can apply power-on base drag reduction to the
+	 * aft-most core base. Only motors mounted in the core (not in a radial pod or
+	 * parallel booster) count, since only their jets fill that base.
+	 * <ul>
+	 * <li>thrust level: smoothstep(T / (FULL_JET_THRUST_FRACTION * T_max)) of the burning core
+	 * 	motors, so it is 1 whenever the jet is present (including below-average parts of the burn)
+	 * 	and ramps to 0 only over the tail-off</li>
+	 * <li>nozzle area ratio: total nozzle exit area of the burning core motors / aft base area of
+	 * 	the aft-most core body component of the active stages; NaN if any burning core motor's
+	 * 	nozzle exit diameter is unknown (only the RASAero import provides it)</li>
+	 * </ul>
+	 */
+	protected static void populateThrustState(SimulationStatus status, DataStore store) {
+		double thrust = 0;
+		double maxThrust = 0;
+		double nozzleArea = 0;
+		for (MotorClusterState mcs : status.getActiveMotors()) {
+			double motorThrust = mcs.getThrust(status.getSimulationTime());
+			if (motorThrust <= 0 || !isCoreMount(mcs)) {
+				continue;
+			}
+			thrust += motorThrust;
+			maxThrust += mcs.getMotorCount() * mcs.getMotor().getMaxThrustEstimate();
+			nozzleArea += mcs.getMotorCount() * nozzleExitArea(status, mcs);
+		}
+
+		if (thrust <= 0 || !(maxThrust > 0)) {
+			store.flightConditions.setThrustLevel(0);
+			store.flightConditions.setNozzleAreaRatio(Double.NaN);
+			return;
+		}
+		double t = MathUtil.clamp(thrust / (FULL_JET_THRUST_FRACTION * maxThrust), 0.0, 1.0);
+		store.flightConditions.setThrustLevel(t * t * (3.0 - 2.0 * t));
+
+		double baseArea = aftBaseArea(status.getConfiguration());
+		if (Double.isNaN(nozzleArea) || !(baseArea > 0)) {
+			store.flightConditions.setNozzleAreaRatio(Double.NaN);
+		} else {
+			store.flightConditions.setNozzleAreaRatio(Math.min(nozzleArea / baseArea, 1.0));
+		}
+	}
+
+	/**
+	 * @return whether the motor's mount is part of the core: no ancestor is a parallel stage or
+	 * 	pod set, other than one placed on the rocket axis
+	 */
+	static boolean isCoreMount(MotorClusterState motorState) {
+		if (!(motorState.getMount() instanceof RocketComponent mount)) {
+			return true;
+		}
+		for (RocketComponent c = mount.getParent(); c != null; c = c.getParent()) {
+			if (c instanceof ParallelStage || c instanceof PodSet) {
+				for (CoordinateIF loc : c.getComponentLocations()) {
+					if (Math.hypot(loc.getY(), loc.getZ()) > 1e-6) {
+						return false;
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * @return the aft base area of the aft-most body component of the active stages, or 0 if none
+	 */
+	private static double aftBaseArea(FlightConfiguration configuration) {
+		double aftRadius = 0;
+		double aftEnd = Double.NEGATIVE_INFINITY;
+		for (RocketComponent component : configuration.getCoreComponents()) {
+			if (!(component instanceof SymmetricComponent symmetric)) {
+				continue;
+			}
+			double end = component.getComponentLocations()[0].getX() + component.getLength();
+			if (end >= aftEnd) {
+				aftEnd = end;
+				aftRadius = symmetric.getAftRadius();
+			}
+		}
+		return Math.PI * MathUtil.pow2(aftRadius);
+	}
+
+	/**
+	 * @return the exit area of one nozzle of the motor cluster, or NaN if its exit diameter is unknown
+	 */
+	protected static double nozzleExitArea(SimulationStatus status, MotorClusterState motorState) {
+		if (!(motorState.getMount() instanceof RocketComponent mountComponent)) {
+			return Double.NaN;
+		}
+		int stageNumber = mountComponent.getStageNumber();
+		double nozzleDiameter = status.getSimulationConditions().getNozzleExitDiameterForStage(stageNumber);
+		if (Double.isNaN(nozzleDiameter) || !(nozzleDiameter > 0.0)) {
+			return Double.NaN;
+		}
+		return Math.PI * MathUtil.pow2(nozzleDiameter / 2.0);
 	}
 
 	/*

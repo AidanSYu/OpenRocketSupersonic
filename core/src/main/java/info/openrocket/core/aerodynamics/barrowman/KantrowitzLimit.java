@@ -18,6 +18,9 @@ package info.openrocket.core.aerodynamics.barrowman;
  * <p>
  * Reference: Kantrowitz, A. and Donaldson, C. (1945). "Preliminary Investigation
  * of Supersonic Diffusers." NACA ACR L5D20 (later NACA WR L-713).
+ * <p>
+ * Reference implementation: the production tube-fin model ({@link TubeFinSetCalc}) does not
+ * use it, since a straight bore starts at M 1.001 and its unstarted range adds negligible drag.
  *
  * @see FinSetCalc
  */

@@ -27,7 +27,9 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Tests for the Pitts-Nielsen-Kaattari (NACA Report 1307) Mach-dependent
- * fin-body interference correction factors.
+ * fin-body interference correction factors. These are a reference implementation:
+ * FinSetCalc does not apply them (it keeps Barrowman's 1 + tau) until the supersonic
+ * K_B(W) is implemented.
  */
 public class PittsNielsenKaattariTest {
 
@@ -74,7 +76,7 @@ public class PittsNielsenKaattariTest {
 	}
 
 	@Test
-	public void fbwDecreasesAtSupersonic() {
+	public void fbwIsOneAtSupersonic() {
 		// F7: formerly an uncited F_BW < 1. Under NACA Report 1307 the Barrowman baseline carries
 		// no body carry-over K_B(W) to correct, so F_BW is exactly 1 at every Mach.
 		double fbw = PittsNielsenKaattari.computeF_BW(2.0, BODY_RADIUS, FIN_SEMISPAN, ROOT_CHORD);

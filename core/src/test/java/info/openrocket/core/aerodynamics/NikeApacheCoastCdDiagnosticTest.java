@@ -83,10 +83,10 @@ import info.openrocket.core.util.TestRepo;
  * the handbook table are not comparable, so the handbook deficit is reported rather
  * than gated. Output: a markdown-style table, printed with {@code -Pverbose}:
  * <pre>
- *   gradlew core:test -Pdiagnostics -Pverbose --tests info.openrocket.core.aerodynamics.NikeApacheCoastCdDiagnosticTest
+ *   gradlew core:test -Pslow -Pverbose --tests info.openrocket.core.aerodynamics.NikeApacheCoastCdDiagnosticTest
  * </pre>
  */
-@Tag("diagnostic")
+@Tag("slow")
 // Sets the JVM-global Application injector with a MotorDatabase binding (which the
 // default ServicesForTesting injector used by BaseTestCase does NOT provide). Must run
 // in isolation: a concurrent class's @BeforeAll would otherwise overwrite the global

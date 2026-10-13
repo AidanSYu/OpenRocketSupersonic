@@ -157,14 +157,14 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
         // The retained base-drag fraction must be a continuous, non-increasing map of the
         // nozzle exit / base area ratio onto [0, 1]: no nozzle keeps all base drag, and a
         // nozzle filling >= 80% of the base leaves none (Hoerner, Fluid-Dynamic Drag,
-        // Ch. 3, as cited by powerOnBaseDragFactorDetailed).
-        assertEquals(1.0, BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(0.0), 1e-12);
-        assertEquals(0.0, BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(0.8), 1e-12);
-        assertEquals(0.0, BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(1.0), 1e-12);
+        // Ch. 3, as cited by powerOnBaseDragFactor).
+        assertEquals(1.0, BarrowmanDragCalculator.powerOnBaseDragFactor(0.0), 1e-12);
+        assertEquals(0.0, BarrowmanDragCalculator.powerOnBaseDragFactor(0.8), 1e-12);
+        assertEquals(0.0, BarrowmanDragCalculator.powerOnBaseDragFactor(1.0), 1e-12);
         double previous = Double.POSITIVE_INFINITY;
         for (int i = 0; i <= 1000; i++) {
             double arSample = i / 1000.0;
-            double k = BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(arSample);
+            double k = BarrowmanDragCalculator.powerOnBaseDragFactor(arSample);
             assertTrue(k >= 0.0 && k <= 1.0, "factor outside [0,1] at AR=" + arSample + ": " + k);
             assertTrue(k <= previous + 1e-12, "factor increases with AR at AR=" + arSample);
             assertTrue(previous == Double.POSITIVE_INFINITY || previous - k < 0.01,
@@ -179,7 +179,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
             if (ar <= 0) {
                 mulWithNozzle = Double.NaN;  // NaN triggers default
             } else {
-                double kBase = BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(ar);
+                double kBase = BarrowmanDragCalculator.powerOnBaseDragFactor(ar);
                 mulWithNozzle = 1.0 - 1.0 * (1.0 - kBase); // at full thrust
             }
             double mulDefault = 1.0 - 1.0 * (1.0 - defaultFactor);  // = 0.15
@@ -191,7 +191,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
                         s.name, s.bodyDiaIn, s.nozzleDiaIn, "-", "-",
                         mulDefault, "-", impact);
             } else {
-                double kBase = BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(ar);
+                double kBase = BarrowmanDragCalculator.powerOnBaseDragFactor(ar);
                 double delta = Math.abs(kBase - defaultFactor);
                 // Base drag is typically 30-50% of total subsonic Cd. During burn,
                 // changing the multiplier by 'delta' changes total drag by roughly
@@ -212,7 +212,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
 
         TestLog.println();
         TestLog.println("INTERPRETATION:");
-        TestLog.println("  powerOnBaseDragFactorDetailed(AR) returns the base drag retention factor");
+        TestLog.println("  powerOnBaseDragFactor(AR) returns the base drag retention factor");
         TestLog.println("  during burn. DEFAULT_POWER_ON_FACTOR = " + defaultFactor);
         TestLog.println("  AR = (nozzle_dia/body_dia)^2. When AR >= 0.8, base drag -> 0 during burn.");
         TestLog.println("  When nozzle = 0 (not specified), the default factor is used.");
@@ -471,7 +471,7 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
                 nozImpact = 0;
                 nozBand = "N/A";
             } else {
-                double kBase = BarrowmanDragCalculator.powerOnBaseDragFactorDetailed(ar);
+                double kBase = BarrowmanDragCalculator.powerOnBaseDragFactor(ar);
                 double delta = Math.abs(kBase - defaultFactor);
                 nozImpact = delta * 8.0;  // upper bound
                 if (nozImpact < 2.0) nozBand = "< 2%";

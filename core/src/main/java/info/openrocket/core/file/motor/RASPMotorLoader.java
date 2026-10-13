@@ -77,11 +77,12 @@ public class RASPMotorLoader extends AbstractMotorLoader {
 				}
 				comment = comment.trim();
 
-				// Read the header line and the data lines up to the next comment or EOF
+				// Read the header line and the data lines up to the next comment, the next
+				// motor's header (files need not separate motors with a comment) or EOF
 				String header = line;
 				List<String> dataLines = new ArrayList<>();
-				for (line = in.readLine(); (line != null)
-						&& (line.length() == 0 || line.charAt(0) != ';'); line = in.readLine()) {
+				for (line = in.readLine(); (line != null) && (line.length() == 0 || line.charAt(0) != ';')
+						&& !isHeaderLine(line); line = in.readLine()) {
 					dataLines.add(line);
 				}
 
@@ -107,6 +108,23 @@ public class RASPMotorLoader extends AbstractMotorLoader {
 			throw new IOException(firstError);
 		}
 		return motors;
+	}
+
+	/**
+	 * @return whether the line is a motor header: seven fields, the first (the designation)
+	 * 	not a number
+	 */
+	private static boolean isHeaderLine(String line) {
+		String[] pieces = split(line);
+		if (pieces.length != 7) {
+			return false;
+		}
+		try {
+			Double.parseDouble(pieces[0]);
+			return false;
+		} catch (NumberFormatException e) {
+			return true;
+		}
 	}
 
 	/**
