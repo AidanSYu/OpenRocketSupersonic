@@ -2,10 +2,16 @@ package info.openrocket.core.aerodynamics.barrowman;
 
 import static info.openrocket.core.models.atmosphere.AtmosphericConditions.GAMMA;
 import static info.openrocket.core.util.MathUtil.pow2;
+
+import java.util.concurrent.ConcurrentHashMap;
+
+import info.openrocket.core.aerodynamics.AblationConfig;
 import info.openrocket.core.aerodynamics.AerodynamicForces;
+import info.openrocket.core.aerodynamics.ShockGeometry;
 import info.openrocket.core.models.atmosphere.AtmosphericConditions;
 import info.openrocket.core.aerodynamics.BarrowmanCalculator;
 import info.openrocket.core.aerodynamics.FlightConditions;
+import info.openrocket.core.aerodynamics.shocks.NormalShockRelations;
 import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
 import info.openrocket.core.aerodynamics.shocks.PrandtlMeyerExpansion;
 import info.openrocket.core.logging.Warning;
@@ -29,11 +35,11 @@ import org.slf4j.LoggerFactory;
  * Calculates the aerodynamic properties of a <code>SymmetricComponent</code>.
  * <p>
  * CP and CNa are calculated by the Barrowman method extended to account for
- * body lift by the method presented by Galejs. Supersonic body normal force is
- * treated as a slender-body/crossflow correction with a transonic blend rather
- * than by reusing the fin lifting-surface model.
- * 
- * 
+ * body lift by the method presented by Galejs. Through the transonic range the
+ * viscous crossflow term blends into Jorgensen's (NASA TR R-474) form, so each
+ * of the two normal-force terms keeps its own centre of pressure at all Mach.
+ *
+ *
  * @author Sampo Niskanen <sampo.niskanen@iki.fi>
  */
 public class SymmetricComponentCalc extends RocketComponentCalc {
@@ -52,10 +58,25 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			new double[] { 0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 },
 			new double[] { 1.20, 1.20, 1.20, 1.25, 1.35, 1.50, 1.65, 1.80, 1.85, 1.95, 2.00, 2.00 });
 
+	/**
+	 * Crossflow-drag proportionality factor eta (finite-cylinder / infinite-cylinder
+	 * crossflow drag) versus body fineness, Jorgensen NASA TR R-474 (1977) after
+	 * Allen &amp; Perkins NACA Report 1048 (1951).
+	 */
+	private static final LinearInterpolator jorgensenEtaInterpolator = new LinearInterpolator(
+			new double[] { 1, 2, 4, 6, 8, 10, 14, 20, 28, 40, 60, 100 },
+			new double[] { 0.54, 0.57, 0.60, 0.63, 0.65, 0.68, 0.70, 0.74, 0.78, 0.82, 0.86, 0.90 });
+
+	/** Mach band over which the Galejs body-lift constant blends into Jorgensen's eta*Cd_c. */
+	private static final double CROSSFLOW_BLEND_LOW = 0.8;
+	private static final double CROSSFLOW_BLEND_HIGH = 1.2;
+
 	private static final double SUPERSONIC_BLEND_LOW = 1.3;
 	private static final double SUPERSONIC_BLEND_HIGH = 1.5;
 	private static final double MAX_SUPERSONIC_MACH = 10.0;
 	private static final int SHOCK_EXPANSION_STRIPS = 100;
+	/** Fraction of the cone detachment angle where blunt-profile Cp starts to turn Newtonian. */
+	private static final double BLUNT_BLEND_START = 0.75;
 
 	// Phase 4a: Modified Newtonian theory blending bounds
 	private static final double NEWTONIAN_BLEND_LOW = 4.0;
@@ -67,9 +88,13 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	/** Maximum Mach with reduced confidence (Newtonian approximation). */
 	static final double MACH_REDUCED_CONFIDENCE = 10.0;
 
-	// Phase 3a: Transonic blending bounds for body CNa/CP supersonic correction
+	// Phase 3a: Transonic blending bounds for the boattail CNa fade
 	private static final double STABILITY_BLEND_LOW = 0.8;
 	private static final double STABILITY_BLEND_HIGH = 1.3;
+
+	/** Bound on the number of cached pressure-drag curves (cleared when exceeded). */
+	private static final int CURVE_CACHE_LIMIT = 256;
+	private static final ConcurrentHashMap<CurveKey, PressureDragCurve> CURVE_CACHE = new ConcurrentHashMap<>();
 
 	private final double length;
 	private final double foreRadius, aftRadius;
@@ -82,9 +107,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	private final double wetArea;
 	private final double sinphi;
 	private final double tipHalfAngle;
-
-	// Phase 7d: upstream aft radius for forward-facing step drag (ESDU 66011)
-	private final double upstreamAftRadius;
+	private final double jorgensenEta;
 
 	public SymmetricComponentCalc(RocketComponent c) {
 		super(c);
@@ -127,21 +150,11 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			frontalArea = Math.abs(Math.PI * (foreRadius * foreRadius - aftRadius * aftRadius));
 
 			double r = component.getRadius(0.99 * length);
-			// Geometric slope at the base of the nose, used to drive the
-			// empirical TR-R-100 transonic pressure drag interpolator
-			// (calculateTransonicInterpolator). Upstream OpenRocket #2998
-			// special-cased tangent ogives (param == 1.0) by forcing sinphi = 0,
-			// which collapses the entire empirical Cd_p curve to zero from
-			// M = 1.0 through M = 1.5. That zeroes the transonic drag rise on
-			// every tangent-ogive nose cone — including the slender minimum-
-			// diameter rockets in our SimVReal corpus (L500, Kinsel, EZI-65),
-			// which then over-predict apogee by 20–45 % because there is no
-			// nose wave drag during the transonic peak. The geometric formula
-			// already returns a small value for high-fineness ogives (sinphi ≈
-			// 0.10 for L500's 8.85:1 ogive vs ≈ 0.30 for the TR-R-100 reference
-			// 3:1 ogive) — that *is* the slender-body taper, no special case
-			// needed. Use the geometric slope for tangent ogives the same way
-			// we do for every other parametric ogive shape.
+			// Geometric slope at the base of the nose. Upstream OpenRocket forces
+			// sinphi = 0 for tangent ogives, which zeroes their supersonic wave drag
+			// altogether. Tangent ogives here take the LV-Haack reference curve
+			// (calculateNoseInterpolator), whose subsonic part is zero as upstream's
+			// is, so the geometric slope only changes the supersonic result.
 			sinphi = (aftRadius - r) / MathUtil.hypot(aftRadius - r, 0.01 * length);
 		} else {
 			throw new UnsupportedOperationException("Unknown component type " +
@@ -156,13 +169,31 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			tipHalfAngle = 0;
 		}
 
-		// Phase 7d: Store the upstream component's aft radius for step drag
-		SymmetricComponent prev = component.getPreviousSymmetricComponent();
-		if (prev != null) {
-			upstreamAftRadius = prev.getAftRadius();
-		} else {
-			upstreamAftRadius = 0;
+		jorgensenEta = jorgensenEtaInterpolator.getValue(computeBodyFineness(component));
+	}
+
+	/**
+	 * Fineness (length / maximum diameter) of the axial chain of symmetric
+	 * components this component belongs to: Jorgensen's eta is a property of the
+	 * whole body, not of one tube section.
+	 */
+	private static double computeBodyFineness(SymmetricComponent component) {
+		final int maxChain = 256;
+		double totalLength = component.getLength();
+		double maxRadius = Math.max(component.getForeRadius(), component.getAftRadius());
+		SymmetricComponent s = component.getPreviousSymmetricComponent();
+		for (int i = 0; s != null && i < maxChain; i++) {
+			totalLength += s.getLength();
+			maxRadius = Math.max(maxRadius, Math.max(s.getForeRadius(), s.getAftRadius()));
+			s = s.getPreviousSymmetricComponent();
 		}
+		s = component.getNextSymmetricComponent();
+		for (int i = 0; s != null && i < maxChain; i++) {
+			totalLength += s.getLength();
+			maxRadius = Math.max(maxRadius, Math.max(s.getForeRadius(), s.getAftRadius()));
+			s = s.getNextSymmetricComponent();
+		}
+		return (maxRadius > 1e-9) ? totalLength / (2 * maxRadius) : 10;
 	}
 
 	private boolean isTube = false;
@@ -174,12 +205,10 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * side forces, pitch, yaw and roll moments, CP position, CNa).
 	 * <p>
 	 * This method uses the Barrowman method for CP and CNa calculation and the
-	 * extension presented by Galejs for the effect of body lift.
-	 * <p>
-	 * Phase 3a: At supersonic speeds, the CP shifts aft toward the centroid of the
-	 * planform area, consistent with the crossflow analogy (Allen &amp; Perkins,
-	 * NACA Report 1048). The body lift coefficient is also adjusted for Mach.
-	 * The transition is C1-continuous through the transonic region (M 0.8-1.3).
+	 * extension presented by Galejs for the effect of body lift. Following
+	 * Jorgensen (NASA TR R-474), the potential term acts at the Barrowman CP and
+	 * the viscous crossflow term at the planform centroid, and the component CP is
+	 * their normal-force-weighted mean at every Mach number.
 	 */
 	@Override
 	public void calculateNonaxialForces(FlightConditions conditions, Transformation transform,
@@ -208,21 +237,11 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		CoordinateIF cp;
 
 		if (isTube) {
-			// Barrowman: a cylindrical body section (foreRadius == aftRadius) has zero
-			// normal-force coefficient.  There is no area change, so the potential-flow
-			// pressure distribution integrates to zero normal force.  The Galejs viscous
-			// crossflow formula — K × planformArea/refArea — grossly overestimates CNa
-			// for long slender bodies (17 rad⁻¹ for an 8"×124" tube) and, when fin CNa
-			// drops as 1/β at supersonic Mach, allows the body CNa to overwhelm fins and
-			// drive CP forward past the CG, producing spurious instability.  RASAero II
-			// correctly uses CNa = 0 for cylindrical sections; we do the same.
-			cp = new Coordinate(planformCenter, 0, 0, 0);
+			// A cylinder has no potential (area-change) normal force, only the
+			// viscous crossflow term, which grows as sin^2(alpha) and so adds no
+			// CNa at alpha -> 0 (Galejs; Jorgensen NASA TR R-474).
+			cp = getLiftCP(conditions, warnings);
 		} else {
-			// Phase 3a: Mach-dependent CP position
-			// At subsonic: Barrowman CP (cpCache)
-			// At supersonic: CP shifts aft toward planform centroid
-			double effectiveCp = getEffectiveCpPosition(mach);
-
 			// At supersonic speeds (M ≥ 1.3), contracting transitions (boattails,
 			// boat-tails) have cnaCache < 0 — a destabilising contribution from
 			// Barrowman's area-change formula.  In practice these components sit in
@@ -239,7 +258,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				effectiveCna = cnaCache * (1.0 - w); // fade destabilising CNa to zero
 			}
 
-			cp = new Coordinate(effectiveCp, 0, 0, effectiveCna * conditions.getSincAOA() /
+			cp = new Coordinate(cpCache, 0, 0, effectiveCna * conditions.getSincAOA() /
 					conditions.getRefArea()).average(getLiftCP(conditions, warnings));
 		}
 
@@ -273,45 +292,6 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Compute the effective CP position, blending between the Barrowman CP
-	 * (subsonic) and a more aft position at supersonic speeds.
-	 * <p>
-	 * At supersonic speeds, the pressure distribution on the body changes:
-	 * the nose shock concentrates pressure near the tip, while the crossflow
-	 * component acts at the planform centroid. The net effect is that the CP
-	 * moves aft relative to the subsonic Barrowman prediction.
-	 * <p>
-	 * The shift is blended C1-continuously through the transonic region.
-	 *
-	 * @param mach current Mach number
-	 * @return effective CP position along the component
-	 */
-	private double getEffectiveCpPosition(double mach) {
-		if (mach <= STABILITY_BLEND_LOW) {
-			return cpCache;
-		}
-
-		// Supersonic CP: blend between Barrowman CP and planform centroid.
-		// At high Mach, the crossflow component dominates body lift,
-		// shifting the effective CP toward planformCenter.
-		// Use a moderate shift factor (30% toward planformCenter) — full shift
-		// would overpredict the aft movement for typical rocket geometries.
-		double cpSupersonic = cpCache + 0.3 * (planformCenter - cpCache);
-
-		// Clamp to component bounds
-		cpSupersonic = Math.max(0, Math.min(length, cpSupersonic));
-
-		if (mach >= STABILITY_BLEND_HIGH) {
-			return cpSupersonic;
-		}
-
-		// Transonic blend: smoothstep from cpCache to cpSupersonic
-		double t = (mach - STABILITY_BLEND_LOW) / (STABILITY_BLEND_HIGH - STABILITY_BLEND_LOW);
-		double w = t * t * (3 - 2 * t); // cubic Hermite smoothstep
-		return cpCache + w * (cpSupersonic - cpCache);
-	}
-
-	/**
 	 * Returns the crossflow drag coefficient Cd_c for a circular cylinder at the
 	 * given crossflow Mach number, based on Jorgensen (NASA TR R-474, 1977).
 	 * <p>
@@ -334,9 +314,9 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Calculate the body lift effect according to Galejs, with Jorgensen
-	 * crossflow drag coefficient correction at supersonic crossflow Mach
-	 * and Mach-dependent K correction (Phase 3a, Phase 6a).
+	 * Calculate the viscous crossflow body lift: Galejs' K * (A_plan/A_ref) * sin^2(alpha)
+	 * subsonically, Jorgensen's eta * Cd_c(M sin alpha) * (A_plan/A_ref) * sin^2(alpha)
+	 * (NASA TR R-474 Eq. 1) supersonically, acting at the planform centroid.
 	 */
 	protected CoordinateIF getLiftCP(FlightConditions conditions, WarningSet warnings) {
 
@@ -354,50 +334,34 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			mul = pow2(conditions.getMach() / 0.05);
 		}
 
-		// Phase 3a: Mach-dependent body lift coefficient
-		double effectiveK = getEffectiveBodyLiftK(conditions.getMach());
+		double k = getCrossflowLiftFactor(conditions.getMach(), conditions.getSinAOA());
 
-		// Phase 6a: Jorgensen crossflow drag coefficient correction
-		// At supersonic crossflow Mach (M * sin(alpha)), Cd_c rises from 1.2 to 2.0
-		double crossflowMach = conditions.getMach() * conditions.getSinAOA();
-		double crossflowScale = getCrossflowDragCoefficient(crossflowMach) / SUBSONIC_CDC;
-
-		return new Coordinate(planformCenter, 0, 0, mul * crossflowScale * effectiveK * planformArea / conditions.getRefArea() *
+		return new Coordinate(planformCenter, 0, 0, mul * k * planformArea / conditions.getRefArea() *
 				conditions.getSinAOA() * conditions.getSincAOA()); // sin(aoa)^2 / aoa
 	}
 
 	/**
-	 * Returns the effective body lift coefficient K, blended to zero at supersonic speeds.
+	 * Crossflow lift factor multiplying (A_plan/A_ref) sin^2(alpha).
 	 * <p>
-	 * At subsonic speeds (M ≤ 0.8), the Galejs empirical constant K=1.1 applies:
-	 * it accounts for viscous crossflow lift that the potential-flow Barrowman
-	 * formula under-predicts.
-	 * <p>
-	 * At supersonic speeds (M ≥ 1.3), K is set to 0. Supersonic slender-body
-	 * theory (Ward 1949) gives body CNa = 2×(A_aft−A_fore)/A_ref, exactly the
-	 * same as the potential-flow Barrowman value, with no additional viscous
-	 * correction. Applying K=1.1 supersonically adds a spurious forward-pulling
-	 * body-lift term that pushes CP in front of CG at high Mach and AoA, causing
-	 * false instability for rockets that flew successfully (e.g. MESOS at M 4.18).
-	 * RASAero II uses strictly Barrowman potential-flow for body components (no
-	 * Galejs correction); zeroing K at supersonic matches this approach.
-	 * <p>
-	 * A C1-continuous smoothstep blend connects the two regimes through M 0.8–1.3.
+	 * Up to M 0.8 this is upstream OpenRocket's Galejs constant K = 1.1. From
+	 * M 1.2 it is Jorgensen's eta * Cd_c(M sin alpha) (NASA TR R-474), which holds
+	 * at all supersonic Mach numbers. A cubic smoothstep joins the two C1-continuously.
 	 *
-	 * @param mach current freestream Mach number
-	 * @return effective body lift coefficient, in [0, BODY_LIFT_K]
+	 * @param mach   freestream Mach number
+	 * @param sinAoa sine of the angle of attack
+	 * @return crossflow lift factor
 	 */
-	private static double getEffectiveBodyLiftK(double mach) {
-		if (mach <= STABILITY_BLEND_LOW) {
+	double getCrossflowLiftFactor(double mach, double sinAoa) {
+		if (mach <= CROSSFLOW_BLEND_LOW) {
 			return BODY_LIFT_K;
 		}
-		if (mach >= STABILITY_BLEND_HIGH) {
-			return 0.0;
+		double jorgensen = jorgensenEta * getCrossflowDragCoefficient(mach * Math.abs(sinAoa));
+		if (mach >= CROSSFLOW_BLEND_HIGH) {
+			return jorgensen;
 		}
-		// Smoothstep blend from BODY_LIFT_K (subsonic) to 0 (supersonic)
-		double t = (mach - STABILITY_BLEND_LOW) / (STABILITY_BLEND_HIGH - STABILITY_BLEND_LOW);
+		double t = (mach - CROSSFLOW_BLEND_LOW) / (CROSSFLOW_BLEND_HIGH - CROSSFLOW_BLEND_LOW);
 		double w = t * t * (3 - 2 * t); // cubic Hermite smoothstep, C1-continuous
-		return BODY_LIFT_K * (1.0 - w);
+		return (1.0 - w) * BODY_LIFT_K + w * jorgensen;
 	}
 
 	@Override
@@ -409,13 +373,11 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		return componentCf * wetArea / refArea;
 	}
 
-	private LinearInterpolator interpolator = null;
-
 	@Override
 	public double calculatePressureCD(FlightConditions conditions,
 			double stagnationCD, double baseCD, WarningSet warnings) {
 
-		double cd = 0;
+		double cd;
 
 		// Check for simple cases first
 		if (MathUtil.equals(foreRadius, aftRadius)) {
@@ -437,146 +399,47 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				}
 			}
 		} else {
-			// Nose cones (foreRadius ≈ 0) and expanding shoulders (foreRadius > 0).
-			//
-			// A nose cone points INTO the flow: the tip creates an oblique shock at
-			// supersonic speeds → wave drag.  An expanding shoulder sits mid-body where
-			// the flow is already attached; the diverging surface creates a Prandtl-Meyer
-			// EXPANSION FAN (favorable pressure, no shock) → zero wave drag.  Applying
-			// the nose-cone wave drag model to a shoulder with a 25-30° half-angle
-			// grossly over-predicts drag (e.g. the MESOS booster shoulder at M=2 was
-			// contributing CDp≈0.31, nearly half the vehicle drag).
-			if (foreRadius > 1e-6) {
-				// Expanding shoulder: no wave drag at supersonic speeds.
-				cd = 0;
-			} else {
-				// Nose cone: use analytical wave drag interpolator.
-				if (interpolator == null) {
-					calculateNoseInterpolator();
-				}
-				double interpCd = interpolator.getValue(conditions.getMach());
-				double refArea = conditions.getRefArea();
-				if (Double.isFinite(interpCd) && Double.isFinite(frontalArea) && refArea > 1e-12) {
-					cd = interpCd * frontalArea / refArea;
-				} else {
-					cd = 0;
-				}
-			}
+			// Nose cones and expanding transitions (shoulders, flares). An expanding
+			// transition is a concave turn into the flow: it compresses the flow
+			// through an oblique/conical shock exactly as a nose does, so both use
+			// the same pressure-drag curve, applied to the annulus area.
+			cd = calculateExpandingPressureCD(conditions);
 		}
 
-		// Phase 7d: Add ESDU 66011 forward-facing step drag at supersonic speeds
-		double stepCd = calculateStepDrag(conditions);
-		if (Double.isFinite(stepCd)) {
-			cd += stepCd;
-		}
-
+		// Forward-facing steps onto this component are charged once, as stagnation
+		// pressure on the step annulus, by BarrowmanDragCalculator.calculatePressureCD.
 		return Double.isFinite(cd) ? cd : 0;
 	}
 
-	// ---- Phase 7d: ESDU 66011 forward-facing step drag ----
-
-	/** Blend range for step drag activation around M=1. */
-	private static final double STEP_DRAG_BLEND_LOW = 0.95;
-	private static final double STEP_DRAG_BLEND_HIGH = 1.1;
-
 	/**
-	 * Compute the forward-facing step drag for an interstage diameter mismatch
-	 * using the ESDU 66011 model.
-	 *
-	 * @param conditions flight conditions
-	 * @return step drag coefficient (referenced to vehicle S_ref)
+	 * Pressure drag of a nose cone or expanding transition referenced to the
+	 * vehicle reference area. A flare sits downstream of the nose, so when the
+	 * supersonic shock pre-pass is available its curve is evaluated at the local
+	 * Mach number upstream of the flare and rescaled by the local dynamic pressure.
 	 */
-	private double calculateStepDrag(FlightConditions conditions) {
-		double mach = conditions.getMach();
-
-		if (mach < STEP_DRAG_BLEND_LOW || foreRadius <= upstreamAftRadius + 1e-6) {
-			return 0;
-		}
-
-		double stepHeight = foreRadius - upstreamAftRadius;
-		if (stepHeight < 1e-6) {
-			return 0;
-		}
-
+	private double calculateExpandingPressureCD(FlightConditions conditions) {
 		double refArea = conditions.getRefArea();
-		if (refArea < 1e-12) {
+		if (refArea < 1e-12 || !Double.isFinite(frontalArea)) {
 			return 0;
 		}
-
-		// Step face area (annular ring)
-		double aStep = Math.PI * (foreRadius * foreRadius - upstreamAftRadius * upstreamAftRadius);
-
-		// Stagnation pressure coefficient on the step face
-		double cpStag = calculateStepStagnationCp(mach);
-
-		// Step face drag
-		double cdStep = cpStag * aStep / refArea;
-
-		// Reattachment recovery drag
-		double thetaBL = info.openrocket.core.aerodynamics.ShockGeometry.getMomentumThicknessAt(
-				componentAbsoluteX, conditions);
-
-		double cdRecovery = 0;
-		if (mach > 1.0 && thetaBL > 1e-12) {
-			double cf = estimateLocalCf(conditions);
-
-			if (cf > 1e-12) {
-				double m2 = mach * mach;
-				double betaSq = m2 - 1.0;
-				if (betaSq > 0.04) {
-					// Guard: sqrt(cf/sqrt(betaSq)) grows as betaSq→0.
-					// Raised threshold from 0.01 to 0.04 (M≈1.02) to avoid
-					// extreme cpPlateau values in the deep transonic region.
-					double cpPlateau = 4.2 * Math.sqrt(2.0 * cf / Math.sqrt(betaSq));
-					// Cap cpPlateau to a physically reasonable range
-					cpPlateau = Math.min(cpPlateau, 2.0);
-
-					double recoveryLength = 3.0 * stepHeight;
-					double recoveryArea = 2.0 * Math.PI * foreRadius * recoveryLength;
-					cdRecovery = 0.6 * cpPlateau * recoveryArea / refArea;
-				}
+		double mach = conditions.getMach();
+		double ambientTemperature = conditions.getAtmosphericConditions().getTemperature();
+		double qRatio = 1.0;
+		if (foreRadius > 1e-6 && shockGeometry != null && shockGeometry.isSupersonic()) {
+			ShockGeometry.LocalConditions local = shockGeometry.getConditionsAt(
+					componentAbsoluteX - 1e-3 * Math.max(length, 1e-3));
+			if (local != null && local.localMach > 0 && Double.isFinite(local.localMach)
+					&& Double.isFinite(local.dynamicPressureRatio)) {
+				mach = local.localMach;
+				qRatio = local.dynamicPressureRatio;
+				ambientTemperature *= local.temperatureRatio;
 			}
 		}
-
-		double totalStepDrag = cdStep + cdRecovery;
-
-		// Blend from zero at STEP_DRAG_BLEND_LOW to full at STEP_DRAG_BLEND_HIGH
-		if (mach < STEP_DRAG_BLEND_HIGH) {
-			double t = (mach - STEP_DRAG_BLEND_LOW) / (STEP_DRAG_BLEND_HIGH - STEP_DRAG_BLEND_LOW);
-			double w = t * t * (3 - 2 * t);  // C1-continuous smoothstep
-			totalStepDrag *= w;
-		}
-
-		return Math.max(0, totalStepDrag);
-	}
-
-	/**
-	 * Compute the stagnation pressure coefficient on a forward-facing step.
-	 */
-	private static double calculateStepStagnationCp(double mach) {
-		if (mach <= 1.0) {
+		double interpCd = getPressureDragCurve().getValue(mach, ambientTemperature);
+		if (!Double.isFinite(interpCd)) {
 			return 0;
 		}
-		double pRatio = info.openrocket.core.aerodynamics.shocks.NormalShockRelations.pressureRatio(mach, GAMMA);
-		return (pRatio - 1.0) / (0.5 * GAMMA * mach * mach);
-	}
-
-	/**
-	 * Estimate the local skin friction coefficient at this component's position.
-	 */
-	private double estimateLocalCf(FlightConditions conditions) {
-		if (componentAbsoluteX < 1e-6 || conditions.getVelocity() < 1e-6) {
-			return 0.003;
-		}
-		double nu = conditions.getAtmosphericConditions().getKinematicViscosity();
-		if (nu <= 0) {
-			return 0.003;
-		}
-		double reX = conditions.getVelocity() * componentAbsoluteX / nu;
-		if (reX < 1e4) {
-			return 0.003;
-		}
-		return 1.0 / MathUtil.pow2(1.50 * Math.log(reX) - 5.6);
+		return interpCd * qRatio * frontalArea / refArea;
 	}
 
 	/*
@@ -585,7 +448,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * Bodies of Revolution from Free-Flight Investigations', NASA TR-R-100, NTRS
 	 * 19630004995,
 	 * page 16.
-	 * 
+	 *
 	 * This data is extrapolated for other fineness ratios.
 	 */
 
@@ -624,30 +487,111 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Calculate the LinearInterpolator 'interpolator'. After this call, it can be
-	 * used to get the pressure drag coefficient at any Mach number.
+	 * Pressure-drag curve of a nose or expanding transition, referenced to its
+	 * frontal (annulus) area. The Modified Newtonian share is kept separate from
+	 * the tabulated part because its Cp_max depends on the ambient temperature
+	 * (vibrational gamma), which is only known when the curve is evaluated.
+	 * Instances are immutable once built and shared between threads via the cache.
+	 */
+	private static final class PressureDragCurve {
+		private final LinearInterpolator base;
+		private final LinearInterpolator newtonianWeight;
+		private final double newtonianIntegral;
+
+		PressureDragCurve(LinearInterpolator base, LinearInterpolator newtonianWeight,
+				double newtonianIntegral) {
+			this.base = base;
+			this.newtonianWeight = newtonianWeight;
+			this.newtonianIntegral = newtonianIntegral;
+		}
+
+		double getValue(double mach, double ambientTemperature) {
+			double cd = base.getValue(mach);
+			double w = newtonianWeight.getValue(mach);
+			if (w > 0) {
+				cd += w * newtonianIntegral * calculateNewtonianCpMax(mach, ambientTemperature);
+			}
+			return cd;
+		}
+	}
+
+	/**
+	 * Cache key: the curve depends only on the normalised profile, i.e. the shape,
+	 * its parameter, the fineness and the fore/aft radius ratio (from which the
+	 * tip angle and base slope follow). Values are quantised to 1e-9.
+	 */
+	private record CurveKey(Transition.Shape shape, long param, long fineness, long tipAngle,
+			long radiusRatio) {
+	}
+
+	private static long quantize(double value) {
+		return Math.round(value * 1e9);
+	}
+
+	// Scratch state used only while a curve is being built
+	private LinearInterpolator interpolator = null;
+	private LinearInterpolator newtonianWeight = null;
+	private PressureDragCurve pressureDragCurve = null;
+
+	private PressureDragCurve getPressureDragCurve() {
+		if (pressureDragCurve == null) {
+			CurveKey key = new CurveKey(shape, quantize(param), quantize(fineness), quantize(tipHalfAngle),
+					quantize(foreRadius / aftRadius));
+			PressureDragCurve curve = CURVE_CACHE.get(key);
+			if (curve == null) {
+				curve = buildPressureDragCurve();
+				if (CURVE_CACHE.size() >= CURVE_CACHE_LIMIT) {
+					CURVE_CACHE.clear();
+				}
+				PressureDragCurve existing = CURVE_CACHE.putIfAbsent(key, curve);
+				if (existing != null) {
+					curve = existing;
+				}
+			}
+			pressureDragCurve = curve;
+		}
+		return pressureDragCurve;
+	}
+
+	private PressureDragCurve buildPressureDragCurve() {
+		interpolator = new LinearInterpolator();
+		newtonianWeight = new LinearInterpolator();
+		newtonianWeight.addPoint(0, 0);
+		double newtonianIntegral = calculateNewtonianIntegral();
+
+		calculateNoseInterpolator();
+
+		PressureDragCurve curve = new PressureDragCurve(interpolator, newtonianWeight, newtonianIntegral);
+		interpolator = null;
+		newtonianWeight = null;
+		return curve;
+	}
+
+	/**
+	 * Fill 'interpolator' (and 'newtonianWeight') with the pressure drag
+	 * coefficient as a function of Mach number.
 	 * <p>
 	 * For conical and ogive shapes, uses physics-based analytical methods:
-	 * Taylor-Maccoll (cone) or shock-expansion theory (ogive) for supersonic,
-	 * blended with empirical transonic polynomials in the M 1.0-1.5 range.
+	 * Taylor-Maccoll (cone) or the shock-expansion strip march (ogive) for
+	 * supersonic, blended with empirical transonic polynomials in the M 1.3-1.5 range.
 	 * <p>
-	 * For other shapes, uses NASA TR-R-100 experimental tables extrapolated
-	 * for fineness ratio, extended to higher Mach by shock-expansion where
-	 * the nose tip supports an attached shock.
+	 * Power, parabolic and Haack shapes use the NASA TR-R-100 tables (interpolated
+	 * in the shape parameter and extrapolated for fineness ratio) up to M 1.3 and
+	 * blend into the strip march on the actual profile by M 1.5, so the result is
+	 * continuous in the shape parameter. Ellipsoids and tangent ogives keep their
+	 * tables and are extended with the strip march beyond the last table point.
 	 * <p>
-	 * Finally, if the first data points are non-zero, the subsonic region is
-	 * interpolated in the form Cd = a*M^b + Cd(M=0).
+	 * Finally, as in upstream OpenRocket, if the first data points are non-zero,
+	 * the subsonic region is interpolated in the form Cd = a*M^b + Cd(M=0).
 	 */
 	@SuppressWarnings("null")
 	private void calculateNoseInterpolator() {
 		LinearInterpolator int1 = null, int2 = null;
 		double p = 0;
 
-		interpolator = new LinearInterpolator();
-
 		switch (shape) {
 			case CONICAL:
-				buildAnalyticalWaveDragCurve(true);
+				buildAnalyticalWaveDragCurve(calculateTransonicInterpolator(0, sinphi), true);
 				break;
 
 			case OGIVE:
@@ -660,7 +604,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 					addFinenessScaledReferenceCurve(lvHaackInterpolator);
 					extendWithShockExpansion();
 				} else {
-					buildAnalyticalWaveDragCurve(false);
+					buildAnalyticalWaveDragCurve(calculateTransonicInterpolator(param, sinphi), false);
 				}
 				break;
 
@@ -731,335 +675,433 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				int1 = int3;
 			}
 
-			// Extrapolate for fineness ratio if necessary
-			if (int1 != null) {
+			if (shape == Transition.Shape.ELLIPSOID) {
 				addFinenessScaledReferenceCurve(int1);
-			}
-
-			extendWithShockExpansion();
-		}
-
-		// Phase 6c: Dahlem-Buck override for POWER, PARABOLIC, HAACK at supersonic Mach.
-		// The TR-R-100 tables have limited Mach range and fineness ratio coverage.
-		// Dahlem-Buck extends the cone analytical solution to arbitrary shapes using
-		// semi-empirical shape correction factors, providing better coverage at high Mach.
-		if ((shape == Transition.Shape.POWER || shape == Transition.Shape.PARABOLIC
-				|| shape == Transition.Shape.HAACK) && !isDirectReferenceShapeForSupersonicOverride()) {
-			double equivSinPhi = aftRadius / MathUtil.safeSqrt(aftRadius * aftRadius + length * length);
-			LinearInterpolator coneRef = calculateTransonicInterpolator(0, equivSinPhi);
-
-			double blendStart = 1.3;
-			double blendEnd = 1.5;
-
-			for (double m = blendStart; m <= 5.0; m += 0.02) {
-				double kShape = DahlemBuckShapeFactors.getShapeFactor(shape, param, m);
-				double fCorr = DahlemBuckShapeFactors.finenessRatioCorrection(fineness);
-				double cdDahlemBuck = coneRef.getValue(m) * kShape * fCorr;
-
-				if (m <= blendEnd) {
-					double t = (m - blendStart) / (blendEnd - blendStart);
-					double w = 3 * t * t - 2 * t * t * t;  // Hermite smoothstep
-					double cdTRR100 = interpolator.getValue(m);
-					interpolator.addPoint(m, (1 - w) * cdTRR100 + w * cdDahlemBuck);
-				} else {
-					interpolator.addPoint(m, cdDahlemBuck);
-				}
+				extendWithShockExpansion();
+			} else {
+				// The TR-R-100 tables only exist at a few shape parameters, and their
+				// supersonic tails do not scale with fineness the way wave drag does.
+				// Hand over to the strip march on the real profile (which is continuous
+				// in the shape parameter and valid to hypersonic Mach) by M 1.5.
+				buildAnalyticalWaveDragCurve(finenessScaledCurve(int1), false);
 			}
 		}
 
-		// Phase 2E: proper transonic drag rise from Mdd to first data point
-		buildTransonicDragRise();
+		addSubsonicPowerLaw();
 	}
 
 	private void addFinenessScaledReferenceCurve(LinearInterpolator referenceCurve) {
+		LinearInterpolator scaled = finenessScaledCurve(referenceCurve);
+		for (double m : scaled.getXPoints()) {
+			interpolator.addPoint(m, scaled.getValue(m));
+		}
+	}
+
+	/**
+	 * Extrapolate a fineness-ratio-3 reference curve to this component's fineness,
+	 * as upstream OpenRocket does.
+	 */
+	private LinearInterpolator finenessScaledCurve(LinearInterpolator referenceCurve) {
+		LinearInterpolator scaled = new LinearInterpolator();
 		double log4 = Math.log(fineness + 1) / Math.log(4);
 		for (double m : referenceCurve.getXPoints()) {
 			double stag = bluntInterpolator.getValue(m);
-			interpolator.addPoint(m, stag * Math.pow(referenceCurve.getValue(m) / stag, log4));
+			scaled.addPoint(m, stag * Math.pow(referenceCurve.getValue(m) / stag, log4));
 		}
+		return scaled;
 	}
 
 	private boolean isTangentOgiveReference() {
 		return shape == Transition.Shape.OGIVE && Math.abs(param - 1.0) < 1.0e-6;
 	}
 
-	private boolean isDirectReferenceShapeForSupersonicOverride() {
-		if (shape == Transition.Shape.POWER) {
-			return isApprox(param, 0.25) || isApprox(param, 0.50) || isApprox(param, 0.75) || isApprox(param, 1.0);
-		}
-		if (shape == Transition.Shape.HAACK) {
-			return isApprox(param, 0.0) || isApprox(param, 1.0 / 3.0);
-		}
-		return false;
-	}
-
-	private static boolean isApprox(double value, double target) {
-		return Math.abs(value - target) < 1.0e-6;
-	}
-
 	// ---- Phase 2A: Analytical wave drag methods ----
 
 	/**
-	 * Build the wave drag interpolator for conical or ogive shapes using
-	 * physics-based analytical methods blended with empirical transonic data.
+	 * Build the wave drag curve from an empirical transonic curve blended into
+	 * a physics-based supersonic method.
 	 * <p>
-	 * M 1.0 to BLEND_LOW: empirical transonic polynomial (well-validated)
-	 * M BLEND_LOW to BLEND_HIGH: cubic Hermite blend (smoothstep)
-	 * M > BLEND_HIGH: Taylor-Maccoll (cone) or shock-expansion (ogive)
+	 * Up to SUPERSONIC_BLEND_LOW: the empirical curve.
+	 * SUPERSONIC_BLEND_LOW to SUPERSONIC_BLEND_HIGH: cubic Hermite blend (smoothstep).
+	 * Above: Taylor-Maccoll (cone) or the shock-expansion strip march, handing
+	 * over to Modified Newtonian theory between M 4 and 6.
 	 *
-	 * @param isCone true for CONICAL (Taylor-Maccoll), false for OGIVE (shock-expansion)
+	 * @param empirical empirical curve used up to the blend
+	 * @param isCone    true for CONICAL (Taylor-Maccoll), false for the strip march
 	 */
-	private void buildAnalyticalWaveDragCurve(boolean isCone) {
-		LinearInterpolator transonic = calculateTransonicInterpolator(
-				isCone ? 0 : param, sinphi);
-
-		for (double m : transonic.getXPoints()) {
+	private void buildAnalyticalWaveDragCurve(LinearInterpolator empirical, boolean isCone) {
+		for (double m : empirical.getXPoints()) {
 			if (m <= SUPERSONIC_BLEND_LOW + 0.001) {
-				interpolator.addPoint(m, transonic.getValue(m));
+				interpolator.addPoint(m, empirical.getValue(m));
 			}
 		}
 
 		for (double m = SUPERSONIC_BLEND_LOW + 0.02; m <= MAX_SUPERSONIC_MACH + 0.001; m += 0.05) {
-			double analytical = isCone
-					? calculateConeTaylorMaccollCd(m)
-					: calculateShockExpansionCd(m);
-
-			// Phase 4a: blend in Modified Newtonian theory at high Mach
-			if (m >= NEWTONIAN_BLEND_LOW) {
-				double newtonian = calculateNewtonianCd(m);
-				if (m >= NEWTONIAN_BLEND_HIGH) {
-					analytical = newtonian;
-				} else {
-					double tn = (m - NEWTONIAN_BLEND_LOW) / (NEWTONIAN_BLEND_HIGH - NEWTONIAN_BLEND_LOW);
-					double wn = tn * tn * (3 - 2 * tn); // smoothstep
-					analytical = (1 - wn) * analytical + wn * newtonian;
+			double wn = newtonianBlendWeight(m);
+			double analytical = 0;
+			if (wn < 1) {
+				analytical = isCone ? calculateConeTaylorMaccollCd(m) : calculateShockExpansionCd(m);
+				// Clamp non-physical negative results: the strip march on a slender
+				// tangent ogive can return slightly negative Cd near the detachment
+				// Mach, where the aft expansion outweighs the tip compression.
+				if (!Double.isFinite(analytical)) {
+					analytical = 0;
 				}
+				analytical = Math.max(0, analytical);
 			}
 
-			// Clamp non-physical negative results from the analytical solver
-			// before they enter the blend. The shock-expansion integral on a
-			// slender tangent ogive can return slightly negative Cd near the
-			// detachment Mach (e.g. L500's 8.85:1 ogive at M=1.5 → −0.009),
-			// because the rear-half expansion contributes more "suction-area"
-			// than the tip cone shock contributes "pressure-area". The
-			// supersonic-only branch already does Math.max(0, analytical) on
-			// the line below; do the same in the blend so the
-			// empirical-analytical crossfade can never produce a sub-zero point.
-			double clampedAnalytical = Math.max(0, analytical);
+			double wa = 1;
 			if (m <= SUPERSONIC_BLEND_HIGH) {
 				double t = (m - SUPERSONIC_BLEND_LOW) / (SUPERSONIC_BLEND_HIGH - SUPERSONIC_BLEND_LOW);
-				double w = t * t * (3 - 2 * t); // smoothstep
-				double empirical = transonic.getValue(m);
-				interpolator.addPoint(m, (1 - w) * empirical + w * clampedAnalytical);
-			} else {
-				interpolator.addPoint(m, clampedAnalytical);
+				wa = t * t * (3 - 2 * t); // smoothstep
 			}
+			interpolator.addPoint(m, (1 - wa) * empirical.getValue(m) + wa * (1 - wn) * analytical);
+			newtonianWeight.addPoint(m, wa * wn);
 		}
+	}
+
+	/**
+	 * Weight of Modified Newtonian theory in the analytical supersonic curve:
+	 * 0 below NEWTONIAN_BLEND_LOW, 1 above NEWTONIAN_BLEND_HIGH, smoothstep between.
+	 */
+	private static double newtonianBlendWeight(double mach) {
+		if (mach <= NEWTONIAN_BLEND_LOW) {
+			return 0;
+		}
+		if (mach >= NEWTONIAN_BLEND_HIGH) {
+			return 1;
+		}
+		double t = (mach - NEWTONIAN_BLEND_LOW) / (NEWTONIAN_BLEND_HIGH - NEWTONIAN_BLEND_LOW);
+		return t * t * (3 - 2 * t);
 	}
 
 	/**
 	 * Compute cone wave drag coefficient using the Taylor-Maccoll solution.
 	 * For a cone at zero AoA, the drag coefficient referenced to base area
-	 * equals the surface pressure coefficient.
+	 * equals the surface pressure coefficient. For a conical flare the same
+	 * surface pressure acts on the annulus.
 	 *
 	 * @param mach freestream Mach number
-	 * @return Cd referenced to frontalArea (base area)
+	 * @return Cd referenced to frontalArea
 	 */
 	private double calculateConeTaylorMaccollCd(double mach) {
 		if (mach <= 1.0 || tipHalfAngle <= 1e-6) {
 			return 0;
 		}
-		try {
-			return ObliqueShockSolver.conePressureCoefficient(mach, tipHalfAngle, GAMMA);
-		} catch (IllegalArgumentException e) {
-			return BarrowmanCalculator.calculateStagnationCD(mach);
-		}
+		return calculateConeSurfaceCp(mach, tipHalfAngle);
 	}
 
 	/**
-	 * Compute wave drag coefficient for a general axisymmetric nose shape
-	 * using the shock-expansion method.
+	 * Surface pressure coefficient on a cone of the given half-angle.
 	 * <p>
-	 * Algorithm:
-	 * 1. Compute the initial shock at the nose tip (Taylor-Maccoll cone approximation)
-	 * 2. March along the surface, tracking local Mach and pressure
-	 * 3. Apply Prandtl-Meyer expansion where the surface turns away from the flow
-	 * 4. Integrate the surface pressure distribution to get the drag coefficient
+	 * Attached shock: Taylor-Maccoll. Detached shock: the stagnation (normal-shock
+	 * pitot) Cp_max reached at a 90 degree face, approached with the Modified
+	 * Newtonian sin^2 dependence (Lees 1955) re-anchored at the detachment angle
+	 * so the result is continuous in both angle and Mach number.
+	 *
+	 * @param mach      freestream Mach number (&gt; 1)
+	 * @param halfAngle cone half-angle (radians)
+	 * @return surface pressure coefficient referenced to the free-stream dynamic pressure
+	 */
+	static double calculateConeSurfaceCp(double mach, double halfAngle) {
+		if (mach <= 1.0 || halfAngle <= 1e-6) {
+			return 0;
+		}
+		if (halfAngle < ConeTable.detachmentAngle(mach)) {
+			try {
+				return ObliqueShockSolver.conePressureCoefficient(mach, halfAngle, GAMMA);
+			} catch (IllegalArgumentException e) {
+				// Within interpolation error of detachment: use the detached branch
+			}
+		}
+		return calculateDetachedSurfaceCp(mach, halfAngle);
+	}
+
+	/**
+	 * Surface Cp behind a detached shock: Cp(theta) = Cp_det + (Cp_max - Cp_det) *
+	 * (sin^2 theta - sin^2 theta_det) / (1 - sin^2 theta_det), the Modified Newtonian
+	 * sin^2 law (Lees 1955) re-anchored at the cone detachment point.
+	 */
+	private static double calculateDetachedSurfaceCp(double mach, double angle) {
+		double thetaDet = ConeTable.detachmentAngle(mach);
+		double cpDet = ConeTable.detachmentCp(mach);
+		double cpMax = calculateCpMax(mach, GAMMA);
+		double s2 = pow2(Math.sin(Math.min(angle, Math.PI / 2)));
+		double s2d = pow2(Math.sin(thetaDet));
+		double frac = MathUtil.clamp((s2 - s2d) / Math.max(1 - s2d, 1e-9), 0, 1);
+		return cpDet + (cpMax - cpDet) * frac;
+	}
+
+	/**
+	 * Surface Cp on a curved profile at the given local inclination.
+	 * <p>
+	 * Behind a detached bow shock (blunt regions) the pressure follows Modified
+	 * Newtonian theory, Cp = Cp_max sin^2(theta) (Lees 1955). Well below
+	 * detachment it is the tangent-cone (Taylor-Maccoll) pressure. Unlike a sharp
+	 * cone, a blunt profile does not carry the strong conical shock of its local
+	 * inclination, so between BLUNT_BLEND_START * theta_det and theta_det the two
+	 * are joined with a smoothstep, keeping Cp continuous in the inclination.
+	 */
+	private static double calculateTangentConeCp(double mach, double angle) {
+		if (angle <= 1e-9) {
+			return 0;
+		}
+		double newtonian = calculateCpMax(mach, GAMMA) * pow2(Math.sin(Math.min(angle, Math.PI / 2)));
+		double thetaDet = ConeTable.detachmentAngle(mach);
+		if (angle >= thetaDet) {
+			return newtonian;
+		}
+		double cone = ConeTable.cp(mach, angle);
+		double blendStart = BLUNT_BLEND_START * thetaDet;
+		if (angle <= blendStart) {
+			return cone;
+		}
+		double t = (angle - blendStart) / (thetaDet - blendStart);
+		double w = t * t * (3 - 2 * t);
+		return (1 - w) * cone + w * newtonian;
+	}
+	/**
+	 * Compute the wave drag coefficient of an arbitrary axisymmetric profile with
+	 * the second-order shock-expansion method for bodies of revolution
+	 * (Syvertson &amp; Dennis, NACA Report 1328, 1957).
+	 * <p>
+	 * The profile is cut into strips clustered towards the tip (x = L (i/N)^2).
+	 * The march starts from the Taylor-Maccoll cone solution at the first strip
+	 * whose cone surface flow is supersonic (inclination below the sonic angle).
+	 * At each later corner the flow turns isentropically (Prandtl-Meyer), and
+	 * along each strip the pressure relaxes exponentially from its post-corner
+	 * value towards the tangent-cone pressure of that strip, with the initial
+	 * gradient given by Syvertson &amp; Dennis:
+	 * <pre>
+	 *   dp/ds_2 = (B2/r)(Ω1/Ω2 sinδ1 - sinδ2) + (B2/B1)(Ω1/Ω2) dp/ds_1
+	 *   p = p_c - (p_c - p_2) exp(-η),  η = dp/ds_2 (s - s_2) / (p_c - p_2)
+	 *   B = γ p M² / (2(M² - 1)),  Ω = A/A*(M)
+	 * </pre>
+	 * Strips ahead of the starting point (blunt tips, where the shock is detached
+	 * or the cone surface flow subsonic) take the tangent-cone pressure. Results
+	 * for the two candidate starting strips are weighted by where the sonic angle
+	 * falls between their inclinations, so the drag is continuous in both Mach
+	 * number and shape parameter.
 	 * <p>
 	 * The drag integral for an axisymmetric body is:
 	 * Cd = 2 * integral(Cp * r * dr) / (R_aft^2 - R_fore^2)
-	 * where Cp is the local pressure coefficient.
 	 *
 	 * @param mach freestream Mach number
 	 * @return Cd referenced to frontalArea
 	 */
 	private double calculateShockExpansionCd(double mach) {
-		if (mach <= 1.0 || tipHalfAngle <= 1e-6 || length < 0.001 || foreRadius >= aftRadius) {
+		if (mach <= 1.0 || length < 0.001 || foreRadius >= aftRadius) {
 			return 0;
 		}
 
-		int N = SHOCK_EXPANSION_STRIPS;
-		double dx = length / N;
-
-		double localMach;
-		double pRatio; // p_surface / p_freestream
-		try {
-			ObliqueShockSolver.ObliqueShockResult result =
-					ObliqueShockSolver.solveCone(mach, tipHalfAngle, GAMMA);
-			localMach = result.m2;
-			pRatio = result.pressureRatio;
-		} catch (IllegalArgumentException e) {
-			try {
-				ObliqueShockSolver.ObliqueShockResult result =
-						ObliqueShockSolver.solve(mach, tipHalfAngle, GAMMA, true);
-				localMach = result.m2;
-				pRatio = result.pressureRatio;
-			} catch (IllegalArgumentException e2) {
-				return BarrowmanCalculator.calculateStagnationCD(mach);
-			}
+		final int N = SHOCK_EXPANSION_STRIPS;
+		double[] x = new double[N + 1];
+		double[] r = new double[N + 1];
+		double[] angle = new double[N + 1];
+		x[0] = 0;
+		r[0] = foreRadius;
+		angle[0] = Math.PI / 2;
+		for (int i = 1; i <= N; i++) {
+			double s = (double) i / N;
+			x[i] = length * s * s;
+			r[i] = getProfileRadius(x[i]);
+			angle[i] = Math.max(0, Math.atan2(r[i] - r[i - 1], x[i] - x[i - 1]));
 		}
 
-		double prevAngle = tipHalfAngle;
+		final double thetaStart = ConeTable.sonicAngle(mach);
+		int k = 1;
+		while (k <= N && angle[k] >= thetaStart) {
+			k++;
+		}
+		if (k > N) {
+			return marchShockExpansion(mach, x, r, angle, N + 1);
+		}
+
+		double w = MathUtil.clamp((thetaStart - angle[k]) / Math.max(angle[k - 1] - angle[k], 1e-12), 0, 1);
+		double cdStartK = marchShockExpansion(mach, x, r, angle, k);
+		if (w >= 1 || k == N) {
+			return cdStartK;
+		}
+		return w * cdStartK + (1 - w) * marchShockExpansion(mach, x, r, angle, k + 1);
+	}
+
+	/**
+	 * Second-order shock-expansion march over the strips (x, r, angle) starting
+	 * from the tangent-cone solution of strip 'start'; strips ahead of it take the
+	 * tangent-cone pressure.
+	 */
+	private double marchShockExpansion(double mach, double[] x, double[] r, double[] angle, int start) {
+		final int N = x.length - 1;
+		final double gm1 = GAMMA - 1.0;
+		final double qOverP = 0.5 * GAMMA * mach * mach;
+
+		boolean marching = false;
+		double localMach = mach;
+		double p = 1;       // surface pressure / free-stream pressure at the end of the last strip
+		double dpds = 0;    // surface pressure gradient at the end of the last strip (1/m)
+		double p0 = 1;      // total pressure behind the shock / free-stream static pressure
 		double cdIntegral = 0;
-		double rPrev = foreRadius;
 
 		for (int i = 1; i <= N; i++) {
-			double x = i * dx;
-			double r = getProfileRadius(x);
-
-			double localAngle;
-			if (i < N) {
-				double rNext = getProfileRadius((i + 1) * dx);
-				localAngle = Math.atan2(rNext - rPrev, 2.0 * dx);
+			double cpLocal;
+			if (i < start) {
+				cpLocal = calculateTangentConeCp(mach, angle[i]);
+			} else if (i == start) {
+				cpLocal = calculateTangentConeCp(mach, angle[i]);
+				p = 1 + qOverP * cpLocal;
+				localMach = Math.max(ConeTable.surfaceMach(mach, angle[i]), 1.0 + 1e-6);
+				p0 = p * Math.pow(1 + gm1 / 2 * localMach * localMach, GAMMA / gm1);
+				dpds = 0;
+				marching = true;
+			} else if (!marching) {
+				cpLocal = calculateTangentConeCp(mach, angle[i]);
 			} else {
-				localAngle = Math.atan2(r - rPrev, dx);
-			}
-			if (localAngle < 0) {
-				localAngle = 0;
-			}
-
-			double turnAngle = prevAngle - localAngle;
-
-			if (turnAngle > 1e-8 && localMach >= 1.0) {
-				try {
-					double newMach = PrandtlMeyerExpansion.downstreamMach(
-							localMach, turnAngle, GAMMA);
-					pRatio *= PrandtlMeyerExpansion.pressureRatio(localMach, newMach, GAMMA);
-					localMach = newMach;
-				} catch (IllegalArgumentException e) {
-					// Expansion exceeds maximum P-M angle — keep current state
+				// Isentropic turn at the corner between the previous strip and this one
+				double m1 = localMach;
+				double p1 = p;
+				double m2 = m1;
+				double p2 = p1;
+				double turnAngle = angle[i - 1] - angle[i];
+				if (Math.abs(turnAngle) > 1e-12) {
+					double nu2 = PrandtlMeyerExpansion.nu(m1, GAMMA) + turnAngle;
+					if (nu2 <= 1e-9) {
+						marching = false;
+					} else {
+						m2 = PrandtlMeyerExpansion.machFromNu(
+								Math.min(nu2, PrandtlMeyerExpansion.nuMax(GAMMA) - 1e-6), GAMMA);
+						p2 = p0 / Math.pow(1 + gm1 / 2 * m2 * m2, GAMMA / gm1);
+					}
 				}
-			} else if (turnAngle < -1e-8 && localMach > 1.0) {
-				try {
-					ObliqueShockSolver.ObliqueShockResult compResult =
-							ObliqueShockSolver.solve(localMach, Math.abs(turnAngle), GAMMA, true);
-					pRatio *= compResult.pressureRatio;
-					localMach = compResult.m2;
-				} catch (IllegalArgumentException e) {
-					// Compression shock fails — ignore
+
+				if (!marching) {
+					// The marched flow became subsonic: fall back to the tangent cone
+					cpLocal = calculateTangentConeCp(mach, angle[i]);
+				} else {
+					double b1 = GAMMA * p1 * m1 * m1 / (2 * (m1 * m1 - 1));
+					double b2 = GAMMA * p2 * m2 * m2 / (2 * (m2 * m2 - 1));
+					double omegaRatio = areaRatio(m1) / areaRatio(m2);
+					double grad2 = b2 / r[i - 1] * (omegaRatio * Math.sin(angle[i - 1]) - Math.sin(angle[i]))
+							+ b2 / b1 * omegaRatio * dpds;
+
+					double pc = 1 + qOverP * calculateTangentConeCp(mach, angle[i]);
+					double delta = pc - p2;
+					double ds = MathUtil.hypot(x[i] - x[i - 1], r[i] - r[i - 1]);
+					double pEnd;
+					double pMean;
+					if (Math.abs(delta) > 1e-12 && grad2 * delta > 0) {
+						double eta = grad2 * ds / delta;
+						double decay = Math.exp(-eta);
+						pEnd = pc - delta * decay;
+						pMean = pc - delta * (1 - decay) / eta;
+						dpds = grad2 * decay;
+					} else {
+						pEnd = p2;
+						pMean = p2;
+						dpds = 0;
+					}
+
+					double ratio = Math.pow(p0 / pEnd, gm1 / GAMMA);
+					double mEnd = ratio > 1 ? Math.sqrt(2 / gm1 * (ratio - 1)) : 0;
+					if (mEnd <= 1.0 || !Double.isFinite(mEnd)) {
+						marching = false;
+					} else {
+						localMach = mEnd;
+						p = pEnd;
+					}
+					cpLocal = (pMean - 1.0) / qOverP;
 				}
 			}
 
-			double cpLocal = 2.0 / (GAMMA * mach * mach) * (pRatio - 1.0);
-
-			double dr = r - rPrev;
+			double dr = r[i] - r[i - 1];
 			if (dr > 0) {
-				double rMid = 0.5 * (r + rPrev);
+				double rMid = 0.5 * (r[i] + r[i - 1]);
 				cdIntegral += cpLocal * rMid * dr;
 			}
-
-			prevAngle = localAngle;
-			rPrev = r;
 		}
 
 		double areaFactor = aftRadius * aftRadius - foreRadius * foreRadius;
-		if (Math.max(aftRadius, foreRadius) < 1e-9) {
+		if (areaFactor < 1e-18) {
 			return 0;
 		}
 		return 2.0 * cdIntegral / areaFactor;
 	}
 
+	/** Isentropic area ratio A/A* (the Ω of Syvertson &amp; Dennis). */
+	private static double areaRatio(double mach) {
+		double gm1 = GAMMA - 1.0;
+		double gp1 = GAMMA + 1.0;
+		return Math.pow(2 / gp1 * (1 + gm1 / 2 * mach * mach), gp1 / (2 * gm1)) / mach;
+	}
+
 	// ---- Phase 4a: Modified Newtonian theory ----
 
 	/**
-	 * Compute wave drag coefficient using Modified Newtonian theory.
-	 * <p>
-	 * For hypersonic flow (M > 5), the pressure distribution on the windward
-	 * surface of a body is well approximated by:
+	 * Geometric part of the Modified Newtonian wave drag,
 	 * <pre>
-	 *   Cp = Cp_max * sin²(theta)
+	 *   G = 2 * integral(sin²(theta) * r * dr) / (R_aft² - R_fore²)
 	 * </pre>
-	 * where theta is the local surface inclination angle to the freestream,
-	 * and Cp_max is the maximum (stagnation) pressure coefficient behind a
-	 * normal shock at the given Mach number:
-	 * <pre>
-	 *   Cp_max = 2/(gamma*M²) * [(((gamma+1)²*M²) / (4*gamma*M² - 2*(gamma-1)))^(gamma/(gamma-1))
-	 *            * ((1 - gamma + 2*gamma*M²) / (gamma+1)) - 1]
-	 * </pre>
-	 * <p>
-	 * The drag integral is computed by strip integration over the nose surface:
-	 * <pre>
-	 *   Cd = 2 * integral(Cp * r * dr) / (R_aft² - R_fore²)
-	 * </pre>
-	 * <p>
-	 * Reference: Lees, L. (1955). "Hypersonic Flow." Proc. 5th Int'l Aero Conf.
-	 * Also: Anderson, J.D. "Hypersonic and High-Temperature Gas Dynamics", Ch. 3.
-	 *
-	 * @param mach freestream Mach number (should be > 1)
-	 * @return Cd referenced to frontalArea
+	 * so that Cd = Cp_max * G (Cp = Cp_max * sin²(theta) on windward surfaces,
+	 * zero in the shadow region). Lees, L. (1955), "Hypersonic Flow", Proc. 5th
+	 * Int'l Aero Conf.; Anderson, "Hypersonic and High-Temperature Gas Dynamics", Ch. 3.
 	 */
-	private double calculateNewtonianCd(double mach) {
-		if (mach <= 1.0 || tipHalfAngle <= 1e-6 || length < 0.001 || foreRadius >= aftRadius) {
+	private double calculateNewtonianIntegral() {
+		if (length < 0.001 || foreRadius >= aftRadius) {
 			return 0;
 		}
 
-		// Phase 4c: Use effective gamma for high stagnation temperatures
-		double gamma = GAMMA;
-		if (mach > 5.0) {
-			// Approximate stagnation temperature: T0 = T * (1 + (gamma-1)/2 * M²)
-			// Use standard temperature as reference for the correction
-			double T0_approx = AtmosphericConditions.STANDARD_TEMPERATURE
-					* (1.0 + (GAMMA - 1.0) / 2.0 * mach * mach);
-			gamma = AtmosphericConditions.effectiveGamma(T0_approx);
-		}
-
-		// JSR 2026-05-11 sensitivity sweep: Cp_max multiplicative scale.
-		// AblationConfig.cpMaxScale defaults to 1.0 in production.
-		double cpMax = calculateCpMax(mach, gamma)
-				* info.openrocket.core.aerodynamics.AblationConfig.cpMaxScale;
-
-		int N = SHOCK_EXPANSION_STRIPS;
-		double dx = length / N;
-		double cdIntegral = 0;
+		final int N = SHOCK_EXPANSION_STRIPS;
+		double integral = 0;
+		double xPrev = 0;
 		double rPrev = foreRadius;
 
 		for (int i = 1; i <= N; i++) {
-			double x = i * dx;
+			double s = (double) i / N;
+			double x = length * s * s;
 			double r = getProfileRadius(x);
 			double dr = r - rPrev;
-
 			if (dr > 0) {
-				// Local surface angle to the axis
-				double theta = Math.atan2(dr, dx);
-				double sinTheta = Math.sin(theta);
-
-				// Modified Newtonian: Cp = Cp_max * sin²(theta)
-				// Only windward surfaces (positive dr) contribute
-				double cpLocal = cpMax * sinTheta * sinTheta;
-
-				double rMid = 0.5 * (r + rPrev);
-				cdIntegral += cpLocal * rMid * dr;
+				double sinTheta = Math.sin(Math.atan2(dr, x - xPrev));
+				integral += sinTheta * sinTheta * 0.5 * (r + rPrev) * dr;
 			}
-			// Leeward surfaces (dr <= 0): Cp ≈ 0 in Newtonian theory (shadow region)
-
+			xPrev = x;
 			rPrev = r;
 		}
 
 		double areaFactor = aftRadius * aftRadius - foreRadius * foreRadius;
-		if (Math.max(aftRadius, foreRadius) < 1e-9) {
+		if (areaFactor < 1e-18) {
 			return 0;
 		}
-		return 2.0 * cdIntegral / areaFactor;
+		return 2.0 * integral / areaFactor;
+	}
+
+	/**
+	 * Modified Newtonian Cp_max: the stagnation pressure behind a normal shock,
+	 * normalised by the free-stream dynamic pressure q = (1.4/2) p M².
+	 * <p>
+	 * The shock itself is frozen (gamma = 1.4); the vibrationally excited gas
+	 * behind it is then compressed to stagnation with the effective gamma at the
+	 * post-shock static temperature, which follows from the ambient temperature.
+	 * (Anderson, "Hypersonic and High-Temperature Gas Dynamics", Ch. 14.)
+	 *
+	 * @param mach               freestream Mach number
+	 * @param ambientTemperature free-stream static temperature (K)
+	 * @return Cp_max
+	 */
+	public static double calculateNewtonianCpMax(double mach, double ambientTemperature) {
+		if (mach <= 1.0) {
+			return calculateCpMax(mach, GAMMA) * AblationConfig.cpMaxScale;
+		}
+		double p2 = NormalShockRelations.pressureRatio(mach, GAMMA);
+		double m2 = NormalShockRelations.downstreamMach(mach, GAMMA);
+		double gammaPostShock = GAMMA;
+		if (ambientTemperature > 0 && Double.isFinite(ambientTemperature)) {
+			double t2 = ambientTemperature * NormalShockRelations.temperatureRatio(mach, GAMMA);
+			gammaPostShock = AtmosphericConditions.effectiveGamma(t2);
+		}
+		double p02OverP2 = Math.pow(1.0 + (gammaPostShock - 1.0) / 2.0 * m2 * m2,
+				gammaPostShock / (gammaPostShock - 1.0));
+		double cpMax = (p2 * p02OverP2 - 1.0) / (0.5 * GAMMA * mach * mach);
+		return cpMax * AblationConfig.cpMaxScale;
 	}
 
 	/**
@@ -1103,16 +1145,11 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Extend the existing empirical interpolator to higher Mach numbers
-	 * using shock-expansion for shapes with a pointed tip.
-	 * Skipped for shapes with very steep tip angles (cusps like Von Karman)
-	 * where the initial shock approximation breaks down.
+	 * Extend the existing empirical curve beyond its last point with the strip
+	 * march, blended in over 0.5 Mach, and Modified Newtonian theory from M 4-6.
+	 * Without this the curve would be constant-extrapolated past its last point.
 	 */
 	private void extendWithShockExpansion() {
-		if (tipHalfAngle <= 1e-6) {
-			return;
-		}
-
 		double[] xPoints = interpolator.getXPoints();
 		if (xPoints == null || xPoints.length == 0) {
 			return;
@@ -1122,210 +1159,59 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			return;
 		}
 
-		/*
-		 * Shapes with a cusp-like mathematical tip -- Von Karman (HAACK p=0,
-		 * 52.5 deg), LV-Haack (56.1 deg), low-exponent power series (POWER p=0.5
-		 * is 84.3 deg) and ellipsoids -- violate the attached-oblique-shock
-		 * assumption the strip march is started from, so shock expansion cannot
-		 * be used to extend their curves.
-		 *
-		 * Modified Newtonian theory has no such restriction: calculateNewtonianCd
-		 * integrates the *local* surface angle strip by strip and never evaluates
-		 * the tip slope. Falling through to it keeps the curve physical.
-		 *
-		 * Returning early instead (the previous behaviour) left the interpolator
-		 * ending at the last empirical key, and LinearInterpolator constant-
-		 * extrapolates past its final point -- so nose pressure Cd froze at its
-		 * M ~ 2-3 value for the whole remaining envelope (Von Karman: flat at
-		 * 0.0830 from M 3 to M 10, where wave drag should be falling toward the
-		 * Newtonian limit).
-		 */
-		final boolean shockExpansionValid = tipHalfAngle <= Math.toRadians(45);
-
 		double existingEndValue = interpolator.getValue(maxExistingMach);
 		double blendEnd = Math.min(maxExistingMach + 0.5, MAX_SUPERSONIC_MACH);
 
-		/*
-		 * For the Newtonian-only path the empirical endpoint is still the best
-		 * anchor at its own Mach, while Modified Newtonian is only trustworthy
-		 * once the flow is genuinely hypersonic. Hand off between the two across
-		 * a wide band ending at NEWTONIAN_BLEND_HIGH rather than switching over
-		 * within 0.5 Mach of the table end.
-		 */
-		double newtonianBlendTop = Math.min(
-				Math.max(NEWTONIAN_BLEND_HIGH, maxExistingMach + 1.0), MAX_SUPERSONIC_MACH);
-
-		for (double m = maxExistingMach + 0.05; m <= MAX_SUPERSONIC_MACH; m += 0.05) {
-			if (!shockExpansionValid) {
-				double newtonian = calculateNewtonianCd(m);
-				if (Double.isNaN(newtonian) || Double.isInfinite(newtonian)) {
-					newtonian = 0;
+		for (double m = maxExistingMach + 0.05; m <= MAX_SUPERSONIC_MACH + 0.001; m += 0.05) {
+			double wn = newtonianBlendWeight(m);
+			double analytical = 0;
+			if (wn < 1) {
+				analytical = calculateShockExpansionCd(m);
+				if (!Double.isFinite(analytical)) {
+					analytical = 0;
 				}
-				newtonian = Math.max(0, newtonian);
-
-				double value;
-				if (m >= newtonianBlendTop) {
-					value = newtonian;
-				} else {
-					double t = (m - maxExistingMach) / (newtonianBlendTop - maxExistingMach);
-					double w = t * t * (3 - 2 * t);
-					value = (1 - w) * existingEndValue + w * newtonian;
-				}
-				interpolator.addPoint(m, value);
-				continue;
+				analytical = Math.max(0, analytical);
 			}
 
-			double analytical = calculateShockExpansionCd(m);
-			if (Double.isNaN(analytical) || Double.isInfinite(analytical)) {
-				analytical = 0;
-			}
-			analytical = Math.max(0, analytical);
-
-			// Phase 4a: blend in Modified Newtonian theory at high Mach
-			if (m >= NEWTONIAN_BLEND_LOW) {
-				double newtonian = calculateNewtonianCd(m);
-				if (m >= NEWTONIAN_BLEND_HIGH) {
-					analytical = newtonian;
-				} else {
-					double tn = (m - NEWTONIAN_BLEND_LOW) / (NEWTONIAN_BLEND_HIGH - NEWTONIAN_BLEND_LOW);
-					double wn = tn * tn * (3 - 2 * tn);
-					analytical = (1 - wn) * analytical + wn * newtonian;
-				}
-			}
-
+			double w = 1;
 			if (m <= blendEnd) {
 				double t = (m - maxExistingMach) / (blendEnd - maxExistingMach);
-				double w = t * t * (3 - 2 * t);
-				interpolator.addPoint(m, (1 - w) * existingEndValue + w * analytical);
-			} else {
-				interpolator.addPoint(m, analytical);
+				w = t * t * (3 - 2 * t);
 			}
+			interpolator.addPoint(m, (1 - w) * existingEndValue + w * (1 - wn) * analytical);
+			newtonianWeight.addPoint(m, w * wn);
 		}
 	}
 
-	// ---- Phase 2E: Transonic drag rise model ----
-
 	/**
-	 * Build the transonic drag rise below the first empirical or analytical
-	 * data point in the interpolator.
-	 * <p>
-	 * Below the drag divergence Mach number (Mdd), wave drag is zero — the flow
-	 * is fully subsonic everywhere on the surface. Above Mdd, local supersonic
-	 * pockets and shocks form, causing a steep rise in pressure drag through the
-	 * transonic regime.
-	 * <p>
-	 * This method adds a smooth, C1-continuous cubic Hermite polynomial from
-	 * zero at Mdd to the first existing data point. The polynomial has:
-	 * <ul>
-	 *   <li>Zero value and zero slope at Mdd (gradual onset)</li>
-	 *   <li>Matching value and slope at the first data point (smooth join)</li>
-	 * </ul>
-	 * For shapes where existing data already starts at or near Cd = 0
-	 * (e.g., Von Karman at M 0.9 with Cd = 0), this method is a no-op.
+	 * Upstream OpenRocket's subsonic nose pressure drag: below the first point of
+	 * the transonic curve, Cd = a*M^b + Cd(M=0) with Cd(M=0) = 0.8 sin²(phi),
+	 * a and b chosen to match the value and slope of the first point, so the
+	 * transonic rise continues the subsonic curve with a continuous slope.
 	 */
-	private void buildTransonicDragRise() {
-		double[] xPoints = interpolator.getXPoints();
-		if (xPoints == null || xPoints.length == 0) {
+	private void addSubsonicPowerLaw() {
+		double min = interpolator.getXPoints()[0];
+		double minValue = interpolator.getValue(min);
+		if (minValue < 0.001) {
+			// No interpolation necessary
 			return;
 		}
 
-		double firstMach = xPoints[0];
-		double firstValue = interpolator.getValue(firstMach);
+		double cdMach0 = 0.8 * pow2(sinphi);
+		double minDeriv = (interpolator.getValue(min + 0.01) - minValue) / 0.01;
 
-		// Smooth ogives (firstValue ≈ 0 at M 0.9 from the reference data) genuinely
-		// have near-zero subsonic pressure drag: the stagnation pressure rise on the
-		// front cancels against pressure recovery on the shoulder, so almost all
-		// subsonic drag is skin friction. Upstream OpenRocket leaves Cd_pressure = 0
-		// here and matches the SimVReal CalIsp 1-5 rockets to within +0.1 to +8%.
-		// A previous revision added a 0.03-0.04 "minimum floor" across M<0.9 which
-		// appeared sensible in isolation but introduced a systematic 8-10% overdrag
-		// on every tangent-ogive HPR rocket in the benchmark; removed. If a real
-		// missing subsonic drag term shows up later, model it as protuberance /
-		// roughness / Hoerner form-factor — not as a blanket nose-cone floor.
-		if (firstValue < 0.001) {
+		// These should not occur, but might cause havoc for the interpolation
+		if ((cdMach0 >= minValue - 0.01) || (minDeriv <= 0.01)) {
 			return;
 		}
 
-		// Drag divergence Mach: onset of transonic wave drag
-		double mdd = estimateDragDivergenceMach();
+		// Cd = a*M^b + cdMach0
+		final double b = min * minDeriv / (minValue - cdMach0);
+		final double a = (minValue - cdMach0) / Math.pow(min, b);
 
-		// Ensure a meaningful rise region (at least 0.05 Mach wide)
-		if (mdd > firstMach - 0.05) {
-			mdd = firstMach - 0.05;
+		for (double m = 0; m < min; m += 0.05) {
+			interpolator.addPoint(m, a * Math.pow(m, b) + cdMach0);
 		}
-		mdd = Math.max(mdd, 0.50);
-
-		// Numerical derivative at the first data point
-		double firstDeriv = (interpolator.getValue(firstMach + 0.01) - firstValue) / 0.01;
-		firstDeriv = Math.max(firstDeriv, 0);
-
-		// Cap derivative to guarantee monotonicity of the Hermite cubic.
-		// Condition for monotonic cubic with f'(a)=0: 3*(f(b)-f(a)) >= f'(b)*(b-a)
-		double riseWidth = firstMach - mdd;
-		double maxDeriv = 3.0 * firstValue / riseWidth;
-		firstDeriv = Math.min(firstDeriv, maxDeriv);
-
-		// No subsonic pressure-drag floor. Prior revisions tried two forms of a
-		// "nose M=0 anchor" (a 0.03-0.04 constant and a 0.8*sin²(φ) power-law); both
-		// were net-negative on the SimVReal benchmark because they added drag on top
-		// of the analytical subsonic pressure-drag which is already ~0 for slender
-		// ogives/cones at M<Mdd. The stagnation region contributes ~Cp_stag*A_tip /
-		// A_ref which is O(1e-4) for a realistic tip diameter and is absorbed into
-		// the friction term anyway. Any genuine residual subsonic form drag belongs
-		// in protuberance/excrescence/Hoerner-form-factor modeling, not here.
-		double cdMach0 = 0;
-
-		// C1-continuous cubic: (mdd, cdMach0, slope=0) → (firstMach, firstValue, slope=firstDeriv)
-		PolyInterpolator riseInterp = new PolyInterpolator(
-				new double[] { mdd, firstMach },
-				new double[] { mdd, firstMach });
-		double[] risePoly = riseInterp.interpolator(cdMach0, firstValue, 0, firstDeriv);
-
-		// Lock's 4th-power onset: applied near M_crit for a steeper onset
-		// The critical Mach (onset of local supersonic flow) is slightly below mdd.
-		double mCrit = Math.max(0, mdd - 0.05);
-		double cdAtMcrit = Math.max(cdMach0, PolyInterpolator.eval(Math.max(mCrit, mdd), risePoly));
-		double kLock = firstValue - cdAtMcrit;
-
-		// Sample the rise region with Lock's 4th-power near onset
-		interpolator.addPoint(mdd, cdMach0);
-		interpolator.addPoint(mdd + 0.005,
-				Math.max(cdMach0, PolyInterpolator.eval(mdd + 0.005, risePoly)));
-		for (double m = mdd + 0.01; m < firstMach - 0.008; m += 0.01) {
-			if (m <= mCrit) {
-				// Below M_crit: use original cubic rise
-				interpolator.addPoint(m, Math.max(cdMach0, PolyInterpolator.eval(m, risePoly)));
-			} else if (kLock > 0.001) {
-				// Between M_crit and onset: Lock's 4th-power for steeper rise
-				double xr = (m - mCrit) / (firstMach - mCrit);
-				double deltaCd = kLock * xr * xr * xr * xr;
-				interpolator.addPoint(m, cdAtMcrit + deltaCd);
-			} else {
-				// Fallback: continue cubic rise
-				interpolator.addPoint(m, Math.max(cdMach0, PolyInterpolator.eval(m, risePoly)));
-			}
-		}
-		// Close-approach points near the join for smooth transition.
-		// Use two points to avoid a large linear-interpolation gap at firstMach.
-		double nearJoin1 = firstMach - 0.005;
-		double nearJoin2 = firstMach - 0.001;
-		if (nearJoin1 > mdd + 0.01) {
-			if (kLock > 0.001) {
-				double xr1 = (nearJoin1 - mCrit) / (firstMach - mCrit);
-				interpolator.addPoint(nearJoin1, cdAtMcrit + kLock * xr1 * xr1 * xr1 * xr1);
-				double xr2 = (nearJoin2 - mCrit) / (firstMach - mCrit);
-				interpolator.addPoint(nearJoin2, cdAtMcrit + kLock * xr2 * xr2 * xr2 * xr2);
-			} else {
-				interpolator.addPoint(nearJoin1,
-						Math.max(cdMach0, PolyInterpolator.eval(nearJoin1, risePoly)));
-				interpolator.addPoint(nearJoin2,
-						Math.max(cdMach0, PolyInterpolator.eval(nearJoin2, risePoly)));
-			}
-		}
-
-		// Constant subsonic floor below Mdd (LinearInterpolator extrapolates constant
-		// below its lowest point, so this single anchor holds Cd=cdMach0 for all M<mdd)
-		interpolator.addPoint(0, cdMach0);
 	}
 
 	/**
@@ -1338,7 +1224,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * <p>
 	 * Calibrated against NASA TR-R-100 transonic onset data:
 	 * Von Karman (sharp tip) ≈ M 0.92, x=3/4 Power (moderate) ≈ M 0.83,
-	 * Parabolic 1/2 (blunt) ≈ M 0.80.
+	 * Parabolic 1/2 (blunt) ≈ M 0.80. This is a diagnostic estimate; the
+	 * pressure drag curve itself follows upstream's subsonic power law.
 	 *
 	 * @return estimated drag divergence Mach, clamped to [0.65, 0.96]
 	 */
@@ -1363,6 +1250,151 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			return aftRadius;
 		}
 		return foreRadius + shape.getRadius(x, aftRadius - foreRadius, length, param);
+	}
+
+	/**
+	 * Taylor-Maccoll cone solutions tabulated once versus Mach number: the shock
+	 * detachment half-angle and the sonic half-angle (above which the cone surface
+	 * flow is subsonic), both by bisection; the surface Cp at detachment; and,
+	 * at fixed fractions of the detachment angle, the surface Cp (stored as
+	 * Cp / sin^2(delta)) and the surface Mach number.
+	 */
+	private static final class ConeTable {
+		private static final int FRACTIONS = 16;
+		private static final int BISECTIONS = 14;
+		private static final double[] MACH;
+		private static final double[] DETACHMENT_ANGLE;
+		private static final double[] SONIC_ANGLE;
+		private static final double[] DETACHMENT_CP;
+		private static final double[][] CP_OVER_SIN2;
+		private static final double[][] SURFACE_MACH;
+
+		static {
+			java.util.List<Double> machs = new java.util.ArrayList<>();
+			for (double m = 1.05; m <= MAX_SUPERSONIC_MACH + 0.5; m += (m < 2 ? 0.05 : (m < 4 ? 0.1 : 0.25))) {
+				machs.add(m);
+			}
+			int n = machs.size();
+			MACH = new double[n];
+			DETACHMENT_ANGLE = new double[n];
+			SONIC_ANGLE = new double[n];
+			DETACHMENT_CP = new double[n];
+			CP_OVER_SIN2 = new double[n][FRACTIONS + 1];
+			SURFACE_MACH = new double[n][FRACTIONS + 1];
+
+			double detLo = 0;
+			double sonicLo = 0;
+			for (int k = 0; k < n; k++) {
+				double m = machs.get(k);
+				// Both angles increase with Mach, so the previous values bracket from below
+				double hi = Math.toRadians(70);
+				for (int i = 0; i < BISECTIONS; i++) {
+					double mid = 0.5 * (detLo + hi);
+					if (solve(m, mid) != null) {
+						detLo = mid;
+					} else {
+						hi = mid;
+					}
+				}
+				hi = detLo;
+				sonicLo = Math.min(sonicLo, detLo);
+				for (int i = 0; i < BISECTIONS; i++) {
+					double mid = 0.5 * (sonicLo + hi);
+					ObliqueShockSolver.ObliqueShockResult res = solve(m, mid);
+					if (res != null && res.m2 > 1.0) {
+						sonicLo = mid;
+					} else {
+						hi = mid;
+					}
+				}
+				MACH[k] = m;
+				DETACHMENT_ANGLE[k] = detLo;
+				SONIC_ANGLE[k] = sonicLo;
+				ObliqueShockSolver.ObliqueShockResult det = solve(m, detLo);
+				DETACHMENT_CP[k] = (det != null) ? surfaceCp(m, det) : calculateCpMax(m, GAMMA) * pow2(Math.sin(detLo));
+				for (int j = 1; j <= FRACTIONS; j++) {
+					double angle = detLo * j / FRACTIONS;
+					ObliqueShockSolver.ObliqueShockResult res = solve(m, angle);
+					if (res != null) {
+						CP_OVER_SIN2[k][j] = surfaceCp(m, res) / pow2(Math.sin(angle));
+						SURFACE_MACH[k][j] = res.m2;
+					} else {
+						CP_OVER_SIN2[k][j] = CP_OVER_SIN2[k][j - 1];
+						SURFACE_MACH[k][j] = SURFACE_MACH[k][j - 1];
+					}
+				}
+				CP_OVER_SIN2[k][0] = CP_OVER_SIN2[k][1];
+				SURFACE_MACH[k][0] = m;
+			}
+		}
+
+		private static ObliqueShockSolver.ObliqueShockResult solve(double mach, double angle) {
+			try {
+				return ObliqueShockSolver.solveCone(mach, angle, GAMMA);
+			} catch (IllegalArgumentException e) {
+				return null;
+			}
+		}
+
+		private static double surfaceCp(double mach, ObliqueShockSolver.ObliqueShockResult res) {
+			return 2.0 / (GAMMA * mach * mach) * (res.pressureRatio - 1.0);
+		}
+
+		/** Index k with MACH[k] &lt;= mach &lt; MACH[k+1], clamped to the table. */
+		private static int index(double mach) {
+			int k = java.util.Arrays.binarySearch(MACH, mach);
+			if (k < 0) {
+				k = -k - 2;
+			}
+			return Math.max(0, Math.min(MACH.length - 2, k));
+		}
+
+		private static double weight(int k, double mach) {
+			return MathUtil.clamp((mach - MACH[k]) / (MACH[k + 1] - MACH[k]), 0, 1);
+		}
+
+		private static double lerp(double[] table, double mach) {
+			int k = index(mach);
+			double t = weight(k, mach);
+			return (1 - t) * table[k] + t * table[k + 1];
+		}
+
+		static double detachmentAngle(double mach) {
+			return lerp(DETACHMENT_ANGLE, mach);
+		}
+
+		static double sonicAngle(double mach) {
+			return lerp(SONIC_ANGLE, mach);
+		}
+
+		static double detachmentCp(double mach) {
+			return lerp(DETACHMENT_CP, mach);
+		}
+
+		/** Surface Cp of a cone of the given half-angle (below detachment). */
+		static double cp(double mach, double angle) {
+			int k = index(mach);
+			double t = weight(k, mach);
+			double ratio = (1 - t) * fractionLerp(CP_OVER_SIN2[k], k, angle)
+					+ t * fractionLerp(CP_OVER_SIN2[k + 1], k + 1, angle);
+			return ratio * pow2(Math.sin(angle));
+		}
+
+		/** Surface Mach number of a cone of the given half-angle (below detachment). */
+		static double surfaceMach(double mach, double angle) {
+			int k = index(mach);
+			double t = weight(k, mach);
+			double m0 = fractionLerp(SURFACE_MACH[k], k, angle);
+			double m1 = fractionLerp(SURFACE_MACH[k + 1], k + 1, angle);
+			return (1 - t) * m0 + t * m1;
+		}
+
+		private static double fractionLerp(double[] row, int k, double angle) {
+			double f = MathUtil.clamp(angle / DETACHMENT_ANGLE[k], 0, 1) * FRACTIONS;
+			int j = Math.min(FRACTIONS - 1, (int) f);
+			double u = f - j;
+			return (1 - u) * row[j] + u * row[j + 1];
+		}
 	}
 
 	// ---- Empirical transonic/supersonic data (NASA TR-R-100) ----

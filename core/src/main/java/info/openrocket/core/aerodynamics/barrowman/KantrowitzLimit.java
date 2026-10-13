@@ -30,64 +30,53 @@ public final class KantrowitzLimit {
 	}
 
 	/**
-	 * Compute the Kantrowitz starting Mach number for a ring fin.
-	 * <p>
-	 * The starting condition requires that the post-normal-shock mass flow
-	 * can pass through the geometric throat (minimum area) of the annulus.
-	 * This gives:
-	 * <pre>
-	 *   A_throat / A_capture = f(M)
-	 * </pre>
-	 * where f(M) is the Kantrowitz function. The start Mach is the value of M
-	 * where f(M) = the geometric contraction ratio A_throat/A_capture.
-	 * <p>
-	 * For a simple ring fin with constant inner/outer radii:
-	 * <ul>
-	 *   <li>A_capture = pi * (r_outer^2 - r_inner^2) — the annular inlet area</li>
-	 *   <li>A_throat = A_capture (no contraction for simple ring fin)</li>
-	 * </ul>
-	 * But the effective contraction comes from the body inside the ring fin.
+	 * Compute the Kantrowitz starting Mach number of an axisymmetric inlet with a
+	 * centre-body: the capture area is the full circle of radius rOuter and the
+	 * throat is the annulus left between the centre-body (radius rInner) and the
+	 * cowl, so A_throat / A_capture = (rOuter² - rInner²) / rOuter².
 	 *
-	 * @param rInner inner radius of the ring fin (body radius + gap)
-	 * @param rOuter outer radius of the ring fin
-	 * @return starting Mach number, or Double.POSITIVE_INFINITY if the fin cannot start
+	 * @param rInner centre-body radius at the throat
+	 * @param rOuter cowl (capture) radius
+	 * @return starting Mach number, or Double.POSITIVE_INFINITY if the inlet cannot start
 	 */
 	public static double computeStartMach(double rInner, double rOuter) {
 		return computeStartMach(rInner, rOuter, GAMMA);
 	}
 
 	/**
-	 * Compute the Kantrowitz starting Mach number for a ring fin with
-	 * specified gamma.
+	 * Compute the Kantrowitz starting Mach number of an axisymmetric inlet with a
+	 * centre-body (see {@link #computeStartMach(double, double)}) for the given gamma.
 	 *
-	 * @param rInner inner radius of the ring fin
-	 * @param rOuter outer radius of the ring fin
+	 * @param rInner centre-body radius at the throat
+	 * @param rOuter cowl (capture) radius
 	 * @param gamma  ratio of specific heats
-	 * @return starting Mach number, or Double.POSITIVE_INFINITY if the fin cannot start
+	 * @return starting Mach number, or Double.POSITIVE_INFINITY if the inlet cannot start
 	 */
 	public static double computeStartMach(double rInner, double rOuter, double gamma) {
 		if (rOuter <= rInner || rInner < 0 || rOuter <= 0) {
 			return Double.POSITIVE_INFINITY;
 		}
+		return computeStartMachForAreaRatio((rOuter * rOuter - rInner * rInner) / (rOuter * rOuter), gamma);
+	}
 
-		// Contraction ratio: ratio of annular area to capture area
-		// For a ring fin mounted on a body of radius r_body, with the fin at r_outer:
-		// A_annular = pi * (r_outer^2 - r_inner^2)
-		// A_capture = pi * r_outer^2 (full circle captured by outer radius)
-		// The effective contraction ratio is A_annular / A_capture
-		double contractionRatio = (rOuter * rOuter - rInner * rInner) / (rOuter * rOuter);
-
-		if (contractionRatio >= 1.0) {
-			// No contraction — starts at M=1 (trivially)
-			return 1.0;
-		}
-		if (contractionRatio <= 0) {
+	/**
+	 * Compute the Kantrowitz starting Mach number for a duct with the given
+	 * throat-to-capture area ratio: the Mach number at which
+	 * {@link #kantrowitzFunction(double, double)} equals A_throat / A_capture.
+	 * A duct without contraction (ratio 1, e.g. a straight tube bore) starts as
+	 * soon as the flow is supersonic.
+	 *
+	 * @param throatToCaptureRatio A_throat / A_capture
+	 * @param gamma                ratio of specific heats
+	 * @return starting Mach number, or Double.POSITIVE_INFINITY if the duct cannot start
+	 */
+	public static double computeStartMachForAreaRatio(double throatToCaptureRatio, double gamma) {
+		if (!(throatToCaptureRatio > 0)) {
 			return Double.POSITIVE_INFINITY;
 		}
 
-		// Find M where kantrowitzFunction(M, gamma) = contractionRatio
-		// The Kantrowitz function is monotonically decreasing from 1 at M=1 to 0 as M->inf
-		// Use bisection on [1.0, 20.0]
+		// The Kantrowitz function decreases monotonically from 1 at M=1 to its
+		// hypersonic limit, so bisect on [1, 20].
 		double mLow = 1.001;
 		double mHigh = 20.0;
 
@@ -95,12 +84,12 @@ public final class KantrowitzLimit {
 		double fHigh = kantrowitzFunction(mHigh, gamma);
 
 		// If the contraction ratio is above the M=1 limit, inlet can always start
-		if (contractionRatio >= fLow) {
+		if (throatToCaptureRatio >= fLow) {
 			return mLow;
 		}
 
 		// If the contraction ratio is below the high-Mach limit, inlet cannot start
-		if (contractionRatio <= fHigh) {
+		if (throatToCaptureRatio <= fHigh) {
 			return Double.POSITIVE_INFINITY;
 		}
 
@@ -109,11 +98,11 @@ public final class KantrowitzLimit {
 			double mMid = 0.5 * (mLow + mHigh);
 			double fMid = kantrowitzFunction(mMid, gamma);
 
-			if (Math.abs(fMid - contractionRatio) < 1e-10) {
+			if (Math.abs(fMid - throatToCaptureRatio) < 1e-10) {
 				return mMid;
 			}
 
-			if (fMid > contractionRatio) {
+			if (fMid > throatToCaptureRatio) {
 				mLow = mMid;
 			} else {
 				mHigh = mMid;
@@ -124,18 +113,16 @@ public final class KantrowitzLimit {
 	}
 
 	/**
-	 * Compute the Kantrowitz function: the ratio of the post-normal-shock
-	 * mass-flow-per-unit-area to the freestream value, evaluated at the
-	 * throat condition.
-	 * <p>
-	 * This is derived from the normal shock relations and isentropic flow:
+	 * Compute the Kantrowitz function: the smallest throat-to-capture area
+	 * ratio that still passes the flow captured behind a normal shock at the
+	 * inlet face (Kantrowitz &amp; Donaldson 1945):
 	 * <pre>
-	 *   f(M) = (1/M) * ((2 + (gamma-1)*M^2) / (gamma+1))^((gamma+1)/(2*(gamma-1)))
-	 *          * ((2*gamma*M^2 - (gamma-1)) / (gamma+1))^(-1/(gamma-1))
+	 *   A_throat / A_capture = (A* / A)(M) / (p02 / p01)(M)
 	 * </pre>
-	 * <p>
-	 * This represents the minimum area ratio (A_star / A) downstream of a normal
-	 * shock at Mach M, which determines whether the flow can start.
+	 * The captured mass flow sets A* at the free-stream total pressure; behind
+	 * the shock the total pressure is lower, so the sonic throat must be larger
+	 * by p01/p02. The ratio falls from 1 at M = 1 to about 0.6 (gamma = 1.4)
+	 * as M → ∞.
 	 *
 	 * @param mach  freestream Mach number (must be &gt; 1)
 	 * @param gamma ratio of specific heats
@@ -145,19 +132,6 @@ public final class KantrowitzLimit {
 		if (mach <= 1.0) {
 			return 1.0;
 		}
-
-		// The Kantrowitz limit: for a normal shock at Mach M, compute the
-		// minimum throat-to-capture area ratio needed to pass the post-shock
-		// flow through the duct.
-		//
-		// The key insight: the mass flow through the capture area equals the
-		// mass flow at the sonic throat. Using the isentropic relations and
-		// the normal shock total pressure loss:
-		//
-		//   A_throat/A_capture = (1/M) * (A*/A)_isentropic * (p02/p01)
-		//
-		// where p02/p01 is the total pressure ratio across the normal shock
-		// (always <= 1 for M > 1).
 
 		double M2 = mach * mach;
 		double gp1 = gamma + 1.0;
@@ -175,7 +149,6 @@ public final class KantrowitzLimit {
 		double p0ratio = Math.pow(gp1 * M2 / (gm1 * M2 + 2.0), gamma / gm1)
 				* Math.pow(gp1 / (2.0 * gamma * M2 - gm1), 1.0 / gm1);
 
-		// Minimum throat/capture area ratio
-		return isentropicAstarOverA * p0ratio;
+		return isentropicAstarOverA / p0ratio;
 	}
 }

@@ -16,6 +16,13 @@ import info.openrocket.core.rocketcomponent.Transition;
  * than the TR-R-100 tables, which are limited to a few discrete fineness ratios
  * and Mach ranges.
  * <p>
+ * Not used for the drag calculation: SymmetricComponentCalc integrates the
+ * second-order shock-expansion method over the actual nose profile instead.
+ * These factors applied the fineness correction on top of a cone that already
+ * had the nose's own base slope, ran the POWER factor the wrong way (blunter
+ * noses getting less drag) and were not continuous with the TR-R-100 reference
+ * shapes.
+ * <p>
  * References:
  * <ul>
  *   <li>Dahlem & Buck, "Supersonic Pressure Drag of Arbitrary Bodies of Revolution",

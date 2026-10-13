@@ -3,9 +3,8 @@ package info.openrocket.core.aerodynamics.barrowman;
 import static info.openrocket.core.util.MathUtil.pow2;
 
 import info.openrocket.core.aerodynamics.AerodynamicForces;
-import info.openrocket.core.aerodynamics.BarrowmanCalculator;
 import info.openrocket.core.aerodynamics.FlightConditions;
-import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
+import info.openrocket.core.aerodynamics.shocks.NormalShockRelations;
 import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -275,166 +274,76 @@ public class TubeFinSetCalc extends TubeCalc {
 		return frictionCD;
 	}
 
-	// Phase 7b: Kantrowitz start Mach and blend range
+	// Phase 7b: started/unstarted bore flow
 	private static final double GAMMA = 1.4;
 	private static final double RING_FIN_BLEND_HALF = 0.15;
 	private double startMach = Double.NaN;
 
 	/**
-	 * Get or compute the Kantrowitz starting Mach number for this tube fin.
+	 * Get or compute the Kantrowitz starting Mach number of the tube bore. The
+	 * bore is a constant-area duct, so its capture and throat areas are equal.
 	 */
 	private double getStartMach() {
 		if (Double.isNaN(startMach)) {
-			startMach = KantrowitzLimit.computeStartMach(innerRadius, outerRadius, GAMMA);
+			startMach = KantrowitzLimit.computeStartMachForAreaRatio(1.0, GAMMA);
 		}
 		return startMach;
 	}
 
+	/**
+	 * Tube fin pressure drag: upstream OpenRocket's model (interior duct friction,
+	 * 0.7 (stagnation + base) on the wall annulus, and stagnation + base on the
+	 * interstice) at all Mach numbers. Supersonically, while the bore has not
+	 * started, a normal shock stands at the inlet and the total pressure lost
+	 * across it is added as drag of the captured stream tube; it vanishes at M = 1
+	 * with zero slope and fades out across the Kantrowitz starting Mach.
+	 */
 	@Override
 	public double calculatePressureCD(FlightConditions conditions,
 					  double stagnationCD, double baseCD, WarningSet warnings) {
 
 	    warnings.addAll(geometryWarnings);
 
-		double mach = conditions.getMach();
-
-		// Subsonic: use the standard model (inherited from TubeCalc + interstice)
-		if (mach < 0.9 || innerRadius < 1e-6 || outerRadius <= innerRadius) {
-			return super.calculatePressureCD(conditions, stagnationCD, baseCD, warnings) +
-					(stagnationCD + baseCD) * intersticeArea / conditions.getRefArea();
-		}
-
-		// Phase 7b: Supersonic ring fin model with spilled/started regimes
-		double subsonicCd = super.calculatePressureCD(conditions, stagnationCD, baseCD, warnings) +
+		double cd = super.calculatePressureCD(conditions, stagnationCD, baseCD, warnings) +
 				(stagnationCD + baseCD) * intersticeArea / conditions.getRefArea();
 
-		if (mach < 1.0) {
-			// Transonic: keep using subsonic model (supersonic model not yet active)
-			return subsonicCd;
+		double mach = conditions.getMach();
+		if (mach > 1.0 && innerArea > MathUtil.EPSILON && conditions.getRefArea() > 1e-12) {
+			cd += calculateUnstartedFraction(mach) * calculateUnstartedBoreCD(mach, conditions.getRefArea());
 		}
+		return cd;
+	}
 
+	/**
+	 * Fraction of the flow regime that is unstarted: 1 below the starting Mach,
+	 * 0 above, with a smoothstep of half-width RING_FIN_BLEND_HALF across it.
+	 */
+	private double calculateUnstartedFraction(double mach) {
 		double mStart = getStartMach();
-		double sRef = conditions.getRefArea();
-		double annularArea = Math.PI * (outerRadius * outerRadius - innerRadius * innerRadius);
-
-		// Compute spilled and started drag
-		double cdSpilled = calculateSpilledDrag(mach, stagnationCD, annularArea, sRef);
-		double cdStarted = calculateStartedDrag(mach, annularArea, sRef);
-
-		double supersonicCd;
-		if (mach < mStart - RING_FIN_BLEND_HALF) {
-			// Pure spilled regime
-			supersonicCd = cdSpilled;
-		} else if (mach > mStart + RING_FIN_BLEND_HALF) {
-			// Pure started regime
-			supersonicCd = cdStarted;
-		} else {
-			// C1-continuous blend across the start Mach
-			double t = (mach - (mStart - RING_FIN_BLEND_HALF)) / (2.0 * RING_FIN_BLEND_HALF);
-			double w = t * t * (3 - 2 * t); // smoothstep
-			supersonicCd = (1 - w) * cdSpilled + w * cdStarted;
+		if (!Double.isFinite(mStart)) {
+			return 1;
 		}
-
-		// Add interstice drag
-		supersonicCd += (stagnationCD + baseCD) * intersticeArea / sRef;
-
-		// Blend from subsonic to supersonic model around M=1.0
-		if (mach < 1.1) {
-			double t = (mach - 0.9) / 0.2;
-			double w = t * t * (3 - 2 * t);
-			return (1 - w) * subsonicCd + w * supersonicCd;
+		double low = mStart - RING_FIN_BLEND_HALF;
+		double high = mStart + RING_FIN_BLEND_HALF;
+		if (mach <= low) {
+			return 1;
 		}
-
-		return supersonicCd;
+		if (mach >= high) {
+			return 0;
+		}
+		double t = (mach - low) / (high - low);
+		return 1 - t * t * (3 - 2 * t);
 	}
 
 	/**
-	 * Phase 7b: Spilled (unstarted) ring fin drag.
-	 * <p>
-	 * When the inlet has not started, a bow shock stands off the inlet face.
-	 * The drag comes from:
-	 * <ul>
-	 *   <li>Stagnation pressure on the annular inlet face</li>
-	 *   <li>Outer surface Ackeret wave drag</li>
-	 * </ul>
-	 *
-	 * @param mach         freestream Mach number
-	 * @param stagnationCD stagnation drag coefficient
-	 * @param annularArea  annular inlet area (m^2)
-	 * @param sRef         reference area (m^2)
-	 * @return spilled drag coefficient
+	 * Drag of an unstarted (spilling) bore: the captured stream tube loses
+	 * p01 - p02 of total pressure across the normal shock at the inlet
+	 * (pitot intake, Seddon &amp; Goldsmith, "Intake Aerodynamics", Ch. 3),
+	 * referenced to the free-stream dynamic pressure and the bore area.
 	 */
-	private double calculateSpilledDrag(double mach, double stagnationCD,
-			double annularArea, double sRef) {
-		if (sRef < 1e-12) return 0;
-
-		// Stagnation on inlet face
-		double cdInlet = stagnationCD * annularArea / sRef;
-
-		// Outer surface Ackeret wave drag (thin airfoil approximation for tube wall)
-		double cdOuter = calculateOuterAckeretDrag(mach, sRef);
-
-		return cdInlet + cdOuter;
-	}
-
-	/**
-	 * Phase 7b: Started ring fin drag.
-	 * <p>
-	 * When the inlet has started, the internal flow is supersonic with an
-	 * internal shock train. The pressure recovery through the duct is
-	 * imperfect, resulting in a net drag that is typically 20-30% of the
-	 * spilled drag.
-	 *
-	 * @param mach        freestream Mach number
-	 * @param annularArea annular inlet area (m^2)
-	 * @param sRef        reference area (m^2)
-	 * @return started drag coefficient
-	 */
-	private double calculateStartedDrag(double mach, double annularArea, double sRef) {
-		if (sRef < 1e-12 || mach <= 1.0) return 0;
-
-		// Internal shock train: pressure recovery factor
-		// Typical values: 0.7-0.85 total pressure recovery for started inlets
-		// The net drag from imperfect recovery is (1 - eta) * q * A / q_ref
-		double pressureRecovery = 0.75; // conservative estimate
-		double cdInternal = (1.0 - pressureRecovery) * annularArea / sRef;
-
-		// Outer surface Ackeret wave drag
-		double cdOuter = calculateOuterAckeretDrag(mach, sRef);
-
-		return cdInternal + cdOuter;
-	}
-
-	/**
-	 * Compute the outer surface wave drag of the tube fin using Ackeret
-	 * thin-airfoil theory.
-	 * <p>
-	 * The tube fin outer surface is approximately a cylinder, so the
-	 * wave drag comes from the leading and trailing edges.
-	 *
-	 * @param mach freestream Mach number
-	 * @param sRef reference area
-	 * @return Ackeret wave drag coefficient
-	 */
-	private double calculateOuterAckeretDrag(double mach, double sRef) {
-		if (mach <= 1.0 || sRef < 1e-12) return 0;
-
-		double beta = Math.sqrt(mach * mach - 1.0);
-		if (beta < 1e-6) return 0;
-
-		// Thickness ratio of the tube wall
-		double thickness = outerRadius - innerRadius;
-		if (thickness < 1e-6 || chord < 1e-6) return 0;
-
-		double tOverC = thickness / chord;
-
-		// Ackeret wave drag for a double-wedge-like profile:
-		// Cd = 4 * (t/c)^2 / sqrt(M^2 - 1), referenced to planform area
-		double cdAckeret = 4.0 * tOverC * tOverC / beta;
-
-		// Planform area of outer surface (one tube)
-		double planformArea = 2.0 * outerRadius * chord;
-
-		return cdAckeret * planformArea / sRef;
+	private double calculateUnstartedBoreCD(double mach, double sRef) {
+		double totalPressureLoss = 1 - NormalShockRelations.totalPressureRatio(mach, GAMMA);
+		double p01OverP = Math.pow(1 + (GAMMA - 1) / 2 * mach * mach, GAMMA / (GAMMA - 1));
+		return totalPressureLoss * p01OverP / (0.5 * GAMMA * mach * mach) * innerArea / sRef;
 	}
 }
