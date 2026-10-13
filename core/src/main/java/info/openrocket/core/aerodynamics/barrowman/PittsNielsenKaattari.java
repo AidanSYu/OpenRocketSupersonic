@@ -26,6 +26,11 @@ import info.openrocket.core.util.MathUtil;
  * multiplier below one would wrongly scale K_W(B) by a carry-over reduction.</li>
  * </ul>
  * The slender-body K_B(W) is provided for reference but is not added to the fin lift.
+ * <p>
+ * FinSetCalc does not apply F_WB at present: K_W(B) alone is the lower bound of the
+ * fin-body lift K_W(B) + K_B(W), and Barrowman's 1 + tau lies between that bound and the
+ * slender-body total (1 + tau)^2. F_WB is to be applied together with the supersonic
+ * K_B(W) once that is implemented.
  */
 public class PittsNielsenKaattari {
 

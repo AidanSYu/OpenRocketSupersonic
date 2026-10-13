@@ -198,7 +198,7 @@ public class FlightDataType implements Comparable<FlightDataType>, Groupable<Fli
 	public static final FlightDataType TYPE_NATURAL_FREQUENCY = newType(
 			trans.get("FlightDataType.TYPE_NATURAL_FREQUENCY"), "\u03c9n", UnitGroup.UNITS_ROLL,
 			FlightDataTypeGroup.STABILITY, 4);
-	//// Pitch damping derivative
+	//// Pitch damping derivative Cmq + Cm_alpha-dot (AerodynamicForces.getPitchDampingDerivative)
 	public static final FlightDataType TYPE_PITCH_DAMPING_DERIVATIVE = newType(
 			trans.get("FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE"), "Cmq", UnitGroup.UNITS_COEFFICIENT,
 			FlightDataTypeGroup.STABILITY, 5);

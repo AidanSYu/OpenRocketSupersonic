@@ -44,7 +44,7 @@ public class PowerOnThrustStateTest extends BaseTestCase {
 													  WarningSet warnings) {
 			thrustState.add(new double[] { conditions.getThrustLevel(), conditions.getNozzleAreaRatio() });
 			AerodynamicForces forces = super.getAerodynamicForces(configuration, conditions, warnings);
-			cmq.add(forces.getCmq());
+			cmq.add(forces.getPitchDampingDerivative());
 			return forces;
 		}
 	}
@@ -114,7 +114,7 @@ public class PowerOnThrustStateTest extends BaseTestCase {
 	}
 
 	@Test
-	public void pitchDampingDerivativeIsCmq() throws SimulationException {
+	public void pitchDampingDerivativeIsCmqPlusCmAlphaDot() throws SimulationException {
 		RecordingCalculator calc = simulate(TestRockets.makeEstesAlphaIII(), Double.NaN);
 		List<Double> stored = calc.branch.get(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE);
 		boolean finite = false;
@@ -123,7 +123,7 @@ public class PowerOnThrustStateTest extends BaseTestCase {
 				continue;
 			}
 			finite = true;
-			assertTrue(calc.cmq.contains(value), "stored pitch damping derivative must be the calculator's Cmq: " + value);
+			assertTrue(calc.cmq.contains(value), "stored pitch damping derivative must be the calculator's Cmq + CmAlphaDot: " + value);
 		}
 		assertTrue(finite, "test premise: Cmq is computed during the flight");
 		assertFalse(calc.branch.get(FlightDataType.TYPE_MAGNUS_SIDE_FORCE).isEmpty(), "the Magnus side force slope is stored");

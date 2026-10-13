@@ -227,15 +227,14 @@ public class FinSetCalc extends RocketComponentCalc {
 			tau = 0;
 		double interferenceFactor = 1 + tau; // Classical Barrowman (subsonic)
 
-		// Phase 6f: Mach correction from NACA Report 1307 (Pitts, Nielsen & Kaattari).
-		// Exactly 1 below M 0.9; from M 1.2 the fin uses the slender-body K_W(B), which
-		// the report recommends at all speeds. See PittsNielsenKaattari.
-		double sweepLE = (cosGammaLead > 0 && cosGammaLead <= 1.0)
-				? Math.acos(cosGammaLead)
-				: 0.0;
-		double F_WB = PittsNielsenKaattari.computeF_WB(localMach, r, span, rootChord, sweepLE);
-		double F_BW = PittsNielsenKaattari.computeF_BW(localMach, r, span, rootChord);
-		cna *= interferenceFactor * F_WB * F_BW;
+		// NACA Report 1307 (Pitts, Nielsen & Kaattari) puts the fin-body lift at
+		// (K_W(B) + K_B(W)) times the exposed-wing lift. The slender-body K_W(B) alone
+		// (PittsNielsenKaattari.computeF_WB) is the lower bound of that total and
+		// (1 + tau)^2 its slender-body upper bound; Barrowman's 1 + tau lies between them.
+		// Until the supersonic K_B(W) charts are implemented, keep 1 + tau at every Mach:
+		// applying K_W(B) without K_B(W) took the lower bound and moved the supersonic CP
+		// forward enough to make Proteus 6 tumble at M 2.9.
+		cna *= interferenceFactor;
 
 		// Phase 9a: Aeroelastic coupling — reduce CNa at high dynamic pressure
 		// Use single-fin CNa (cna1) for aeroelastic analysis, not the total
@@ -275,7 +274,7 @@ public class FinSetCalc extends RocketComponentCalc {
 		// conditions.getRefLength();
 		// With body-fin interference effect:
 		forces.setCrollForce(
-				(macSpan + r) * cna1 * interferenceFactor * F_WB * F_BW * cantAngle / conditions.getRefLength());
+				(macSpan + r) * cna1 * interferenceFactor * cantAngle / conditions.getRefLength());
 
 		if (conditions.getAOA() > STALL_ANGLE) {
 			forces.setCrollForce(forces.getCrollForce() * MathUtil.clamp(

@@ -194,6 +194,7 @@ public abstract class AbstractEulerStepper extends AbstractSimulationStepper {
 		forces.setBaseCD(0);
 		// Not computed under recovery devices; unset rather than a zero damping derivative
 		forces.setCmq(Double.NaN);
+		forces.setCmAlphaDot(Double.NaN);
 		forces.setCyPa(Double.NaN);
 		store.forces = forces;
 
