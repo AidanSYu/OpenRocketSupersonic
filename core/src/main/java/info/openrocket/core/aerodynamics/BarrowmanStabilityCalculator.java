@@ -74,12 +74,18 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	/**
 	 * Selects the applied pitch/yaw damping model: true for the linear strip-theory
 	 * model (Cmq + Cm_alpha-dot) * q d / (2V), false for upstream's quadratic
-	 * heuristic. The linear model was adopted after a corpus comparison: SimVReal
-	 * apogee MAE 4.38 % vs 4.45 % with the heuristic, sounding-rocket corpus 29.4 % vs
-	 * 29.3 % MAE; it is the physically consistent model (derivatives that were
-	 * already computed and validated against range data, see
-	 * BasicFinnerCmqBenchmarkTest) where the heuristic grows with the square of the
-	 * rate and so barely damps small oscillations.
+	 * heuristic.
+	 * <p>
+	 * The heuristic stays the applied model. The linear model was evaluated: corpus
+	 * apogee accuracy was marginally better (SimVReal MAE 4.38 % vs 4.45 %,
+	 * sounding-rocket corpus 29.4 % vs 29.3 %), but with the explicit RK4 stepper it
+	 * made several stock simulations fail ("Simulation values exceeded limits" for
+	 * light separated stages with large fins, whose damping time constant falls below
+	 * the step size) and it delayed the divergence of unstable boosters. It needs a
+	 * stiffness-aware (implicit or step-limited) application in the stepper first.
+	 * The derivatives are still computed, at no extra cost, and exposed through
+	 * {@link AerodynamicForces#getCmq()}, {@link AerodynamicForces#getCmAlphaDot()} and
+	 * {@link AerodynamicForces#getPitchDampingDerivative()}.
 	 */
 	static final boolean LINEAR_DAMPING = false;
 
@@ -283,7 +289,7 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		double cnaTotal = total.getCP().getWeight();
 		double xCP = total.getCP().getX();
 		double xCG = conditions.getPitchCenter().getX();
-		double cyPa = -(2.0 / 3.0) * MAGNUS_BODY_CNA_FRACTION * cnaTotal;
+		double cyPa = -(2.0 / 3.0) * (cnaTotal * MAGNUS_BODY_CNA_FRACTION);
 		double cnPa = cyPa * (xCP - xCG) / refLen;
 
 		total.setCyPa(cyPa);

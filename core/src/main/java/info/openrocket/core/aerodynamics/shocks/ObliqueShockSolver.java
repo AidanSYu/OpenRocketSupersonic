@@ -46,7 +46,7 @@ public final class ObliqueShockSolver {
 	private static final double MAX_ATTACHED_CONE_ANGLE = Math.toRadians(57.6);
 
 	/** Bound on the cone-shock cache; it is simply cleared when full. */
-	private static final int CONE_CACHE_MAX_ENTRIES = 8192;
+	private static final int CONE_CACHE_MAX_ENTRIES = 2048;
 
 	/** Key of the cone shock angle cache. */
 	private record ConeKey(double m1, double coneAngle, double gamma) {
