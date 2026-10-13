@@ -5,6 +5,8 @@ import static info.openrocket.core.util.MathUtil.pow2;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 import info.openrocket.core.aerodynamics.barrowman.RocketComponentCalc;
@@ -26,6 +28,7 @@ import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.MathUtil;
+import info.openrocket.core.util.ModID;
 import info.openrocket.core.util.PolyInterpolator;
 import info.openrocket.core.util.Reflection;
 
@@ -105,56 +108,47 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	private static final double FINNED_BASE_K = 0.55;
 	private static final double ROUNDED_FINNED_BASE_K = 1.00;
 	private static final double FIN_CAN_SLEEVE_BASE_K = 1.35;
+	/** Mach where the rounded-fin base scale starts handing back to FINNED_BASE_K. */
+	private static final double ROUNDED_FIN_FADE_LOW = 1.2;
+	/** Mach where the rounded-fin base scale has fully handed back to FINNED_BASE_K. */
+	private static final double ROUNDED_FIN_FADE_HIGH = 1.4;
 
-	// ==================== Thick-BL Base Drag Amplification (B-level) ====================
+	// ==================== Boundary-layer thickness effect on base drag ====================
 	//
-	// Minimum-diameter, high-body-L/D airframes develop a turbulent boundary layer
-	// whose thickness δ approaches the body radius R at the base station. In that
-	// regime (δ/R >~ 0.5) the Devan-Ashwood base-drag correlation — calibrated on
-	// moderate-L/D bodies where δ/R << 1 — systematically under-predicts base
-	// suction by 30-40% because the thick BL nearly fills the wake and the free
-	// shear layer / inviscid core assumption underlying the correlation breaks
-	// down.
+	// A thicker approaching boundary layer RAISES base pressure and so LOWERS base
+	// drag: the low-momentum BL fluid feeds the dead-air region and weakens the
+	// shear-layer entrainment that sets the base suction.
+	//   - Subsonic: Hoerner "Fluid-Dynamic Drag" (1965) Ch. 3, CDb = 0.029/sqrt(CDf):
+	//     base drag falls as forebody friction (BL thickness) grows.
+	//   - Supersonic: Chapman-Korst dead-air theory and ESDU 77021 Fig. 4, base
+	//     drag falls roughly as 1 - k*sqrt(theta/R) (ChapmanKorstBaseDrag.blReduction).
 	//
-	// Reference physics:
-	//   - Hoerner, "Fluid-Dynamic Drag" (1965), Ch. 3: base pressure on long
-	//     slender cylindrical afterbodies differs materially from short-body data.
-	//   - Chapman (1950) NACA TN 2137, Addy (1970), Tanner (1984) all show
-	//     progressively larger |Cp_base| at high δ/R on cylindrical afterbodies.
-	//   - Flat-plate 1/7-power turbulent BL: δ/x = 0.37/Re_x^0.2.
+	// The Devan-Ashwood / Hart base drag curve used here is an empirical fit that
+	// already contains the BL of its calibration models, so the correction is
+	// applied relative to that calibration thickness and only when the rocket's BL
+	// is thicker than it. It is ramped in through the transonic window so the
+	// subsonic base drag (identical to upstream OpenRocket) is unchanged.
 	//
-	// Calibration: this correction is B-level. The functional form is physics-based
-	// (BL-thickness / radius ratio), but the scale constant is corpus-frozen
-	// against SimVReal minimum-diameter outliers, with Raven (1.75" tube,
-	// body L/D = 37, M_max ≈ 1.12) as the primary regression anchor. This is
-	// intentionally reported as corpus closure, not an independent A-level
-	// component benchmark. See `paper/data/outlier_closure/raven_closure.md`.
-	//
-	// Gates (both required):
-	//   1. M > 0.9 (subsonic wake dynamics are dominated by different mechanisms;
-	//      turning this on subsonically would regress healthy HPR cases).
-	//   2. Body L/D > 25 (protects moderate-L/D airframes where the Devan-Ashwood
-	//      correlation is already valid).
-	// Both gates use smooth ramps to avoid C1 discontinuities at the thresholds.
+	// This replaces the former corpus-tuned "THICK_BL" multiplier (up to x1.8),
+	// which had the opposite, unphysical sign.
 
-	/** Thick-BL scale constant frozen by the 2026-05-01 SimVReal corpus gate.
-	 *  Raven-proxy geometries saturate at the 1.8 multiplier cap; the high-L/D and
-	 *  Mach gates protect moderate-L/D component benchmarks and ordinary HPR cases. */
-	private static final double THICK_BL_K = 2.2;
-	/** δ/R threshold below which the Devan-Ashwood correlation remains valid. */
-	private static final double THICK_BL_DELTA_R_THRESHOLD = 0.5;
-	/** Lower edge of Mach gate (smoothstep 0 → 1). */
-	private static final double THICK_BL_MACH_LOW = 0.9;
-	/** Upper edge of Mach gate (full effect). */
-	private static final double THICK_BL_MACH_HIGH = 1.1;
-	/** Upper Mach where effect has decayed to zero (Mach cone shrinks wake). */
-	private static final double THICK_BL_MACH_DECAY_END = 3.0;
-	/** Lower edge of body L/D gate (no effect). */
-	private static final double THICK_BL_LD_LOW = 25.0;
-	/** Upper edge of body L/D gate (full effect). */
-	private static final double THICK_BL_LD_HIGH = 30.0;
-	/** Safety cap on the multiplier to prevent runaway for pathological geometries. */
-	private static final double THICK_BL_MAX_MULTIPLIER = 1.8;
+	/**
+	 * Momentum thickness / radius of the base-drag calibration bodies: the
+	 * NACA TN 3393 (Reller &amp; Hamaker 1955) cylinder afterbodies, x/R ~ 10 at
+	 * Re_x ~ 5e6, with the flat-plate turbulent theta/x = 0.036/Re_x^0.2.
+	 */
+	private static final double BL_REFERENCE_THETA_OVER_R = 0.0165;
+	/** Lower edge of the Mach ramp for the BL base-drag correction. */
+	private static final double BL_BASE_MACH_LOW = 0.9;
+	/** Upper edge of the Mach ramp (full Chapman-Korst correction). */
+	private static final double BL_BASE_MACH_HIGH = 1.1;
+
+	// ==================== Compressible skin friction blend ====================
+
+	/** Lower edge of the subsonic -> Van Driest II blend (Mach). */
+	private static final double CF_BLEND_LOW = 0.9;
+	/** Upper edge of the subsonic -> Van Driest II blend (Mach). */
+	private static final double CF_BLEND_HIGH = 1.1;
 
 	// ==================== Slender-Body Supersonic Pressure Drag (Fix C) ====================
 	//
@@ -181,11 +175,22 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	private static final double SLENDER_BODY_MACH_DECAY_START = 3.0;
 	private static final double SLENDER_BODY_MACH_DECAY_END = 5.0;
 
-	/** Sutherland's law constant for air (K), for viscosity ratio in Eckert method. */
+	/** Sutherland's law constant for air (K), for viscosity ratios. */
 	private static final double S_SUTHERLAND = 110.4;
 
 	/** Turbulent recovery factor: Pr^(1/3) with Pr ≈ 0.71 for air. */
 	private static final double TURBULENT_RECOVERY_FACTOR = Math.pow(0.71, 1.0 / 3.0);
+
+	/** Laminar recovery factor: Pr^(1/2) with Pr ≈ 0.71 for air (White, "Viscous Fluid Flow", compressible laminar BL). */
+	private static final double LAMINAR_RECOVERY_FACTOR = Math.sqrt(0.71);
+
+	/**
+	 * Nozzle-exit / base area ratio assumed when the nozzle size is unknown:
+	 * typical HPR motors have A_e/A_b ~ 0.3, which the Brazzel &amp; Henderson
+	 * (AGARD CP-10, 1966) style correlation in {@link #powerOnBaseDragFactor}
+	 * maps to a retained base drag fraction of 0.4.
+	 */
+	static final double DEFAULT_NOZZLE_AREA_RATIO = 0.3;
 
 	/**
 	 * Crossflow drag coefficient for flat-plate fins at high angle of attack.
@@ -199,6 +204,13 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * From BasicTumbleStepper / techdoc.pdf.
 	 */
 	private static final double[] FIN_CROSSFLOW_EFF = { 0.0, 0.5, 1.0, 1.41, 1.81, 1.73, 1.90, 1.85 };
+
+	/** Cap on the crossflow Cm rescale factor. */
+	private static final double CROSSFLOW_CM_MAX_SCALE = 20.0;
+	/** |CN| below which the crossflow Cm is faded out (CP ill-defined). */
+	private static final double CROSSFLOW_CM_CN_LOW = 0.25;
+	/** |CN| above which the crossflow Cm is fully rescaled. */
+	private static final double CROSSFLOW_CM_CN_HIGH = 0.75;
 
 	static {
 		PolyInterpolator interpolator;
@@ -233,18 +245,51 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// (A + B/M^2) at BASE_BLEND_HIGH (1.50).  Peak BASE_CD_PEAK = 0.25 at
 		// M = BASE_PEAK_MACH = 1.05 is within Hart ±0.01 scatter.
 		// Degree-5 polynomial: 4 value constraints + 2 derivative constraints.
-		double supValue = BASE_DRAG_A + BASE_DRAG_B / (BASE_BLEND_HIGH * BASE_BLEND_HIGH);
+		baseDragTransonicPoly = buildBaseDragTransonicPoly(BASE_DRAG_A);
+	}
+
+	/**
+	 * Transonic base drag polynomial for a given Devan-Ashwood intercept A, so the
+	 * blend stays C1 with whatever supersonic asymptote is in use.
+	 */
+	private static double[] buildBaseDragTransonicPoly(double devanAshwoodA) {
+		double supValue = devanAshwoodA + BASE_DRAG_B / (BASE_BLEND_HIGH * BASE_BLEND_HIGH);
 		double supDeriv = -2.0 * BASE_DRAG_B / (BASE_BLEND_HIGH * BASE_BLEND_HIGH * BASE_BLEND_HIGH);
 		PolyInterpolator baseDragInterp = new PolyInterpolator(
 				new double[] { BASE_BLEND_LOW, BASE_PEAK_MACH, BASE_BLEND_MID, BASE_BLEND_HIGH },
 				new double[] { BASE_BLEND_LOW, BASE_BLEND_HIGH });
-		baseDragTransonicPoly = baseDragInterp.interpolator(
+		return baseDragInterp.interpolator(
 				0.12 + 0.13 * BASE_BLEND_LOW * BASE_BLEND_LOW,   // subsonic value at M=0.85
 				BASE_CD_PEAK,                                      // peak value at M=1.05
 				BASE_CD_AT_MID,                                    // Hart-anchored value at M=1.30
 				supValue,                                          // Devan-Ashwood at M=1.50
 				0.26 * BASE_BLEND_LOW,                             // subsonic derivative at M=0.85
 				supDeriv);                                         // Devan-Ashwood derivative at M=1.50
+	}
+
+	/** Polynomial for a non-nominal Devan-Ashwood A (sensitivity sweeps), keyed by that A. */
+	private static volatile OverridePoly overridePoly = null;
+
+	private static final class OverridePoly {
+		final double a;
+		final double[] poly;
+
+		OverridePoly(double a) {
+			this.a = a;
+			this.poly = buildBaseDragTransonicPoly(a);
+		}
+	}
+
+	private static double[] baseDragTransonicPoly(double devanAshwoodA) {
+		if (devanAshwoodA == BASE_DRAG_A) {
+			return baseDragTransonicPoly;
+		}
+		OverridePoly p = overridePoly;
+		if (p == null || p.a != devanAshwoodA) {
+			p = new OverridePoly(devanAshwoodA);
+			overridePoly = p;
+		}
+		return p.poly;
 	}
 
 	@Override
@@ -287,19 +332,12 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		totalForces.setBaseCD(baseCD);
 		totalForces.setOverrideCD(overrideCD);
 
-		// Phase 6i: Lift-induced drag — axial projection of normal force at angle of attack
-		// CDi = CN * sin(alpha). At alpha = 0, CDi = 0 (no change to zero-AoA results)
-		double alpha = conditions.getAOA();
-		double CN = totalForces.getCN();
-		double CDi = 0.0;
-		if (Math.abs(alpha) > 1e-6 && !Double.isNaN(CN)) {
-			CDi = CN * Math.sin(alpha);
-			if (CDi < 0) CDi = 0;  // induced drag is always non-negative
-		}
-
+		// No lift-induced term is added here. The stepper applies CDaxial along the
+		// body axis and CN normal to it, so the wind-axis drag already contains the
+		// CN*sin(alpha) projection; adding it to CD as well counted it twice.
 		// JSR 2026-05-11 sensitivity sweep: multiplicative total-Cd scale.
 		// AblationConfig.cdScale defaults to 1.0; production path unaffected.
-		double rawTotalCD = frictionCD + pressureCD + baseCD + overrideCD + CDi;
+		double rawTotalCD = frictionCD + pressureCD + baseCD + overrideCD;
 		totalForces.setCD(rawTotalCD * AblationConfig.cdScale);
 		totalForces.setCDaxial(calculateAxialCD(conditions, totalForces.getCD()));
 
@@ -318,17 +356,35 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			// large crossflow CN while keeping the old Cm creates an artificial
 			// destabilizing moment (Cm_CG = Cm - CN*xCG/refLen) that drives
 			// rotational divergence.
-			// When existingCN is too small, CP is ill-defined — zero the moment
-			// since crossflow drag at extreme AoA acts roughly through the
-			// planform centroid (near CG for typical rockets).
-			if (Math.abs(existingCN) > 0.5) {
-				double scale = Math.min(Math.abs(newCN / existingCN), 20.0);
-				totalForces.setCm(totalForces.getCm() * Math.copySign(scale, newCN / existingCN));
-			} else {
-				totalForces.setCm(0);
-			}
+			// When existingCN is too small, CP is ill-defined, so the moment is
+			// faded out instead (crossflow drag at extreme AoA acts roughly through
+			// the planform centroid, near the CG for typical rockets). The two
+			// regimes are blended by |CN| so Cm has no step: the factor is 1 where
+			// the crossflow first takes over (scale = 1) and tends to the scaled
+			// moment for large |CN| and to zero for small |CN|.
+			totalForces.setCm(totalForces.getCm() * crossflowCmFactor(existingCN, newCN));
 			totalForces.setCN(newCN);
 		}
+	}
+
+	/**
+	 * Factor on Cm when the crossflow normal force replaces the Barrowman CN.
+	 * With s = |newCN/existingCN| (capped) and w a smoothstep in |existingCN|
+	 * from 0.25 to 0.75, the factor is w*s + (1-w)/s: the moment keeps the CP
+	 * fixed when the CP is well defined, fades out when it is not, and equals 1
+	 * where the crossflow first takes over (s = 1), so Cm has no step.
+	 *
+	 * @param existingCN Barrowman normal force coefficient
+	 * @param newCN      crossflow normal force coefficient replacing it
+	 * @return multiplier on Cm
+	 */
+	static double crossflowCmFactor(double existingCN, double newCN) {
+		double scale = Math.abs(existingCN) > 1e-12
+				? Math.min(Math.abs(newCN / existingCN), CROSSFLOW_CM_MAX_SCALE)
+				: CROSSFLOW_CM_MAX_SCALE;
+		double w = smoothstep((Math.abs(existingCN) - CROSSFLOW_CM_CN_LOW)
+				/ (CROSSFLOW_CM_CN_HIGH - CROSSFLOW_CM_CN_LOW));
+		return w * scale + (1.0 - w) / scale;
 	}
 
 	@Override
@@ -339,6 +395,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	@Override
 	public void voidAerodynamicCache() {
 		calcMap = null;
+		geometryCache = null;
 	}
 
 	private double calculateFrictionCD(FlightConfiguration configuration, FlightConditions conditions,
@@ -351,12 +408,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double roughnessCorrection = calculateRoughnessCorrection(mach);
 
 		ensureCalcMap(configuration);
+		GeometryCache geom = geometry(configuration);
 
 		double otherFrictionCD = 0;
 		double bodyFrictionCD = 0;
-		double maxR = 0;
-		double minX = Double.MAX_VALUE;
-		double maxX = 0;
 
 		double[] roughnessLimited = new double[Finish.values().length];
 		Arrays.fill(roughnessLimited, Double.NaN);
@@ -397,19 +452,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			int instanceCount = entry.getValue().size();
 
 			if (c instanceof SymmetricComponent) {
-				SymmetricComponent s = (SymmetricComponent) c;
-
 				bodyFrictionCD += instanceCount * componentFrictionCD;
-
-				double componentMinX = c.getAxialOffset(AxialMethod.ABSOLUTE);
-				minX = Math.min(minX, componentMinX);
-
-				double componentMaxX = componentMinX + c.getLength();
-				maxX = Math.max(maxX, componentMaxX);
-
-				double componentMaxR = Math.max(s.getForeRadius(), s.getAftRadius());
-				maxR = Math.max(maxR, componentMaxR);
-
 			} else {
 				otherFrictionCD += instanceCount * componentFrictionCD;
 			}
@@ -420,19 +463,16 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			}
 		}
 
-		if (maxR < 1e-9) maxR = 1e-9;
 		// Hoerner streamlined body form factor for bodies of revolution.
 		// Reference: Hoerner "Fluid Dynamic Drag" (1965), Ch. 6 Eq. 6-21
 		// FF = 1 + 1.5/(L/d)^1.5 + 7/(L/d)^3
 		// This accounts for pressure gradient effects on the boundary layer
 		// that increase friction drag beyond flat-plate values.
 		// Note: Hoerner also has a non-streamlined formula (1 + 60/f^3 + 0.0025*f)
-		// which gives higher corrections, but it over-corrects for supersonic rockets
-		// where the Eckert reference temperature method already accounts for
-		// compressibility effects on friction. The streamlined formula is more
+		// which gives higher corrections; the streamlined formula is more
 		// appropriate for the rocket geometries we're modeling.
-		double totalLength = maxX - minX + 0.0001;
-		double ld = totalLength / (2.0 * maxR); // fineness ratio L/d
+		double totalLength = geom.frictionLength;
+		double ld = totalLength / (2.0 * geom.frictionMaxR); // fineness ratio L/d
 		double correction = 1.0 + 1.5 / Math.pow(ld, 1.5) + 7.0 / Math.pow(ld, 3.0);
 
 		// Phase 8c: Boundary layer transition correction.
@@ -482,23 +522,19 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	}
 
 	/**
-	 * Calculate the compressible skin friction coefficient.
+	 * Calculate the compressible skin friction coefficient, averaged over the
+	 * body length (it multiplies the wetted area).
 	 * <p>
-	 * Subsonic (M &lt; 0.9): uses the incompressible Cf with an empirical Mach
-	 * correction factor (unchanged from original OpenRocket).
+	 * Subsonic (M &lt;= 0.9): the incompressible Cf with the empirical Mach
+	 * correction of the original OpenRocket model.
 	 * <p>
-	 * Supersonic (M &gt; 1.1): uses the Eckert reference temperature method.
-	 * The boundary layer at high Mach is much hotter than the freestream;
-	 * evaluating fluid properties at a reference temperature T* and computing
-	 * Cf at the resulting Re* naturally accounts for this. The result is scaled
-	 * by (T_e / T*) to convert from reference-condition to freestream-referenced Cf.
-	 * This gives ~35% Cf reduction at M3 and ~55% at M5, matching published data.
+	 * Supersonic (M &gt;= 1.1): the Van Driest II transformation of the
+	 * Karman-Schoenherr average Cf (Hopkins, NASA TN D-6945). For perfect-finish
+	 * rockets the laminar run ahead of transition is kept and transformed with
+	 * the Eckert reference temperature (Chapman-Rubesin), so the laminar benefit
+	 * carries through Mach 1 instead of vanishing.
 	 * <p>
-	 * Transonic (M 0.9–1.1): linear blend between the two methods, matching the
-	 * existing blending convention used elsewhere in this calculator.
-	 * <p>
-	 * Reference: Eckert, E.R.G. (1955). "Engineering relations for friction and
-	 * heat transfer to surfaces in high velocity flow". J. Aeronautical Sciences, 22(8).
+	 * Transonic (M 0.9–1.1): C1 (smoothstep) blend of the two.
 	 *
 	 * @param configuration    rocket configuration (for finish type)
 	 * @param mach             freestream Mach number
@@ -513,8 +549,23 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	private double calculateFrictionCoefficient(FlightConfiguration configuration, double mach, double Re, double T_e,
 			boolean forceTurbulentBL) {
 		boolean perfectFinish = configuration.getRocket().isPerfectFinish() && !forceTurbulentBL;
+		return frictionCoefficient(perfectFinish, mach, Re, T_e);
+	}
+
+	/**
+	 * Length-averaged skin friction coefficient; see
+	 * {@link #calculateFrictionCoefficient}.
+	 *
+	 * @param perfectFinish true for a smooth surface with natural transition
+	 * @param mach          freestream Mach number
+	 * @param Re            length Reynolds number
+	 * @param T_e           freestream static temperature (K)
+	 * @return average skin friction coefficient
+	 */
+	static double frictionCoefficient(boolean perfectFinish, double mach, double Re, double T_e) {
+		double reTransition = transitionReynoldsNumber(mach);
 		double CfBase = perfectFinish
-				? smoothFinishTransitionCf(Re, transitionReynoldsNumber(mach))
+				? smoothFinishTransitionCf(Re, reTransition)
 				: incompressibleCf(Re, false);
 		double CfSubsonic = CfBase * subsonicCfCorrection(mach, Re, perfectFinish);
 
@@ -526,23 +577,61 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			return CfSubsonic;
 		}
 
-		if (mach <= 0.9) {
+		double w = compressibleBlendWeight(mach);
+		if (w <= 0.0) {
 			return CfSubsonic;
 		}
 
 		// Van Driest II compressible transformation (NASA TN D-6945, Hopkins 1972).
-		// Supersedes the Eckert reference-temperature method for M > 1.
 		// Hopkins & Inouye (1971 AIAA J.) showed Van Driest II gives the best
 		// agreement with experimental data across M 1.5-9.
-		double CfSupersonic = vanDriestIICf(mach, Re, T_e);
+		double CfSupersonic = perfectFinish
+				? compressibleTransitionCf(mach, Re, T_e, reTransition)
+				: vanDriestIICf(mach, Re, T_e);
 
-		if (mach >= 1.1) {
-			return CfSupersonic;
+		return CfSubsonic + w * (CfSupersonic - CfSubsonic);
+	}
+
+	/**
+	 * Weight of the compressible (supersonic) friction model: 0 up to M 0.9,
+	 * 1 from M 1.1, Hermite smoothstep in between so Cf(M) is C1.
+	 */
+	static double compressibleBlendWeight(double mach) {
+		return smoothstep((mach - CF_BLEND_LOW) / (CF_BLEND_HIGH - CF_BLEND_LOW));
+	}
+
+	/**
+	 * Compressible average Cf for a smooth plate with natural transition at
+	 * {@code reTransition}.
+	 * <p>
+	 * Same composition as {@link #smoothFinishTransitionCf}: the turbulent average
+	 * over the full length minus the turbulent average over the laminar run, plus
+	 * the laminar average over that run (Prandtl-Schlichting mixed-flow plate,
+	 * Schlichting "Boundary-Layer Theory"). Turbulent parts use Van Driest II
+	 * (NASA TN D-6945); the laminar part uses the Eckert reference temperature,
+	 * i.e. the Chapman-Rubesin factor (White, "Viscous Fluid Flow").
+	 */
+	static double compressibleTransitionCf(double mach, double Re, double T_e, double reTransition) {
+		if (reTransition <= 1.0e4 || Re <= reTransition) {
+			return compressibleLaminarCf(mach, Re, T_e);
 		}
+		double cfTurb = vanDriestIICf(mach, Re, T_e);
+		double cfTurbLam = vanDriestIICf(mach, reTransition, T_e);
+		double cfLam = compressibleLaminarCf(mach, reTransition, T_e);
+		double cf = cfTurb - (reTransition / Re) * (cfTurbLam - cfLam);
+		return Math.max(cf, 1.0e-6);
+	}
 
-		// Linear blend through transonic (M 0.9–1.1)
-		double t = (mach - 0.9) / 0.2;
-		return CfSubsonic * (1.0 - t) + CfSupersonic * t;
+	/**
+	 * Compressible Blasius average Cf = 1.328/sqrt(Re*) * T_e/T*, with Re* and
+	 * T* from the Eckert reference temperature for a laminar adiabatic wall
+	 * (Eckert 1955; White, "Viscous Fluid Flow").
+	 */
+	static double compressibleLaminarCf(double mach, double Re, double T_e) {
+		double re = Math.max(Re, 1.0e4);
+		double tStar = calculateReferenceTemperature(mach, T_e, LAMINAR_RECOVERY_FACTOR);
+		double reStar = calculateEckertReynolds(re, T_e, tStar);
+		return 1.328 / Math.sqrt(reStar) * (T_e / tStar);
 	}
 
 	/**
@@ -618,22 +707,32 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	}
 
 	/**
-	 * Compute the Eckert reference temperature T*.
-	 * <p>
-	 * For an adiabatic wall (typical rocket in flight), the wall temperature
-	 * equals the recovery temperature: T_w = T_e * (1 + r * (gamma-1)/2 * M²)
-	 * where r is the turbulent recovery factor (Pr^{1/3}).
-	 * <p>
-	 * The reference temperature is then:
-	 * T* = T_e * (1 + 0.032*M² + 0.58*(T_w/T_e - 1))
+	 * Compute the Eckert reference temperature T* for a turbulent adiabatic wall.
 	 *
 	 * @param mach freestream Mach number
 	 * @param T_e  freestream static temperature (K)
 	 * @return reference temperature T* (K)
+	 * @see #calculateReferenceTemperature(double, double, double)
 	 */
 	static double calculateReferenceTemperature(double mach, double T_e) {
+		return calculateReferenceTemperature(mach, T_e, TURBULENT_RECOVERY_FACTOR);
+	}
+
+	/**
+	 * Compute the Eckert reference temperature T*.
+	 * <p>
+	 * For an adiabatic wall the wall temperature equals the recovery temperature:
+	 * T_w = T_e * (1 + r * (gamma-1)/2 * M²). The reference temperature is then
+	 * T* = T_e * (1 + 0.032*M² + 0.58*(T_w/T_e - 1)) (Eckert 1955).
+	 *
+	 * @param mach           freestream Mach number
+	 * @param T_e            freestream static temperature (K)
+	 * @param recoveryFactor recovery factor r (Pr^1/2 laminar, Pr^1/3 turbulent)
+	 * @return reference temperature T* (K)
+	 */
+	static double calculateReferenceTemperature(double mach, double T_e, double recoveryFactor) {
 		double M2 = mach * mach;
-		double T_w = T_e * (1.0 + TURBULENT_RECOVERY_FACTOR
+		double T_w = T_e * (1.0 + recoveryFactor
 				* (AtmosphericConditions.GAMMA - 1.0) / 2.0 * M2);
 		return T_e * (1.0 + 0.032 * M2 + 0.58 * (T_w / T_e - 1.0));
 	}
@@ -666,33 +765,31 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	// via Fc, Ftheta, Fx transformation functions. Recovery factor r = 0.88.
 
 	/**
-	 * Van Driest II recovery factor (TN D-6945 recommends 0.88, not 1.0).
-	 * JSR 2026-05-11 sensitivity sweep: replaced with a method-local read of
-	 * {@code AblationConfig.vd2RecoveryOverride} so the parameter can be perturbed
-	 * by the corpus sweep harness. Default value (0.88) is preserved verbatim.
+	 * Van Driest II recovery factor (TN D-6945 recommends 0.88). Read from
+	 * {@code AblationConfig.vd2RecoveryOverride} so the JSR 2026-05-11 corpus
+	 * sweep can perturb it; the default is 0.88.
 	 */
-	private static final double VD2_RECOVERY = 0.88;
-
-	/** Reads the (possibly perturbed) VD2 recovery factor; defaults to 0.88. */
 	private static double vd2Recovery() {
 		return AblationConfig.vd2RecoveryOverride;
 	}
 
 	/**
-	 * Compressible local skin-friction coefficient via Van Driest II transformation.
+	 * Compressible length-averaged skin-friction coefficient via the Van Driest II
+	 * transformation.
 	 * <p>
 	 * Reference: Hopkins, E.J., "Charts for Predicting Turbulent Skin Friction
 	 * from the Van Driest Method (II)," NASA TN D-6945, October 1972.
 	 * <p>
-	 * The method transforms the compressible Re to an equivalent incompressible Re,
-	 * solves the Schoenherr (Karman-Schoenherr) formula for incompressible Cf,
-	 * then transforms back. Validated against experimental data at M 1.5-9
-	 * (Hopkins & Inouye, 1971 AIAA J.).
+	 * The length Reynolds number is transformed to an equivalent incompressible
+	 * one (Eq. 7, Re_bar = F_x Re), the Karman-Schoenherr formula (Eq. 1) gives
+	 * the incompressible AVERAGE CF_bar, and Eq. 4 transforms back:
+	 * CF = CF_bar / Fc. The average (not the local cf of Eq. 2) is returned
+	 * because the caller multiplies it by the whole wetted area.
 	 *
 	 * @param mach edge Mach number (must be > 0)
 	 * @param reX  length Reynolds number
 	 * @param te   edge static temperature (K)
-	 * @return local compressible skin-friction coefficient
+	 * @return average compressible skin-friction coefficient
 	 */
 	static double vanDriestIICf(double mach, double reX, double te) {
 		if (mach < 0.01 || reX < 1e3) {
@@ -716,14 +813,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double reBarX = Fx * reX;
 		if (reBarX < 1e3) reBarX = 1e3;
 
-		// Solve Schoenherr for incompressible average CF (Eq. 1)
+		// Solve Karman-Schoenherr for the incompressible average CF (Eq. 1)
 		double cfBarAvg = solveSchoenherrCF(reBarX);
 
-		// Local from average (Eq. 2)
-		double cfBarLocal = 0.242 * cfBarAvg / (0.242 + 0.8686 * Math.sqrt(cfBarAvg));
-
-		// Transform back to compressible: Cf = Cf_bar / Fc (Eq. 4)
-		return cfBarLocal / Fc;
+		// Transform back to compressible: CF = CF_bar / Fc (Eq. 4)
+		return cfBarAvg / Fc;
 	}
 
 	/**
@@ -754,16 +848,13 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	}
 
 	/**
-	 * Van Driest II momentum-thickness Re transformation Ftheta (Eq. 10).
-	 * Uses Sutherland viscosity for the mu_e/mu_w ratio.
+	 * Van Driest II Reynolds-number transformation F_Rtheta = mu_e / mu_w
+	 * (TN D-6945 Eq. 10), with the viscosity ratio from Sutherland's law. The
+	 * Keyes form of Eq. 10 is an alternative viscosity law, not an extra factor,
+	 * so it is not applied on top of Sutherland.
 	 */
 	private static double computeVD2Ftheta(double te, double tw) {
-		// Viscosity ratio via Sutherland's law
-		double muRatio = Math.pow(te / tw, 1.5) * (tw + S_SUTHERLAND) / (te + S_SUTHERLAND);
-		// Keyes correction factors from Eq. (10)
-		double keyesFactor_w = 1.0 + 122e-5 / tw;
-		double keyesFactor_e = 1.0 + 122e-5 / te;
-		return muRatio * Math.sqrt(te / tw) * keyesFactor_w / keyesFactor_e;
+		return Math.pow(te / tw, 1.5) * (tw + S_SUTHERLAND) / (te + S_SUTHERLAND);
 	}
 
 	/**
@@ -788,24 +879,33 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		return cf;
 	}
 
-	private double calculateRoughnessCorrection(double mach) {
-		double roughnessCorrection;
-		if (mach < 0.9) {
-			roughnessCorrection = 1 - 0.1 * pow2(mach);
-		} else if (mach > 1.1) {
-			roughnessCorrection = 1 / (1 + 0.18 * pow2(mach));
-		} else {
-			double c1 = 1 - 0.1 * pow2(0.9);
-			double c2 = 1.0 / (1 + 0.18 * pow2(1.1));
-			roughnessCorrection = c2 * (mach - 0.9) / 0.2 + c1 * (1.1 - mach) / 0.2;
+	/**
+	 * Compressibility factor for the fully-rough (sand-grain) skin friction floor.
+	 * <p>
+	 * Subsonic: the original OpenRocket 1 - 0.1 M². Supersonic: fully-rough Cf
+	 * scales with the wall-to-edge density ratio, Cf/Cf_inc = T_e/T_aw =
+	 * 1/(1 + r (gamma-1)/2 M²) (Goddard, J. Aero. Sci. 26(1), 1959), with the same
+	 * recovery factor as Van Driest II. Blended with the same C1 weight as the
+	 * smooth-wall Cf so rough and smooth finishes switch regime together.
+	 */
+	static double calculateRoughnessCorrection(double mach) {
+		double subsonic = 1 - 0.1 * pow2(mach);
+		double w = compressibleBlendWeight(mach);
+		if (w <= 0.0) {
+			return subsonic;
 		}
-		return roughnessCorrection;
+		double supersonic = 1.0 / (1.0 + vd2Recovery() * 0.2 * pow2(mach));
+		return subsonic + w * (supersonic - subsonic);
 	}
 
 	private double calculatePressureCD(FlightConfiguration configuration, FlightConditions conditions,
 			Map<RocketComponent, AerodynamicForces> forceMap, WarningSet warningSet) {
 		ensureCalcMap(configuration);
+		GeometryCache geom = geometry(configuration);
 
+		// Forward-facing step drag uses the stagnation pressure coefficient: the
+		// isentropic value subsonically and a fit to the Rayleigh pitot Cp_max
+		// supersonically, with Hoerner's 0.85 disk factor (see calculateStagnationCD).
 		double stagnation = calculateStagnationCD(conditions.getMach());
 		double base = calculateBaseCD(conditions.getMach());
 
@@ -833,28 +933,12 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 			total += cd * instanceCount;
 
-			if (c instanceof SymmetricComponent) {
-				SymmetricComponent s = (SymmetricComponent) c;
-				double foreRadius = s.getForeRadius();
-				double aftRadius = s.getAftRadius();
-				if (s.getLength() == 0) {
-					foreRadius = Math.max(foreRadius, aftRadius);
-				}
-				double radius = 0;
-				SymmetricComponent prevComponent = s.getPreviousSymmetricComponent();
-				if (prevComponent != null && configuration.isComponentActive(prevComponent)) {
-					radius = prevComponent.getAftRadius();
-				}
-
-				if (radius < foreRadius) {
-					double area = Math.PI * (pow2(foreRadius) - pow2(radius));
-					double diskCd = stagnation * area / conditions.getRefArea();
-					total += instanceCount * diskCd;
-
-					AerodynamicForces f2 = forceMap != null ? forceMap.get(c) : null;
-					if (f2 != null) {
-						f2.setPressureCD(f2.getPressureCD() + diskCd);
-					}
+			Double stepArea = geom.stepAreas.get(c);
+			if (stepArea != null) {
+				double diskCd = stagnation * stepArea / conditions.getRefArea();
+				total += instanceCount * diskCd;
+				if (f != null) {
+					f.setPressureCD(f.getPressureCD() + diskCd);
 				}
 			}
 		}
@@ -862,48 +946,21 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// Fix C: slender-body supersonic pressure drag. Classical smooth-cylinder
 		// Cdp=0 underestimates long-L/D bodies at M>1; add a body-scale
 		// pressure-drag contribution driven by BL-displacement + surface shocklets.
-		double slenderCdp = calculateSlenderBodyPressureCD(configuration, conditions);
+		double slenderCdp = slenderBodyPressureCD(geom.coreBodyTubeLength, conditions);
 		if (slenderCdp > 0.0) {
 			total += slenderCdp;
-			distributeSlenderBodyPressureCD(configuration, forceMap, slenderCdp);
+			// Per-component breakdown only: share over the core-stack cylinders by length.
+			if (forceMap != null) {
+				for (Map.Entry<RocketComponent, Double> share : geom.slenderShares.entrySet()) {
+					AerodynamicForces f = forceMap.get(share.getKey());
+					if (f != null) {
+						f.setPressureCD(f.getPressureCD() + slenderCdp * share.getValue());
+					}
+				}
+			}
 		}
 
 		return total;
-	}
-
-	/**
-	 * Fix C: distribute the whole-configuration slender-body pressure drag across
-	 * active cylindrical body tubes (weighted by length) for per-component
-	 * reporting. Does not affect the simulation drag (already summed into
-	 * {@code total} by the caller) — this only updates the breakdown.
-	 */
-	private static void distributeSlenderBodyPressureCD(FlightConfiguration configuration,
-			Map<RocketComponent, AerodynamicForces> forceMap, double slenderCdp) {
-		if (forceMap == null || slenderCdp <= 0.0) {
-			return;
-		}
-		double totalLength = computeBodyTubeLength(configuration);
-		if (totalLength < MathUtil.EPSILON) {
-			return;
-		}
-		InstanceMap imap = configuration.getActiveInstances();
-		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
-			RocketComponent c = entry.getKey();
-			if (!(c instanceof SymmetricComponent)) continue;
-			SymmetricComponent sc = (SymmetricComponent) c;
-			double fr = sc.getForeRadius();
-			double ar = sc.getAftRadius();
-			double rMax = Math.max(fr, ar);
-			if (rMax < MathUtil.EPSILON) continue;
-			if (Math.abs(fr - ar) / rMax >= 0.01) continue;
-			int instanceCount = entry.getValue().size();
-			double lengthShare = sc.getLength() * instanceCount / totalLength;
-			double share = slenderCdp * lengthShare;
-			AerodynamicForces f = forceMap.get(c);
-			if (f != null && share > 0.0) {
-				f.setPressureCD(f.getPressureCD() + share);
-			}
-		}
 	}
 
 	/**
@@ -922,7 +979,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 *
 	 * @return the abutting fore radius, or 0 if nothing abuts.
 	 */
-	private double findAbuttingDownstreamRadius(SymmetricComponent s,
+	private static double findAbuttingDownstreamRadius(SymmetricComponent s,
 			ArrayList<InstanceContext> sContexts, InstanceMap imap,
 			FlightConfiguration configuration) {
 		if (sContexts == null || sContexts.isEmpty()) return 0;
@@ -935,7 +992,6 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double sZ = sLoc.getZ();
 
 		final double X_TOL = 1.0e-4;      // 0.1 mm abutment tolerance
-		final double AXIS_TOL = 1.0e-4;   // 0.1 mm coaxial tolerance
 
 		double bestRadius = 0;
 		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> e2 : imap.entrySet()) {
@@ -967,15 +1023,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	private double calculateBaseCD(FlightConfiguration configuration, FlightConditions conditions,
 			Map<RocketComponent, AerodynamicForces> forceMap, WarningSet warningSet) {
 		ensureCalcMap(configuration);
+		GeometryCache geom = geometry(configuration);
 
 		double mach = conditions.getMach();
 		double base = calculateBaseCD(mach, conditions);
 		double total = 0;
-
-		// Apply power-on base drag reduction during motor burn.
-		// The exhaust plume fills part of the base region, reducing base pressure drag.
-		double powerOnMultiplier = computePowerOnBaseDragMultiplier(conditions);
-		base *= powerOnMultiplier;
 
 		// Chapman (1950) NACA TN 2137 laminar base drag correction.
 		//
@@ -1006,11 +1058,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			}
 		}
 
-		// TODO Phase 6b: Apply power-on base drag correction when thrust status is available.
-		// Currently the drag calculator does not receive real-time thrust information.
-		// When thrust plumbing is added (e.g., via FlightConditions or a separate parameter),
-		// multiply the aft-most component's base CD by powerOnBaseDragFactor(areaRatio)
-		// during powered flight. Typical HPR motors have areaRatio ~ 0.3, giving k ~ 0.4.
+		// Power-on base drag: the exhaust plume fills only the aft-most core base,
+		// so the reduction is applied there (after the laminar blend), not to fin
+		// trailing edges, forward steps or pod bases.
+		double powerOnMultiplier = computePowerOnBaseDragMultiplier(conditions);
 
 		InstanceMap imap = configuration.getActiveInstances();
 		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
@@ -1024,84 +1075,42 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 			// Base drag for symmetric components (body tubes, nose cones, transitions)
 			if (c instanceof SymmetricComponent) {
-				SymmetricComponent s = (SymmetricComponent) c;
-				double foreRadius = s.getForeRadius();
-				double aftRadius = s.getAftRadius();
-				if (s.getLength() == 0) {
-					double componentMaxR = Math.max(foreRadius, aftRadius);
-					foreRadius = componentMaxR;
-					aftRadius = componentMaxR;
+				BaseGeometry bg = geom.bases.get(c);
+				if (bg == null) {
+					continue;
 				}
 
-				SymmetricComponent nextComponent = s.getNextSymmetricComponent();
-				double nextRadius;
-				if ((nextComponent != null) && configuration.isComponentActive(nextComponent)) {
-					nextRadius = nextComponent.getForeRadius();
-				} else {
-					nextRadius = 0.0;
+				// Boattail correction (Hoerner / DATCOM): when the component itself
+				// tapers down, the converging flow reduces base drag beyond what the
+				// smaller area alone provides.
+				double correctedBase = base;
+				if (bg.taperedBase) {
+					correctedBase *= calculateBoattailFactor(
+							bg.foreRadius, bg.aftRadius, bg.length, mach);
 				}
 
-				// SymmetricComponent.getNextSymmetricComponent() does not traverse into
-				// PodSets whose children abut this component at its aft face (only
-				// flush-with-front pods are detected). Rockets that place the fin can
-				// or boat-tail in an aft-abutting coaxial PodSet (e.g. DontDebate,
-				// Qu8k) therefore end up charging a full phantom base on the parent
-				// body tube AND another base on the pod-hosted tube — roughly doubling
-				// the supersonic base drag. Patch that up here by searching the active
-				// instance map for any coaxial SymmetricComponent whose fore face sits
-				// at this component's aft X.
-				if (nextRadius < aftRadius) {
-					double abuttingRadius = findAbuttingDownstreamRadius(
-							s, entry.getValue(), imap, configuration);
-					if (abuttingRadius > nextRadius) {
-						nextRadius = abuttingRadius;
-					}
+				// Viswanath (1996): a boattail immediately upstream of a short base
+				// component. Geometry-only, so precomputed (1.0 when it does not apply).
+				correctedBase *= bg.viswanathFactor;
+
+				// Finned-body base drag augmentation: fins at the base disrupt wake
+				// recompression, increasing base suction.  ADA636861 (Basic Finner)
+				// and Hoerner Ch.16 show 40-60% higher base drag for finned bodies.
+				correctedBase *= bg.finned.factor(mach);
+
+				// A boundary layer thicker than that of the base-drag calibration
+				// bodies raises base pressure (Chapman-Korst / ESDU 77021).
+				correctedBase *= boundaryLayerBaseFactor(bg.xBase, geom.referenceBodyRadius, conditions);
+
+				if (bg.plumeBase) {
+					correctedBase *= powerOnMultiplier;
 				}
 
-				if (nextRadius < aftRadius) {
-					double area = Math.PI * (pow2(aftRadius) - pow2(nextRadius));
-
-					// Apply boattail correction: when the component tapers down
-					// (aftRadius < foreRadius), the converging flow reduces base drag
-					// beyond what the smaller area alone provides.
-					double correctedBase = base;
-					boolean selfBoattail = s instanceof Transition
-							&& s.getAftRadius() < s.getForeRadius()
-							&& s.getLength() > 0;
-					if (aftRadius < foreRadius && s.getLength() > 0) {
-						correctedBase *= calculateBoattailFactor(
-								foreRadius, aftRadius, s.getLength(), mach);
-					}
-
-					// Viswanath (1996) applies to the wake downstream of a preceding boattail.
-					// Do not also apply it on the boattail component itself: that double-counts
-					// the reduction, and on steep imported boattails (for example Qu8k) can
-					// collapse the aft base drag to zero even though the rocket still exposes
-					// a finite blunt base area at the exit plane.
-					if (!selfBoattail) {
-						correctedBase *= calculateViswanathBoattailFactor(s, mach);
-					}
-
-					// Finned-body base drag augmentation: fins at the base disrupt wake
-					// recompression, increasing base suction.  ADA636861 (Basic Finner)
-					// and Hoerner Ch.16 show 40-60% higher base drag for finned bodies.
-					correctedBase *= calculateFinnedBaseAugmentation(s, entry.getValue(), imap, mach);
-
-					// Thick-BL base drag amplification for minimum-diameter, high-L/D
-					// airframes. Applied after the finned-body augmentation because the
-					// BL displacement effect on wake pressure is multiplicatively
-					// independent of the fin-wake interference mechanism. Both gates
-					// (M > 0.9 and body L/D > 25) must be open for any effect. See
-					// THICK_BL_K constant comment and `raven_vs_rabia_diagnostic.md`.
-					correctedBase *= calculateThickBLBaseMultiplier(
-							s, entry.getValue(), configuration, conditions, aftRadius);
-
-					double cd = correctedBase * area / conditions.getRefArea();
-					total += instanceCount * cd;
-					AerodynamicForces f = forceMap != null ? forceMap.get(s) : null;
-					if (f != null) {
-						f.setBaseCD(cd);
-					}
+				double cd = correctedBase * bg.area / conditions.getRefArea();
+				total += instanceCount * cd;
+				AerodynamicForces f = forceMap != null ? forceMap.get(c) : null;
+				if (f != null) {
+					f.setBaseCD(cd);
 				}
 			} else if (c.isAerodynamic()) {
 				// Base drag for non-symmetric components (fins, etc.)
@@ -1132,19 +1141,15 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 */
 	static double calculateFinnedBaseAugmentation(SymmetricComponent s,
 			ArrayList<InstanceContext> sContexts, InstanceMap imap, double mach) {
-		// AST 2026-05-02 ablation hook: disable finned-body base augmentation
-		// (corpus-anchored sleeve / rounded-fin / four-fin ramp). Returning 1.0
-		// reverts to the pre-augmentation baseline used before April 30 closures.
-		if (AblationConfig.disableFinnedBaseCore) {
-			return 1.0;
-		}
-		// Fins near the base disrupt wake recompression at all speeds, but the
-		// effect is modest at subsonic (Hoerner Ch. 16: ~10-20%) and strongest
-		// at supersonic (ADA636861: ~40-60%).  Below M=0.2 the effect is negligible.
-		if (mach < 0.2) {
-			return 1.0;
-		}
+		return finnedBaseGeometry(s, sContexts, imap).factor(mach);
+	}
 
+	/**
+	 * Geometry-only part of the finned-base augmentation: the fins that sit at
+	 * the aft face of {@code s}.
+	 */
+	private static FinnedBaseGeometry finnedBaseGeometry(SymmetricComponent s,
+			ArrayList<InstanceContext> sContexts, InstanceMap imap) {
 		// Count fins on this component and its children
 		int totalFinCount = 0;
 		double maxSpan = 0;
@@ -1152,11 +1157,12 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		boolean hasRoundedFin = false;
 
 		// Check children of this component for FinSets
+		double sAftX = s.toAbsolute(new Coordinate(s.getLength(), 0, 0))[0].getX();
 		for (int i = 0; i < s.getChildCount(); i++) {
 			RocketComponent child = s.getChild(i);
 			if (child instanceof FinSet) {
 				FinSet fin = (FinSet) child;
-				if (finTrailingEdgeNearAftFace(s, fin)) {
+				if (finTrailingEdgeNearAftFace(s, sAftX, fin)) {
 					totalFinCount += fin.getFinCount();
 					maxSpan = Math.max(maxSpan, fin.getSpan());
 					hasRoundedFin |= fin.getCrossSection() == FinSet.CrossSection.ROUNDED;
@@ -1207,7 +1213,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// not fins on a completely different stage or body section.
 		if (totalFinCount == 0 && imap != null && sContexts != null && !sContexts.isEmpty()) {
 			CoordinateIF sLoc = sContexts.get(0).getLocation();
-			double sAftX = sLoc.getX() + s.getLength();
+			double sAftInstanceX = sLoc.getX() + s.getLength();
 			final double X_TOL = 0.05;  // 50 mm — generous tolerance for fin proximity
 
 			for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
@@ -1221,7 +1227,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 					// so finX is the leading edge; finX + rootChord is trailing edge.
 					double finTE = finX + ((FinSet) c).getLength();
 					// Fin affects base drag if its trailing edge is near s's aft face
-					if (Math.abs(finTE - sAftX) < X_TOL || (finX < sAftX && finTE >= sAftX - X_TOL)) {
+					if (Math.abs(finTE - sAftInstanceX) < X_TOL
+							|| (finX < sAftInstanceX && finTE >= sAftInstanceX - X_TOL)) {
 						FinSet fin = (FinSet) c;
 						totalFinCount += fin.getFinCount();
 						maxSpan = Math.max(maxSpan, fin.getSpan());
@@ -1233,72 +1240,112 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		}
 
 		if (totalFinCount == 0 || bodyRadius < MathUtil.EPSILON) {
-			return 1.0;
+			return FinnedBaseGeometry.NONE;
 		}
-
-		// Mach-dependent ramp with subsonic and supersonic regimes:
-		//   M < 0.2:  factor = 0     (no augmentation)
-		//   M 0.2-0.8: ramp 0 → 0.30 (Hoerner Ch. 16: subsonic ~10-20%)
-		//   M 0.8-1.3: ramp 0.30 → 1.0 (shock-wake interaction strengthens)
-		//   M 1.3-3.0: factor = 1.0  (full augmentation)
-		//   M > 3.0:   factor = 3/M  (fins submerged in body shock cone)
-		double machFactor;
-		if (mach < 0.8) {
-			machFactor = 0.30 * (mach - 0.2) / 0.6;
-		} else if (mach < 1.3) {
-			machFactor = 0.30 + 0.70 * (mach - 0.8) / 0.5;
-		} else if (mach < 3.0) {
-			machFactor = 1.0;
-		} else {
-			machFactor = 3.0 / mach;
-		}
-		double baseScale = FINNED_BASE_K;
-		boolean expandingSleeve = hasExpandingFinCanSleeve(s);
-		if (hasRoundedFin && mach < 1.3) {
-			double roundedMachFactor = mach < 0.8
-					? 0.95 * (mach - 0.2) / 0.6
-					: 0.95 + 0.05 * (mach - 0.8) / 0.5;
-			if (!expandingSleeve && mach < 0.8) {
-				double lowSubsonicBoost = 1.15 * MathUtil.clamp((mach - 0.2) / 0.4, 0.0, 1.0)
-						* (1.0 - smoothstep(MathUtil.clamp((mach - 0.65) / 0.15, 0.0, 1.0)));
-				roundedMachFactor = Math.max(roundedMachFactor, lowSubsonicBoost);
-			}
-			machFactor = Math.max(machFactor, roundedMachFactor);
-			baseScale = Math.max(baseScale, expandingSleeve ? 0.70 : ROUNDED_FINNED_BASE_K);
-		}
-		if (!hasRoundedFin && totalFinCount >= 4 && mach < 1.3) {
-			double fourFinMachFactor = mach < 0.8
-					? 0.38 * (mach - 0.2) / 0.6
-					: 0.38 + 0.62 * (mach - 0.8) / 0.5;
-			machFactor = Math.max(machFactor, fourFinMachFactor);
-		}
-		if (totalFinCount >= 4 && expandingSleeve) {
-			baseScale = Math.max(baseScale, FIN_CAN_SLEEVE_BASE_K);
-		}
-
-		// Fin-count saturation: wake disruption is not linear in fin count.
-		// Three fins already divide the base shear layer into multiple corner-wake
-		// sectors, so they produce nearly the same base-pressure deficit as four
-		// fins. Normalize the saturating curve so the 4-fin Basic Finner anchor is
-		// unchanged, while 3-fin HPR airframes are not under-counted.
-		double fourFinAnchor = 1.0 - Math.exp(-4.0 / 1.4);
-		double finFactor = (1.0 - Math.exp(-totalFinCount / 1.4)) / fourFinAnchor;
-		finFactor = MathUtil.clamp(finFactor, 0.0, 1.25);
-
-		// Span factor: fins that extend far from the body affect the base more.
-		// Normalize by body radius; cap at 1.0 for span/radius >= 1.0.
-		double spanFactor = MathUtil.clamp(maxSpan / bodyRadius, 0.3, 1.0);
-
-		return 1.0 + baseScale * finFactor * spanFactor * machFactor;
+		return new FinnedBaseGeometry(totalFinCount, maxSpan, bodyRadius, hasRoundedFin,
+				hasExpandingFinCanSleeve(s));
 	}
 
-	private static boolean finTrailingEdgeNearAftFace(SymmetricComponent s, FinSet fin) {
+	/** Fins found at a component's aft face, for the finned-base augmentation. */
+	private static final class FinnedBaseGeometry {
+		static final FinnedBaseGeometry NONE = new FinnedBaseGeometry(0, 0, 0, false, false);
+
+		final int finCount;
+		final double maxSpan;
+		final double bodyRadius;
+		final boolean roundedFin;
+		final boolean expandingSleeve;
+
+		FinnedBaseGeometry(int finCount, double maxSpan, double bodyRadius, boolean roundedFin,
+				boolean expandingSleeve) {
+			this.finCount = finCount;
+			this.maxSpan = maxSpan;
+			this.bodyRadius = bodyRadius;
+			this.roundedFin = roundedFin;
+			this.expandingSleeve = expandingSleeve;
+		}
+
+		double factor(double mach) {
+			// AST 2026-05-02 ablation hook: disable finned-body base augmentation
+			// (corpus-anchored sleeve / rounded-fin / four-fin ramp). Returning 1.0
+			// reverts to the pre-augmentation baseline used before April 30 closures.
+			if (AblationConfig.disableFinnedBaseCore) {
+				return 1.0;
+			}
+			// Fins near the base disrupt wake recompression at all speeds, but the
+			// effect is modest at subsonic (Hoerner Ch. 16: ~10-20%) and strongest
+			// at supersonic (ADA636861: ~40-60%).  Below M=0.2 the effect is negligible.
+			if (mach < 0.2 || finCount == 0 || bodyRadius < MathUtil.EPSILON) {
+				return 1.0;
+			}
+
+			// Mach-dependent ramp with subsonic and supersonic regimes:
+			//   M < 0.2:  factor = 0     (no augmentation)
+			//   M 0.2-0.8: ramp 0 → 0.30 (Hoerner Ch. 16: subsonic ~10-20%)
+			//   M 0.8-1.3: ramp 0.30 → 1.0 (shock-wake interaction strengthens)
+			//   M 1.3-3.0: factor = 1.0  (full augmentation)
+			//   M > 3.0:   factor = 3/M  (fins submerged in body shock cone)
+			double machFactor;
+			if (mach < 0.8) {
+				machFactor = 0.30 * (mach - 0.2) / 0.6;
+			} else if (mach < 1.3) {
+				machFactor = 0.30 + 0.70 * (mach - 0.8) / 0.5;
+			} else if (mach < 3.0) {
+				machFactor = 1.0;
+			} else {
+				machFactor = 3.0 / mach;
+			}
+			double baseScale = FINNED_BASE_K;
+			if (roundedFin && mach < ROUNDED_FIN_FADE_HIGH) {
+				double roundedMachFactor = mach < 0.8
+						? 0.95 * (mach - 0.2) / 0.6
+						: Math.min(1.0, 0.95 + 0.05 * (mach - 0.8) / 0.5);
+				if (!expandingSleeve && mach < 0.8) {
+					double lowSubsonicBoost = 1.15 * MathUtil.clamp((mach - 0.2) / 0.4, 0.0, 1.0)
+							* (1.0 - smoothstep(MathUtil.clamp((mach - 0.65) / 0.15, 0.0, 1.0)));
+					roundedMachFactor = Math.max(roundedMachFactor, lowSubsonicBoost);
+				}
+				machFactor = Math.max(machFactor, roundedMachFactor);
+				// The rounded-fin scale hands back to the generic one through a C1
+				// ramp instead of stepping from 1.0 (or 0.70) to 0.55 at M 1.3.
+				double roundedScale = expandingSleeve ? 0.70 : ROUNDED_FINNED_BASE_K;
+				double keep = 1.0 - smoothstep((mach - ROUNDED_FIN_FADE_LOW)
+						/ (ROUNDED_FIN_FADE_HIGH - ROUNDED_FIN_FADE_LOW));
+				baseScale = Math.max(baseScale, FINNED_BASE_K + keep * (roundedScale - FINNED_BASE_K));
+			}
+			if (!roundedFin && finCount >= 4 && mach < 1.3) {
+				double fourFinMachFactor = mach < 0.8
+						? 0.38 * (mach - 0.2) / 0.6
+						: 0.38 + 0.62 * (mach - 0.8) / 0.5;
+				machFactor = Math.max(machFactor, fourFinMachFactor);
+			}
+			if (finCount >= 4 && expandingSleeve) {
+				baseScale = Math.max(baseScale, FIN_CAN_SLEEVE_BASE_K);
+			}
+
+			// Fin-count saturation: wake disruption is not linear in fin count.
+			// Three fins already divide the base shear layer into multiple corner-wake
+			// sectors, so they produce nearly the same base-pressure deficit as four
+			// fins. Normalize the saturating curve so the 4-fin Basic Finner anchor is
+			// unchanged, while 3-fin HPR airframes are not under-counted.
+			double fourFinAnchor = 1.0 - Math.exp(-4.0 / 1.4);
+			double finFactor = (1.0 - Math.exp(-finCount / 1.4)) / fourFinAnchor;
+			finFactor = MathUtil.clamp(finFactor, 0.0, 1.25);
+
+			// Span factor: fins that extend far from the body affect the base more.
+			// Normalize by body radius; cap at 1.0 for span/radius >= 1.0.
+			double spanFactor = MathUtil.clamp(maxSpan / bodyRadius, 0.3, 1.0);
+
+			return 1.0 + baseScale * finFactor * spanFactor * machFactor;
+		}
+	}
+
+	private static boolean finTrailingEdgeNearAftFace(SymmetricComponent s, double sAftX, FinSet fin) {
 		// Tail fins do not need to be mathematically flush with the base to disrupt
 		// the near wake.  Use a small absolute tolerance for model-scale fixtures and
 		// a body-scale aft region for HPR tail fins/fin cans, while still excluding
 		// forward wings like AGARD-B's mid-body delta wing.
 		double xTol = Math.max(0.05, 2.5 * s.getAftRadius());
-		double sAftX = s.toAbsolute(new Coordinate(s.getLength(), 0, 0))[0].getX();
 		double finLeadX = fin.toAbsolute(new Coordinate(0, 0, 0))[0].getX();
 		double finTeX = fin.toAbsolute(new Coordinate(fin.getLength(), 0, 0))[0].getX();
 		return Math.abs(finTeX - sAftX) < xTol || (finLeadX < sAftX && finTeX >= sAftX - xTol);
@@ -1327,98 +1374,48 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	}
 
 	/**
-	 * Compute the thick-boundary-layer base-drag amplification multiplier.
-	 * <p>
-	 * Minimum-diameter, high-body-L/D airframes develop a turbulent BL whose
-	 * thickness approaches the body radius at the base. In that regime the
-	 * Devan-Ashwood correlation systematically under-predicts base suction.
-	 * This multiplier adds a δ/R-driven correction gated on supersonic Mach
-	 * and high body L/D so healthy moderate-L/D rockets are not affected.
-	 * <p>
-	 * Form:
-	 * <pre>
-	 *   mul = 1 + THICK_BL_K * max(0, δ/R - 0.5) * f_Mach(M) * g_LD(L/D)
-	 * </pre>
-	 * capped at {@link #THICK_BL_MAX_MULTIPLIER}.
-	 * <p>
-	 * See class-level comment block on THICK_BL_* for calibration and references.
+	 * Boundary-layer base-drag factor for the component {@code s} (see the
+	 * BL_* constants). Kept under its historical name for existing callers; it
+	 * now returns a factor &lt;= 1 because a thicker boundary layer lowers base
+	 * drag.
 	 *
 	 * @param s              symmetric component whose base is exposed
 	 * @param sContexts      active instance contexts for s (for absolute X)
-	 * @param configuration  active flight configuration (for body-L/D computation)
+	 * @param configuration  active flight configuration (for the body radius)
 	 * @param conditions     current flight conditions (Mach, velocity, viscosity)
-	 * @param baseRadius     radius at the base station (m)
-	 * @return multiplier >= 1.0 (capped at THICK_BL_MAX_MULTIPLIER)
+	 * @param baseRadius     radius at the base station (m), a lower bound on the
+	 *                       body radius
+	 * @return multiplier in (0, 1]
 	 */
 	static double calculateThickBLBaseMultiplier(SymmetricComponent s,
 			ArrayList<InstanceContext> sContexts,
 			FlightConfiguration configuration,
 			FlightConditions conditions,
 			double baseRadius) {
+		double bodyRadius = Math.max(coreStack(configuration).maxRadius, baseRadius);
+		return boundaryLayerBaseFactor(computeBaseStationX(s, sContexts), bodyRadius, conditions);
+	}
+
+	/**
+	 * Base-drag factor for a boundary layer thicker than that of the base-drag
+	 * calibration bodies:
+	 * <pre>
+	 *   f = 1 + ramp(M) * (min(1, g(theta/R) / g(theta_ref/R)) - 1)
+	 *   g = 1 - k(M) sqrt(theta/R)       (ChapmanKorstBaseDrag.blReduction, ESDU 77021)
+	 * </pre>
+	 * with the turbulent flat-plate momentum thickness theta at the base station
+	 * and R the body (reference) radius, so a boattail does not inflate the ratio.
+	 * ramp(M) is a smoothstep from M 0.9 to 1.1; subsonic base drag is unchanged.
+	 *
+	 * @param xBase      BL development length: absolute X of the base station (m)
+	 * @param bodyRadius body radius (m)
+	 * @param conditions flight conditions
+	 * @return factor in (0, 1]
+	 */
+	static double boundaryLayerBaseFactor(double xBase, double bodyRadius, FlightConditions conditions) {
 		double mach = conditions.getMach();
-
-		// Gate 1: Mach. Subsonic wake dynamics are governed by different
-		// mechanisms; the thick-BL correction is intentionally off below M=0.9.
-		if (mach <= THICK_BL_MACH_LOW) {
-			return 1.0;
-		}
-		if (baseRadius < MathUtil.EPSILON) {
-			return 1.0;
-		}
-
-		// Gate 2: body L/D. Sum the lengths of all active SymmetricComponent
-		// instances that are body tubes / cylindrical afterbodies (foreRadius ≈
-		// aftRadius). This excludes nose cones and boattails. Divide by the
-		// diameter at the base (2*baseRadius) for the body L/D ratio.
-		double bodyLength = computeBodyTubeLength(configuration);
-		double bodyDiameter = 2.0 * baseRadius;
-		if (bodyDiameter < MathUtil.EPSILON) {
-			return 1.0;
-		}
-		double bodyLD = bodyLength / bodyDiameter;
-
-		// Smooth L/D ramp: 0 at L/D=25, full at L/D=30.
-		double ldRamp;
-		if (bodyLD <= THICK_BL_LD_LOW) {
-			return 1.0;
-		} else if (bodyLD >= THICK_BL_LD_HIGH) {
-			ldRamp = 1.0;
-		} else {
-			ldRamp = smoothstep((bodyLD - THICK_BL_LD_LOW)
-					/ (THICK_BL_LD_HIGH - THICK_BL_LD_LOW));
-		}
-
-		// Mach ramp: smoothstep up through transonic (0.9 → 1.1), full between
-		// 1.1 and some low-supersonic point, then linear decay back to zero by
-		// M = THICK_BL_MACH_DECAY_END. Above M=3 the Mach cone has shrunk the
-		// effective wake diameter and the thick-BL mechanism no longer drives
-		// the base pressure deficit.
-		double machRamp;
-		if (mach <= THICK_BL_MACH_HIGH) {
-			machRamp = smoothstep((mach - THICK_BL_MACH_LOW)
-					/ (THICK_BL_MACH_HIGH - THICK_BL_MACH_LOW));
-		} else if (mach >= THICK_BL_MACH_DECAY_END) {
-			machRamp = 0.0;
-		} else {
-			// Smooth C1 decay from 1.0 at M=1.1 to 0.0 at M=3.0
-			double t = (mach - THICK_BL_MACH_HIGH)
-					/ (THICK_BL_MACH_DECAY_END - THICK_BL_MACH_HIGH);
-			machRamp = 1.0 - smoothstep(t);
-		}
-		if (machRamp <= 0.0) {
-			return 1.0;
-		}
-
-		// Compute δ/R at the base using the 1/7-power turbulent flat-plate
-		// correlation: δ/x = 0.37 / Re_x^0.2. Use the absolute X of this
-		// component's aft face (from the nose tip) as the BL development
-		// length x. At M > 1 compressibility slightly thickens the BL but
-		// Van Driest II already reduces the associated Cf; for the purposes
-		// of this correlation we use the incompressible flat-plate δ formula,
-		// which yields conservative δ/R estimates (real compressible δ is
-		// larger, strengthening the case for the correction, not weakening it).
-		double xBase = computeBaseStationX(s, sContexts);
-		if (xBase <= MathUtil.EPSILON) {
+		double ramp = smoothstep((mach - BL_BASE_MACH_LOW) / (BL_BASE_MACH_HIGH - BL_BASE_MACH_LOW));
+		if (ramp <= 0.0 || xBase <= MathUtil.EPSILON || bodyRadius < MathUtil.EPSILON) {
 			return 1.0;
 		}
 		double velocity = conditions.getVelocity();
@@ -1430,16 +1427,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		if (reX < 1e4) {
 			return 1.0;
 		}
-		double delta = xBase * 0.37 / Math.pow(reX, 0.2);
-		double deltaOverR = delta / baseRadius;
-
-		double deltaExcess = Math.max(0.0, deltaOverR - THICK_BL_DELTA_R_THRESHOLD);
-		if (deltaExcess <= 0.0) {
-			return 1.0;
-		}
-
-		double multiplier = 1.0 + THICK_BL_K * deltaExcess * machRamp * ldRamp;
-		return Math.min(multiplier, THICK_BL_MAX_MULTIPLIER);
+		double thetaRatio = ChapmanKorstBaseDrag.momentumThickness(xBase, reX) / bodyRadius;
+		double edgeMach = Math.max(mach, 1.0);
+		double ratio = ChapmanKorstBaseDrag.blReduction(edgeMach, thetaRatio)
+				/ ChapmanKorstBaseDrag.blReduction(edgeMach, BL_REFERENCE_THETA_OVER_R);
+		return 1.0 + ramp * (Math.min(ratio, 1.0) - 1.0);
 	}
 
 	/**
@@ -1457,6 +1449,9 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 *   1. Body L/D > 15 (protects short HPR and typical mid-power designs).
 	 *   2. M > 1.05 (no subsonic or transonic effect).
 	 *
+	 * The body length is that of the core (on-axis) stack, without pod or
+	 * booster multiplicity.
+	 *
 	 * See class-level comment block on SLENDER_BODY_* for references and
 	 * calibration notes.
 	 *
@@ -1466,6 +1461,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 */
 	static double calculateSlenderBodyPressureCD(FlightConfiguration configuration,
 			FlightConditions conditions) {
+		return slenderBodyPressureCD(coreStack(configuration).bodyTubeLength, conditions);
+	}
+
+	private static double slenderBodyPressureCD(double bodyLength, FlightConditions conditions) {
 		double mach = conditions.getMach();
 		// JSR 2026-05-11 sensitivity sweep: decay-end-Mach override (default 5.0).
 		double decayEnd = AblationConfig.slenderBodyDecayEndOverride;
@@ -1483,7 +1482,6 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			return 0.0;
 		}
 
-		double bodyLength = computeBodyTubeLength(configuration);
 		double bodyLD = bodyLength / refLength;
 		if (bodyLD <= SLENDER_BODY_LD_THRESHOLD) {
 			return 0.0;
@@ -1506,13 +1504,27 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		return SLENDER_BODY_K * ldExcess * machFactor;
 	}
 
+	/** Radial tolerance for "on the rocket axis" / "coaxial" tests (m). */
+	private static final double AXIS_TOL = 1.0e-4;
+
+	/** Core (on-axis) body stack: no pods, boosters or other off-axis instances. */
+	private static final class CoreStack {
+		/** Axial extent covered by cylindrical core body tubes (overlaps counted once). */
+		double bodyTubeLength;
+		/** Largest core body radius: the reference body radius. */
+		double maxRadius;
+		/** Cylindrical core components and their summed lengths, for breakdown shares. */
+		final Map<RocketComponent, Double> cylinderLengths = new IdentityHashMap<>();
+	}
+
 	/**
-	 * Sum the axial length of active cylindrical body tubes in the
-	 * configuration. Excludes nose cones, transitions, and boattails by
-	 * requiring foreRadius ≈ aftRadius (within 1% relative tolerance).
+	 * Measure the core stack: the active SymmetricComponent instances that lie
+	 * on the rocket axis, each counted once. Cylinders are components with
+	 * fore ≈ aft radius (1% relative tolerance).
 	 */
-	private static double computeBodyTubeLength(FlightConfiguration configuration) {
-		double total = 0.0;
+	private static CoreStack coreStack(FlightConfiguration configuration) {
+		CoreStack stack = new CoreStack();
+		List<double[]> intervals = new ArrayList<>();
 		InstanceMap imap = configuration.getActiveInstances();
 		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
 			RocketComponent c = entry.getKey();
@@ -1522,12 +1534,29 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			double ar = sc.getAftRadius();
 			double rMax = Math.max(fr, ar);
 			if (rMax < MathUtil.EPSILON) continue;
-			// Treat as cylindrical body tube if fore ≈ aft radius.
-			if (Math.abs(fr - ar) / rMax < 0.01) {
-				total += sc.getLength() * entry.getValue().size();
+			boolean cylinder = Math.abs(fr - ar) / rMax < 0.01;
+			for (InstanceContext ctx : entry.getValue()) {
+				CoordinateIF loc = ctx.getLocation();
+				if (Math.abs(loc.getY()) > AXIS_TOL || Math.abs(loc.getZ()) > AXIS_TOL) {
+					continue;
+				}
+				stack.maxRadius = Math.max(stack.maxRadius, rMax);
+				if (cylinder && sc.getLength() > 0) {
+					intervals.add(new double[] { loc.getX(), loc.getX() + sc.getLength() });
+					stack.cylinderLengths.merge(c, sc.getLength(), Double::sum);
+				}
 			}
 		}
-		return total;
+		intervals.sort((a, b) -> Double.compare(a[0], b[0]));
+		double end = Double.NEGATIVE_INFINITY;
+		for (double[] iv : intervals) {
+			double start = Math.max(iv[0], end);
+			if (iv[1] > start) {
+				stack.bodyTubeLength += iv[1] - start;
+			}
+			end = Math.max(end, iv[1]);
+		}
+		return stack;
 	}
 
 	/**
@@ -1542,6 +1571,230 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			return loc.getX() + s.getLength();
 		}
 		return s.getLength();
+	}
+
+	// ==================== Geometry cache ====================
+	//
+	// Everything below depends only on the rocket geometry and the active stages,
+	// not on the flight state, so it is computed once per configuration instead of
+	// on every RK4 sub-step. The calculator instance is per simulation
+	// (newInstance()), so the cache is instance-level and unsynchronized.
+
+	private GeometryCache geometryCache = null;
+
+	private GeometryCache geometry(FlightConfiguration configuration) {
+		GeometryCache g = geometryCache;
+		long stageMask = stageMask(configuration);
+		if (g == null || g.configuration != configuration
+				|| g.configModID != configuration.getModID()
+				|| g.rocketModID != configuration.getRocket().getModID()
+				|| g.stageMask != stageMask) {
+			g = new GeometryCache(configuration, stageMask);
+			geometryCache = g;
+		}
+		return g;
+	}
+
+	private static long stageMask(FlightConfiguration configuration) {
+		long mask = 0;
+		int n = configuration.getRocket().getStageCount();
+		for (int i = 0; i < n; i++) {
+			if (configuration.isStageActive(i)) {
+				mask |= 1L << (i & 63);
+			}
+		}
+		return mask;
+	}
+
+	/** Exposed base of one symmetric component. */
+	private static final class BaseGeometry {
+		double area;
+		double foreRadius;
+		double aftRadius;
+		double length;
+		/** The component itself tapers to its base (Hoerner boattail factor). */
+		boolean taperedBase;
+		double viswanathFactor = 1.0;
+		FinnedBaseGeometry finned = FinnedBaseGeometry.NONE;
+		double xBase;
+		/** On-axis base with the largest aft X: the base the motor plume fills. */
+		boolean plumeBase;
+	}
+
+	private static final class GeometryCache {
+		final FlightConfiguration configuration;
+		final ModID configModID;
+		final ModID rocketModID;
+		final long stageMask;
+
+		/** Overall body length and max radius for the Hoerner form factor. */
+		final double frictionLength;
+		final double frictionMaxR;
+		final double coreBodyTubeLength;
+		final double referenceBodyRadius;
+		/** Fraction of the slender-body pressure drag booked to each core cylinder. */
+		final Map<RocketComponent, Double> slenderShares = new IdentityHashMap<>();
+		/** Forward-facing step area per component. */
+		final Map<RocketComponent, Double> stepAreas = new IdentityHashMap<>();
+		/** Exposed base per component. */
+		final Map<RocketComponent, BaseGeometry> bases = new IdentityHashMap<>();
+		/** Sum over fins of planform * fin-interference efficiency (all instances). */
+		final double finCrossflowArea;
+		/** Sum over body components of planform area (all instances). */
+		final double bodyCrossflowArea;
+
+		GeometryCache(FlightConfiguration configuration, long stageMask) {
+			this.configuration = configuration;
+			this.configModID = configuration.getModID();
+			this.rocketModID = configuration.getRocket().getModID();
+			this.stageMask = stageMask;
+
+			InstanceMap imap = configuration.getActiveInstances();
+
+			double maxR = 0;
+			double minX = Double.MAX_VALUE;
+			double maxX = 0;
+			double finArea = 0;
+			double bodyArea = 0;
+			BaseGeometry plume = null;
+			for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
+				RocketComponent c = entry.getKey();
+				ArrayList<InstanceContext> contexts = entry.getValue();
+				int instanceCount = contexts.size();
+
+				if (c.isAerodynamic()) {
+					if (c instanceof FinSet) {
+						FinSet fin = (FinSet) c;
+						int count = Math.min(fin.getFinCount(), FIN_CROSSFLOW_EFF.length - 1);
+						// The fin set's instances are its individual fins (times any pod
+						// multiplicity); the efficiency table is per fin set.
+						finArea += fin.getPlanformArea() * FIN_CROSSFLOW_EFF[count]
+								* instanceCount / fin.getFinCount();
+					} else if (c instanceof SymmetricComponent) {
+						bodyArea += ((SymmetricComponent) c).getComponentPlanformArea() * instanceCount;
+					}
+				}
+
+				if (!(c instanceof SymmetricComponent)) {
+					continue;
+				}
+				if (c.isCDOverridden() || c.isCDOverriddenByAncestor()) {
+					continue;
+				}
+				SymmetricComponent s = (SymmetricComponent) c;
+
+				// Form-factor geometry (non-overridden body components).
+				double componentMinX = c.getAxialOffset(AxialMethod.ABSOLUTE);
+				minX = Math.min(minX, componentMinX);
+				maxX = Math.max(maxX, componentMinX + c.getLength());
+				maxR = Math.max(maxR, Math.max(s.getForeRadius(), s.getAftRadius()));
+
+				// Forward-facing step at the fore face.
+				double stepForeRadius = s.getForeRadius();
+				if (s.getLength() == 0) {
+					stepForeRadius = Math.max(stepForeRadius, s.getAftRadius());
+				}
+				double prevRadius = 0;
+				SymmetricComponent prevComponent = s.getPreviousSymmetricComponent();
+				if (prevComponent != null && configuration.isComponentActive(prevComponent)) {
+					prevRadius = prevComponent.getAftRadius();
+				}
+				if (prevRadius < stepForeRadius) {
+					stepAreas.put(c, Math.PI * (pow2(stepForeRadius) - pow2(prevRadius)));
+				}
+
+				BaseGeometry bg = baseGeometry(s, contexts, imap, configuration);
+				if (bg != null) {
+					bases.put(c, bg);
+					CoordinateIF loc = contexts.isEmpty() ? null : contexts.get(0).getLocation();
+					boolean onAxis = loc != null
+							&& Math.abs(loc.getY()) <= AXIS_TOL && Math.abs(loc.getZ()) <= AXIS_TOL;
+					if (onAxis && (plume == null || bg.xBase > plume.xBase)) {
+						plume = bg;
+					}
+				}
+			}
+			if (plume != null) {
+				plume.plumeBase = true;
+			}
+
+			if (maxR < 1e-9) maxR = 1e-9;
+			this.frictionLength = maxX - minX + 0.0001;
+			this.frictionMaxR = maxR;
+			this.finCrossflowArea = finArea;
+			this.bodyCrossflowArea = bodyArea;
+
+			CoreStack stack = coreStack(configuration);
+			this.coreBodyTubeLength = stack.bodyTubeLength;
+			this.referenceBodyRadius = stack.maxRadius;
+			double summed = 0;
+			for (double len : stack.cylinderLengths.values()) {
+				summed += len;
+			}
+			if (summed > MathUtil.EPSILON) {
+				for (Map.Entry<RocketComponent, Double> e : stack.cylinderLengths.entrySet()) {
+					slenderShares.put(e.getKey(), e.getValue() / summed);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Exposed base of {@code s}, or null when the next component covers it.
+	 */
+	private static BaseGeometry baseGeometry(SymmetricComponent s, ArrayList<InstanceContext> contexts,
+			InstanceMap imap, FlightConfiguration configuration) {
+		double foreRadius = s.getForeRadius();
+		double aftRadius = s.getAftRadius();
+		if (s.getLength() == 0) {
+			double componentMaxR = Math.max(foreRadius, aftRadius);
+			foreRadius = componentMaxR;
+			aftRadius = componentMaxR;
+		}
+
+		SymmetricComponent nextComponent = s.getNextSymmetricComponent();
+		double nextRadius;
+		if ((nextComponent != null) && configuration.isComponentActive(nextComponent)) {
+			nextRadius = nextComponent.getForeRadius();
+		} else {
+			nextRadius = 0.0;
+		}
+
+		// SymmetricComponent.getNextSymmetricComponent() does not traverse into
+		// PodSets whose children abut this component at its aft face (only
+		// flush-with-front pods are detected). Rockets that place the fin can
+		// or boat-tail in an aft-abutting coaxial PodSet (e.g. DontDebate,
+		// Qu8k) therefore end up charging a full phantom base on the parent
+		// body tube AND another base on the pod-hosted tube — roughly doubling
+		// the supersonic base drag. Patch that up here by searching the active
+		// instance map for any coaxial SymmetricComponent whose fore face sits
+		// at this component's aft X.
+		if (nextRadius < aftRadius) {
+			double abuttingRadius = findAbuttingDownstreamRadius(s, contexts, imap, configuration);
+			if (abuttingRadius > nextRadius) {
+				nextRadius = abuttingRadius;
+			}
+		}
+
+		if (nextRadius >= aftRadius) {
+			return null;
+		}
+
+		BaseGeometry bg = new BaseGeometry();
+		bg.area = Math.PI * (pow2(aftRadius) - pow2(nextRadius));
+		bg.foreRadius = foreRadius;
+		bg.aftRadius = aftRadius;
+		bg.length = s.getLength();
+		bg.taperedBase = aftRadius < foreRadius && s.getLength() > 0;
+		// Viswanath applies to the wake downstream of a preceding boattail. It is not
+		// also applied on the boattail component itself: that double-counts the
+		// reduction already given by the Hoerner factor above.
+		if (!isReducingTransition(s)) {
+			bg.viswanathFactor = calculateViswanathBoattailFactor(s, 0.0);
+		}
+		bg.finned = finnedBaseGeometry(s, contexts, imap);
+		bg.xBase = computeBaseStationX(s, contexts);
+		return bg;
 	}
 
 	private double calculateOverrideCD(FlightConfiguration configuration,
@@ -1621,28 +1874,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double crossflowMach = conditions.getMach() * Math.abs(sinAlpha);
 		double bodyCd = SymmetricComponentCalc.getCrossflowDragCoefficient(crossflowMach);
 
-		double finCDArea = 0;
-		double bodyCDArea = 0;
-
-		InstanceMap imap = configuration.getActiveInstances();
-		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
-			RocketComponent c = entry.getKey();
-			if (!c.isAerodynamic()) {
-				continue;
-			}
-
-			if (c instanceof FinSet) {
-				FinSet fin = (FinSet) c;
-				double planform = fin.getPlanformArea();
-				int count = fin.getFinCount();
-				if (count >= FIN_CROSSFLOW_EFF.length) {
-					count = FIN_CROSSFLOW_EFF.length - 1;
-				}
-				finCDArea += CROSSFLOW_FIN_CD * planform * FIN_CROSSFLOW_EFF[count] / fin.getFinCount();
-			} else if (c instanceof SymmetricComponent) {
-				bodyCDArea += bodyCd * ((SymmetricComponent) c).getComponentPlanformArea();
-			}
-		}
+		// Areas summed over every fin and every component instance (pods, boosters).
+		GeometryCache geom = geometry(configuration);
+		double finCDArea = CROSSFLOW_FIN_CD * geom.finCrossflowArea;
+		double bodyCDArea = bodyCd * geom.bodyCrossflowArea;
 
 		double refArea = conditions.getRefArea();
 		if (refArea < 1e-9) {
@@ -1651,6 +1886,18 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		return (finCDArea + bodyCDArea) / refArea * sinAlpha * sinAlpha;
 	}
 
+	/**
+	 * Stagnation drag coefficient of a forward-facing blunt face.
+	 * <p>
+	 * The bracket is the stagnation pressure coefficient Cp_max: the isentropic
+	 * (p0 - p)/q series subsonically, and a fit to the Rayleigh pitot (normal-shock
+	 * total pressure) Cp_max supersonically, which tends to 1.839 for gamma = 1.4.
+	 * The 0.85 factor is Hoerner's ratio of disk drag to stagnation pressure
+	 * ("Fluid-Dynamic Drag" Ch. 3 and 16).
+	 *
+	 * @param m Mach number
+	 * @return stagnation drag coefficient referenced to the face area
+	 */
 	public static double calculateStagnationCD(double m) {
 		double pressure;
 		if (m <= 1) {
@@ -1687,14 +1934,14 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		if (m <= BASE_BLEND_LOW) {
 			return 0.12 + 0.13 * m * m;
 		}
+		// JSR 2026-05-11 sensitivity sweep: Devan-Ashwood A intercept override
+		// (default 0.064). The transonic polynomial is rebuilt from the same A so
+		// the curve stays continuous at BASE_BLEND_HIGH.
+		double a = AblationConfig.baseDragAOverride;
 		if (m >= BASE_BLEND_HIGH) {
-			// JSR 2026-05-11 sensitivity sweep: Devan-Ashwood A intercept override.
-			// Default = 0.064 (nominal); transonic polynomial below uses the static
-			// BASE_DRAG_A and is unaffected — by design, the sweep targets only the
-			// supersonic asymptote.
-			return AblationConfig.baseDragAOverride + BASE_DRAG_B / (m * m);
+			return a + BASE_DRAG_B / (m * m);
 		}
-		return PolyInterpolator.eval(m, baseDragTransonicPoly);
+		return PolyInterpolator.eval(m, baseDragTransonicPoly(a));
 	}
 
 	/**
@@ -1719,75 +1966,99 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 	/**
 	 * Calculate the Viswanath (1996) boattail correction factor for base drag.
-	 * A boattail (transition with aftRadius < foreRadius) upstream of the base
-	 * energizes the wake and reduces base drag. The correction factor eta_bt
-	 * is in [0, 1] and multiplies the base drag coefficient.
+	 * <p>
+	 * A boattail (reducing transition) energizes the near wake and raises base
+	 * pressure. Shape of the correlation (Viswanath, P.R., "Flow management
+	 * techniques for base and afterbody drag reduction", Prog. Aerospace Sci. 32,
+	 * 1996, and the boattail base-pressure data reviewed there):
+	 * <ul>
+	 *   <li>no effect at zero boattail angle, a maximum near 8° and a decay at
+	 *       steeper angles where the boattail flow separates;</li>
+	 *   <li>growing with boattail length l_b/D and saturating at about one caliber;</li>
+	 *   <li>at most about 50% base drag reduction.</li>
+	 * </ul>
+	 * <pre>
+	 *   eta = 1 - A * f(theta) * h(l_b/D) * p
+	 *   f   = (theta/theta_opt) exp(1 - theta/theta_opt)
+	 *   h   = 1 - exp(-(l_b/D) / 0.5)
+	 * </pre>
+	 * The factor only applies when the boattail is adjacent to the base: either
+	 * {@code s} itself, or its immediate predecessor with {@code s} at most about
+	 * one base caliber long (p fades from 1 at 1 caliber to 0 at 2 calibers). A
+	 * reducer far upstream of the base (for example a payload section wider than
+	 * the booster) therefore has no effect. The factor is geometric only; the
+	 * {@code mach} argument is retained for API compatibility.
 	 *
 	 * @param s the symmetric component at whose aft end base drag acts
-	 * @param mach freestream Mach number
+	 * @param mach freestream Mach number (unused)
 	 * @return boattail factor in (0, 1]; 1.0 means no correction
 	 */
 	static double calculateViswanathBoattailFactor(SymmetricComponent s, double mach) {
-		SymmetricComponent boattail = null;
-		if (s instanceof Transition && s.getAftRadius() < s.getForeRadius() && s.getLength() > 0) {
+		SymmetricComponent boattail;
+		double proximity;
+		if (isReducingTransition(s)) {
 			boattail = s;
+			proximity = 1.0;
 		} else {
 			SymmetricComponent prev = s.getPreviousSymmetricComponent();
-			if (prev instanceof Transition && prev.getAftRadius() < prev.getForeRadius() && prev.getLength() > 0) {
-				boattail = prev;
+			if (!isReducingTransition(prev)) {
+				return 1.0;
+			}
+			boattail = prev;
+			double baseDiameter = 2.0 * Math.max(s.getAftRadius(), s.getForeRadius());
+			if (baseDiameter < MathUtil.EPSILON) {
+				return 1.0;
+			}
+			double calibers = s.getLength() / baseDiameter;
+			proximity = 1.0 - smoothstep((calibers - VISWANATH_FULL_CALIBERS)
+					/ (VISWANATH_ZERO_CALIBERS - VISWANATH_FULL_CALIBERS));
+			if (proximity <= 0.0) {
+				return 1.0;
 			}
 		}
 
-		if (boattail == null) {
-			return 1.0;
-		}
-
+		double foreDiameter = 2.0 * boattail.getForeRadius();
 		double deltaR = boattail.getForeRadius() - boattail.getAftRadius();
-		double thetaBt = Math.toDegrees(Math.atan2(deltaR, boattail.getLength()));
+		double thetaRatio = Math.toDegrees(Math.atan2(deltaR, boattail.getLength())) / VISWANATH_OPT_ANGLE_DEG;
+		double angleShape = thetaRatio * Math.exp(1.0 - thetaRatio);
+		double lengthShape = 1.0 - Math.exp(-(boattail.getLength() / foreDiameter) / VISWANATH_LENGTH_SCALE);
 
-		double etaBt;
-		if (thetaBt < 6.0) {
-			etaBt = 0.25 + 0.05 * thetaBt;
-		} else if (thetaBt < 16.0) {
-			double etaGeom = 0.55 + 0.04 * (thetaBt - 6.0);
-			double machFactor = 1.0 + 0.1 * Math.max(0, mach - 1.0);
-			etaBt = Math.min(etaGeom * machFactor, 0.95);
-		} else {
-			etaBt = Math.max(0.0, 0.95 - 0.05 * (thetaBt - 16.0));
-		}
+		double eta = 1.0 - VISWANATH_MAX_REDUCTION * angleShape * lengthShape * proximity;
+		return MathUtil.clamp(eta, 0.0, 1.0);
+	}
 
-		return MathUtil.clamp(etaBt, 0.0, 1.0);
+	/** A transition that narrows toward its aft end. */
+	private static boolean isReducingTransition(SymmetricComponent s) {
+		return s instanceof Transition && s.getAftRadius() < s.getForeRadius() && s.getLength() > 0;
+	}
+
+	/** Viswanath (1996): largest fractional base drag reduction from a boattail. */
+	private static final double VISWANATH_MAX_REDUCTION = 0.5;
+	/** Viswanath (1996): boattail half-angle of maximum base-pressure recovery (deg). */
+	private static final double VISWANATH_OPT_ANGLE_DEG = 8.0;
+	/** Boattail length scale (calibers) over which the effect saturates. */
+	private static final double VISWANATH_LENGTH_SCALE = 0.5;
+	/** Base-component length (calibers) up to which the boattail fully acts on the base. */
+	private static final double VISWANATH_FULL_CALIBERS = 1.0;
+	/** Base-component length (calibers) beyond which the boattail no longer acts on the base. */
+	private static final double VISWANATH_ZERO_CALIBERS = 2.0;
+
+	/**
+	 * Power-on base drag retention factor as a function of the nozzle exit to
+	 * base area ratio; same as {@link #powerOnBaseDragFactor(double)}.
+	 *
+	 * @param areaRatio nozzle exit area / base area
+	 * @return retained base drag fraction in [0, 1]
+	 */
+	public static double powerOnBaseDragFactorDetailed(double areaRatio) {
+		return powerOnBaseDragFactor(areaRatio);
 	}
 
 	/**
-	 * Computes the power-on base drag reduction factor.
-	 * <p>
-	 * During motor burn, the exhaust plume partially fills the base region,
-	 * reducing the base drag. The reduction depends on the nozzle exit area
-	 * to base area ratio (AR).
-	 * <p>
-	 * Reference: NASA SP-8055 "Solid Rocket Motor Nozzles" and
-	 * Hoerner "Fluid-Dynamic Drag" Ch. 3.
-	 *
-	 * @param areaRatio nozzle exit area / base area, clamped to [0, 1]
-	 * @return base drag reduction factor in [0, 1]
+	 * Default power-on retained base drag fraction when the nozzle size is
+	 * unknown: the correlation at {@link #DEFAULT_NOZZLE_AREA_RATIO}.
 	 */
-	public static double powerOnBaseDragFactorDetailed(double areaRatio) {
-		double ar = MathUtil.clamp(areaRatio, 0.0, 1.0);
-
-		if (ar >= 0.8) {
-			return 0.0;
-		} else if (ar >= 0.4) {
-			return 0.2 * (0.8 - ar) / 0.4;
-		} else if (ar >= 0.1) {
-			return 0.2 + 0.6 * (0.4 - ar) / 0.3;
-		} else {
-			return 0.8 + 0.2 * (0.1 - ar) / 0.1;
-		}
-	}
-
-	/** Default power-on base drag reduction factor when nozzle geometry is unavailable. */
-	static final double DEFAULT_POWER_ON_FACTOR = 0.15;
+	static final double DEFAULT_POWER_ON_FACTOR = powerOnBaseDragFactor(DEFAULT_NOZZLE_AREA_RATIO);
 
 	private static double smoothstep(double t) {
 		t = MathUtil.clamp(t, 0.0, 1.0);
@@ -1795,30 +2066,26 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	}
 
 	/**
-	 * Compute the effective base drag multiplier accounting for power-on state.
+	 * Compute the multiplier on the plume-filled (aft-most core) base drag.
 	 * <p>
-	 * When unpowered (thrustLevel = 0), returns 1.0 (no reduction).
-	 * When powered, returns a factor in [0, 1] that reduces base drag.
+	 * Contract with the simulation: {@code getThrustLevel()} is in [0, 1], 1 while
+	 * the motor burns and ramping down over the tail-off, 0 otherwise.
+	 * {@code getNozzleAreaRatio()} is the total nozzle exit area over the aft
+	 * base area of the aft-most body component, NaN when unknown (then
+	 * {@link #DEFAULT_NOZZLE_AREA_RATIO} is assumed).
 	 *
 	 * @param conditions flight conditions with thrust level and nozzle area ratio
-	 * @return base drag multiplier in [0, 1]
+	 * @return base drag multiplier in [0, 1]; 1 when unpowered
 	 */
 	static double computePowerOnBaseDragMultiplier(FlightConditions conditions) {
-		double thrustLevel = conditions.getThrustLevel();
-		if (thrustLevel <= 0) {
+		double thrustLevel = MathUtil.clamp(conditions.getThrustLevel(), 0.0, 1.0);
+		if (!(thrustLevel > 0)) {
 			return 1.0;
 		}
 
-		double kBase;
 		double nozzleAR = conditions.getNozzleAreaRatio();
-		if (Double.isNaN(nozzleAR)) {
-			kBase = DEFAULT_POWER_ON_FACTOR;
-		} else {
-			kBase = powerOnBaseDragFactorDetailed(nozzleAR);
-		}
-
-		double s = smoothstep(thrustLevel);
-		return 1.0 - s * (1.0 - kBase);
+		double kBase = Double.isNaN(nozzleAR) ? DEFAULT_POWER_ON_FACTOR : powerOnBaseDragFactor(nozzleAR);
+		return 1.0 - thrustLevel * (1.0 - kBase);
 	}
 
 	/**
@@ -1879,20 +2146,22 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	}
 
 	/**
-	 * Phase 6b: Compute base drag reduction factor during motor burn.
-	 * Based on Brazzel et al. (1962) and Dempsey (1976) simplified model.
+	 * Power-on base drag retention factor (Phase 6b).
+	 * <p>
+	 * During burn the exhaust plume fills part of the base region and raises the
+	 * base pressure. Piecewise-linear fit to the trend of Brazzel &amp; Henderson
+	 * (AGARD CP-10, 1966) and Dempsey (1976) power-on base pressure data
+	 * (Hoerner "Fluid-Dynamic Drag" Ch. 3).
 	 *
-	 * When the motor is firing, the exhaust plume fills the base region,
-	 * raising base pressure and significantly reducing base drag.
-	 *
-	 * @param areaRatio nozzle exit area / base area (A_e / A_b), must be >= 0
-	 * @return reduction factor k_base in [0, 1] where 0 = no base drag, 1 = full base drag
+	 * @param areaRatio nozzle exit area / base area (A_e / A_b), clamped to [0, 1]
+	 * @return retained base drag fraction k_base in [0, 1] (0 = no base drag)
 	 */
 	public static double powerOnBaseDragFactor(double areaRatio) {
-		if (areaRatio >= 0.8) return 0.0;
-		if (areaRatio >= 0.4) return 0.2 * (0.8 - areaRatio) / 0.4;
-		if (areaRatio >= 0.1) return 0.2 + 0.6 * (0.4 - areaRatio) / 0.3;
-		return 0.8 + 0.2 * (0.1 - areaRatio) / 0.1;
+		double ar = MathUtil.clamp(areaRatio, 0.0, 1.0);
+		if (ar >= 0.8) return 0.0;
+		if (ar >= 0.4) return 0.2 * (0.8 - ar) / 0.4;
+		if (ar >= 0.1) return 0.2 + 0.6 * (0.4 - ar) / 0.3;
+		return 0.8 + 0.2 * (0.1 - ar) / 0.1;
 	}
 
 	private void ensureCalcMap(FlightConfiguration configuration) {

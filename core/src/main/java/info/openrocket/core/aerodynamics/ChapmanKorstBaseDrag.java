@@ -12,8 +12,12 @@ import static info.openrocket.core.models.atmosphere.AtmosphericConditions.GAMMA
  *   <li><b>Turbulent</b> (Chapman-Korst / ESDU 77021): computes base pressure
  *       coefficient from boundary layer edge conditions using the Chapman-Korst
  *       dead-air region theory with ESDU 77021 parametric corrections for BL
- *       thickness effects. Blends with Devan-Ashwood at M 1.2-1.4.</li>
-	 *   <li><b>Laminar</b> (Chapman 1950, NACA TN 2137): empirical correlation
+ *       thickness effects. Blends with Devan-Ashwood at M 1.2-1.4. The
+ *       production base drag keeps the Devan-Ashwood / Hart curve, whose
+ *       baseline this matches within a few percent; only the boundary-layer
+ *       factor {@link #blReduction} and {@link #momentumThickness} are used by
+ *       {@link BarrowmanDragCalculator}.</li>
+ *   <li><b>Laminar</b> (Chapman 1950, NACA TN 2137): empirical correlation
  *       Cpb_lam = C_LAM / (M² × √Re_L), fitted to NACA TN 3393 laminar data
  *       (Reller &amp; Hamaker 1955, 4 points M 2.73-4.48). For perfect-finish
  *       rockets where the boundary layer stays laminar to the base. MAPE ≈ 4.4 %
@@ -67,7 +71,7 @@ public class ChapmanKorstBaseDrag {
 	 * Below this Mach, the laminar/turbulent base pressure difference is not yet
 	 * established at the base — use Devan-Ashwood regardless of BL state.
 	 */
-	static final double LAM_BLEND_LOW = 1.3;   // = BarrowmanDragCalculator.BASE_BLEND_HIGH
+	static final double LAM_BLEND_LOW = 1.3;
 
 	/**
 	 * Upper Mach of the transition to the full Chapman laminar formula.
@@ -168,17 +172,26 @@ public class ChapmanKorstBaseDrag {
 		double M2 = M_e * M_e;
 		double baselineCd = 0.060 + 0.190 / M2 + 0.005 / (M2 * M2);
 
-		// BL thickness correction: thicker BL -> lower base drag.
-		// From ESDU 77021 Fig. 4: the correction is approximately
-		// f(theta/r) = 1 - k * sqrt(theta/r) for small theta/r,
-		// where k depends weakly on Mach.
-		// For theta/r ~ 0.01 (typical rocket): ~5-10% reduction.
-		// For theta/r ~ 0.1 (very thick BL): ~20-30% reduction.
-		double k = 0.8 + 0.2 / M_e;  // ~1.0 at M=1.3, ~0.84 at M=5
-		double blReduction = 1.0 - k * Math.sqrt(thetaRatio);
-		blReduction = MathUtil.clamp(blReduction, 0.3, 1.0);
+		return baselineCd * blReduction(M_e, thetaRatio);
+	}
 
-		return baselineCd * blReduction;
+	/**
+	 * Boundary-layer thickness factor on supersonic base drag: a thicker
+	 * approaching BL feeds the dead-air region and raises base pressure.
+	 * <p>
+	 * From ESDU 77021 Fig. 4 the correction is approximately
+	 * f(theta/r) = 1 - k * sqrt(theta/r) for small theta/r, where k depends
+	 * weakly on Mach. For theta/r ~ 0.01 (typical rocket): ~5-10% reduction;
+	 * for theta/r ~ 0.1 (very thick BL): ~20-30% reduction.
+	 *
+	 * @param M_e        boundary layer edge Mach number at the base
+	 * @param thetaRatio BL momentum thickness / base radius
+	 * @return multiplier on base drag in [0.3, 1]
+	 */
+	static double blReduction(double M_e, double thetaRatio) {
+		thetaRatio = MathUtil.clamp(thetaRatio, MIN_THETA_RATIO, MAX_THETA_RATIO);
+		double k = 0.8 + 0.2 / M_e;  // ~1.0 at M=1.3, ~0.84 at M=5
+		return MathUtil.clamp(1.0 - k * Math.sqrt(thetaRatio), 0.3, 1.0);
 	}
 
 	/**
