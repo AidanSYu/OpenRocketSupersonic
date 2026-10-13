@@ -600,6 +600,14 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			// gyroscopic term omega x (I omega) (Goldstein, Classical Mechanics, 3rd ed., Sec. 5.6).
 			// It makes the pitch and yaw rates precess at (I_roll - I_long)/I_long * omega_z; the
 			// time step is bounded by that rate (dt[8]) so the explicit integration stays resolved.
+			//
+			// The term is faded in smoothly with dynamic pressure instead of being switched on at a
+			// threshold, which made the derivative discontinuous inside the RK4 stages. It is not
+			// applied at low dynamic pressure: there the aerodynamic model lacks the rotational
+			// damping of a body spinning broadside (flat spin), so a body-fixed spin kept by the
+			// gyroscopic term is driven without bound by the high-AoA side force moment, and
+			// descending flights diverge.
+			final double gyroWeight = gyroscopicWeight(dynP);
 			CoordinateIF rvWorld = status.getRocketRotationVelocity();
 			MutableCoordinate rotVelBody = new MutableCoordinate(rvWorld.getX(), rvWorld.getY(), rvWorld.getZ());
 			status.getRocketOrientationQuaternion().invRotateInPlace(rotVelBody);
@@ -616,9 +624,9 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			double Iwy = Ilong * wy;
 			double Iwz = Iroll * wz;
 
-			momX -= wy * Iwz - wz * Iwy;
-			momY -= wz * Iwx - wx * Iwz;
-			momZ -= wx * Iwy - wy * Iwx;
+			momX -= gyroWeight * (wy * Iwz - wz * Iwy);
+			momY -= gyroWeight * (wz * Iwx - wx * Iwz);
+			momZ -= gyroWeight * (wx * Iwy - wy * Iwx);
 
 			// Compute angular acceleration in rocket coordinates
 			angularAcceleration = new MutableCoordinate(momX / Ilong, momY / Ilong, momZ / Iroll);
@@ -733,6 +741,20 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			}
 		}
 		return Math.PI * MathUtil.pow2(aftRadius);
+	}
+
+	/** Dynamic pressure from which the gyroscopic term is faded in, Pa. */
+	private static final double GYROSCOPIC_FADE_START = 500.0;
+	/** Dynamic pressure above which the gyroscopic term is fully applied, Pa. */
+	private static final double GYROSCOPIC_FADE_END = 1000.0;
+
+	/**
+	 * @return the weight of the gyroscopic term, rising smoothly (C1) from 0 to 1 between
+	 * 	{@link #GYROSCOPIC_FADE_START} and {@link #GYROSCOPIC_FADE_END}
+	 */
+	static double gyroscopicWeight(double dynP) {
+		double t = MathUtil.clamp((dynP - GYROSCOPIC_FADE_START) / (GYROSCOPIC_FADE_END - GYROSCOPIC_FADE_START), 0, 1);
+		return t * t * (3 - 2 * t);
 	}
 
 	/**

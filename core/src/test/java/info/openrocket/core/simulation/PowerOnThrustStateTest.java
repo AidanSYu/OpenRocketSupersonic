@@ -37,6 +37,7 @@ public class PowerOnThrustStateTest extends BaseTestCase {
 	private static class RecordingCalculator extends BarrowmanCalculator {
 		final List<double[]> thrustState = new ArrayList<>();
 		final Set<Double> cmq = new HashSet<>();
+		FlightDataBranch branch;
 
 		@Override
 		public AerodynamicForces getAerodynamicForces(FlightConfiguration configuration, FlightConditions conditions,
@@ -63,11 +64,9 @@ public class PowerOnThrustStateTest extends BaseTestCase {
 				status.getSimulationConditions().setAerodynamicCalculator(calculator);
 			}
 		});
-		lastBranch = sim.getSimulatedData().getBranch(0);
+		calculator.branch = sim.getSimulatedData().getBranch(0);
 		return calculator;
 	}
-
-	private static FlightDataBranch lastBranch;
 
 	private static double aftRadius(Rocket rocket) {
 		double radius = 0;
@@ -117,7 +116,7 @@ public class PowerOnThrustStateTest extends BaseTestCase {
 	@Test
 	public void pitchDampingDerivativeIsCmq() throws SimulationException {
 		RecordingCalculator calc = simulate(TestRockets.makeEstesAlphaIII(), Double.NaN);
-		List<Double> stored = lastBranch.get(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE);
+		List<Double> stored = calc.branch.get(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE);
 		boolean finite = false;
 		for (Double value : stored) {
 			if (value == null || Double.isNaN(value)) {
@@ -127,6 +126,6 @@ public class PowerOnThrustStateTest extends BaseTestCase {
 			assertTrue(calc.cmq.contains(value), "stored pitch damping derivative must be the calculator's Cmq: " + value);
 		}
 		assertTrue(finite, "test premise: Cmq is computed during the flight");
-		assertFalse(lastBranch.get(FlightDataType.TYPE_MAGNUS_SIDE_FORCE).isEmpty(), "the Magnus side force slope is stored");
+		assertFalse(calc.branch.get(FlightDataType.TYPE_MAGNUS_SIDE_FORCE).isEmpty(), "the Magnus side force slope is stored");
 	}
 }

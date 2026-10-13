@@ -767,7 +767,7 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 				// The override value starts from the displayed (computed) CD. That value is only
 				// cached, so make sure it is current before enabling the override, otherwise the
 				// override could start at a stale value or at 0.
-				if (b && !component.isCDOverridden() && component.isOverrideCDStale()) {
+				if (b) {
 					computeOverrideCDNow();
 				}
 				super.setValue(b);
@@ -910,19 +910,26 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	}
 
 	/**
-	 * Computes the component's display CD synchronously on the EDT. Used when the override is
-	 * enabled, so that the override value never starts from a stale or zero value.
+	 * Computes the display CD of the edited component, and of the components edited together
+	 * with it, synchronously on the EDT where it is stale. Used when the override is enabled, so
+	 * that the override value never starts from a stale or zero value.
 	 */
 	private void computeOverrideCDNow() {
-		final Rocket rocket;
-		try {
-			rocket = component.getRocket();
-		} catch (IllegalStateException e) {
-			return;
-		}
 		overrideCDRequestId.incrementAndGet();		// any pending background result is now stale
-		final ModID aeroId = rocket.getAerodynamicModID();
-		component.updateCachedCD(component.getComponentCD(0, 0, preferences.getDefaultMach(), 0), aeroId);
+		List<RocketComponent> components = new ArrayList<>();
+		components.add(component);
+		components.addAll(component.getConfigListeners());
+		for (RocketComponent c : components) {
+			if (c.isCDOverridden() || !c.isOverrideCDStale()) {
+				continue;
+			}
+			try {
+				ModID aeroId = c.getRocket().getAerodynamicModID();
+				c.updateCachedCD(c.getComponentCD(0, 0, preferences.getDefaultMach(), 0), aeroId);
+			} catch (IllegalStateException e) {
+				// not attached to a rocket (yet): nothing to compute
+			}
+		}
 	}
 
 	private void applyOverrideCD(double cd, ModID aeroId, long requestId) {

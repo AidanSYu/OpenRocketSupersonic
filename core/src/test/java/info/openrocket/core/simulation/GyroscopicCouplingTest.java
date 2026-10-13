@@ -1,5 +1,6 @@
 package info.openrocket.core.simulation;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -20,10 +21,10 @@ import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.TestRockets;
 
 /**
- * Without external moments the angular momentum of a spinning, coning rocket is conserved.
- * The gyroscopic term of Euler's equations is what keeps it so; it used to be switched off
- * below a dynamic pressure of 500 Pa, which this test exercises by flying the torque-free
- * phase at low speed.
+ * Without external moments the angular momentum of a spinning, coning rocket is conserved; the
+ * gyroscopic term of Euler's equations is what keeps it so. The term used to be switched on
+ * abruptly at a dynamic pressure of 500 Pa, a discontinuity inside the RK4 stages; it is now
+ * faded in continuously.
  */
 public class GyroscopicCouplingTest extends BaseTestCase {
 
@@ -43,8 +44,8 @@ public class GyroscopicCouplingTest extends BaseTestCase {
 				CoordinateIF axis = status.getRocketOrientationQuaternion().rotate(Coordinate.Z_UNIT);
 				CoordinateIF transverse = axis.cross(Coordinate.X_UNIT).normalize();
 				status.setRocketRotationVelocity(transverse.multiply(TRANSVERSE_RATE).add(axis.multiply(ROLL_RATE)));
-				// Slow enough that the dynamic pressure stays far below 500 Pa
-				status.setRocketVelocity(new Coordinate(0, 0, 5));
+				// Fast enough that the gyroscopic term is fully applied throughout
+				status.setRocketVelocity(new Coordinate(0, 0, 150));
 				spun = true;
 			}
 			return true;
@@ -99,7 +100,20 @@ public class GyroscopicCouplingTest extends BaseTestCase {
 		}
 		double relative = maxDeviation / initial.length();
 		// About 1e-3 remains from the step size of the orientation update; without the gyroscopic
-		// term the drift is of order 1 (0.76 in this case).
+		// term the drift is of order 1.
 		assertTrue(relative < 1e-2, "angular momentum must be conserved without moments, relative drift " + relative);
+	}
+
+	@Test
+	public void gyroscopicTermIsContinuousInDynamicPressure() {
+		// Former switch point: the weight jumped from 0 to 1 at 500 Pa
+		assertEquals(RK4SimulationStepper.gyroscopicWeight(500 - 1e-6), RK4SimulationStepper.gyroscopicWeight(500 + 1e-6), 1e-9);
+		assertEquals(0.0, RK4SimulationStepper.gyroscopicWeight(400), 0.0);
+		assertEquals(0.5, RK4SimulationStepper.gyroscopicWeight(750), 1e-12);
+		assertEquals(1.0, RK4SimulationStepper.gyroscopicWeight(2000), 0.0);
+		// Continuous slope at both ends of the fade
+		double h = 1e-3;
+		assertEquals(0.0, (RK4SimulationStepper.gyroscopicWeight(500 + h) - RK4SimulationStepper.gyroscopicWeight(500)) / h, 1e-5);
+		assertEquals(0.0, (RK4SimulationStepper.gyroscopicWeight(1000) - RK4SimulationStepper.gyroscopicWeight(1000 - h)) / h, 1e-5);
 	}
 }
