@@ -3,45 +3,50 @@ package info.openrocket.core.aerodynamics.barrowman;
 import info.openrocket.core.util.MathUtil;
 
 /**
- * Pitts-Nielsen-Kaattari (NACA Report 1307, 1957) Mach-dependent
- * fin-body aerodynamic interference correction factors.
- *
- * At supersonic speeds, the Mach cone from the body limits the portion
- * of the fin that "sees" the body's upwash field, reducing interference lift.
- * The correction factors F_WB (fin carryover onto body) and F_BW (body
- * carryover onto fin) multiply the subsonic Barrowman interference value
- * to produce a Mach-corrected interference factor.
- *
- * At M < 0.85 both factors return 1.0, leaving subsonic results unchanged.
- * A C1-continuous smoothstep blend is used through the transonic region
- * M 0.85-1.15 to avoid discontinuities.
+ * Fin-body interference factors after Pitts, Nielsen &amp; Kaattari, "Lift and Center of
+ * Pressure of Wing-Body-Tail Combinations at Subsonic, Transonic, and Supersonic Speeds",
+ * NACA Report 1307 (1957).
+ * <p>
+ * Report 1307 defines K_W(B), the lift of the wing panels in the presence of the body, and
+ * K_B(W), the lift carried over onto the body, both relative to the exposed panels joined
+ * into a wing alone. Its slender-body expressions depend only on tau = r / s_m (body radius
+ * over body-plus-fin semispan). The report finds the slender-body K_W(B) adequate at
+ * subsonic, transonic and supersonic speeds alike (linear theory changes it by only a few
+ * percent), and recommends it everywhere; only K_B(W) has a significant Mach dependence,
+ * through the Mach-cone footprint of the panel root on the afterbody.
+ * <p>
+ * The Barrowman fin model this corrects uses 1 + tau, which is Barrowman's approximation to
+ * the slender-body K_W(B), and it carries no body carry-over term at all. The Mach
+ * correction here is therefore:
+ * <ul>
+ * <li>F_WB: below M 0.9 exactly 1, so subsonic results are Barrowman's; through the
+ * transonic range it blends (C1) to K_W(B)_sb / (1 + tau), so from M 1.2 the fin uses the
+ * exact slender-body K_W(B) that Report 1307 recommends.</li>
+ * <li>F_BW: 1 at every Mach. There is no K_B(W) in the baseline to correct, and a
+ * multiplier below one would wrongly scale K_W(B) by a carry-over reduction.</li>
+ * </ul>
+ * The slender-body K_B(W) is provided for reference but is not added to the fin lift.
  */
 public class PittsNielsenKaattari {
 
 	/** Lower edge of transonic blend region */
-	private static final double M_BLEND_LOW = 0.85;
+	private static final double M_BLEND_LOW = 0.9;
 	/** Upper edge of transonic blend region */
-	private static final double M_BLEND_HIGH = 1.15;
-	/** Width of blend region */
-	private static final double M_BLEND_WIDTH = M_BLEND_HIGH - M_BLEND_LOW;
+	private static final double M_BLEND_HIGH = 1.2;
 
-	/** Minimum value for F_WB (fin carryover onto body) */
-	private static final double F_WB_MIN = 0.5;
-	/** Minimum value for F_BW (body carryover onto fin) */
-	private static final double F_BW_MIN = 0.7;
+	/** Largest tau evaluated; the closed form is 0/0 at tau = 1, where K_W(B) tends to 2. */
+	private static final double TAU_MAX = 0.98;
 
 	/**
-	 * Compute the Mach correction factor for fin carryover onto body (F_WB).
-	 * Multiplies the subsonic K_WB value to get supersonic K_WB.
-	 * Returns 1.0 at M < 0.85 (no correction).
+	 * Mach correction to the Barrowman 1 + tau interference factor for the fin panels in the
+	 * presence of the body.
 	 *
-	 * @param mach        freestream or local Mach number
-	 * @param bodyRadius  radius of parent body tube at fin root
-	 * @param finSemispan exposed fin semispan (tip radius - root radius)
-	 * @param rootChord   fin root chord length
-	 * @param sweepAngleLE leading edge sweep angle (radians), unused in current
-	 *                     formulation but reserved for future refinement
-	 * @return correction factor in [F_WB_MIN, 1.0]
+	 * @param mach         freestream or local Mach number
+	 * @param bodyRadius   radius of parent body tube at fin root
+	 * @param finSemispan  exposed fin semispan (tip radius - root radius)
+	 * @param rootChord    fin root chord length (not used by the slender-body K_W(B))
+	 * @param sweepAngleLE leading edge sweep angle (not used by the slender-body K_W(B))
+	 * @return correction factor in (0.9, 1.0]
 	 */
 	public static double computeF_WB(double mach, double bodyRadius, double finSemispan,
 									  double rootChord, double sweepAngleLE) {
@@ -49,75 +54,62 @@ public class PittsNielsenKaattari {
 		if (info.openrocket.core.aerodynamics.AblationConfig.disablePNK) {
 			return 1.0;
 		}
-		if (mach < M_BLEND_LOW) {
+		if (mach <= M_BLEND_LOW || bodyRadius <= 0 || finSemispan <= 0) {
 			return 1.0;
 		}
-
-		if (mach > M_BLEND_HIGH) {
-			return computeF_WB_supersonic(mach, bodyRadius, finSemispan, rootChord);
-		}
-
-		// Transonic blend M 0.85-1.15 using smoothstep
-		double t = (mach - M_BLEND_LOW) / M_BLEND_WIDTH;
-		double s = t * t * (3 - 2 * t); // Hermite smoothstep, C1 continuous
-		double F_sup = computeF_WB_supersonic(M_BLEND_HIGH, bodyRadius, finSemispan, rootChord);
-		return 1.0 * (1 - s) + F_sup * s;
+		double tau = bodyRadius / (bodyRadius + finSemispan);
+		double ratio = kWBSlenderBody(tau) / (1 + tau);
+		double s = TransonicSimilarity.smoothstep((mach - M_BLEND_LOW) / (M_BLEND_HIGH - M_BLEND_LOW));
+		return 1.0 + s * (ratio - 1.0);
 	}
 
 	/**
-	 * Compute the Mach correction for body carryover onto fin (F_BW).
-	 * Smaller correction than F_WB since the body influence on fin lift
-	 * is less affected by Mach cone geometry.
+	 * Mach correction for body carry-over. The Barrowman baseline has no carry-over term,
+	 * so there is nothing to correct and the factor is 1 at every Mach number.
 	 *
 	 * @param mach        freestream or local Mach number
 	 * @param bodyRadius  radius of parent body tube at fin root
 	 * @param finSemispan exposed fin semispan
 	 * @param rootChord   fin root chord length
-	 * @return correction factor in [F_BW_MIN, 1.0]
+	 * @return 1.0
 	 */
 	public static double computeF_BW(double mach, double bodyRadius, double finSemispan,
 									  double rootChord) {
-		// AST 2026-05-02 ablation hook: disable PNK; revert to original Barrowman.
-		if (info.openrocket.core.aerodynamics.AblationConfig.disablePNK) {
-			return 1.0;
-		}
-		if (mach < M_BLEND_LOW) {
-			return 1.0;
-		}
-
-		if (mach > M_BLEND_HIGH) {
-			return computeF_BW_supersonic(mach, bodyRadius, finSemispan, rootChord);
-		}
-
-		// Transonic blend M 0.85-1.15 using smoothstep
-		double t = (mach - M_BLEND_LOW) / M_BLEND_WIDTH;
-		double s = t * t * (3 - 2 * t);
-		double F_sup = computeF_BW_supersonic(M_BLEND_HIGH, bodyRadius, finSemispan, rootChord);
-		return 1.0 * (1 - s) + F_sup * s;
+		return 1.0;
 	}
 
 	/**
-	 * Pure supersonic F_WB formula (M > 1.15).
-	 * Based on the reduced upwash influence when the Mach cone from the body
-	 * does not encompass the full fin span.
+	 * Slender-body K_W(B), NACA Report 1307:
+	 * <pre>
+	 * K_W(B) = (2/pi) [ (1 + tau^4) (atan((1/tau - tau)/2)/2 + pi/4)
+	 *                   - tau^2 ((1/tau - tau) + 2 atan(tau)) ] / (1 - tau)^2
+	 * </pre>
+	 * It is 1 for a vanishing body and tends to 2 as the panels shrink to nothing.
+	 *
+	 * @param tau body radius over body-plus-fin semispan, r / s_m
+	 * @return K_W(B)
 	 */
-	private static double computeF_WB_supersonic(double mach, double bodyRadius,
-												  double finSemispan, double rootChord) {
-		double beta_s = Math.sqrt(mach * mach - 1.0) * finSemispan / Math.max(rootChord, 1e-6);
-		double r_over_s = bodyRadius / Math.max(bodyRadius + finSemispan, 1e-6);
-		double correction = 1.0 - 0.3 * (1.0 - 1.0 / Math.max(beta_s, 0.1)) * Math.sqrt(r_over_s);
-		return MathUtil.clamp(correction, F_WB_MIN, 1.0);
+	public static double kWBSlenderBody(double tau) {
+		double t = MathUtil.clamp(tau, 0.0, TAU_MAX);
+		if (t < 1e-9) {
+			return 1.0;
+		}
+		double a = 1.0 / t - t;
+		double num = (1 + Math.pow(t, 4)) * (0.5 * Math.atan(0.5 * a) + Math.PI / 4)
+				- t * t * (a + 2 * Math.atan(t));
+		return 2.0 / Math.PI * num / MathUtil.pow2(1 - t);
 	}
 
 	/**
-	 * Pure supersonic F_BW formula (M > 1.15).
-	 * Smaller magnitude correction than F_WB.
+	 * Slender-body K_B(W), NACA Report 1307: the slender-body lift of the combination less
+	 * that of the body alone is (1 + tau)^2 times the wing-alone lift, so
+	 * K_B(W) = (1 + tau)^2 - K_W(B).
+	 *
+	 * @param tau body radius over body-plus-fin semispan, r / s_m
+	 * @return K_B(W)
 	 */
-	private static double computeF_BW_supersonic(double mach, double bodyRadius,
-												  double finSemispan, double rootChord) {
-		double beta_s = Math.sqrt(mach * mach - 1.0) * finSemispan / Math.max(rootChord, 1e-6);
-		double r_over_s = bodyRadius / Math.max(bodyRadius + finSemispan, 1e-6);
-		double correction = 1.0 - 0.15 * (1.0 - 1.0 / Math.max(beta_s, 0.1)) * Math.pow(r_over_s, 0.3);
-		return MathUtil.clamp(correction, F_BW_MIN, 1.0);
+	public static double kBWSlenderBody(double tau) {
+		double t = MathUtil.clamp(tau, 0.0, TAU_MAX);
+		return MathUtil.pow2(1 + t) - kWBSlenderBody(t);
 	}
 }
