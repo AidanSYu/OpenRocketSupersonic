@@ -2,8 +2,6 @@ package info.openrocket.core.aerodynamics.barrowman;
 
 import java.util.List;
 
-import info.openrocket.core.aerodynamics.ShockGeometry;
-import info.openrocket.core.aerodynamics.shocks.NormalShockRelations;
 import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
 import info.openrocket.core.aerodynamics.shocks.PrandtlMeyerExpansion;
 import info.openrocket.core.util.CoordinateIF;
@@ -23,8 +21,8 @@ public class RailButtonCalc extends RocketComponentCalc {
 
 	private static final double GAMMA = 1.4;
 
-	// Phase 7c: Blend boundaries for supersonic protuberance wave drag
-	private static final double WAVE_DRAG_BLEND_LOW = 0.9;
+	// Phase 7c: Blend from upstream's subsonic model to the supersonic protuberance model
+	private static final double WAVE_DRAG_BLEND_LOW = 0.8;
 	private static final double WAVE_DRAG_BLEND_HIGH = 1.1;
 
 	// Phase 7c: Body interference friction penalty factor
@@ -64,52 +62,32 @@ public class RailButtonCalc extends RocketComponentCalc {
 	public double calculatePressureCD(FlightConditions conditions,
 			double stagnationCD, double baseCD, WarningSet warnings) {
 
-		// grab relevant button params
-		final CoordinateIF[] instanceOffsets = button.getInstanceOffsets();
-
 		// compute button reference area
-		final double buttonHt = effectiveAerodynamicHeight();
+		final double buttonHt = button.getTotalHeight();
 		final double outerArea = buttonHt * button.getOuterDiameter();
 		final double notchArea = (button.getOuterDiameter() - button.getInnerDiameter()) * button.getInnerHeight();
 		final double refArea = outerArea - notchArea;
 
 		double mach = conditions.getMach();
 
+		// Upstream OpenRocket's model up to M 0.8, the supersonic shock/expansion
+		// model (with its wake interference) from M 1.1, and a smoothstep between.
 		double result;
-		// At supersonic speeds, use the Phase 7c wave drag model
-		if (mach >= WAVE_DRAG_BLEND_HIGH) {
-			result = calculateSupersonicPressureCD(conditions, refArea);
+		if (mach <= WAVE_DRAG_BLEND_LOW) {
+			result = calculateSubsonicPressureCD(conditions, stagnationCD, refArea);
+		} else if (mach >= WAVE_DRAG_BLEND_HIGH) {
+			result = calculateSupersonicPressureCD(conditions, mach, refArea);
 		} else {
-			// Compute Hoerner subsonic drag
-			double hoernerCd = calculateHoernerPressureCD(conditions, stagnationCD, refArea);
-
-			// In the blend region, interpolate between Hoerner and supersonic
-			if (mach > WAVE_DRAG_BLEND_LOW) {
-				double supersonicCd = calculateSupersonicPressureCD(conditions, refArea);
-				double t = (mach - WAVE_DRAG_BLEND_LOW) / (WAVE_DRAG_BLEND_HIGH - WAVE_DRAG_BLEND_LOW);
-				double w = t * t * (3 - 2 * t); // C1-continuous smoothstep
-				result = (1 - w) * hoernerCd + w * supersonicCd;
-			} else {
-				result = hoernerCd;
-			}
-		}
-
-		// Body interference wake penalty: add at all Mach. Subsonic protuberances
-		// still disturb the downstream boundary layer — gating this to M>1 left a
-		// systematic subsonic drag deficit on rail-guided HPR vehicles.
-		// Already included inside calculateSupersonicPressureCD for M >= blend_high,
-		// so only add it in the subsonic and blend branches here.
-		if (mach < WAVE_DRAG_BLEND_HIGH) {
-			double interferenceCd = calculateInterferenceDrag(conditions);
-			if (mach > WAVE_DRAG_BLEND_LOW) {
-				// In the blend region the supersonic branch already contributed
-				// (1 - w) worth of interference through the lerp above; top it up.
-				double t = (mach - WAVE_DRAG_BLEND_LOW) / (WAVE_DRAG_BLEND_HIGH - WAVE_DRAG_BLEND_LOW);
-				double w = t * t * (3 - 2 * t);
-				result += (1 - w) * interferenceCd;
-			} else {
-				result += interferenceCd;
-			}
+			// The supersonic model only exists from M 1.1, so continue it below with
+			// its tangent there (value and slope), which keeps the blend C1.
+			final double h = 0.01;
+			double atHigh = calculateSupersonicPressureCD(conditions, WAVE_DRAG_BLEND_HIGH, refArea);
+			double slope = (calculateSupersonicPressureCD(conditions, WAVE_DRAG_BLEND_HIGH + h, refArea) - atHigh) / h;
+			double supersonicCd = atHigh + slope * (mach - WAVE_DRAG_BLEND_HIGH);
+			double subsonicCd = calculateSubsonicPressureCD(conditions, stagnationCD, refArea);
+			double t = (mach - WAVE_DRAG_BLEND_LOW) / (WAVE_DRAG_BLEND_HIGH - WAVE_DRAG_BLEND_LOW);
+			double w = t * t * (3 - 2 * t); // C1-continuous smoothstep
+			result = (1 - w) * subsonicCd + w * supersonicCd;
 		}
 
 		// Defensive: rail-button drag is tiny (~0.5-2% of total Cd), and
@@ -125,22 +103,29 @@ public class RailButtonCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Original Hoerner-based subsonic pressure drag computation.
+	 * Upstream OpenRocket's rail button drag: the Gowen &amp; Perkins cylinder Cd at
+	 * the mean Mach number over the button height inside the boundary layer,
+	 * scaled by the stagnation pressure coefficient.
 	 */
-	private double calculateHoernerPressureCD(FlightConditions conditions,
+	private double calculateSubsonicPressureCD(FlightConditions conditions,
 			double stagnationCD, double refArea) {
 
 		final CoordinateIF[] instanceOffsets = button.getInstanceOffsets();
-		final double buttonHt = effectiveAerodynamicHeight();
+		final double buttonHt = button.getTotalHeight();
 
+		// accumulate Cd contribution from each rail button. If velocity is 0 just set
+		// CDmul to a value previously computed for velocity MathUtil.EPSILON and skip
+		// the loop to avoid division by 0
 		double CDmul = 0.0;
 		if (conditions.getMach() > MathUtil.EPSILON) {
 			for (int i = 0; i < button.getInstanceCount(); i++) {
 
+				// boundary layer thickness at the button location
 				double x = (button.toAbsolute(instanceOffsets[i]))[0].getX();
 				double rex = calculateReynoldsNumber(x, conditions);
 				double del = 0.37 * x / Math.pow(rex, 0.2);
 
+				// mean airspeed over the button, assuming a linear boundary layer profile
 				double mach;
 				if (buttonHt > del) {
 					mach = (buttonHt - 0.5 * del) * conditions.getMach() / buttonHt;
@@ -148,19 +133,21 @@ public class RailButtonCalc extends RocketComponentCalc {
 					mach = MathUtil.map(buttonHt / 2.0, 0, del, 0, conditions.getMach());
 				}
 
+				// Cd as a function of Mach, converted to an "effective Cd" based on the
+				// rocket velocity, since later drag calculations ignore the boundary layer
 				double cd = MathUtil.interpolate(cdDomain, cdRange, mach);
 				cd = cd * MathUtil.pow2(mach) / MathUtil.pow2(conditions.getMach());
 				CDmul += cd;
 			}
+
+			// BarrowmanCalculator multiplies by the instance count, so return the mean
 			CDmul /= button.getInstanceCount();
 		} else {
+			// value at velocity of MathUtil.EPSILON
 			CDmul = 8.786395072609939E-4;
 		}
 
-		// The Hoerner values are bluff-body drag coefficients referenced to the
-		// button frontal area. They are not pressure coefficients, so do not scale
-		// them by the vehicle stagnation coefficient.
-		return CDmul * refArea / conditions.getRefArea();
+		return CDmul * stagnationCD * refArea / conditions.getRefArea();
 	}
 
 	/**
@@ -174,7 +161,7 @@ public class RailButtonCalc extends RocketComponentCalc {
 	 * Front face Cp from oblique shock pressure coefficient.
 	 * <p>
 	 * <b>Detached shock</b> (blunt protuberance, deflection > max):
-	 * Front face Cp from normal shock stagnation pressure coefficient.
+	 * Front face Cp from the normal-shock pitot (stagnation) pressure coefficient.
 	 * <p>
 	 * Rear face pressure is reduced by Prandtl-Meyer expansion around the
 	 * trailing shoulder.
@@ -183,17 +170,17 @@ public class RailButtonCalc extends RocketComponentCalc {
 	 * protuberance.
 	 *
 	 * @param conditions flight conditions
+	 * @param mach       Mach number to evaluate at (&gt;= 1)
 	 * @param refArea    button reference area (frontal area)
 	 * @return pressure drag coefficient referenced to vehicle S_ref
 	 */
-	private double calculateSupersonicPressureCD(FlightConditions conditions, double refArea) {
-		double mach = conditions.getMach();
+	private double calculateSupersonicPressureCD(FlightConditions conditions, double mach, double refArea) {
 		double sRef = conditions.getRefArea();
 		if (sRef < 1e-12 || mach < 1.0) {
 			return 0;
 		}
 
-		final double buttonHt = effectiveAerodynamicHeight();
+		final double buttonHt = button.getTotalHeight();
 		final double outerDiam = button.getOuterDiameter();
 
 		// Effective deflection angle of the protuberance
@@ -251,12 +238,13 @@ public class RailButtonCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Compute the normal shock stagnation pressure coefficient.
+	 * Pressure coefficient on a face behind a detached (normal) shock: the pitot
+	 * stagnation pressure (Rayleigh pitot formula), not the static pressure
+	 * immediately behind the shock.
 	 */
 	private static double calculateNormalShockCp(double mach) {
 		if (mach <= 1.0) return 0;
-		double pRatio = NormalShockRelations.pressureRatio(mach, GAMMA);
-		return 2.0 / (GAMMA * mach * mach) * (pRatio - 1.0);
+		return SymmetricComponentCalc.calculateCpMax(mach, GAMMA);
 	}
 
 	/**
@@ -275,7 +263,7 @@ public class RailButtonCalc extends RocketComponentCalc {
 		double sRef = conditions.getRefArea();
 		if (sRef < 1e-12) return 0;
 
-		final double buttonHt = effectiveAerodynamicHeight();
+		final double buttonHt = button.getTotalHeight();
 		final double outerDiam = button.getOuterDiameter();
 
 		// Interference area: strip on body downstream, width ~ outerDiam, length ~ 3*buttonHt
@@ -295,18 +283,5 @@ public class RailButtonCalc extends RocketComponentCalc {
 		}
 
 		return INTERFERENCE_FRICTION_PENALTY * cf * interferenceArea / sRef;
-	}
-
-	private double effectiveAerodynamicHeight() {
-		double height = button.getTotalHeight();
-		double diameter = button.getOuterDiameter();
-		if (diameter > 0.0 && height / diameter < 0.55) {
-			// Some RASAero imports carry low-profile guide envelopes used for launch
-			// hardware placement, while the source ALX1 marks railguide drag area as
-			// zero. Keep the physical component for mass/placement, but do not model
-			// the display envelope as a large exposed bluff protuberance.
-			return 0.0;
-		}
-		return height;
 	}
 }
