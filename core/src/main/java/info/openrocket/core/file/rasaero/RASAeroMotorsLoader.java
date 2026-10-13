@@ -12,12 +12,6 @@ import java.util.List;
 public abstract class RASAeroMotorsLoader {
     /** Motors added explicitly with {@link #addMotorToCache}. They are searched first. */
     private static final List<ThrustCurveMotor> addedMotors = new ArrayList<>();
-    /**
-     * Motors of the OpenRocket motor database, loaded lazily. Null when not loaded: a failed or
-     * empty load is not cached, and the list is dropped after each import (see
-     * {@link #clearDatabaseMotors()}) so that motors the user adds later are found.
-     */
-    private static List<ThrustCurveMotor> databaseMotors = null;
 
     /**
      * Returns a RASAero motor from the motor string of its RASAero file.
@@ -44,17 +38,11 @@ public abstract class RASAeroMotorsLoader {
         if (motor != null) {
             return motor;
         }
-        if (databaseMotors == null) {
-            List<ThrustCurveMotor> loaded = loadMotorsFromOpenRocketDatabase(warnings);
-            if (!loaded.isEmpty()) {
-                databaseMotors = loaded;
-            }
-        }
-        if (databaseMotors != null) {
-            motor = findMotor(databaseMotors, motorName, manufacturer);
-            if (motor != null) {
-                return motor;
-            }
+        // The OpenRocket motor database is searched on every lookup rather than copied into a
+        // static cache, so motors added to it later are found and a failed load is not kept.
+        motor = findMotor(loadMotorsFromOpenRocketDatabase(warnings), motorName, manufacturer);
+        if (motor != null) {
+            return motor;
         }
         warnings.add("Could not find motor '" + motorString
                 + "' in the OpenRocket motors database. Please add it manually.");
@@ -83,20 +71,11 @@ public abstract class RASAeroMotorsLoader {
     }
 
     /**
-     * Drops the cached copy of the OpenRocket motor database, so that the next import reads it
-     * again. Motors added with {@link #addMotorToCache} are kept.
-     */
-    public static synchronized void clearDatabaseMotors() {
-        databaseMotors = null;
-    }
-
-    /**
      * Call this method when you don't need the RASAero motors anymore to free
      * memory. This also removes the motors added with {@link #addMotorToCache}.
      */
     public static synchronized void clearAllMotors() {
         addedMotors.clear();
-        databaseMotors = null;
     }
 
     // Not currently used for importing, because it causes some compatibility issues

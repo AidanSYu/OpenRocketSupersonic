@@ -49,8 +49,7 @@ public class RASAeroMotorsLoaderCacheTest extends BaseTestCase {
 		RASAeroMotorsLoader.addMotorToCache(motor);
 
 		assertSame(motor, RASAeroMotorsLoader.getMotorFromRASAero("Z99  (TestMfg)", new WarningSet()));
-		// The end of every RASAero import drops the cached motor database
-		RASAeroMotorsLoader.clearDatabaseMotors();
+		// Looked up again, as by a later import
 		assertSame(motor, RASAeroMotorsLoader.getMotorFromRASAero("Z99  (TestMfg)", new WarningSet()),
 				"explicitly added motors must survive the end of an import");
 	}

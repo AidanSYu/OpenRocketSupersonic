@@ -2,7 +2,6 @@ package info.openrocket.core.file.rasaero.importt;
 
 import info.openrocket.core.file.DocumentLoadingContext;
 import info.openrocket.core.file.rasaero.RASAeroCommonConstants;
-import info.openrocket.core.file.rasaero.RASAeroMotorsLoader;
 import info.openrocket.core.file.simplesax.AbstractElementHandler;
 import info.openrocket.core.file.simplesax.ElementHandler;
 import info.openrocket.core.logging.WarningSet;
@@ -43,8 +42,7 @@ public class SimulationListHandler extends AbstractElementHandler {
     @Override
     public void endHandler(String element, HashMap<String, String> attributes, String content, WarningSet warnings)
             throws SAXException {
-        // Re-read the motor database on the next import, so motors added in the meantime are found.
-        // Motors added explicitly to the loader (e.g. from external motor files) are kept.
-        RASAeroMotorsLoader.clearDatabaseMotors();
+        // Motors added explicitly to RASAeroMotorsLoader (e.g. from external motor files) are kept
+        // for later imports; the OpenRocket motor database is not cached there.
     }
 }
