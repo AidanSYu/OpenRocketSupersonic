@@ -75,7 +75,7 @@ public class FlightConfiguration implements FlightConfigurableParameter<FlightCo
 	final private InstanceMap extraRenderInstances = new InstanceMap(); // Extra instances to be rendered, besides the
 																		// active instances
 
-	private ModID boundsModID = ModID.INVALID;
+	private volatile ModID boundsModID = ModID.INVALID;
 	private BoundingBox cachedBoundsAerodynamic = new BoundingBox(); // Bounding box of all aerodynamic components
 	private BoundingBox cachedBounds = new BoundingBox(); // Bounding box of all components
 	private double cachedLengthAerodynamic = -1; // Rocket length of all aerodynamic components
@@ -789,6 +789,9 @@ public class FlightConfiguration implements FlightConfigurableParameter<FlightCo
 	 * in the current configuration.
 	 */
 	private void calculateBounds() {
+		// Capture the modID before reading the tree: if the rocket changes while the bounds are
+		// computed, the cache stays stale and is recomputed on the next call.
+		final ModID modIdAtStart = rocket.getModID();
 		BoundingBox rocketBoundsAerodynamic = new BoundingBox(); // Bounding box of all aerodynamic components
 		BoundingBox rocketBounds = new BoundingBox(); // Bounding box of all components
 
@@ -844,7 +847,6 @@ public class FlightConfiguration implements FlightConfigurableParameter<FlightCo
 			rocketBounds.update(componentBounds);
 		}
 
-		boundsModID = rocket.getModID();
 		cachedLengthAerodynamic = rocketBoundsAerodynamic.span().getX();
 		cachedLength = rocketBounds.span().getX();
 		/*
@@ -860,6 +862,8 @@ public class FlightConfiguration implements FlightConfigurableParameter<FlightCo
 		}
 		cachedBoundsAerodynamic = rocketBoundsAerodynamic;
 		cachedBounds = rocketBounds;
+		// Publish the modID last, so a reader never sees a fresh modID with stale bounds
+		boundsModID = modIdAtStart;
 	}
 
 	/**

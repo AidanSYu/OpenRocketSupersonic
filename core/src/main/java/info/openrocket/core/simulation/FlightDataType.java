@@ -203,25 +203,10 @@ public class FlightDataType implements Comparable<FlightDataType>, Groupable<Fli
 			trans.get("FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE"), "Cmq", UnitGroup.UNITS_COEFFICIENT,
 			FlightDataTypeGroup.STABILITY, 5);
 
-	//// Fin lift effectiveness (ratio of actual to theoretical lift)
-	public static final FlightDataType TYPE_FIN_LIFT_EFFECTIVENESS = newType(
-			trans.get("FlightDataType.TYPE_FIN_LIFT_EFFECTIVENESS"), "\u03b7f", UnitGroup.UNITS_COEFFICIENT,
-			FlightDataTypeGroup.STABILITY, 6);
-
-	//// Fin flutter margin (%)
-	public static final FlightDataType TYPE_FLUTTER_MARGIN = newType(
-			trans.get("FlightDataType.TYPE_FLUTTER_MARGIN"), "FM", UnitGroup.UNITS_COEFFICIENT,
-			FlightDataTypeGroup.STABILITY, 7);
-
-	//// Coning angle (deg)
-	public static final FlightDataType TYPE_CONING_ANGLE = newType(
-			trans.get("FlightDataType.TYPE_CONING_ANGLE"), "\u03b1c", UnitGroup.UNITS_ANGLE,
-			FlightDataTypeGroup.STABILITY, 8);
-
 	//// Natural pitch frequency (Hz)
 	public static final FlightDataType TYPE_NATURAL_PITCH_FREQUENCY = newType(
 			trans.get("FlightDataType.TYPE_NATURAL_PITCH_FREQUENCY"), "fn", UnitGroup.UNITS_FREQUENCY,
-			FlightDataTypeGroup.STABILITY, 9);
+			FlightDataTypeGroup.STABILITY, 6);
 
 	// Characteristic numbers
 	//// Mach number
@@ -447,9 +432,6 @@ public class FlightDataType implements Comparable<FlightDataType>, Groupable<Fli
 			TYPE_DAMPING_RATIO,
 			TYPE_NATURAL_FREQUENCY,
 			TYPE_PITCH_DAMPING_DERIVATIVE,
-			TYPE_FIN_LIFT_EFFECTIVENESS,
-			TYPE_FLUTTER_MARGIN,
-			TYPE_CONING_ANGLE,
 			TYPE_NATURAL_PITCH_FREQUENCY,
 			TYPE_CORIOLIS_ACCELERATION,
 			TYPE_REFERENCE_LENGTH,

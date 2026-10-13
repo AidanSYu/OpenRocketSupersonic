@@ -18,7 +18,11 @@ import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.Coordinate;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 public class RASPMotorLoader extends AbstractMotorLoader {
+	private static final Logger log = LoggerFactory.getLogger(RASPMotorLoader.class);
 
 	public static final String CHARSET_NAME = "ISO-8859-1";
 
@@ -53,38 +57,14 @@ public class RASPMotorLoader extends AbstractMotorLoader {
 	public List<ThrustCurveMotor.Builder> load(Reader reader, String filename, boolean removeDelayFromDesignation)
 			throws IOException {
 		List<ThrustCurveMotor.Builder> motors = new ArrayList<>();
-
-		String manufacturer = "";
-		String designation = "";
-		String comment = "";
-
-		double length = 0;
-		double diameter = 0;
-		ArrayList<Double> delays = null;
-
-		List<Double> time = new ArrayList<>();
-		List<Double> thrust = new ArrayList<>();
-
-		double propW = 0;
-		double totalW = 0;
+		// Error of the first motor that could not be read, reported if no motor could be read at all
+		String firstError = null;
 
 		try (BufferedReader in = new BufferedReader(reader)) {
-			String line;
-			String[] pieces, buf;
-
-			line = in.readLine();
+			String line = in.readLine();
 			main: while (line != null) { // Until EOF
 
-				manufacturer = "";
-				designation = "";
-				comment = "";
-				length = 0;
-				diameter = 0;
-				delays = new ArrayList<>();
-				propW = 0;
-				totalW = 0;
-				time.clear();
-				thrust.clear();
+				String comment = "";
 
 				// Read comment
 				while (line.length() == 0 || line.charAt(0) == ';') {
@@ -97,94 +77,109 @@ public class RASPMotorLoader extends AbstractMotorLoader {
 				}
 				comment = comment.trim();
 
-				// Parse header line, example:
-				// F32 24 124 5-10-15-P .0377 .0695 RV
-				// desig diam len delays prop.w tot.w manufacturer
-				pieces = split(line);
-				if (pieces.length != 7) {
-					// Skip this motor — malformed header
-					for (line = in.readLine(); (line != null)
-							&& (line.length() == 0 || line.charAt(0) != ';'); line = in.readLine()) {
-						// skip past data
-					}
-					continue;
+				// Read the header line and the data lines up to the next comment or EOF
+				String header = line;
+				List<String> dataLines = new ArrayList<>();
+				for (line = in.readLine(); (line != null)
+						&& (line.length() == 0 || line.charAt(0) != ';'); line = in.readLine()) {
+					dataLines.add(line);
 				}
 
+				// A file may hold many motors (e.g. a RASAero motor library). A malformed motor is
+				// skipped as a whole, so it can neither abort the rest of the file nor be loaded
+				// with a truncated thrust curve.
 				try {
-					designation = pieces[0];
-					diameter = Double.parseDouble(pieces[1]) / 1000.0;
-					length = Double.parseDouble(pieces[2]) / 1000.0;
-
-					if (pieces[3].equalsIgnoreCase("None")) {
-
-					} else {
-						buf = split(pieces[3], "[-,]+");
-						for (String s : buf) {
-							if (s.equalsIgnoreCase("P") ||
-									s.equalsIgnoreCase("plugged")) {
-								delays.add(Motor.PLUGGED_DELAY);
-							} else if (s.matches("[0-9]+")) {
-								// Many RASP files have "100" as an only delay
-								double d = Double.parseDouble(s);
-								if (d < 99)
-									delays.add(d);
-							}
-						}
-						Collections.sort(delays);
-					}
-
-					propW = Double.parseDouble(pieces[4]);
-					totalW = Double.parseDouble(pieces[5]);
-					manufacturer = pieces[6];
-
-					if (propW > totalW) {
-						// Skip this motor — data error in RASP file
-						for (line = in.readLine(); (line != null)
-								&& (line.length() == 0 || line.charAt(0) != ';'); line = in.readLine()) {
-							// skip
-						}
-						continue;
-					}
-
-					// Read the data
-					for (line = in.readLine(); (line != null)
-							&& (line.length() == 0 || line.charAt(0) != ';'); line = in.readLine()) {
-
-						buf = split(line);
-						if (buf.length == 0) {
-							continue;
-						} else if (buf.length == 2) {
-							time.add(Double.parseDouble(buf[0]));
-							thrust.add(Double.parseDouble(buf[1]));
-						} else {
-							break; // Malformed data line, skip rest of this motor
-						}
-					}
-
-					// Build the motor if we have enough data
-					if (time.size() >= 2) {
-						double[] delayArray = new double[delays.size()];
-						for (int i = 0; i < delays.size(); i++) {
-							delayArray[i] = delays.get(i);
-						}
-						motors.add(createRASPMotor(filename, manufacturer, designation, comment,
-								length, diameter, delayArray, propW, totalW, time, thrust, removeDelayFromDesignation));
-					}
-				} catch (NumberFormatException e) {
-					// Skip this motor — bad number format
-					for (line = in.readLine(); (line != null)
-							&& (line.length() == 0 || line.charAt(0) != ';'); line = in.readLine()) {
-						// skip
+					motors.add(parseMotor(filename, comment, header, dataLines, removeDelayFromDesignation));
+				} catch (IOException | NumberFormatException e) {
+					String error = (e instanceof NumberFormatException) ?
+							"Illegal file format. Could not convert value to a number.<br>" +
+									"Verify that each number is correctly formatted." :
+							e.getMessage();
+					log.warn("Skipping motor '{}' in RASP file {}: {}", header.trim(), filename, error);
+					if (firstError == null) {
+						firstError = error;
 					}
 				}
 			}
-
-		} catch (NumberFormatException e) {
-			throw new IOException("Illegal file format. Could not convert value to a number.<br" +
-					">Verify that each number is correctly formatted.");
 		}
 
+		if (motors.isEmpty() && firstError != null) {
+			throw new IOException(firstError);
+		}
 		return motors;
+	}
+
+	/**
+	 * Parse one motor: its header line and thrust curve data lines.
+	 *
+	 * @throws IOException           if the motor definition is illegal
+	 * @throws NumberFormatException if a value is not a number
+	 */
+	private static ThrustCurveMotor.Builder parseMotor(String filename, String comment, String header,
+			List<String> dataLines, boolean removeDelayFromDesignation) throws IOException {
+		// Parse header line, example:
+		// F32 24 124 5-10-15-P .0377 .0695 RV
+		// desig diam len delays prop.w tot.w manufacturer
+		String[] pieces = split(header);
+		if (pieces.length != 7) {
+			throw new IOException("Illegal file format. Motor header line must contain 7 fields:<br>" +
+					"&nbsp designation diameter length delays propellantWeight totalWeight manufacturer");
+		}
+
+		String designation = pieces[0];
+		double diameter = Double.parseDouble(pieces[1]) / 1000.0;
+		double length = Double.parseDouble(pieces[2]) / 1000.0;
+
+		List<Double> delays = new ArrayList<>();
+		if (!pieces[3].equalsIgnoreCase("None")) {
+			for (String s : split(pieces[3], "[-,]+")) {
+				if (s.equalsIgnoreCase("P") ||
+						s.equalsIgnoreCase("plugged")) {
+					delays.add(Motor.PLUGGED_DELAY);
+				} else if (s.matches("[0-9]+")) {
+					// Many RASP files have "100" as an only delay
+					double d = Double.parseDouble(s);
+					if (d < 99)
+						delays.add(d);
+				}
+			}
+			Collections.sort(delays);
+		}
+
+		double propW = Double.parseDouble(pieces[4]);
+		double totalW = Double.parseDouble(pieces[5]);
+		String manufacturer = pieces[6];
+
+		if (propW > totalW) {
+			throw new IOException("Propellant weight exceeds total weight in " +
+					"RASP file " + filename);
+		}
+
+		// Read the data
+		List<Double> time = new ArrayList<>();
+		List<Double> thrust = new ArrayList<>();
+		for (String dataLine : dataLines) {
+			String[] buf = split(dataLine);
+			if (buf.length == 0) {
+				continue;
+			} else if (buf.length == 2) {
+				time.add(Double.parseDouble(buf[0]));
+				thrust.add(Double.parseDouble(buf[1]));
+			} else {
+				throw new IOException("Illegal file format.<br>" +
+						"Data should only have 2 entries: a time and thrust value.");
+			}
+		}
+
+		if (time.size() < 2) {
+			throw new IOException("Illegal file format, too short thrust-curve.");
+		}
+		double[] delayArray = new double[delays.size()];
+		for (int i = 0; i < delays.size(); i++) {
+			delayArray[i] = delays.get(i);
+		}
+		return createRASPMotor(filename, manufacturer, designation, comment,
+				length, diameter, delayArray, propW, totalW, time, thrust, removeDelayFromDesignation);
 	}
 
 	@Override

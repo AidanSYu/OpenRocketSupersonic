@@ -50,23 +50,7 @@ public class TelemetryDataTypeTest extends BaseTestCase {
 		assertFalse(FlightDataType.TYPE_BASE_DRAG_COEFF.getName().isBlank());
 	}
 
-	@Test
-	public void testFinLiftEffectivenessType() {
-		assertNotNull(FlightDataType.TYPE_FIN_LIFT_EFFECTIVENESS);
-		assertSame(UnitGroup.UNITS_COEFFICIENT, FlightDataType.TYPE_FIN_LIFT_EFFECTIVENESS.getUnitGroup());
-		assertEquals("\u03b7f", FlightDataType.TYPE_FIN_LIFT_EFFECTIVENESS.getSymbol());
-		assertFalse(FlightDataType.TYPE_FIN_LIFT_EFFECTIVENESS.getName().isBlank());
-	}
-
 	// ---- 12b: Dynamic stability & thermo-structural types ----
-
-	@Test
-	public void testFlutterMarginType() {
-		assertNotNull(FlightDataType.TYPE_FLUTTER_MARGIN);
-		assertSame(UnitGroup.UNITS_COEFFICIENT, FlightDataType.TYPE_FLUTTER_MARGIN.getUnitGroup());
-		assertEquals("FM", FlightDataType.TYPE_FLUTTER_MARGIN.getSymbol());
-		assertFalse(FlightDataType.TYPE_FLUTTER_MARGIN.getName().isBlank());
-	}
 
 	@Test
 	public void testMagnusSideForceType() {
@@ -75,14 +59,6 @@ public class TelemetryDataTypeTest extends BaseTestCase {
 		assertSame(UnitGroup.UNITS_COEFFICIENT, FlightDataType.TYPE_MAGNUS_SIDE_FORCE.getUnitGroup());
 		assertEquals("Cy_pa", FlightDataType.TYPE_MAGNUS_SIDE_FORCE.getSymbol());
 		assertFalse(FlightDataType.TYPE_MAGNUS_SIDE_FORCE.getName().isBlank());
-	}
-
-	@Test
-	public void testConingAngleType() {
-		assertNotNull(FlightDataType.TYPE_CONING_ANGLE);
-		assertSame(UnitGroup.UNITS_ANGLE, FlightDataType.TYPE_CONING_ANGLE.getUnitGroup());
-		assertEquals("\u03b1c", FlightDataType.TYPE_CONING_ANGLE.getSymbol());
-		assertFalse(FlightDataType.TYPE_CONING_ANGLE.getName().isBlank());
 	}
 
 	@Test
@@ -125,10 +101,7 @@ public class TelemetryDataTypeTest extends BaseTestCase {
 		assertTrue(allTypes.contains(FlightDataType.TYPE_FRICTION_DRAG_COEFF), "FRICTION_DRAG_COEFF missing from ALL_TYPES");
 		assertTrue(allTypes.contains(FlightDataType.TYPE_PRESSURE_DRAG_COEFF), "PRESSURE_DRAG_COEFF missing from ALL_TYPES");
 		assertTrue(allTypes.contains(FlightDataType.TYPE_BASE_DRAG_COEFF), "BASE_DRAG_COEFF missing from ALL_TYPES");
-		assertTrue(allTypes.contains(FlightDataType.TYPE_FIN_LIFT_EFFECTIVENESS), "FIN_LIFT_EFFECTIVENESS missing from ALL_TYPES");
-		assertTrue(allTypes.contains(FlightDataType.TYPE_FLUTTER_MARGIN), "FLUTTER_MARGIN missing from ALL_TYPES");
 		assertTrue(allTypes.contains(FlightDataType.TYPE_MAGNUS_SIDE_FORCE), "MAGNUS_SIDE_FORCE missing from ALL_TYPES");
-		assertTrue(allTypes.contains(FlightDataType.TYPE_CONING_ANGLE), "CONING_ANGLE missing from ALL_TYPES");
 		assertTrue(allTypes.contains(FlightDataType.TYPE_NATURAL_PITCH_FREQUENCY), "NATURAL_PITCH_FREQUENCY missing from ALL_TYPES");
 		assertTrue(allTypes.contains(FlightDataType.TYPE_STAGNATION_TEMPERATURE), "STAGNATION_TEMPERATURE missing from ALL_TYPES");
 		assertTrue(allTypes.contains(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE), "PITCH_DAMPING_DERIVATIVE missing from ALL_TYPES");

@@ -13,6 +13,7 @@ import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.Marshaller;
 
 import info.openrocket.core.logging.ErrorSet;
+import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,8 +25,10 @@ import info.openrocket.core.file.rocksim.RockSimCommonConstants;
 import info.openrocket.core.masscalc.MassCalculator;
 import info.openrocket.core.masscalc.RigidBody;
 import info.openrocket.core.rocketcomponent.AxialStage;
+import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
+import info.openrocket.core.rocketcomponent.RocketComponent;
 
 /**
  * This class is responsible for converting an OpenRocket design to a Rocksim design.
@@ -64,6 +67,7 @@ public class RockSimSaver extends RocketSaver {
 	@Override
 	public void save(OutputStream dest, OpenRocketDocument doc, StorageOptions options, WarningSet warnings, ErrorSet errors) throws IOException {
 		log.info("Saving .rkt file");
+		addUnsupportedFeatureWarnings(doc.getRocket(), warnings);
 
 		BufferedWriter writer = new BufferedWriter(new OutputStreamWriter(dest, StandardCharsets.UTF_8));
 		String payload = marshalToRockSim(doc);
@@ -77,6 +81,22 @@ public class RockSimSaver extends RocketSaver {
 		}
 		writer.write(payload);
 		writer.flush();
+	}
+
+	/**
+	 * Warns about fin features that the RockSim format cannot represent and that are therefore
+	 * changed on export.
+	 */
+	static void addUnsupportedFeatureWarnings(Rocket rocket, WarningSet warnings) {
+		if (warnings == null) {
+			return;
+		}
+		for (RocketComponent component : rocket) {
+			if (component instanceof FinSet fins && fins.getCrossSection() == FinSet.CrossSection.HEXAGONAL) {
+				warnings.add(Warning.fromString("Fin set '" + fins.getName() + "' has a hexagonal cross section, " +
+						"which RockSim does not support. It was exported with a square cross section."));
+			}
+		}
 	}
 
 	@Override

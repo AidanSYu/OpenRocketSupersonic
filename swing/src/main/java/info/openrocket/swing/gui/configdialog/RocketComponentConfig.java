@@ -17,6 +17,10 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -40,6 +44,7 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 import info.openrocket.core.rocketcomponent.ComponentChangeEvent;
+import info.openrocket.core.rocketcomponent.ComponentChangeListener;
 import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.NoseCone;
 import info.openrocket.core.rocketcomponent.Rocket;
@@ -74,12 +79,26 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.preferences.ApplicationPreferences;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.Invalidatable;
+import info.openrocket.core.util.ModID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public class RocketComponentConfig extends JPanel implements Invalidatable, InvalidatingWidget {
 	private static final long serialVersionUID = -2925484062132243982L;
 
 	private static final Translator trans = Application.getTranslator();
 	private static final ApplicationPreferences preferences = Application.getPreferences();
+	private static final Logger log = LoggerFactory.getLogger(RocketComponentConfig.class);
+
+	private static final int OVERRIDE_CD_DEBOUNCE_MS = 150;
+	/** Shared background worker for the display value of the override CD spinner. */
+	private static final ExecutorService overrideCDExecutor = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "OverrideCD-compute");
+		t.setDaemon(true);
+		t.setPriority(Thread.NORM_PRIORITY - 1);
+		return t;
+	});
 	
 	protected final OpenRocketDocument document;
 	protected final RocketComponent component;
@@ -108,6 +127,10 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	
 	private JLabel infoLabel;
 	private StyledLabel multiCompEditLabel;
+
+	private DoubleModel overrideCDModel;
+	/** Monotonic request counter; results of superseded override CD computations are discarded. */
+	private final AtomicLong overrideCDRequestId = new AtomicLong(0);
 
 	private boolean allSameType;		// Checks whether all listener components are of the same type as <component>
 	private boolean allMassive;			// Checks whether all listener components, and this component, are massive
@@ -738,7 +761,18 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 
     	// BEGIN OVERRIDE CD ------------------------------------------
 		checkboxes = new JPanel(new MigLayout("inset 0"));
-		bm = new BooleanModel(component, "CDOverridden");
+		bm = new BooleanModel(component, "CDOverridden") {
+			@Override
+			public void setValue(boolean b) {
+				// The override value starts from the displayed (computed) CD. That value is only
+				// cached, so make sure it is current before enabling the override, otherwise the
+				// override could start at a stale value or at 0.
+				if (b && !component.isCDOverridden() && component.isOverrideCDStale()) {
+					computeOverrideCDNow();
+				}
+				super.setValue(b);
+			}
+		};
 		register(bm);
 		check = new JCheckBox(bm);
 		//// Override coefficient of drag:
@@ -773,6 +807,7 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 		
 		m = new DoubleModel(component, "OverrideCD", UnitGroup.UNITS_COEFFICIENT, Double.NEGATIVE_INFINITY, Double.POSITIVE_INFINITY);
 		register(m);
+		overrideCDModel = m;
 		spin = new JSpinner(m.getSpinnerModel());
 
 		spin.setEditor(new SpinnerEditor(spin));
@@ -797,11 +832,30 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 
 		// END OVERRIDE CD --------------------------------------------------
 
-		// Asynchronously compute the display CD so the spinner shows the actual value
-		// without blocking the EDT.  The result is written back via updateCachedCD()
-		// and a NONFUNCTIONAL_CHANGE event refreshes the DoubleModel.
+		// Compute the display CD in the background so the spinner shows the actual value
+		// without blocking the EDT, and keep it current while the rocket is edited.
 		if (!component.isCDOverridden() && component.isOverrideCDStale()) {
 			refreshOverrideCDAsync();
+		}
+		final Rocket rocket = component.getRoot() instanceof Rocket ? (Rocket) component.getRoot() : null;
+		if (rocket != null) {
+			// Coalesce bursts of edits, and copy the rocket outside its change-event dispatch
+			final javax.swing.Timer overrideCDTimer = new javax.swing.Timer(OVERRIDE_CD_DEBOUNCE_MS, e -> {
+				if (!component.isCDOverridden() && component.isOverrideCDStale()) {
+					refreshOverrideCDAsync();
+				}
+			});
+			overrideCDTimer.setRepeats(false);
+			final ComponentChangeListener overrideCDListener = e -> {
+				if (!e.isNonFunctionalChange() && !component.isCDOverridden()) {
+					overrideCDTimer.restart();
+				}
+			};
+			rocket.addComponentChangeListener(overrideCDListener);
+			register(() -> {
+				overrideCDTimer.stop();
+				rocket.removeComponentChangeListener(overrideCDListener);
+			});
 		}
 
 		// OVERRIDE MASS, CG DOESN'T INCLUDE MOTORS  --------------------------------------------------
@@ -816,27 +870,70 @@ public class RocketComponentConfig extends JPanel implements Invalidatable, Inva
 	
 	
 	/**
-	 * Computes the component's CD on a background thread and updates the cached value.
-	 * Fires a NONFUNCTIONAL_CHANGE event on the EDT so the override CD spinner refreshes.
+	 * Computes the component's display CD in the background and writes it back on the EDT.
+	 * <p>
+	 * The aerodynamic calculation runs on a copy of the rocket, never on the live rocket the user
+	 * is editing. The result only updates the component's cached display value and this dialog's
+	 * spinner; it deliberately fires no rocket change event, so it does not touch the document's
+	 * modification state or undo/redo history.
 	 */
 	private void refreshOverrideCDAsync() {
-		final RocketComponent comp = component;
-		Thread t = new Thread(() -> {
-			try {
-				Rocket rocket = comp.getRocket();
-				var aeroId = rocket.getAerodynamicModID();
-				double cd = comp.getComponentCD(0, 0, preferences.getDefaultMach(), 0);
-				comp.updateCachedCD(cd, aeroId);
-				// Fire on EDT so DoubleModel re-reads the updated value
-				SwingUtilities.invokeLater(() -> {
-					comp.fireComponentChangeEvent(ComponentChangeEvent.NONFUNCTIONAL_CHANGE);
-				});
-			} catch (Exception e) {
-				// Component detached or calculation failed — leave cached value as-is
+		final Rocket rocket;
+		try {
+			rocket = component.getRocket();
+		} catch (IllegalStateException e) {
+			return;		// component is not attached to a rocket (yet)
+		}
+		final long requestId = overrideCDRequestId.incrementAndGet();
+		final ModID aeroId = rocket.getAerodynamicModID();
+		final Rocket copy = rocket.copyWithOriginalID();
+		final UUID componentId = component.getID();
+		final double mach = preferences.getDefaultMach();
+
+		overrideCDExecutor.submit(() -> {
+			if (requestId != overrideCDRequestId.get()) {
+				return;		// superseded before it started
 			}
-		}, "OverrideCD-async");
-		t.setDaemon(true);
-		t.start();
+			final double cd;
+			try {
+				RocketComponent copyComponent = copy.findComponent(componentId);
+				if (copyComponent == null) {
+					return;
+				}
+				cd = copyComponent.getComponentCD(0, 0, mach, 0);
+			} catch (RuntimeException e) {
+				log.warn("Could not compute the display CD of " + componentId, e);
+				return;
+			}
+			SwingUtilities.invokeLater(() -> applyOverrideCD(cd, aeroId, requestId));
+		});
+	}
+
+	/**
+	 * Computes the component's display CD synchronously on the EDT. Used when the override is
+	 * enabled, so that the override value never starts from a stale or zero value.
+	 */
+	private void computeOverrideCDNow() {
+		final Rocket rocket;
+		try {
+			rocket = component.getRocket();
+		} catch (IllegalStateException e) {
+			return;
+		}
+		overrideCDRequestId.incrementAndGet();		// any pending background result is now stale
+		final ModID aeroId = rocket.getAerodynamicModID();
+		component.updateCachedCD(component.getComponentCD(0, 0, preferences.getDefaultMach(), 0), aeroId);
+	}
+
+	private void applyOverrideCD(double cd, ModID aeroId, long requestId) {
+		if (requestId != overrideCDRequestId.get() || component.isCDOverridden()) {
+			return;
+		}
+		component.updateCachedCD(cd, aeroId);
+		if (overrideCDModel != null) {
+			// Re-read the value from the component without firing a rocket change event
+			overrideCDModel.stateChanged(null);
+		}
 	}
 
 	private JPanel commentTab() {

@@ -1,6 +1,7 @@
 package info.openrocket.swing.gui.scalefigure;
 
 
+import info.openrocket.core.aerodynamics.AbstractAerodynamicCalculator;
 import info.openrocket.core.aerodynamics.AerodynamicCalculator;
 import info.openrocket.core.aerodynamics.BarrowmanCalculator;
 import info.openrocket.core.aerodynamics.FlightConditions;
@@ -16,6 +17,7 @@ import info.openrocket.core.masscalc.RigidBody;
 import info.openrocket.core.rocketcomponent.ComponentChangeEvent;
 import info.openrocket.core.rocketcomponent.ComponentChangeListener;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
+import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.FlightConfigurationId;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -276,6 +278,8 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private Future<?> currentExtrasComputation;
 	/** Monotonically increasing ID to detect stale results */
 	private final AtomicLong extrasRequestId = new AtomicLong(0);
+	/** Selected flight configuration at the last rocket change, to detect configuration switches */
+	private FlightConfigurationId lastSelectedConfigId;
 
 
 	/**
@@ -551,27 +555,28 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		// Single unified listener for all rocket changes.
 		// Note: Rocket.notifyAllListeners() fires BOTH ComponentChangeListener AND
 		// StateChangeListener for every event — using both would cause 2x updateFigures().
+		lastSelectedConfigId = document.getSelectedConfiguration().getId();
 		rkt.addComponentChangeListener(new ComponentChangeListener() {
 			@Override
 			public void componentChanged(ComponentChangeEvent e) {
-				long t0 = System.nanoTime();
-				boolean needsExtras = e.isAerodynamicChange() || e.isMassChange() || e.isTreeChange();
+				// Selecting another flight configuration only fires a non-functional event, but it
+				// changes the motors and active stages, so it needs the extras as well.
+				final FlightConfigurationId selectedId = document.getSelectedConfiguration().getId();
+				final boolean configChanged = !selectedId.equals(lastSelectedConfigId);
+				lastSelectedConfigId = selectedId;
+				boolean needsExtras = e.isAerodynamicChange() || e.isMassChange() || e.isTreeChange() ||
+						e.isMotorChange() || e.isEventChange() || e.isUndoChange() || configChanged;
 
 				if (is3d && e.isTextureChange()) {
 					figure3d.flushTextureCaches();
 				}
 				// Immediately repaint figure geometry (cheap with shape caching)
 				updateFigures();
-				long t1 = System.nanoTime();
 				scrollPane.componentResized(null);
-				long t2 = System.nanoTime();
-				// Only schedule expensive CP/CG computation if aero/mass/tree changed
+				// Only schedule the expensive CP/CG computation if something it depends on changed
 				if (needsExtras) {
 					scheduleExtrasUpdate();
 				}
-				long t3 = System.nanoTime();
-				log.info("[PERF] componentChanged: updateFigures={}ms, scrollResize={}ms, total={}ms, event={}",
-						(t1 - t0) / 1_000_000.0, (t2 - t1) / 1_000_000.0, (t3 - t0) / 1_000_000.0, e);
 			}
 		});
 
@@ -1274,7 +1279,9 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	 * results on the EDT. Cancels any in-progress computation first.
 	 */
 	private void updateExtrasAsync() {
-		long t0 = System.nanoTime();
+		if (extrasComputeExecutor.isShutdown()) {
+			return;
+		}
 		// Cancel any in-progress background computation
 		if (currentExtrasComputation != null && !currentExtrasComputation.isDone()) {
 			currentExtrasComputation.cancel(true);
@@ -1294,17 +1301,12 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 		final boolean showWarningsSelected = (this.showWarnings != null) && showWarnings.isSelected();
 		final RocketPanel.VIEW_TYPE viewType = figure.getCurrentViewType();
 
-		long t1 = System.nanoTime();
 		// Deep-copy the rocket for thread-safe background computation
 		final Rocket duplicate = (Rocket) document.getRocket().copy();
-		long t2 = System.nanoTime();
 		final FlightConfiguration bgConfig = duplicate.getSelectedConfiguration();
 
 		// Create a fresh calculator instance (clean caches, no shared state)
 		final AerodynamicCalculator bgCalc = aerodynamicCalculator.newInstance();
-		long t3 = System.nanoTime();
-		log.info("[PERF] updateExtrasAsync EDT setup: params={}ms, Rocket.copy={}ms, newCalc={}ms, total={}ms",
-				(t1 - t0) / 1_000_000.0, (t2 - t1) / 1_000_000.0, (t3 - t2) / 1_000_000.0, (t3 - t0) / 1_000_000.0);
 
 		// Phase B: submit background computation
 		currentExtrasComputation = extrasComputeExecutor.submit(() -> {
@@ -1315,44 +1317,111 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 				conditions.setMach(mach);
 				conditions.setAOA(aoa);
 				conditions.setRollRate(roll);
-				// Always use a fixed theta for background display — getWorstCP() runs 360×
-				// full supersonic aero calculations (~300s) which is unacceptably slow.
-				conditions.setTheta(hasTheta ? theta : 0);
 
 				WarningSet bgWarnings = new WarningSet();
-				long bgT0 = System.nanoTime();
-				CoordinateIF cp = bgCalc.getCP(bgConfig, conditions, bgWarnings);
-				long bgT1 = System.nanoTime();
+				final CoordinateIF cp;
+				if (hasTheta) {
+					conditions.setTheta(theta);
+					cp = bgCalc.getCP(bgConfig, conditions, bgWarnings);
+				} else {
+					cp = computeWorstCP(bgCalc, bgConfig, conditions, bgWarnings);
+				}
 
 				if (Thread.currentThread().isInterrupted()) return;
 
 				CoordinateIF cg = MassCalculator.calculateLaunch(bgConfig).getCM();
-				long bgT2 = System.nanoTime();
 				RigidBody emptyInfo = MassCalculator.calculateStructure(bgConfig);
-				long bgT3 = System.nanoTime();
-				log.info("[PERF] Background compute: getCP={}ms, massLaunch={}ms, massStruct={}ms, total={}ms",
-						(bgT1 - bgT0) / 1_000_000.0, (bgT2 - bgT1) / 1_000_000.0,
-						(bgT3 - bgT2) / 1_000_000.0, (bgT3 - bgT0) / 1_000_000.0);
 
 				if (Thread.currentThread().isInterrupted()) return;
 
 				// Phase C: apply results on EDT
-				final CoordinateIF finalCp = cp;
-				final CoordinateIF finalCg = cg;
 				SwingUtilities.invokeLater(() -> {
 					// Discard if a newer request has been submitted
 					if (requestId != extrasRequestId.get()) return;
 
-					applyExtrasResults(finalCp, finalCg, emptyInfo, bgWarnings, curConfig,
+					applyExtrasResults(cp, cg, emptyInfo, bgWarnings, curConfig,
 							rotation, viewType, mach, theta, showWarningsSelected);
 				});
+			} catch (InterruptedException e) {
+				// Superseded by a newer request
 			} catch (Exception e) {
-				if (!(e instanceof InterruptedException) &&
-						!(e.getCause() instanceof InterruptedException)) {
+				if (!(e.getCause() instanceof InterruptedException)) {
 					log.error("Background CP/CG computation failed", e);
 				}
 			}
 		});
+	}
+
+	/** Sweep step of {@link #computeWorstCP}, in units of the one-degree grid of getWorstCP. */
+	private static final int WORST_CP_COARSE_STEP = 10;
+
+	/**
+	 * Returns the worst-case (foremost) CP over all roll angles, with the same result as
+	 * {@link AerodynamicCalculator#getWorstCP}, and stores the worst roll angle in the conditions.
+	 * <p>
+	 * Only fin sets with one or two fins make the CP depend on the roll angle: Barrowman's per-fin
+	 * normal force scales with sin^2(theta - phi_i), whose sum over three or more equally spaced fins
+	 * is N/2 for every theta. In that case a single evaluation gives the same result. Otherwise each
+	 * fin contributes a + b*cos(2*theta), so the CP, a ratio of two such sums, has a single minimum
+	 * per half turn. A coarse sweep on the one-degree grid of getWorstCP, refined around its best
+	 * point, then finds the same grid minimum with about a seventh of the evaluations.
+	 *
+	 * @throws InterruptedException if the calling thread is interrupted during the sweep
+	 */
+	static CoordinateIF computeWorstCP(AerodynamicCalculator calculator, FlightConfiguration config,
+									   FlightConditions conditions, WarningSet warnings) throws InterruptedException {
+		if (!hasRollDependentFins(config)) {
+			conditions.setTheta(0);
+			return calculator.getCP(config, conditions, warnings);
+		}
+
+		final int divisions = AbstractAerodynamicCalculator.DIVISIONS;
+		FlightConditions cond = conditions.clone();
+		CoordinateIF worst = new Coordinate(Double.MAX_VALUE);
+		int worstIndex = 0;
+		for (int i = 0; i < divisions; i += WORST_CP_COARSE_STEP) {
+			CoordinateIF cp = cpAtGridIndex(calculator, config, cond, warnings, i);
+			if ((cp.getWeight() > MathUtil.EPSILON) && (cp.getX() < worst.getX())) {
+				worst = cp;
+				worstIndex = i;
+			}
+		}
+		final int coarseIndex = worstIndex;
+		for (int offset = 1 - WORST_CP_COARSE_STEP; offset < WORST_CP_COARSE_STEP; offset++) {
+			if (offset == 0) {
+				continue;
+			}
+			int i = Math.floorMod(coarseIndex + offset, divisions);
+			CoordinateIF cp = cpAtGridIndex(calculator, config, cond, warnings, i);
+			if ((cp.getWeight() > MathUtil.EPSILON) && (cp.getX() < worst.getX())) {
+				worst = cp;
+				worstIndex = i;
+			}
+		}
+
+		conditions.setTheta(2 * Math.PI * worstIndex / divisions);
+		return worst;
+	}
+
+	private static CoordinateIF cpAtGridIndex(AerodynamicCalculator calculator, FlightConfiguration config,
+											  FlightConditions cond, WarningSet warnings, int index) throws InterruptedException {
+		if (Thread.currentThread().isInterrupted()) {
+			throw new InterruptedException();
+		}
+		cond.setTheta(2 * Math.PI * index / AbstractAerodynamicCalculator.DIVISIONS);
+		return calculator.getCP(config, cond, warnings);
+	}
+
+	/**
+	 * @return whether an active fin set has one or two fins, which makes the CP depend on the roll angle
+	 */
+	static boolean hasRollDependentFins(FlightConfiguration config) {
+		for (RocketComponent c : config.getActiveComponents()) {
+			if (c instanceof FinSet && ((FinSet) c).getFinCount() <= 2) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
@@ -1362,7 +1431,6 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 									WarningSet bgWarnings, FlightConfiguration curConfig,
 									double rotation, VIEW_TYPE viewType, double mach,
 									double theta, boolean showWarningsSelected) {
-		long applyT0 = System.nanoTime();
 		double cpx = Double.NaN, cpy = Double.NaN;
 		double cgx = Double.NaN, cgy = Double.NaN;
 
@@ -1441,8 +1509,6 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 		// Now handle background flight simulation (runs on its own executor)
 		updateBackgroundFlightSim(curConfig);
-		long applyT1 = System.nanoTime();
-		log.info("[PERF] applyExtrasResults: total={}ms", (applyT1 - applyT0) / 1_000_000.0);
 	}
 
 	/**
@@ -1453,6 +1519,11 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 	private WarningSet warnings = new WarningSet();
 
 	public void updateExtras() {
+		// Results of any pending background computation are now stale (they may be for another view)
+		extrasRequestId.incrementAndGet();
+		if (currentExtrasComputation != null && !currentExtrasComputation.isDone()) {
+			currentExtrasComputation.cancel(true);
+		}
 		CoordinateIF cp, cg;
 		double cgx = Double.NaN;
 		double cgy = Double.NaN;
@@ -1488,9 +1559,17 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 			conditions.setRollRate(0);
 		}
 
-		// Use a fixed theta — getWorstCP() runs 360× full supersonic aero calculations
-		conditions.setTheta(!Double.isNaN(cpTheta) ? cpTheta : 0);
-		cp = aerodynamicCalculator.getCP(curConfig, conditions, warnings);
+		if (!Double.isNaN(cpTheta)) {
+			conditions.setTheta(cpTheta);
+			cp = aerodynamicCalculator.getCP(curConfig, conditions, warnings);
+		} else {
+			try {
+				cp = computeWorstCP(aerodynamicCalculator, curConfig, conditions, warnings);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return;
+			}
+		}
 		extraText.setTheta(cpTheta);
 		if (cp.getWeight() > MathUtil.EPSILON){
 			cpx = cp.getX();
@@ -1718,6 +1797,19 @@ public class RocketPanel extends JPanel implements TreeSelectionListener, Change
 
 		backgroundSimulationWorker = new BackgroundSimulationWorker(document, sims);
 		backgroundSimulationExecutor.execute(backgroundSimulationWorker);
+	}
+
+	/**
+	 * Releases the background resources of this panel. Call when its document is closed.
+	 */
+	public void dispose() {
+		if (extrasDebounceTimer != null) {
+			extrasDebounceTimer.stop();
+		}
+		pendingExtrasUpdate = false;
+		extrasRequestId.incrementAndGet();
+		extrasComputeExecutor.shutdownNow();
+		stopBackgroundSimulation();
 	}
 
 	/**
