@@ -443,6 +443,8 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         // the RASAero launch-site atmosphere became the import default and Baro records are compared
         // as altimeter readings, the honest corpus numbers are: avg |error| 6.25 %, 83.3 % within
         // +-10 %, 41.7 % within +-5 % (RASAero II on the same records: 5.55 %, 95.8 %, 50.0 %).
+        // Ratcheted 2026-10-15 after the skin-temperature friction (Van Driest II at the transient
+        // wall temperature, NACA TN 3391) and the 2-D fin trailing-edge base: 5.49 %, 87.5 %, 50.0 %.
         // The gates lock those values. Do NOT relax them without re-running the full corpus; tighten
         // them when a physics change, justified independently of this corpus, improves them.
         double withinTen = 100.0 * orpUnder10 / total;
@@ -451,14 +453,14 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         assertEquals(0, abnormalEnds,
                 "SimVReal corpus abnormal endings must stay at 0. "
                         + "Any SIM_ABORT or MAXTIME without ground hit breaks the AST stability claim.");
-        assertTrue(avgOrpError <= 6.5,
-                String.format("SimVReal corpus avg |error| = %.2f%% exceeds gate 6.5%% (frozen value 6.25%%).",
+        assertTrue(avgOrpError <= 5.75,
+                String.format("SimVReal corpus avg |error| = %.2f%% exceeds gate 5.75%% (frozen value 5.49%%).",
                         avgOrpError));
-        assertTrue(withinTen >= 83.0,
-                String.format("SimVReal within ±10%% = %.1f%% fell below gate 83%% (frozen value 83.3%%).",
+        assertTrue(withinTen >= 87.0,
+                String.format("SimVReal within ±10%% = %.1f%% fell below gate 87%% (frozen value 87.5%%).",
                         withinTen));
-        assertTrue(withinFive >= 41.0,
-                String.format("SimVReal within ±5%% = %.1f%% fell below gate 41%% (frozen value 41.7%%).",
+        assertTrue(withinFive >= 50.0,
+                String.format("SimVReal within ±5%% = %.1f%% fell below gate 50%% (frozen value 50.0%%).",
                         withinFive));
     }
 
