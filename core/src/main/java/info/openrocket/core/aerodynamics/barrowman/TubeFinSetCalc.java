@@ -130,7 +130,7 @@ public class TubeFinSetCalc extends TubeCalc {
 		// As stated in techdoc.pdf, it's normalized by (1/2) rho v^2 (see section 3.1.1)
 		final double arprime = 2 * ar / Math.PI;
 		cnaconst = 2 * (arprime / (1 + arprime)) * Math.PI * Math.PI * innerRadius * chord;
-		log.debug("ar " + ar + ", cnaconst " + cnaconst);
+		log.debug("ar {}, cnaconst {}", ar, cnaconst);
 	}
 
 	/*
@@ -156,7 +156,7 @@ public class TubeFinSetCalc extends TubeCalc {
 		}
 
 		// Calculate CNa
-		log.debug("body radius " + bodyRadius + ", ref area " + conditions.getRefArea());
+		log.debug("body radius {}, ref area {}", bodyRadius, conditions.getRefArea());
 		final double cna = cnaconst / conditions.getRefArea();
 
 		// Calculate CP position
@@ -207,7 +207,7 @@ public class TubeFinSetCalc extends TubeCalc {
 		forces.setCside(0);
 		forces.setCyaw(0);
 
-		log.debug(forces.toString());
+		log.debug("{}", forces);
 	}
 
 	/**

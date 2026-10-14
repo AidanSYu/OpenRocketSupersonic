@@ -120,6 +120,23 @@ public class ShockGeometry {
 	 */
 	private final List<LocalConditions> lo;
 	private final List<LocalConditions> hi;
+	/*
+	 * Station x and local Mach as arrays, for the readers that sample many positions per
+	 * evaluation (getSurfaceMachAt): x and Mach of the stations (or of the lower node), and the
+	 * Mach of the upper node (null when the stations are not interpolated). The values are the
+	 * fields of the same LocalConditions, so they read exactly the same numbers.
+	 */
+	private final double[] xs;
+	private final double[] loMach;
+	private final double[] hiMach;
+	/** Whether xs is non-decreasing (always so for the body march; checked, not assumed). */
+	private final boolean sortedStations;
+	/**
+	 * Station interval of the last getSurfaceMachAt, where the next search starts. It affects
+	 * only the amount of work, never the result (see intervalNear), so a stale or racy value is
+	 * harmless.
+	 */
+	private int searchHint = -1;
 	private final double t;
 	private final boolean blending;
 	private final double blend;
@@ -135,6 +152,10 @@ public class ShockGeometry {
 		this.bodyAftX = Double.NaN;
 		this.lo = null;
 		this.hi = null;
+		this.xs = new double[0];
+		this.loMach = new double[0];
+		this.hiMach = null;
+		this.sortedStations = true;
 		this.t = 0;
 		this.blending = false;
 		this.blend = 0;
@@ -147,20 +168,27 @@ public class ShockGeometry {
 		this.bodyAftX = bodyAftX;
 		this.lo = null;
 		this.hi = null;
+		this.xs = stationXs(stations);
+		this.loMach = stationMachs(stations);
+		this.hiMach = null;
+		this.sortedStations = isSorted(xs);
 		this.t = 0;
 		this.blending = false;
 		this.blend = 0;
 	}
 
-	/** Stations interpolated on demand between the same-layout node lists lo and hi. */
-	private ShockGeometry(double freestreamMach, List<LocalConditions> lo, List<LocalConditions> hi, double t,
-			double bodyAftX) {
+	/** Stations interpolated on demand between the same-layout nodes lo and hi. */
+	private ShockGeometry(double freestreamMach, Node lo, Node hi, double t, double bodyAftX) {
 		this.freestreamMach = freestreamMach;
 		this.isSupersonic = true;
 		this.stations = null;
 		this.bodyAftX = bodyAftX;
-		this.lo = lo;
-		this.hi = hi;
+		this.lo = lo.stations;
+		this.hi = hi.stations;
+		this.xs = lo.x;
+		this.loMach = lo.mach;
+		this.hiMach = hi.mach;
+		this.sortedStations = lo.sorted;
 		this.t = t;
 		if (freestreamMach < SHOCK_BLEND_MACH) {
 			double b = (freestreamMach - 1.0) / (SHOCK_BLEND_MACH - 1.0);
@@ -267,10 +295,10 @@ public class ShockGeometry {
 		private boolean bodyAftXValid = false;
 		private double bodyAftX = Double.NaN;
 
-		private final Map<Long, List<LocalConditions>> nodes =
+		private final Map<Long, Node> nodes =
 				new LinkedHashMap<>(64, 0.75f, true) {
 					@Override
-					protected boolean removeEldestEntry(Map.Entry<Long, List<LocalConditions>> eldest) {
+					protected boolean removeEldestEntry(Map.Entry<Long, Node> eldest) {
 						return size() > MAX_NODES;
 					}
 				};
@@ -300,14 +328,14 @@ public class ShockGeometry {
 			long index = (long) Math.floor((mach - 1.0) / MACH_STEP);
 			double machLo = 1.0 + index * MACH_STEP;
 			double t = (mach - machLo) / MACH_STEP;
-			List<LocalConditions> lo = node(index, bodyChain);
-			List<LocalConditions> hi = node(index + 1, bodyChain);
+			Node lo = node(index, bodyChain);
+			Node hi = node(index + 1, bodyChain);
 
 			if (!bodyAftXValid) {
 				bodyAftX = computeBodyAftX(configuration);
 				bodyAftXValid = true;
 			}
-			if (sameLayout(lo, hi)) {
+			if (sameLayout(lo.x, hi.x)) {
 				// Stations are interpolated (and blended near M 1) when read; see station(int)
 				return new ShockGeometry(mach, lo, hi, t, bodyAftX);
 			}
@@ -352,26 +380,26 @@ public class ShockGeometry {
 			return bodyChain;
 		}
 
-		private List<LocalConditions> node(long index, List<SymmetricComponent> bodyChain) {
-			List<LocalConditions> stations = nodes.get(index);
-			if (stations == null) {
+		private Node node(long index, List<SymmetricComponent> bodyChain) {
+			Node node = nodes.get(index);
+			if (node == null) {
 				// Node 0 sits exactly on M = 1, where no shock can form; evaluate it just above.
 				double nodeMach = Math.max(1.0 + index * MACH_STEP, 1.0 + 1e-6);
 				if (chainPositions == null || chainPositions.chain != bodyChain) {
 					chainPositions = new ChainPositions(bodyChain);
 				}
-				stations = Collections.unmodifiableList(computeStations(nodeMach, bodyChain, chainPositions));
-				nodes.put(index, stations);
+				node = new Node(Collections.unmodifiableList(computeStations(nodeMach, bodyChain, chainPositions)));
+				nodes.put(index, node);
 			}
-			return stations;
+			return node;
 		}
 
-		private static boolean sameLayout(List<LocalConditions> a, List<LocalConditions> b) {
-			if (a.size() != b.size()) {
+		private static boolean sameLayout(double[] a, double[] b) {
+			if (a.length != b.length) {
 				return false;
 			}
-			for (int i = 0; i < a.size(); i++) {
-				if (a.get(i).x != b.get(i).x) {
+			for (int i = 0; i < a.length; i++) {
+				if (a[i] != b[i]) {
 					return false;
 				}
 			}
@@ -467,15 +495,8 @@ public class ShockGeometry {
 		if (x >= stationX(n - 1)) {
 			return stationMach(n - 1);
 		}
-		int lo = 0, hi = n - 1;
-		while (hi - lo > 1) {
-			int mid = (lo + hi) >>> 1;
-			if (stationX(mid) <= x) {
-				lo = mid;
-			} else {
-				hi = mid;
-			}
-		}
+		int lo = sortedStations && !Double.isNaN(x) ? intervalNear(x, n) : bisect(x, 0, n - 1);
+		int hi = lo + 1;
 		double x1 = stationX(lo);
 		double dx = stationX(hi) - x1;
 		double m1 = stationMach(lo);
@@ -485,13 +506,74 @@ public class ShockGeometry {
 		return m1 + (x - x1) / dx * (stationMach(hi) - m1);
 	}
 
+	/**
+	 * The interval of {@link #bisect} for stations sorted by x, found by walking from the
+	 * interval of the previous call: a caller samples positions close together (the chord
+	 * points of a fin), a few stations apart. On sorted stations the interval with
+	 * xs[lo] &lt;= x &lt; xs[lo + 1] is unique, so it is the one bisect finds, wherever the search
+	 * starts; the hint only saves work.
+	 *
+	 * @param x position, with xs[0] &lt;= x &lt; xs[n - 1]
+	 * @param n number of stations
+	 * @return lo
+	 */
+	private int intervalNear(double x, int n) {
+		int i = searchHint;
+		if (i < 0 || i > n - 2) {
+			i = bisect(x, 0, n - 1);
+		} else if (xs[i] <= x) {
+			int steps = 0;
+			while (xs[i + 1] <= x) {
+				i++;
+				if (++steps == HINT_STEPS) {
+					i = bisect(x, i, n - 1);
+					break;
+				}
+			}
+		} else {
+			int steps = 0;
+			while (xs[i] > x) {
+				i--;
+				if (++steps == HINT_STEPS && xs[i] > x) {
+					i = bisect(x, 0, i);
+					break;
+				}
+			}
+		}
+		searchHint = i;
+		return i;
+	}
+
+	/** Stations walked from the hint of {@link #intervalNear} before bisecting the rest. */
+	private static final int HINT_STEPS = 8;
+
+	/**
+	 * Bisection for the station interval enclosing x.
+	 *
+	 * @param x  position, with xs[lo] &lt;= x &lt; xs[hi] (or NaN)
+	 * @param lo lower end of the search
+	 * @param hi upper end of the search
+	 * @return lo with xs[lo] &lt;= x &lt; xs[lo + 1]
+	 */
+	private int bisect(double x, int lo, int hi) {
+		while (hi - lo > 1) {
+			int mid = (lo + hi) >>> 1;
+			if (xs[mid] <= x) {
+				lo = mid;
+			} else {
+				hi = mid;
+			}
+		}
+		return lo;
+	}
+
 	/** The local Mach number of {@link #station(int)}, by the same arithmetic. */
 	private double stationMach(int i) {
-		if (stations != null) {
-			return stations.get(i).localMach;
+		if (hiMach == null) {
+			return loMach[i];
 		}
-		double a = lo.get(i).localMach;
-		double localMach = a + t * (hi.get(i).localMach - a);
+		double a = loMach[i];
+		double localMach = a + t * (hiMach[i] - a);
 		if (!blending) {
 			return localMach;
 		}
@@ -507,6 +589,35 @@ public class ShockGeometry {
 	 */
 	public double getBodyAftX() {
 		return bodyAftX;
+	}
+
+	/**
+	 * Whether two shock geometries describe the same flow, value for value: the same object,
+	 * or the same freestream Mach number and aft end over the same station list, or over the
+	 * same pair of cached Mach nodes at the same interpolation weight. A {@link Cache} returns
+	 * a new geometry for every request; two requests at the same Mach number give geometries
+	 * for which this holds.
+	 *
+	 * @param a a geometry, or null
+	 * @param b a geometry, or null
+	 * @return true if every query answers the same for both
+	 */
+	public static boolean sameFlow(ShockGeometry a, ShockGeometry b) {
+		if (a == b) {
+			return true;
+		}
+		if (a == null || b == null || a.isSupersonic != b.isSupersonic || !a.isSupersonic) {
+			return false;
+		}
+		if (Double.doubleToLongBits(a.freestreamMach) != Double.doubleToLongBits(b.freestreamMach)
+				|| Double.doubleToLongBits(a.bodyAftX) != Double.doubleToLongBits(b.bodyAftX)) {
+			return false;
+		}
+		if (a.stations != null || b.stations != null) {
+			return a.stations == b.stations;
+		}
+		return a.lo == b.lo && a.hi == b.hi && Double.doubleToLongBits(a.t) == Double.doubleToLongBits(b.t)
+				&& a.blending == b.blending && Double.doubleToLongBits(a.blend) == Double.doubleToLongBits(b.blend);
 	}
 
 	/**
@@ -540,12 +651,52 @@ public class ShockGeometry {
 	 * @return the number of computed stations
 	 */
 	public int getStationCount() {
-		return stations != null ? stations.size() : lo.size();
+		return xs.length;
 	}
 
 	/** Axial position of station i (that of the lower node; both nodes share the layout). */
 	private double stationX(int i) {
-		return stations != null ? stations.get(i).x : lo.get(i).x;
+		return xs[i];
+	}
+
+	private static double[] stationXs(List<LocalConditions> stations) {
+		double[] x = new double[stations.size()];
+		for (int i = 0; i < x.length; i++) {
+			x[i] = stations.get(i).x;
+		}
+		return x;
+	}
+
+	private static double[] stationMachs(List<LocalConditions> stations) {
+		double[] mach = new double[stations.size()];
+		for (int i = 0; i < mach.length; i++) {
+			mach[i] = stations.get(i).localMach;
+		}
+		return mach;
+	}
+
+	private static boolean isSorted(double[] x) {
+		for (int i = 1; i < x.length; i++) {
+			if (!(x[i - 1] <= x[i])) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/** A cached Mach node of {@link Cache}: its stations, and their x and Mach as arrays. */
+	private static final class Node {
+		final List<LocalConditions> stations;
+		final double[] x;
+		final double[] mach;
+		final boolean sorted;
+
+		Node(List<LocalConditions> stations) {
+			this.stations = stations;
+			this.x = stationXs(stations);
+			this.mach = stationMachs(stations);
+			this.sorted = isSorted(x);
+		}
 	}
 
 	/**

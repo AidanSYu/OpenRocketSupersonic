@@ -75,6 +75,30 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	/** Current shock geometry for the calculation pass (Phase 3b). */
 	private ShockGeometry shockGeometry = null;
 
+	/*
+	 * Component forces of the last completed calculateNonAxialForces call, and the inputs they
+	 * were computed from. A simulation step evaluates the aerodynamics and then, for the data
+	 * store, asks for the component breakdown at the very same flight conditions (the same
+	 * FlightConditions object, unmodified) to record the damping moment; that breakdown takes
+	 * copies of these forces instead of evaluating every component again
+	 * (getForceAnalysisReusingLast). Each component's forces are a function of the flight
+	 * conditions, the shock geometry, the component's instances and its calculator, all of
+	 * which the key pins: the conditions object and its modification ID, the configuration, its
+	 * and the rocket's modification IDs, the active stages, the calculator map, and a shock
+	 * geometry describing the same flow (ShockGeometry.sameFlow).
+	 */
+	private final Map<RocketComponent, AerodynamicForces> lastForces = new IdentityHashMap<>();
+	private FlightConditions lastConditions = null;
+	private ModID lastConditionsModID = null;
+	private FlightConfiguration lastConfiguration = null;
+	private ModID lastConfigurationModID = null;
+	private ModID lastRocketModID = null;
+	private long lastStageMask = 0;
+	private ShockGeometry lastShockGeometry = null;
+	private Map<RocketComponent, RocketComponentCalc> lastCalcMap = null;
+	/** Set while getForceAnalysisReusingLast reuses the last component forces. */
+	private boolean reuseLastForces = false;
+
 	@Override
 	public StabilityCalculator newInstance() {
 		return new BarrowmanStabilityCalculator();
@@ -97,6 +121,9 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 
 		WarningSet actualWarnings = (warnings != null) ? warnings : ignoreWarningSet;
 
+		lastConditions = null;
+		lastForces.clear();
+
 		InstanceMap imap = configuration.getActiveInstances();
 		AerodynamicForces assemblyForces = new AerodynamicForces().zero();
 		Map<RocketComponent, AerodynamicForces> symmetricForces = new IdentityHashMap<>();
@@ -116,6 +143,7 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 
 			AerodynamicForces componentForces = calculateComponentNonAxialForces(conditions, comp, calcObj,
 					contextList, actualWarnings);
+			lastForces.put(comp, componentForces);
 			assemblyForces.merge(componentForces);
 			cmq += componentForces.getCmq();
 			if (comp instanceof SymmetricComponent) {
@@ -133,7 +161,44 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 
 		setForebodyNormalForce(configuration, conditions, symmetricForces, assemblyForces);
 
+		lastConditions = conditions;
+		lastConditionsModID = conditions.getModID();
+		lastConfiguration = configuration;
+		lastConfigurationModID = configuration.getModID();
+		lastRocketModID = configuration.getRocket().getModID();
+		lastStageMask = activeStageMask(configuration);
+		lastShockGeometry = shockGeometry;
+		lastCalcMap = calcMap;
+
 		return assemblyForces;
+	}
+
+	/**
+	 * {@link #getForceAnalysis} for a caller that discards the warnings, taking the component
+	 * forces from the last {@link #calculateNonAxialForces} call when that call had exactly the
+	 * same inputs (see {@link #lastForces}); the component forces are copies, so the caller may
+	 * modify them. Otherwise the components are evaluated as by getForceAnalysis.
+	 *
+	 * @param configuration the configuration
+	 * @param conditions    the flight conditions
+	 * @param warnings      the set the evaluated components add their warnings to (they are
+	 * 	discarded)
+	 * @return the component and assembly forces
+	 */
+	public StabilityForceBreakdown getForceAnalysisReusingLast(FlightConfiguration configuration,
+			FlightConditions conditions, WarningSet warnings) {
+		ensureCalcMap(configuration);
+		boolean reuse = conditions == lastConditions && conditions.getModID() == lastConditionsModID
+				&& configuration == lastConfiguration && configuration.getModID() == lastConfigurationModID
+				&& configuration.getRocket().getModID() == lastRocketModID
+				&& activeStageMask(configuration) == lastStageMask && lastStageMask != -1L
+				&& calcMap == lastCalcMap && ShockGeometry.sameFlow(shockGeometry, lastShockGeometry);
+		reuseLastForces = reuse;
+		try {
+			return getForceAnalysis(configuration, conditions, warnings);
+		} finally {
+			reuseLastForces = false;
+		}
 	}
 
 	/**
@@ -519,8 +584,9 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 				calcObj.setShockGeometry(shockGeometry);
 
 				List<InstanceContext> contextList = instances.get(comp);
-				AerodynamicForces compForces = calculateComponentNonAxialForces(conds, comp, calcObj, contextList,
-						warnings);
+				AerodynamicForces last = reuseLastForces ? lastForces.get(comp) : null;
+				AerodynamicForces compForces = last != null ? last.clone()
+						: calculateComponentNonAxialForces(conds, comp, calcObj, contextList, warnings);
 				eachForces.put(comp, compForces);
 				aggregateForces.merge(compForces);
 			}

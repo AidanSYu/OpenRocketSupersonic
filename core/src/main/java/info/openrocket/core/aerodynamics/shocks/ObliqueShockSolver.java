@@ -496,11 +496,16 @@ public final class ObliqueShockSolver {
 		// Fast path: while the 2D wedge of the same angle is attached, the cone shock
 		// is weaker than the wedge shock (3D relief), so the weak root lies in
 		// [betaLo, betaWedge] and is the only root there.
+		// betaFromTheta throws for a detached wedge (theta beyond its maximum deflection), which
+		// the cone of a blunt nose is at every Mach node; test it here instead of building the
+		// exception
 		double betaWedge = Double.NaN;
-		try {
-			betaWedge = betaFromTheta(m1, coneAngle, gamma, true);
-		} catch (IllegalArgumentException e) {
-			// Wedge detached; the cone may still be attached, handled by the scan below
+		if (!(coneAngle > maxDeflectionAngle(m1, gamma) + 1e-8)) {
+			try {
+				betaWedge = betaFromTheta(m1, coneAngle, gamma, true);
+			} catch (IllegalArgumentException e) {
+				// Wedge detached; the cone may still be attached, handled by the scan below
+			}
 		}
 		if (betaWedge > betaLo) {
 			double rLo = coneShockResidual(m1, betaLo, coneAngle, gamma);

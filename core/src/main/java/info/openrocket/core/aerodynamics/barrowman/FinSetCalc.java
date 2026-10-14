@@ -1838,13 +1838,13 @@ public class FinSetCalc extends RocketComponentCalc {
 		if (AblationConfig.disableDatcomFinWaveDrag || !(macLength > MathUtil.EPSILON) || !(thickness > 0)) {
 			return 0.0;
 		}
+		if (mach <= SUBSONIC_PARITY_MACH) {
+			return 0.0;
+		}
 		double tau = thickness / macLength;
 		double a = (ar > 0 ? ar : 0.0) * Math.cbrt(tau);
 		double sonic = sonicWaveDragPlanformCD(tau, a);
 		if (mach <= 1.0) {
-			if (mach <= SUBSONIC_PARITY_MACH) {
-				return 0.0;
-			}
 			// Fins thicker than about 6 % start the rise below M 0.8, where this code keeps upstream
 			// OpenRocket's subsonic drag; the flank is taken up from its value at M 0.8.
 			double r0 = TransonicFinWaveDrag.riseFactor(SUBSONIC_PARITY_MACH, tau, a);
