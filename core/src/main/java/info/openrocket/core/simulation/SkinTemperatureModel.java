@@ -242,9 +242,7 @@ public final class SkinTemperatureModel {
 		private final double specificHeat;
 		private final double thickness;
 		private final double[] temperature = new double[NODES];
-		private final double[] lower = new double[NODES];
 		private final double[] diag = new double[NODES];
-		private final double[] upper = new double[NODES];
 		private final double[] rhs = new double[NODES];
 
 		Slab(double conductivity, double density, double specificHeat, double thickness, double initialTemperature) {
@@ -320,23 +318,30 @@ public final class SkinTemperatureModel {
 			}
 			double dx = thickness / (NODES - 1);
 			double g = conductivity / dx;
-			for (int i = 0; i < NODES; i++) {
-				double cap = density * specificHeat * dx * ((i == 0 || i == NODES - 1) ? 0.5 : 1.0) / dt;
-				lower[i] = i > 0 ? -g : 0;
-				upper[i] = i < NODES - 1 ? -g : 0;
-				diag[i] = cap + (i > 0 ? g : 0) + (i < NODES - 1 ? g : 0);
-				rhs[i] = cap * temperature[i];
+			// Heat capacity per area of a face node (half cell) and of an interior node, over dt
+			double capacity = density * specificHeat * dx;
+			double capFace = capacity * 0.5 / dt;
+			double capInterior = capacity / dt;
+			// Tridiagonal system: off-diagonals -g (none outside the slab), diagonal cap + g per
+			// neighbour
+			diag[0] = capFace + g;
+			rhs[0] = capFace * temperature[0];
+			for (int i = 1; i < NODES - 1; i++) {
+				diag[i] = capInterior + g + g;
+				rhs[i] = capInterior * temperature[i];
 			}
+			diag[NODES - 1] = capFace + g;
+			rhs[NODES - 1] = capFace * temperature[NODES - 1];
 			diag[0] += hTotal;
 			rhs[0] += flux;
 			for (int i = 1; i < NODES; i++) {
-				double m = lower[i] / diag[i - 1];
-				diag[i] -= m * upper[i - 1];
+				double m = -g / diag[i - 1];
+				diag[i] -= m * -g;
 				rhs[i] -= m * rhs[i - 1];
 			}
 			temperature[NODES - 1] = rhs[NODES - 1] / diag[NODES - 1];
 			for (int i = NODES - 2; i >= 0; i--) {
-				temperature[i] = (rhs[i] - upper[i] * temperature[i + 1]) / diag[i];
+				temperature[i] = (rhs[i] - -g * temperature[i + 1]) / diag[i];
 			}
 		}
 	}
