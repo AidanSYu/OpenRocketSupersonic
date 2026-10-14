@@ -73,6 +73,15 @@ final class StaticMarginReferenceData {
 	};
 
 	/**
+	 * Mean squared yaw (deg^2, column DBSQ) of each multiple-fit group of
+	 * {@link #BASIC_FINNER_RANGE}, ADA636861 Table IX. The fits held the cubic normal-force term
+	 * CNa3 at zero ("(*)" in the table), so each CNa is the effective linear coefficient of the
+	 * yaw levels flown: about 1 deg rms up to M 3.15, 3.2 deg rms at M 3.73 and 4.30 (where the
+	 * same fits determined a cubic pitching moment, Cma3 of -90).
+	 */
+	static final double[] BASIC_FINNER_RANGE_MEAN_SQUARED_YAW = { 0.9, 1.5, 0.7, 1.0, 1.9, 1.3, 10.1, 10.2 };
+
+	/**
 	 * Basic Finner single-shot CNa per radian in the transonic band, ADA636861 single-fit
 	 * reductions (paper/data/csv/ADA636861_basic_finner_single_shots.csv): {Mach, CNa}.
 	 */

@@ -85,6 +85,44 @@ public class StaticMarginValidationTest {
 	}
 
 	/**
+	 * Basic Finner CNa compared at the yaw level of the range reductions. ADA636861 Table IX
+	 * fitted CN = CNa alpha with the cubic term held at zero, so each CNa is the effective
+	 * linear coefficient at the yaw the models flew (quasi-linear theory: the effective linear
+	 * coefficient of a nonlinear force is its value at the effective yaw, for which the range
+	 * reduction reports the mean squared yaw; Murphy, "Free Flight Motion of Symmetric
+	 * Missiles", BRL Report 1216, 1963). The model is compared by its secant CN(alpha) / alpha
+	 * at alpha = sqrt(DBSQ). The model's nonlinearity at these angles is mostly the body's
+	 * viscous crossflow lift (Jorgensen, NASA TR R-474), whose growth from 2 to 4 deg matches
+	 * Landrum's finless cone-cylinder within a few percent
+	 * ({@link SupersonicBodyLiftValidationTest}). The difference matters at M 3.73 and 4.30, where
+	 * the mean squared yaw was 10 deg^2 and the zero-alpha slope is 11 % below the data: at the
+	 * flown yaw the model is 5 and 4 % below. The body's own linear lift, checked on cone-cylinder
+	 * data in {@link SupersonicBodyLiftValidationTest}, is not the cause.
+	 */
+	@Test
+	void basicFinnerNormalForceAtTheRangeYawLevelMatchesRangeData() {
+		Rocket rocket = SupersonicTestRockets.makeBasicFinner();
+		double sum = 0;
+		double worstHigh = 0;
+		StringBuilder rows = new StringBuilder();
+		for (int i = 0; i < StaticMarginReferenceData.BASIC_FINNER_RANGE.length; i++) {
+			double[] r = StaticMarginReferenceData.BASIC_FINNER_RANGE[i];
+			double yawDeg = Math.sqrt(StaticMarginReferenceData.BASIC_FINNER_RANGE_MEAN_SQUARED_YAW[i]);
+			double secant = StaticMarginReferenceData.evaluate(rocket, r[0], yawDeg)[0];
+			double err = (secant - r[1]) / r[1];
+			sum += Math.abs(err);
+			if (r[0] > 1.5) {
+				worstHigh = Math.max(worstHigh, Math.abs(err));
+			}
+			rows.append(String.format(" M%.2f@%.1fdeg %.2f/%.2f (%+.1f%%)", r[0], yawDeg, secant, r[1], 100 * err));
+		}
+		double mape = 100 * sum / StaticMarginReferenceData.BASIC_FINNER_RANGE.length;
+		TestLog.println("Basic Finner CNa at range yaw model/data:" + rows + String.format(" MAPE %.1f%%", mape));
+		assertTrue(mape <= 6.0, String.format("Basic Finner CNa at range yaw MAPE %.1f%%:%s", mape, rows));
+		assertTrue(worstHigh <= 0.09, String.format("Basic Finner CNa at range yaw, M > 1.5:%s", rows));
+	}
+
+	/**
 	 * Transonic residual: from M 1.05 to 1.12 the model's Basic Finner CNa is 10-17 % below the
 	 * range shots (the cubic bridge from Diederich's M 0.9 value rises more slowly than the
 	 * measured 18-19 per rad; the shots are 0.90-1.02 times the finite-panel linear theory with
