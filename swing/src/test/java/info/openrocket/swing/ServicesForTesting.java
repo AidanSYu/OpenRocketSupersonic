@@ -17,7 +17,6 @@ import java.util.Collections;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.prefs.BackingStoreException;
 
 public class ServicesForTesting extends AbstractModule {
 
@@ -163,18 +162,8 @@ public class ServicesForTesting extends AbstractModule {
 
 		private java.util.prefs.Preferences getBaseNode() {
 			if (root == null) {
-				final String name = "OpenRocket-unittest-" + System.currentTimeMillis();
-				root = java.util.prefs.Preferences.userRoot().node(name);
-				Runtime.getRuntime().addShutdownHook(new Thread() {
-					@Override
-					public void run() {
-						try {
-							root.removeNode();
-						} catch (BackingStoreException e) {
-							e.printStackTrace();
-						}
-					}
-				});
+				// in memory: the platform store is shared by all test JVMs (see InMemoryPreferences)
+				root = new info.openrocket.swing.util.InMemoryPreferences();
 			}
 			return root;
 		}
