@@ -124,6 +124,12 @@ public class SimulationStatus implements Cloneable, Monitorable {
 	private ModID modID = ModID.INVALID;
 	private ModID modIDadd = ModID.INVALID;
 
+	/**
+	 * Airframe skin temperature state for the wall temperature of the skin-friction model;
+	 * null until the first step creates it (and when the model is switched off).
+	 */
+	private SkinTemperatureModel skinTemperature = null;
+
 	public SimulationStatus(FlightConfiguration configuration, SimulationConditions simulationConditions) {
 
 		this.simulationConditions = simulationConditions;
@@ -238,6 +244,17 @@ public class SimulationStatus implements Cloneable, Monitorable {
 
 		this.modID = orig.modID;
 		this.modIDadd = orig.modIDadd;
+
+		this.skinTemperature = orig.skinTemperature != null ? orig.skinTemperature.copy() : null;
+	}
+
+	/** @return the skin temperature state, or null if not (yet) modelled */
+	public SkinTemperatureModel getSkinTemperature() {
+		return skinTemperature;
+	}
+
+	public void setSkinTemperature(SkinTemperatureModel skinTemperature) {
+		this.skinTemperature = skinTemperature;
 	}
 
 	public void setSimulationTime(double time) {

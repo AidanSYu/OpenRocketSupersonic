@@ -106,6 +106,31 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE}. Read when a .CDX1 file is loaded. */
 	public static volatile boolean rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 
+	/**
+	 * Supersonic skin friction on the transient skin temperature rather than on an adiabatic wall.
+	 * The simulation integrates the airframe skin temperature under aerodynamic heating
+	 * ({@link info.openrocket.core.simulation.SkinTemperatureModel}) and the Van Driest II friction
+	 * and the rough-wall density ratio use it (Sommer &amp; Short, NACA TN 3391; Loposer &amp; Rumsey,
+	 * NACA RM L54G14). Off reproduces the adiabatic-wall friction. Aerodynamic queries outside a
+	 * simulation are adiabatic either way.
+	 */
+	public static final boolean DEFAULT_SKIN_TEMPERATURE_FRICTION = true;
+
+	/**
+	 * Supersonic finned-body base drag from the fins' trailing-edge expansion (Love, NACA RM L53C02
+	 * Figs. 33-34; BarrowmanDragCalculator.FINNED_BASE_TE_K) in place of the constant augmentation
+	 * FINNED_BASE_K = 0.55 sized on the Basic Finner, whose blunt trailing edges are now charged as
+	 * two-dimensional bases. It takes over across M 1.3-1.5; below, the subsonic augmentation
+	 * switches apply. OFF by default: it reproduces Love's data and the Basic Finner (MAPE 8.3 %
+	 * against 7.6 % with the constant sized on it) but raises SimVReal MAE 5.49 -> 6.38 %, mostly
+	 * on the fin-can flights (Kinsel, Don't Debate This, Qu8k), where the constant and the fin-can
+	 * sleeve scale have been standing in for drag the model does not otherwise carry.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW = false;
+	/** See {@link #DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW}. */
+	public static volatile boolean finnedBaseTrailingEdgeLaw = DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW;
+	/** See {@link #DEFAULT_SKIN_TEMPERATURE_FRICTION}. */
+	public static volatile boolean skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
 	// ---- Corpus-sized constants audit (lane C, 2026-10) ----------------------------------
 	// Each switch ON keeps a constant that commit 233a38d89 ("Better then RasAero") or 27d5d74c5
 	// sized against SimVReal residuals while the corpus flew 8-14% too dense air and compared
@@ -241,6 +266,8 @@ public final class AblationConfig {
 		slenderBodyPressureDrag = DEFAULT_SLENDER_BODY_PRESSURE_DRAG;
 		railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 		rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
+		skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
+		finnedBaseTrailingEdgeLaw = DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW;
 		finnedBaseSubsonicAugmentation = DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION;
 		finnedBaseRoundedFinScale = DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE;
 		finnedBaseRoundedFinRamp = DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP;
@@ -267,6 +294,8 @@ public final class AblationConfig {
 				|| slenderBodyPressureDrag != DEFAULT_SLENDER_BODY_PRESSURE_DRAG
 				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION
 				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE
+				|| skinTemperatureFriction != DEFAULT_SKIN_TEMPERATURE_FRICTION
+				|| finnedBaseTrailingEdgeLaw != DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW
 				|| finnedBaseSubsonicAugmentation != DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION
 				|| finnedBaseRoundedFinScale != DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE
 				|| finnedBaseRoundedFinRamp != DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP
@@ -336,6 +365,14 @@ public final class AblationConfig {
 
 	public static void setRailButtonBoundaryLayerImmersion(boolean value) {
 		railButtonBoundaryLayerImmersion = value;
+	}
+
+	public static void setFinnedBaseTrailingEdgeLaw(boolean value) {
+		finnedBaseTrailingEdgeLaw = value;
+	}
+
+	public static void setSkinTemperatureFriction(boolean value) {
+		skinTemperatureFriction = value;
 	}
 
 	public static void setRasaeroLaunchSiteAtmosphere(boolean value) {

@@ -1,5 +1,7 @@
 package info.openrocket.core.simulation;
 
+import info.openrocket.core.aerodynamics.AblationConfig;
+
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Random;
@@ -98,6 +100,14 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 	public void step(SimulationStatus status, double maxTimeStep) throws SimulationException {
 
 		status.storeData();
+
+		if (AblationConfig.skinTemperatureFriction && status.getSkinTemperature() == null) {
+			// The skin starts at the air temperature of the launch site
+			SimulationConditions conditions = status.getSimulationConditions();
+			double launchTemperature = conditions.getAtmosphericModel()
+					.getConditions(conditions.getLaunchSite().getAltitude()).getTemperature();
+			status.setSkinTemperature(SkinTemperatureModel.forConfiguration(status.getConfiguration(), launchTemperature));
+		}
 
 		////////  Perform RK4 integration:  ////////
 		
@@ -338,6 +348,13 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			throw new IllegalArgumentException("Stepping backwards in time, timestep=" + store.timeStep);
 		}
 		status.setSimulationTime(status.getSimulationTime() + store.timeStep);
+
+		// Aerodynamic heating of the skin over the step, at the flight state of the last RK4 stage
+		SkinTemperatureModel skin = status.getSkinTemperature();
+		if (skin != null && store.flightConditions != null) {
+			skin.advance(store.timeStep, store.flightConditions.getMach(), store.flightConditions.getVelocity(),
+					store.flightConditions.getAtmosphericConditions(), status.getConfiguration());
+		}
 
 		// Early warning: log when values are growing large but haven't hit the hard limit yet
 		if (status.getRocketVelocity().length2() > 1.0e12 ||
