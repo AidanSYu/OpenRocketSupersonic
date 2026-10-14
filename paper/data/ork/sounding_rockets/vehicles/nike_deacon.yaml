@@ -485,3 +485,12 @@ missing_from_source:
 # =====================================================================
 # END nike_deacon.yaml
 # =====================================================================
+
+# ---------------------------------------------------------------------
+# Lane M input audit, 2026-10-15
+# ---------------------------------------------------------------------
+lane_m_audit_2026_10_15:
+  second_stage_mass: >-
+    The 7.8-6.5 in step, the forward instrument body and the tapered steel
+    section had no mass override: OpenRocket added ~52 lb of 3 mm steel to the
+    216 / 221 lb second stage of TN 3739 p.3. Now overridden to zero.

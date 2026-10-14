@@ -341,3 +341,17 @@ performance_flights:
     apogee_m: 52242
     notes: |
       Same configuration as Flight 4. Apogee 171,400 ft.
+
+# ---------------------------------------------------------------------
+# Lane M input audit, 2026-10-15 (see arcas_original_blunt.yaml and the Arcas
+# section of _build_v2_orks.py)
+# ---------------------------------------------------------------------
+lane_m_audit_2026_10_15:
+  fins_boattail_mass_launch: same corrections as arcas_original_blunt.yaml.
+  nose: >-
+    OpenRocket secant ogive, shape parameter 0.73, reproduces the TN D-4014
+    Fig. 1(a) nose offsets (4.17-cal Arcas nose) to 0.006 in at half scale.
+  instruments: >-
+    6.5 lb (Table I) carried: without forward mass the model is statically
+    unstable at burnout (CG 63 % of length vs TN D-4014 xCP 61 % at M 3.96),
+    while Flights 4-5 "followed normal flight paths" (p.16).

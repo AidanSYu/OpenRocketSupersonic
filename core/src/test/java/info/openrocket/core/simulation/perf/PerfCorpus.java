@@ -88,14 +88,21 @@ public final class PerfCorpus {
 		final Setup setup;
 		final boolean ascentOnly;
 		final double spinRevPerSec;
+		final double launcherExitVelocityMps;
 
 		FlightCase(String id, File file, int simIndex, Setup setup, boolean ascentOnly, double spinRevPerSec) {
+			this(id, file, simIndex, setup, ascentOnly, spinRevPerSec, 0);
+		}
+
+		FlightCase(String id, File file, int simIndex, Setup setup, boolean ascentOnly, double spinRevPerSec,
+				double launcherExitVelocityMps) {
 			this.id = id;
 			this.file = file;
 			this.simIndex = simIndex;
 			this.setup = setup;
 			this.ascentOnly = ascentOnly;
 			this.spinRevPerSec = spinRevPerSec;
+			this.launcherExitVelocityMps = launcherExitVelocityMps;
 		}
 
 		/** Load the document and configure the simulation (not timed by the benchmarks). */
@@ -106,6 +113,7 @@ public final class PerfCorpus {
 			if (setup instanceof SoundingSetup) {
 				listeners.add(new LaunchSpinListener(spinRevPerSec * 2.0 * Math.PI));
 				listeners.add(new ApogeeCutoffListener(ascentOnly));
+				listeners.add(new LauncherExitVelocityListener(launcherExitVelocityMps));
 			}
 			return new Prepared(this, doc, sim, listeners.toArray(new SimulationListener[0]));
 		}
@@ -178,13 +186,20 @@ public final class PerfCorpus {
 	/** SoundingRocketCorpusV2Test options. */
 	static final class SoundingSetup implements Setup {
 		final double angleDeg, altitudeM, maxTime, timeStep, maxStepAngleDeg;
+		final double nozzleExitDiameterM;
 
 		SoundingSetup(double angleDeg, double altitudeM, double maxTime, double timeStep, double maxStepAngleDeg) {
+			this(angleDeg, altitudeM, maxTime, timeStep, maxStepAngleDeg, Double.NaN);
+		}
+
+		SoundingSetup(double angleDeg, double altitudeM, double maxTime, double timeStep, double maxStepAngleDeg,
+				double nozzleExitDiameterM) {
 			this.angleDeg = angleDeg;
 			this.altitudeM = altitudeM;
 			this.maxTime = maxTime;
 			this.timeStep = timeStep;
 			this.maxStepAngleDeg = maxStepAngleDeg;
+			this.nozzleExitDiameterM = nozzleExitDiameterM;
 		}
 
 		@Override
@@ -212,6 +227,9 @@ public final class PerfCorpus {
 			sim.getOptions().setRandomSeed(CORPUS_SEED);
 			sim.getOptions().setLaunchRodAngle(Math.toRadians(angleDeg));
 			sim.getOptions().setLaunchAltitude(altitudeM);
+			if (!Double.isNaN(nozzleExitDiameterM)) {
+				sim.getOptions().setNozzleExitDiameterForStage(0, nozzleExitDiameterM);
+			}
 			return sim;
 		}
 	}
@@ -281,17 +299,22 @@ public final class PerfCorpus {
 		if (dir == null) {
 			return cases;
 		}
-		// testV2SoundingRocketsAgainstSourceApogee: 900 s, 0.02 s, 3 deg, full flight
+		// testV2SoundingRocketsAgainstSourceApogee: 900 s, 0.02 s, 3 deg, full flight.
+		// {file, angle, altitude, spin, nozzle exit diameter, launcher exit velocity}
+		double arcasNozzle = 0.045768;
+		double arcasLauncher = 80 * 0.3048;
 		Object[][] full = {
-				{ "heros3.ork", 10.0, 391.0, 8.0, "" },
-				{ "arcas_blunt.ork", 5.0, 1219.2, 0.0, "" },
-				{ "arcas_secant.ork", 5.0, 1219.2, 0.0, "" },
-				{ "nike_apache.ork", 7.0, 0.0, 0.0, "" },
-				{ "bbv.ork", 5.0, 30.0, 0.0, "" },
+				{ "heros3.ork", 10.0, 391.0, 0.0, Double.NaN, 0.0 },
+				{ "arcas_blunt_f2.ork", 5.0, 1219.2, 0.0, arcasNozzle, arcasLauncher },
+				{ "arcas_blunt.ork", 5.0, 1219.2, 0.0, arcasNozzle, arcasLauncher },
+				{ "arcas_secant.ork", 5.0, 1219.2, 0.0, arcasNozzle, arcasLauncher },
+				{ "nike_apache.ork", 7.0, 0.0, 0.0, Double.NaN, 0.0 },
+				{ "bbv.ork", 5.0, 30.0, 0.0, Double.NaN, 0.0 },
 		};
 		for (Object[] f : full) {
 			cases.add(new FlightCase("sounding/" + f[0], new File(dir, (String) f[0]), 0,
-					new SoundingSetup((Double) f[1], (Double) f[2], 900.0, 0.02, 3.0), false, (Double) f[3]));
+					new SoundingSetup((Double) f[1], (Double) f[2], 900.0, 0.02, 3.0, (Double) f[4]), false,
+					(Double) f[3], (Double) f[5]));
 		}
 		// testV2HistoricalSolids: ascent only, 320 s, 0.05 s, 5 deg
 		Object[][] ascent = {
@@ -511,6 +534,23 @@ public final class PerfCorpus {
 		public void postStep(SimulationStatus status) throws SimulationException {
 			if (enabled && apogeeReached && status.getSimulationTime() > apogeeTime + 0.5) {
 				throw new SimulationException(MARKER);
+			}
+		}
+	}
+
+	/** SoundingRocketCorpusV2Test.LauncherExitVelocityListener: start at the launcher's exit velocity. */
+	static final class LauncherExitVelocityListener extends AbstractSimulationListener {
+		private final double velocityMps;
+
+		LauncherExitVelocityListener(double velocityMps) {
+			this.velocityMps = velocityMps;
+		}
+
+		@Override
+		public void startSimulation(SimulationStatus status) {
+			if (velocityMps > 0) {
+				status.setRocketVelocity(status.getRocketOrientationQuaternion()
+						.rotate(new Coordinate(0, 0, velocityMps)));
 			}
 		}
 	}

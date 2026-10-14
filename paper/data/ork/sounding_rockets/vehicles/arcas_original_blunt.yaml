@@ -375,3 +375,26 @@ performance_flights:
       90,200 feet. ... vehicle drag coefficient 80 to 100 per cent
       higher than anticipated indicated the need for an aerodynamic
       redesign." (PDF p.15-16)
+
+# ---------------------------------------------------------------------
+# Lane M input audit, 2026-10-15 (supersedes the fields named below; the
+# .ork is built by _build_v2_orks.py, whose Arcas section carries the details)
+# ---------------------------------------------------------------------
+lane_m_audit_2026_10_15:
+  fins: >-
+    Double-wedge (HEXAGONAL), planform and wedge geometry from the half-scale
+    Arcas model of NASA TN D-4014 Fig. 1(b) x 2: root 6.76 in, tip 4.33 in,
+    span 4.206 in, 30 deg LE sweep, unswept TE, 0.30 / 0.19 in thick at root /
+    tip (93.3 in^2 for four fins; p.2 gives 94). Replaces the inferred
+    7.0 / 4.0 / 1.5 in planform and the AIRFOIL section.
+  boattail: >-
+    Tapered nozzle attachment (p.4, Fig. 5) dimensioned by TN D-4014 Fig. 1(a)
+    x 2: 3.62 in long to a 2.94 in base; fin trailing edge 0.54 in ahead of
+    the base.
+  mass: >-
+    + 1.5 lb parachute container shell (Table I; attached on Flights 1-3, p.15).
+    Flight 2 instrumented (p.15): + 6.5 lb (Table I instruments), arcas_blunt_f2.ork.
+  launch: >-
+    80 ft/s closed-breech exit velocity (p.15) and the 2.550 in^2 nozzle exit
+    (p.4, pressure thrust) are set in SoundingRocketCorpusV2Test.
+  apogee_reference: Fig. 14 plots "altitude - feet above WSMR" (launch site).

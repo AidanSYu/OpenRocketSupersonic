@@ -400,3 +400,18 @@ provenance:
                     pulled from training-data knowledge of HEROS 3 or HyEnD
                     wiki content. MISSING_FROM_SOURCE fields are explicitly
                     flagged rather than guessed."
+
+# ---------------------------------------------------------------------
+# Lane M input audit, 2026-10-15 (details in the HEROS section of
+# _build_v2_orks.py; second source: Kobald et al., EUCASS 2017-346)
+# ---------------------------------------------------------------------
+lane_m_audit_2026_10_15:
+  propellant: >-
+    70 kg N2O (70 % of the ~0.129 m^3 tank at 771 kg/m^3, 21.75 deg C) carried
+    in the mid-body tank + 10 kg paraffin; liftoff 155 kg. The former 130 kg N2O
+    does not fit the tank.
+  thrust: 10 kN declining to 8.7 kN over the 15 s liquid phase (Fig. 5 test 19), gas phase as before; 155 kN-s.
+  nose: 760 mm tangent ogive + 270 mm electronics bay (Fig. 2 1030 mm bracket), not a 270 mm nose.
+  length: the 386 mm safety-valve bay lies inside the 4000 mm tank bracket (was counted twice).
+  fins: 3 x root 470 / tip ~150 / span 200 mm, bevelled plate (HEXAGONAL), ~10 mm (Fig. 2); was 320 mm span AIRFOIL.
+  spin: no injected launch spin (was an 8 rps workaround).
