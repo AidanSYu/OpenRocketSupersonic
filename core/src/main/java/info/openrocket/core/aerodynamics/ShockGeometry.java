@@ -104,8 +104,25 @@ public class ShockGeometry {
 	private final double freestreamMach;
 	private final boolean isSupersonic;
 
-	/** Sorted list of local conditions along the body (nose to tail) */
+	/**
+	 * Sorted list of local conditions along the body (nose to tail), or null when the
+	 * stations are interpolated on demand between two cached Mach nodes ({@link #lo},
+	 * {@link #hi}).
+	 */
 	private final List<LocalConditions> stations;
+
+	/*
+	 * On-demand interpolation of a Cache result: station i is lo[i] and hi[i] interpolated
+	 * at t, then blended toward freestream when blending. The arithmetic is exactly that of
+	 * the former eager loop, so every station has the same value whether it is evaluated
+	 * on demand or all at once; the aerodynamic calculators read only a few stations per
+	 * evaluation.
+	 */
+	private final List<LocalConditions> lo;
+	private final List<LocalConditions> hi;
+	private final double t;
+	private final boolean blending;
+	private final double blend;
 
 	/** Aft end of the active body (m from the nose), NaN when not known. */
 	private final double bodyAftX;
@@ -116,6 +133,11 @@ public class ShockGeometry {
 		this.isSupersonic = false;
 		this.stations = Collections.emptyList();
 		this.bodyAftX = Double.NaN;
+		this.lo = null;
+		this.hi = null;
+		this.t = 0;
+		this.blending = false;
+		this.blend = 0;
 	}
 
 	private ShockGeometry(double freestreamMach, List<LocalConditions> stations, double bodyAftX) {
@@ -123,6 +145,31 @@ public class ShockGeometry {
 		this.isSupersonic = true;
 		this.stations = stations;
 		this.bodyAftX = bodyAftX;
+		this.lo = null;
+		this.hi = null;
+		this.t = 0;
+		this.blending = false;
+		this.blend = 0;
+	}
+
+	/** Stations interpolated on demand between the same-layout node lists lo and hi. */
+	private ShockGeometry(double freestreamMach, List<LocalConditions> lo, List<LocalConditions> hi, double t,
+			double bodyAftX) {
+		this.freestreamMach = freestreamMach;
+		this.isSupersonic = true;
+		this.stations = null;
+		this.bodyAftX = bodyAftX;
+		this.lo = lo;
+		this.hi = hi;
+		this.t = t;
+		if (freestreamMach < SHOCK_BLEND_MACH) {
+			double b = (freestreamMach - 1.0) / (SHOCK_BLEND_MACH - 1.0);
+			this.blend = Math.max(0, Math.min(1, b));
+			this.blending = true;
+		} else {
+			this.blend = 0;
+			this.blending = false;
+		}
 	}
 
 	/**
@@ -254,28 +301,16 @@ public class ShockGeometry {
 			List<LocalConditions> lo = node(index, bodyChain);
 			List<LocalConditions> hi = node(index + 1, bodyChain);
 
-			List<LocalConditions> stations;
-			if (sameLayout(lo, hi)) {
-				stations = new ArrayList<>(lo.size());
-				for (int i = 0; i < lo.size(); i++) {
-					LocalConditions a = lo.get(i);
-					LocalConditions b = hi.get(i);
-					double localMach = a.localMach + t * (b.localMach - a.localMach);
-					double p = a.pressureRatio + t * (b.pressureRatio - a.pressureRatio);
-					double temp = a.temperatureRatio + t * (b.temperatureRatio - a.temperatureRatio);
-					// q ratio is relative to the freestream Mach, so rebuild it at this Mach
-					stations.add(new LocalConditions(a.x, localMach, p, temp,
-							computeDynamicPressureRatio(localMach, mach, p)));
-				}
-			} else {
-				// The station layout is fixed by the geometry, so this is only a safety net.
-				stations = computeStations(mach, bodyChain);
-			}
 			if (!bodyAftXValid) {
 				bodyAftX = computeBodyAftX(configuration);
 				bodyAftXValid = true;
 			}
-			return blendNearSonic(mach, stations, bodyAftX);
+			if (sameLayout(lo, hi)) {
+				// Stations are interpolated (and blended near M 1) when read; see station(int)
+				return new ShockGeometry(mach, lo, hi, t, bodyAftX);
+			}
+			// The station layout is fixed by the geometry, so this is only a safety net.
+			return blendNearSonic(mach, computeStations(mach, bodyChain), bodyAftX);
 		}
 
 		/** Forget all cached nodes (call when the rocket geometry changes). */
@@ -359,38 +394,39 @@ public class ShockGeometry {
 	 * @return local flow conditions at that position
 	 */
 	public LocalConditions getConditionsAt(double x) {
-		if (!isSupersonic || stations.isEmpty()) {
+		int n = getStationCount();
+		if (!isSupersonic || n == 0) {
 			return new LocalConditions(x, freestreamMach > 0 ? freestreamMach : 0.3,
 					1.0, 1.0, 1.0);
 		}
 
 		// Before first station: use first station values
-		if (x <= stations.get(0).x) {
-			LocalConditions first = stations.get(0);
+		if (x <= stationX(0)) {
+			LocalConditions first = station(0);
 			return new LocalConditions(x, first.localMach, first.pressureRatio,
 					first.temperatureRatio, first.dynamicPressureRatio);
 		}
 
 		// After last station: use last station values
-		if (x >= stations.get(stations.size() - 1).x) {
-			LocalConditions last = stations.get(stations.size() - 1);
+		if (x >= stationX(n - 1)) {
+			LocalConditions last = station(n - 1);
 			return new LocalConditions(x, last.localMach, last.pressureRatio,
 					last.temperatureRatio, last.dynamicPressureRatio);
 		}
 
 		// Binary search for the enclosing interval (stations sorted by x)
-		int lo = 0, hi = stations.size() - 1;
+		int lo = 0, hi = n - 1;
 		while (hi - lo > 1) {
 			int mid = (lo + hi) >>> 1;
-			if (stations.get(mid).x <= x) {
+			if (stationX(mid) <= x) {
 				lo = mid;
 			} else {
 				hi = mid;
 			}
 		}
 
-		LocalConditions s1 = stations.get(lo);
-		LocalConditions s2 = stations.get(hi);
+		LocalConditions s1 = station(lo);
+		LocalConditions s2 = station(hi);
 		double dx = s2.x - s1.x;
 
 		// Guard against division by zero when two stations share the same x
@@ -436,13 +472,52 @@ public class ShockGeometry {
 	 * @return the number of computed stations
 	 */
 	public int getStationCount() {
-		return stations.size();
+		return stations != null ? stations.size() : lo.size();
+	}
+
+	/** Axial position of station i (that of the lower node; both nodes share the layout). */
+	private double stationX(int i) {
+		return stations != null ? stations.get(i).x : lo.get(i).x;
+	}
+
+	/**
+	 * Station i. For an interpolated geometry this is the Mach interpolation between the
+	 * two cached nodes followed by the near-sonic blend of {@link #blendNearSonic}, with
+	 * the same operations in the same order.
+	 */
+	private LocalConditions station(int i) {
+		if (stations != null) {
+			return stations.get(i);
+		}
+		LocalConditions a = lo.get(i);
+		LocalConditions b = hi.get(i);
+		double mach = freestreamMach;
+		double localMach = a.localMach + t * (b.localMach - a.localMach);
+		double p = a.pressureRatio + t * (b.pressureRatio - a.pressureRatio);
+		double temp = a.temperatureRatio + t * (b.temperatureRatio - a.temperatureRatio);
+		// q ratio is relative to the freestream Mach, so rebuild it at this Mach
+		double q = computeDynamicPressureRatio(localMach, mach, p);
+		if (!blending) {
+			return new LocalConditions(a.x, localMach, p, temp, q);
+		}
+		double bMach = mach + blend * (localMach - mach);
+		double bP = 1.0 + blend * (p - 1.0);
+		double bT = 1.0 + blend * (temp - 1.0);
+		double bQ = 1.0 + blend * (q - 1.0);
+		return new LocalConditions(a.x, bMach, bP, bT, bQ);
 	}
 
 	/**
 	 * @return unmodifiable list of all computed stations
 	 */
 	public List<LocalConditions> getStations() {
+		if (stations == null) {
+			List<LocalConditions> all = new ArrayList<>(lo.size());
+			for (int i = 0; i < lo.size(); i++) {
+				all.add(station(i));
+			}
+			return Collections.unmodifiableList(all);
+		}
 		return Collections.unmodifiableList(stations);
 	}
 
