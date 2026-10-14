@@ -266,6 +266,15 @@ public final class AfterbodyWaveDrag {
 		final int i2;
 		final double bodyFineness;
 
+		/*
+		 * Of the profile r, independent of beta: the slope of each cell, its S'' = 2 pi R'^2, and
+		 * the jump of S' = 2 pi R R' at each station; and whether x is finite and non-decreasing.
+		 */
+		private final double[] slope;
+		private final double[] curvature;
+		private final double[] jump;
+		private final boolean ordered;
+
 		private Profile(double[] x, double[] body, double[] r, int i1, int i2, double bodyFineness) {
 			this.x = x;
 			this.body = body;
@@ -273,6 +282,25 @@ public final class AfterbodyWaveDrag {
 			this.i1 = i1;
 			this.i2 = i2;
 			this.bodyFineness = bodyFineness;
+			int n = x.length;
+			slope = new double[Math.max(n - 1, 0)];
+			curvature = new double[Math.max(n - 1, 0)];
+			for (int j = 0; j < n - 1; j++) {
+				slope[j] = (r[j + 1] - r[j]) / (x[j + 1] - x[j]);
+				curvature[j] = 2 * Math.PI * slope[j] * slope[j];
+			}
+			jump = new double[n];
+			for (int k = 1; k < n - 1; k++) {
+				jump[k] = 2 * Math.PI * r[k] * (slope[k] - slope[k - 1]);
+			}
+			boolean o = true;
+			for (int i = 0; i < n; i++) {
+				if (!Double.isFinite(x[i]) || (i > 0 && !(x[i - 1] <= x[i]))) {
+					o = false;
+					break;
+				}
+			}
+			ordered = o;
 		}
 
 		static Profile build(SymmetricComponent afterbody) {
@@ -373,17 +401,6 @@ public final class AfterbodyWaveDrag {
 		 */
 		double dragArea(double beta, boolean bounded) {
 			int n = x.length;
-			double[] slope = new double[n - 1];
-			double[] curvature = new double[n - 1];
-			for (int j = 0; j < n - 1; j++) {
-				slope[j] = (r[j + 1] - r[j]) / (x[j + 1] - x[j]);
-				curvature[j] = 2 * Math.PI * slope[j] * slope[j];
-			}
-			// Jumps of S' = 2 pi R R' at the stations (kinks of the piecewise-linear profile)
-			double[] jump = new double[n];
-			for (int k = 1; k < n - 1; k++) {
-				jump[k] = 2 * Math.PI * r[k] * (slope[k] - slope[k - 1]);
-			}
 			double mach = Math.sqrt(1 + beta * beta);
 			double cpMin = vacuumCp(mach);
 			double cpMax = stagnationCp(mach);
@@ -398,19 +415,31 @@ public final class AfterbodyWaveDrag {
 				double dS = Math.PI * (body[q + 1] * body[q + 1] - body[q] * body[q]);
 				double br = beta * Math.max(rm, 1e-9);
 				// -2 u at the cell midpoint from S'' = 2 pi R'^2 within the cells upstream
+				// A cell is reached only when the previous one ended at its station
+				// (x[j] < xm - br), so the previous cell's upper term is its lower term.
 				double u = 0;
+				double upper = 0;
 				for (int j = 0; j < n - 1; j++) {
 					double a = x[j];
 					if (a >= xm - br) {
 						break;
 					}
 					double b = Math.min(x[j + 1], xm - br);
-					u += curvature[j] * (acosh((xm - a) / br) - acosh((xm - b) / br));
+					double lower = j == 0 ? acosh((xm - a) / br) : upper;
+					upper = acosh((xm - b) / br);
+					u += curvature[j] * (lower - upper);
 				}
 				double cpIntegral = (u / Math.PI) * h;
 				// Concentrated jumps of S': -2 u = jump / (pi sqrt(...)), integrated exactly over the cell
 				for (int k = 1; k < n - 1; k++) {
-					if (jump[k] == 0 || x[k] >= xb - br) {
+					if (x[k] >= xb - br) {
+						if (ordered) {
+							// so is every station after it
+							break;
+						}
+						continue;
+					}
+					if (jump[k] == 0) {
 						continue;
 					}
 					double lo = Math.max(xa - x[k], br);
