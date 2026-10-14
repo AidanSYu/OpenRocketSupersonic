@@ -552,6 +552,24 @@ Note: `paper/data/csv/naca_rm_l52e06_base_drag.csv` reads Hart's configuration A
 
 **Why the two physical changes are off.** With the forebody-viscous law the corpus subsonic flights over-predict apogee by 10-25% (EZI +23%, T&L +24%, Raven +36%): the old base model carries 1.4-1.8x augmentation on exactly those rockets (the rounded-fin and 4-fin subsonic boosts were fitted to them), while Hart's free flights say a finned base is lower than a plain one. The corpus therefore needs drag that the external base and total-drag data do not support; the candidates are inputs (motor delivery, masses), surface condition of real HPR airframes, or drag sources not modelled. Fin friction at the MAC Reynolds number is unambiguous physics but adds drag on every flight while the base over-prediction remains; it should be enabled together with the base law once the corpus discrepancy is understood. The owner decides.
 
+**The SimVReal atmosphere and the barometric record (2026-10-14).** The LDRS-26 subsonic over-predictions (Raven, Byrum, T&L, EZI-65, Gibb) come mostly from the atmosphere and from the measurement, not from the drag:
+- *Atmosphere.* The RASAero importer leaves the ISA flag and the launch pressure to the preferences. The test preferences (`ServicesForTesting.PreferencesForTesting`) return `false` for every boolean and 101325 Pa for the pressure, so every corpus test flies the file temperature at sea-level pressure at a 700-1200 m site: 8-14% too dense. The app (ISA flag on by default) flies pure ISA and ignores the file temperature. RASAero II (Users Manual, "Launch Site Inputs") uses the file temperature, a standard-day pressure at the site elevation, and reads an entered pressure as sea-level reduced. `AblationConfig.rasaeroLaunchSiteAtmosphere` (OFF) imports the atmosphere that way.
+- *Measurement.* 16 of the 24 records are barometric. A hobby altimeter converts pressure with the standard atmosphere, so on a 100 F day it reads about 8% below the true height gain (hypsometric equation; Nakka's GPS-vs-baro flights: baro up to 14% low, under 1% after a temperature correction). The benchmark compares geometric apogee with these readings. `SimVRealBenchmarkTest#testSimVRealSiteAtmosphere` compares them as standard-atmosphere altimeter readings.
+
+SimVReal MAE (alphabetical train / held-out; 2026-05-01 dev-lock / holdout); MESOS:
+
+| Atmosphere, comparison | MAE | mean | alpha train / held | dev-lock / holdout | LDRS-26 (7) | MESOS |
+|---|---|---|---|---|---|---|
+| Default (test preferences), geometric | [earlier figure] | +0.0% | 4.89 / 5.04 | 5.77 / 4.48 | 6.71% | -2.0% |
+| Site atmosphere, geometric | 7.50% | +6.8% | 7.74 / 7.25 | 12.12 / 4.72 | 10.14% | +7.3% |
+| Site atmosphere, baro as baro | 6.71% | +2.6% | 6.74 / 6.68 | 9.33 / 5.13 | 5.43% | +7.3% |
+| Same + fin friction at MAC Re | 6.25% | +0.1% | 6.53 / 5.98 | 6.71 / 5.98 | 5.08% | +1.6% |
+| Same + forebody-viscous base law | 12.13% | +11.9% | 12.02 / 12.23 | 17.40 / 8.97 | 13.25% | |
+
+With the site atmosphere and baro readings, the LDRS-26 errors are T&L +3.0%, Gibb -1.5%, Byrum +4.2%, EZI-65 +7.4%, Raven +10.5%, Cancer Descending -4.3% and Ion Drive -7.1%. Applied to RASAero's own (geometric) predictions, the same baro reading removes most of their shared T&L / Gibb / EZI-65 over-prediction. The price is the supersonic GPS, optical and accelerometer flights, which the dense default atmosphere had hidden: Qu8k +16.8%, A-601 Kinsel +16.3%, AeroPac +17.2%, Proteus 6 +7.6%, FMJ +6/+8%, L500 +4.1%. At equal atmosphere, ORP's supersonic drag is below RASAero's (e.g. AeroPac CD 0.60 vs 0.65 at M 2, 0.45 vs 0.52 at M 3). Fin friction at the MAC Reynolds number reduces these to Qu8k +13.5%, Kinsel +13.6% and AeroPac +12.1%, and it removes the mean bias. The base law over-predicts every class under the site atmosphere too.
+
+Tested and not the cause: motor curves (the RASP curves are the TMT certification curves; certified totals disagree among sources, e.g. J570W 973 Ns TMT 1998 vs 1060 Ns current AeroTech vs 1034 Ns curve, so no correction is supported), lift-off masses (match the CDX1 inputs exactly), rod angle 5 deg (-0.7%), 4 m/s wind (-0.2%), and the finish mapping (60 um paint on all: MAE 10.3%, mean -6.9%).
+
 **Not changed.** Launch lugs (upstream tube model; RASAero is ~10x higher, with no measured data found to support it). Body friction and nose wave drag (within a few percent of RASAero). Viswanath boattail factor: RM-10 (TN 3320) and Peck's converging afterbody (TN 3372, negative base drag below M 1.07) show long gentle boattails remove more subsonic base drag than its 50% cap; not changed here.
 
 ---

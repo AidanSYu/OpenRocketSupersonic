@@ -269,6 +269,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         List<ValidationCase> cases = getValidationCases();
         List<Double> orpErrors = new ArrayList<>();
         List<Double> rasErrors = new ArrayList<>();
+        Map<String, Double> signedErrors = new java.util.LinkedHashMap<>();
         int failed = 0;
         int skipped = 0;
         int abnormalEnds = 0;
@@ -379,6 +380,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
                 orpErrors.add(Math.abs(orpError));
                 rasErrors.add(Math.abs(rasError));
+                signedErrors.put(vc.rocketName, orpError);
 
                 String status;
                 if (Math.abs(orpError) <= 10.0) {
@@ -428,6 +430,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 100.0 * rasUnder5 / total, 100.0 * orpUnder5 / total);
         TestLog.println();
         TestLog.println("TARGET: Match RASAero II accuracy (avg ~3.5%, 80% within ±10%)");
+        printSplits(signedErrors);
         TestLog.println("=".repeat(120));
 
         // ==================== May 1 AST Headline Gates ====================
@@ -460,6 +463,128 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         assertTrue(withinFive >= 58.0,
                 String.format("SimVReal within ±5%% = %.1f%% fell below May 1 gate 58%% "
                         + "(frozen value 58.3%%).", withinFive));
+    }
+
+    /**
+     * The 2026-05-01 development-lock flights (paper/data/csv/simvreal_holdout_split_2026_05_01.csv);
+     * every other corpus flight is a prospective holdout.
+     */
+    static final java.util.Set<String> DEVELOPMENT_LOCK = java.util.Set.of("Thunder & Lightning", "EZI-65 J450ST",
+            "Raven", "Don't Debate This", "Proteus 6", "Full Metal Jacket BALLS 005",
+            "Full Metal Jacket Black Rock 6", "A-601 Kinsel", "AeroPac 104K");
+
+    /**
+     * Prints MAE and mean error over the alphabetical split (first half of the names in
+     * alphabetical order = train, the rest = held out) and the 2026-05-01 development-lock /
+     * prospective-holdout split.
+     */
+    static void printSplits(Map<String, Double> signedErrors) {
+        List<String> names = new ArrayList<>(signedErrors.keySet());
+        java.util.Collections.sort(names);
+        java.util.Set<String> train = new java.util.HashSet<>(names.subList(0, names.size() / 2));
+        double[] sum = new double[4], mean = new double[4];
+        int[] n = new int[4];
+        for (Map.Entry<String, Double> e : signedErrors.entrySet()) {
+            int a = train.contains(e.getKey()) ? 0 : 1;
+            int d = DEVELOPMENT_LOCK.contains(e.getKey()) ? 2 : 3;
+            for (int i : new int[] { a, d }) {
+                sum[i] += Math.abs(e.getValue());
+                mean[i] += e.getValue();
+                n[i]++;
+            }
+        }
+        String[] label = { "Alphabetical train", "Alphabetical held-out", "2026-05-01 dev-lock", "2026-05-01 holdout" };
+        for (int i = 0; i < 4; i++) {
+            TestLog.printf("  %-24s n=%2d  MAE %5.2f%%  mean %+6.2f%%%n", label[i] + ":", n[i],
+                    n[i] == 0 ? Double.NaN : sum[i] / n[i], n[i] == 0 ? Double.NaN : mean[i] / n[i]);
+        }
+    }
+
+    /**
+     * ISA (US 1976) pressure altitude, geopotential metres, of a static pressure, troposphere and
+     * lower stratosphere. A hobby barometric altimeter reports the difference of this between
+     * apogee and the pad; it assumes the standard temperature, so on a day warmer than standard it
+     * reads below the true height gain (hypsometric equation; Nakka, "Apogee" flight data:
+     * barometric apogees up to 14% below GPS, to under 1% after a temperature correction).
+     */
+    static double pressureAltitude(double p) {
+        double r = 287.05287, g = 9.80665, lapse = 0.0065;
+        double p11 = 101325 * Math.pow(216.65 / 288.15, g / (lapse * r));
+        if (p >= p11) {
+            return 288.15 / lapse * (1 - Math.pow(p / 101325, lapse * r / g));
+        }
+        return 11000 + r * 216.65 / g * Math.log(p11 / p);
+    }
+
+    /** Altitude a standard-atmosphere barometric altimeter zeroed on the pad reports at the given apogee (m AGL). */
+    static double baroIndicatedApogee(info.openrocket.core.simulation.SimulationOptions o, double apogeeM) {
+        info.openrocket.core.models.atmosphere.AtmosphericModel model = o.isISAAtmosphere()
+                ? new info.openrocket.core.models.atmosphere.ExtendedISAModel()
+                : new info.openrocket.core.models.atmosphere.ExtendedISAModel(o.getLaunchAltitude(),
+                        o.getLaunchTemperature(), o.getLaunchPressure(), o.getLaunchRelativeHumidity());
+        double h0 = o.getLaunchAltitude();
+        return pressureAltitude(model.getConditions(h0 + apogeeM).getPressure())
+                - pressureAltitude(model.getConditions(h0).getPressure());
+    }
+
+    /**
+     * Diagnostic (no accuracy gates): the corpus with the RASAero launch-site atmosphere
+     * ({@link AblationConfig#rasaeroLaunchSiteAtmosphere}), each barometric flight compared as the
+     * reading of a standard-atmosphere altimeter, alone and with fin friction at the MAC Reynolds
+     * number. The default benchmark flies the test preferences' atmosphere (sea-level pressure at
+     * the site elevation) and compares geometric apogee with baro readings; this test shows the
+     * corpus under the atmosphere RASAero II defines for the same files.
+     */
+    @Test
+    void testSimVRealSiteAtmosphere() throws Exception {
+        File simvrealDir = findSimVRealDir();
+        assumeTrue(simvrealDir != null, "SimVReal directory not found.");
+        String[] configs = { "site atmosphere", "site atmosphere + fin friction at MAC Re" };
+        int abnormal = 0;
+        for (int c = 0; c < configs.length; c++) {
+            Map<String, Double> geo = new java.util.LinkedHashMap<>();
+            Map<String, Double> measured = new java.util.LinkedHashMap<>();
+            TestLog.println();
+            TestLog.println("=".repeat(100));
+            TestLog.println("SimVReal, " + configs[c] + "; Baro flights compared as standard-atmosphere altimeter readings");
+            TestLog.println("=".repeat(100));
+            TestLog.printf("%-30s %8s %8s %8s %8s %9s %9s%n", "Rocket", "Real", "Geo", "Baro", "RAS Err", "Geo Err",
+                    "Meas Err");
+            for (ValidationCase vc : getValidationCases()) {
+                try {
+                    AblationConfig.setRasaeroLaunchSiteAtmosphere(true);
+                    AblationConfig.setFinFrictionAtMacReynolds(c == 1);
+                    OpenRocketDocument doc = new GeneralRocketLoader(new File(simvrealDir, vc.cdx1File)).load();
+                    Simulation sim = doc.getSimulations().get(0);
+                    sim.getOptions().setTimeStep(0.05);
+                    sim.getOptions().setMaximumStepAngle(Math.toRadians(3));
+                    sim.getOptions().setMaxSimulationTime(2400);
+                    sim.getOptions().setRandomSeed(BENCHMARK_RANDOM_SEED);
+                    sim.simulate();
+                    FlightData data = sim.getSimulatedData();
+                    if (!describeTerminalState(sim, data).isEmpty()) {
+                        abnormal++;
+                    }
+                    double apogee = data.getMaxAltitude();
+                    double baro = baroIndicatedApogee(sim.getOptions(), apogee);
+                    double geoErr = 100 * (apogee * 3.28084 - vc.realAltitudeFt) / vc.realAltitudeFt;
+                    double baroErr = 100 * (baro * 3.28084 - vc.realAltitudeFt) / vc.realAltitudeFt;
+                    double measErr = vc.dataSource.equals("Baro") ? baroErr : geoErr;
+                    geo.put(vc.rocketName, geoErr);
+                    measured.put(vc.rocketName, measErr);
+                    TestLog.printf("%-30s %8.0f %8.0f %8.0f %+7.1f%% %+8.1f%% %+8.1f%%%n", vc.rocketName,
+                            vc.realAltitudeFt, apogee * 3.28084, baro * 3.28084, vc.rasAeroErrorPct(), geoErr,
+                            measErr);
+                } finally {
+                    AblationConfig.reset();
+                }
+            }
+            TestLog.println("Geometric apogee vs record:");
+            printSplits(geo);
+            TestLog.println("Baro flights as altimeter readings:");
+            printSplits(measured);
+        }
+        assertEquals(0, abnormal, "SimVReal flights must end normally under the site atmosphere");
     }
 
     private static String describeTerminalState(Simulation sim, FlightData data) {

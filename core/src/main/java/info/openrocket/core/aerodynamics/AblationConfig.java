@@ -89,6 +89,23 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_RAIL_BUTTON_BL_IMMERSION}. */
 	public static volatile boolean railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 
+	/**
+	 * Production default of {@link #rasaeroLaunchSiteAtmosphere}: a RASAero .CDX1 import sets the
+	 * simulation atmosphere the way RASAero II defines its launch-site inputs (RASAero II Users
+	 * Manual, "Launch Site Inputs"): the file's temperature at the site, the station pressure of a
+	 * standard day at the site elevation, and a non-zero file pressure read as the sea-level
+	 * reduced barometric pressure (station pressure = file pressure x p_ISA(h) / p_0). OFF by
+	 * default the importer leaves the ISA flag and pressure to the application preferences: the
+	 * app then flies pure ISA (the file temperature is ignored), and the test preferences fly the
+	 * file temperature at sea-level pressure (101325 Pa) at the site elevation, 8-14% too dense
+	 * at the 700-1200 m corpus sites. ON raises SimVReal MAE from [earlier figure] to 7.50% (6.71% when baro
+	 * flights are compared as baro readings); see SimVRealBenchmarkTest#testSimVRealSiteAtmosphere.
+	 * The owner decides.
+	 */
+	public static final boolean DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE = false;
+	/** See {@link #DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE}. Read when a .CDX1 file is loaded. */
+	public static volatile boolean rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -123,6 +140,7 @@ public final class AblationConfig {
 		finFrictionAtMacReynolds = DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS;
 		slenderBodyPressureDrag = DEFAULT_SLENDER_BODY_PRESSURE_DRAG;
 		railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
+		rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -138,7 +156,8 @@ public final class AblationConfig {
 				|| forebodyViscousBaseDrag != DEFAULT_FOREBODY_VISCOUS_BASE_DRAG
 				|| finFrictionAtMacReynolds != DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS
 				|| slenderBodyPressureDrag != DEFAULT_SLENDER_BODY_PRESSURE_DRAG
-				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION;
+				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION
+				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
@@ -199,5 +218,9 @@ public final class AblationConfig {
 
 	public static void setRailButtonBoundaryLayerImmersion(boolean value) {
 		railButtonBoundaryLayerImmersion = value;
+	}
+
+	public static void setRasaeroLaunchSiteAtmosphere(boolean value) {
+		rasaeroLaunchSiteAtmosphere = value;
 	}
 }
