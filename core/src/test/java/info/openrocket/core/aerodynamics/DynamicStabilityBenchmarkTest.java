@@ -166,9 +166,9 @@ public class DynamicStabilityBenchmarkTest {
 	 *
 	 * <p>The published strip-theory formula (Nelson Eq.&nbsp;5.40, Tobak 1954):
 	 * <pre>
-	 *   Cmq = k_transonic &times; &Sigma;_i [ &minus;2 &times; CN&alpha;_i &times; (x_CP_i &minus; x_CG)&sup2; / d&sup2; ]
+	 *   Cmq = &Sigma;_i [ &minus;2 &times; CN&alpha;_i &times; (x_CP_i &minus; x_CG)&sup2; / d&sup2; ]
 	 * </pre>
-	 * where k_transonic = 1 + 2.5 exp(&minus;((M&minus;1)/0.15)&sup2;).
+	 * at every Mach (the former transonic k-factor is removed; k_transonic is reported as 1).
 	 */
 	@Test
 	void testCmqAccumulationMatchesComponentBreakdown() {
@@ -209,9 +209,9 @@ public class DynamicStabilityBenchmarkTest {
 				}
 			}
 
-			// Apply transonic amplification independently
-			double kTransonic = 1.0 + 2.5 * Math.exp(-Math.pow((mach - 1.0) / 0.15, 2));
-			cmqIndependent *= kTransonic;
+			// No transonic amplification: the applied Cmq is the strip-theory sum at every Mach
+			// (the unsourced 3.5x Gaussian at M 1 was removed in the integration fix)
+			double kTransonic = 1.0;
 
 			double errPct = relErrPct(cmqOR, cmqIndependent);
 			results.add(new CmqResult(mach, cmqOR, cmqIndependent, kTransonic, errPct));
@@ -229,17 +229,9 @@ public class DynamicStabilityBenchmarkTest {
 							r.mach, r.cmqOR));
 		}
 
-		// Transonic peak: |Cmq(M=1)| should exceed |Cmq(M=2)| and |Cmq(M=3)|
-		double absCmq10 = Math.abs(results.stream().filter(r -> r.mach == 1.0)
-				.findFirst().orElseThrow().cmqOR);
-		double absCmq20 = Math.abs(results.stream().filter(r -> r.mach == 2.0)
-				.findFirst().orElseThrow().cmqOR);
-		double absCmq30 = Math.abs(results.stream().filter(r -> r.mach == 3.0)
-				.findFirst().orElseThrow().cmqOR);
-		assertTrue(absCmq10 > absCmq20,
-				"|Cmq(M=1.0)| should exceed |Cmq(M=2.0)| due to transonic amplification");
-		assertTrue(absCmq10 > absCmq30,
-				"|Cmq(M=1.0)| should exceed |Cmq(M=3.0)| due to transonic amplification");
+		// No transonic-peak assertion: it checked the removed 3.5x Gaussian augmentation, and the
+		// ADA636861 Basic Finner range data show no such peak (Cmq + Cm_alpha-dot -322 at M 1.08,
+		// -307 at M 2.38).
 	}
 
 	// ======================== Test 2: Roll damping integral ========================
@@ -359,36 +351,6 @@ public class DynamicStabilityBenchmarkTest {
 		}
 	}
 
-	// ======================== Test 4: Transonic amplification ========================
-
-	/**
-	 * Verifies the transonic amplification factor applied to Cmq:
-	 * <pre>
-	 *   k(M) = 1 + 2.5 &times; exp(&minus;((M&minus;1)/0.15)&sup2;)
-	 * </pre>
-	 * Peak: k(1.0) = 3.5. Far field: k &rarr; 1.0.
-	 */
-	@Test
-	void testTransonicAmplificationFactor() {
-		// The Gaussian shape of the transonic k-factor
-		double kPeak = 1.0 + 2.5 * Math.exp(0); // M=1.0 → k=3.5
-		assertEquals(3.5, kPeak, 1e-10, "k(M=1.0) should be 3.5");
-
-		double kAt05 = 1.0 + 2.5 * Math.exp(-Math.pow((0.5 - 1.0) / 0.15, 2));
-		assertTrue(kAt05 < 1.001, "k(M=0.5) should be ≈ 1.0, got " + kAt05);
-
-		double kAt20 = 1.0 + 2.5 * Math.exp(-Math.pow((2.0 - 1.0) / 0.15, 2));
-		assertTrue(kAt20 < 1.001, "k(M=2.0) should be ≈ 1.0, got " + kAt20);
-
-		// Monotonic decrease from peak
-		double kAt095 = 1.0 + 2.5 * Math.exp(-Math.pow((0.95 - 1.0) / 0.15, 2));
-		double kAt110 = 1.0 + 2.5 * Math.exp(-Math.pow((1.10 - 1.0) / 0.15, 2));
-		assertTrue(kPeak > kAt095 && kAt095 > kAt20,
-				"k should decrease monotonically away from M=1.0");
-		assertTrue(kPeak > kAt110 && kAt110 > kAt20,
-				"k should decrease monotonically away from M=1.0 (supersonic side)");
-	}
-
 	// ======================== Test 5: CmAlphaDot ========================
 
 	/**
@@ -484,7 +446,7 @@ public class DynamicStabilityBenchmarkTest {
 			double cnPaRef = cyPaRef * (xCP - xCG) / REF_LENGTH;
 
 			// Independent transonic k
-			double kTransonic = 1.0 + 2.5 * Math.exp(-Math.pow((mach - 1.0) / 0.15, 2));
+			double kTransonic = 1.0; // transonic Cmq augmentation removed (integration fix)
 
 			// Analytical roll damping (subsonic only — analytical integral)
 			double rollSumAnalytical = analyticalRollSum();
@@ -588,7 +550,7 @@ public class DynamicStabilityBenchmarkTest {
 		sb.append("Three independent validation paths are used:\n\n");
 		sb.append("1. **Cmq accumulation (strip theory):** Per-component CNα and CP positions from\n");
 		sb.append("   the stability calculator are independently summed via the published formula\n");
-		sb.append("   Cmq = −2 Σ CNα_i (arm/d)² × k_transonic. The independent recomputation matches\n");
+		sb.append("   Cmq = −2 Σ CNα_i (arm/d)². The independent recomputation matches\n");
 		sb.append("   the calculator's Cmq output to < 0.5 % at all tested Mach numbers.\n\n");
 		sb.append("2. **Roll damping integral (Barrowman 1967):** The analytical closed-form integral\n");
 		sb.append("   ∫₀ˢ c(y)(r+y)² dy for the trapezoidal fin geometry matches the code's 48-point\n");

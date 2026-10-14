@@ -172,11 +172,11 @@ public class SupersonicBaselineTest {
 	@ParameterizedTest(name = "Cone-Cylinder-Fins CNa at M{0}")
 	@CsvSource({
 			"0.3,  8.471678",
-			"1.0,  9.414960", // B1/S1 (was 8.378323)
-			"1.5,  6.414273", // release-fix review re-capture (was 5.881658)
-			"2.0,  5.008001", // B1/S1 (was 4.295673)
-			"3.0,  4.053841", // B1/S1 (was 3.297713)
-			"5.0,  3.421468", // B1/S1 (was 2.735046)
+			"1.0,  11.071041", // P3 two-face 4/beta fin lift, transonic end (was 9.414960)
+			"1.5,  11.379165", // P1/P3 4/beta fin lift + NACA 1307 interference (was 6.414273)
+			"2.0,  8.658276", // P1/P3 4/beta fin lift + NACA 1307 interference (was 5.008001)
+			"3.0,  6.822227", // P1/P3 4/beta fin lift + NACA 1307 interference (was 4.053841)
+			"5.0,  5.541006", // P1/P3 4/beta fin lift + NACA 1307 interference (was 3.421468)
 	})
 	public void testConeCylinderFinsCNa(double mach, double expectedCNa) {
 		double cna = computeTotalCNa(SupersonicTestRockets.makeConeCylinderFins(), mach);
@@ -195,11 +195,11 @@ public class SupersonicBaselineTest {
 	@ParameterizedTest(name = "Ogive-Boattail-Fins CP at M{0}")
 	@CsvSource({
 			"0.3,  0.443436",
-			"1.0,  0.476853", // B1/S1 (was 0.465690)
-			"1.5,  0.433068", // B1/S1 (was 0.439577)
-			"2.0,  0.378891", // release-fix review re-capture (was 0.382560)
-			"3.0,  0.320292", // release-fix review re-capture (was 0.316888)
-			"5.0,  0.263184", // B1/S1 (was 0.251900)
+			"1.0,  0.500060", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.476853)
+			"1.5,  0.505183", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.433068)
+			"2.0,  0.453116", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.378891)
+			"3.0,  0.385955", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.320292)
+			"5.0,  0.335552", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.263184)
 	})
 	public void testOgiveBoattailFinsCPx(double mach, double expectedCPx) {
 		double cpx = computeTotalCPx(SupersonicTestRockets.makeOgiveBoattailFins(), mach);

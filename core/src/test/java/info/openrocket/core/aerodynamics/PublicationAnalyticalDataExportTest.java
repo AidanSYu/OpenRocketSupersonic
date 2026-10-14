@@ -1090,18 +1090,6 @@ public class PublicationAnalyticalDataExportTest {
 						"Representative case: Cone-Cylinder-Fins at M=2.00, alpha=5 deg.");
 			}
 
-			for (double mach = 0.70; mach <= 1.30 + 1.0e-9; mach += 0.05) {
-				double kTransonic = 1.0 + 2.5 * Math.exp(-Math.pow((mach - 1.0) / 0.15, 2));
-				writeSensitivityRow(w,
-						"transonic_cmq_peak",
-						"mach_envelope",
-						String.format(java.util.Locale.US, "Mach=%.2f", mach),
-						"k_transonic",
-						kTransonic,
-						percentDelta(kTransonic, 1.0),
-						"Heuristic Cmq augmentation factor.");
-			}
-
 			for (double alphaDeg : new double[] { 10.0, 20.0, 30.0, 40.0, 50.0 }) {
 				double ramp = vortexRamp(alphaDeg);
 				writeSensitivityRow(w,
@@ -1139,19 +1127,6 @@ public class PublicationAnalyticalDataExportTest {
 						"Representative case: Cone-Cylinder-Fins at M=0.50, alpha=60 deg.");
 			}
 		}
-
-		double[][] transonicSeries = new double[13][2];
-		int transonicIndex = 0;
-		for (double mach = 0.70; mach <= 1.30 + 1.0e-9; mach += 0.05) {
-			transonicSeries[transonicIndex][0] = mach;
-			transonicSeries[transonicIndex][1] = 1.0 + 2.5 * Math.exp(-Math.pow((mach - 1.0) / 0.15, 2));
-			transonicIndex++;
-		}
-		writeLineChartPng(pngPath(outDir, "transonic_cmq_augmentation.png"),
-				"Transonic Cmq augmentation envelope",
-				new double[][][] { transonicSeries },
-				new String[] { "k_transonic(M)" },
-				"Mach", "k_transonic", 900, 520);
 
 		double[][] vortexRampSeries = new double[9][2];
 		int vortexIndex = 0;

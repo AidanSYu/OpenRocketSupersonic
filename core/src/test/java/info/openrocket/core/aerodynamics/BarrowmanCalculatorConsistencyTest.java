@@ -108,7 +108,7 @@ public class BarrowmanCalculatorConsistencyTest {
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 		BarrowmanCalculator calc = new BarrowmanCalculator();
 		double xcg = 0.45;
-		for (double mach : new double[] { 0.5, 1.0, 2.0 }) {
+		for (double mach : new double[] { 0.5, 0.95, 1.0, 1.05, 2.0 }) {
 			FlightConditions c = conditions(config, mach, 1);
 			c.setPitchCenter(new Coordinate(xcg));
 			AerodynamicForces total = calc.getAerodynamicForces(config, c, new WarningSet());
@@ -128,9 +128,11 @@ public class BarrowmanCalculatorConsistencyTest {
 					cmq += -2.0 * cp.getWeight() * arm * arm / (d * d);
 				}
 			}
-			double k = 1.0 + 2.5 * Math.exp(-Math.pow((mach - 1.0) / 0.15, 2));
-			assertEquals(cmq * k, total.getCmq(), 1e-9 * Math.abs(cmq * k), "Cmq at M=" + mach);
-			assertEquals(1.4 * cmq * k, total.getPitchDampingDerivative(), 1e-9 * Math.abs(cmq * k));
+			// The strip-theory sum itself at every Mach: the unsourced 3.5x transonic Gaussian
+			// augmentation this test used to pin is removed (integration fix, Basic Finner Cmq
+			// 4-6x the ADA636861 range data at M 1.05-1.12 with it)
+			assertEquals(cmq, total.getCmq(), 1e-9 * Math.abs(cmq), "Cmq at M=" + mach);
+			assertEquals(1.4 * cmq, total.getPitchDampingDerivative(), 1e-9 * Math.abs(cmq));
 			assertTrue(total.getCmq() < 0, "Cmq must be damping (negative)");
 		}
 	}

@@ -51,16 +51,6 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	static final double DAMPING_MULTIPLIER = 3.0;
 
 	/**
-	 * Transonic augmentation of the strip-theory Cmq:
-	 *   k_transonic = 1.0 + TRANSONIC_CMQ_PEAK * exp(-((M-1)/TRANSONIC_CMQ_SIGMA)^2)
-	 * giving 3.5 at M=1.0. Heuristic for the transonic pitch-damping peak of finned
-	 * bodies; it overpredicts the Basic Finner range data near M 1.05-1.12
-	 * (see BasicFinnerCmqBenchmarkTest).
-	 */
-	static final double TRANSONIC_CMQ_PEAK = 2.5;
-	static final double TRANSONIC_CMQ_SIGMA = 0.15;
-
-	/**
 	 * Cm_alpha-dot as a fraction of Cmq. Heuristic: free-flight range data only
 	 * resolves the sum (Cmq + Cm_alpha-dot), and this ratio is not separately validated.
 	 */
@@ -133,8 +123,10 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		}
 
 		// Pitch damping derivatives from the per-component lift already computed above,
-		// so that they cost nothing extra per aerodynamic evaluation.
-		cmq *= transonicCmqFactor(conditions.getMach());
+		// so that they cost nothing extra per aerodynamic evaluation. The strip-theory sum
+		// is used as is through the transonic range: the component CNa already carries the
+		// transonic lift, and the former 3.5x Gaussian augmentation at M 1 (unsourced) put
+		// the Basic Finner Cmq at 4-6x the ADA636861 range data at M 1.05-1.12.
 		assemblyForces.setCmq(cmq);
 		assemblyForces.setCmAlphaDot(CM_ALPHA_DOT_OVER_CMQ * cmq);
 
@@ -149,14 +141,6 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	 */
 	public static boolean isLinearDampingDefined(double dampingDerivative) {
 		return Double.isFinite(dampingDerivative) && dampingDerivative < 0;
-	}
-
-	/**
-	 * Transonic augmentation factor of Cmq; see {@link #TRANSONIC_CMQ_PEAK}.
-	 */
-	static double transonicCmqFactor(double mach) {
-		double u = (mach - 1.0) / TRANSONIC_CMQ_SIGMA;
-		return 1.0 + TRANSONIC_CMQ_PEAK * Math.exp(-u * u);
 	}
 
 	/**

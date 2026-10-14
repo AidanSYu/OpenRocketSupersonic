@@ -402,30 +402,6 @@ public class TobakCmqBenchmarkTest {
 	}
 
 	/**
-	 * Verify that the transonic Cmq augmentation factor k_transonic
-	 * matches the expected Gaussian formula at key Mach points.
-	 * k = 1.0 + 2.5 * exp(-((M - 1.0) / 0.15)^2)
-	 */
-	@Test
-	public void testTransonicAugmentationFormula() {
-		// At M=1.0: k = 1 + 2.5 = 3.5
-		double k_at_1 = 1.0 + 2.5 * Math.exp(-Math.pow((1.0 - 1.0) / 0.15, 2));
-		assertEquals(3.5, k_at_1, 1e-10, "k_transonic at M=1.0");
-
-		// At M=0.85: k = 1 + 2.5 * exp(-1.0) = 1 + 0.920 = 1.920
-		double k_at_085 = 1.0 + 2.5 * Math.exp(-Math.pow((0.85 - 1.0) / 0.15, 2));
-		assertEquals(1.920, k_at_085, 0.001, "k_transonic at M=0.85");
-
-		// At M=1.3: nearly 1.0 (Gaussian tail)
-		double k_at_13 = 1.0 + 2.5 * Math.exp(-Math.pow((1.3 - 1.0) / 0.15, 2));
-		assertTrue(k_at_13 < 1.05, "k_transonic should be ~1.0 at M=1.3, got " + k_at_13);
-
-		// At M=2.0: essentially 1.0
-		double k_at_2 = 1.0 + 2.5 * Math.exp(-Math.pow((2.0 - 1.0) / 0.15, 2));
-		assertEquals(1.0, k_at_2, 1e-6, "k_transonic at M=2.0 should be ~1.0");
-	}
-
-	/**
 	 * Verify Tobak's Cmq formula against known limits.
 	 * Slender body (tau -> 0): Cmq = -(3/4)*CNq, with CNq = 2 -> Cmq = -1.5
 	 * Newtonian (M -> inf): CNq = 4/3, Cmq depends on tau

@@ -208,17 +208,30 @@ public class HypersonicConeDragBenchmarkTest {
 
 	@Test
 	void testDragFlatteningAboveMach8() {
-		// DTIC and Krasil'shchikov both show CD becomes approximately constant
-		// above M ≈ 8 (Mach number independence). Check that CD changes < 15%
-		// between M=8 and M=14.
+		// Mach-number independence (Oswatitsch 1951; Anderson, Hypersonic and High-Temperature
+		// Gas Dynamics, sec. 4.13) holds for the forebody: its pressure and skin-friction drag
+		// change < 15% between M=8 and M=14. The base cannot follow: its drag is bounded by the
+		// vacuum value 2/(gamma M^2) (Hoerner p. 16-6), 0.022 at M 8 and 0.007 at M 14. This
+		// test used to assert the flattening on the total, which held only because the base
+		// drag exceeded that bound (0.051 at M 9 for the 8 deg cone; soundingdrag R4-BFLARE fix).
+		// The flat DTIC totals at M 9-17 come from laminar viscous interaction, which the model
+		// does not include (see SUPERSONIC_MODELING.md, known limitations).
 		for (double theta : new double[]{8, 12, 16}) {
 			CdBreakdown cd8 = computeCd(theta, 8.0);
 			CdBreakdown cd14 = computeCd(theta, 14.0);
 
-			double change = Math.abs(cd14.totalCd - cd8.totalCd) / cd8.totalCd;
+			double forebody8 = cd8.pressureCd + cd8.frictionCd;
+			double forebody14 = cd14.pressureCd + cd14.frictionCd;
+			double change = Math.abs(forebody14 - forebody8) / forebody8;
 			assertTrue(change < 0.15,
-					String.format("θ=%.0f°: CD change M=8→14 = %.1f%% (should be <15%%)",
+					String.format("θ=%.0f°: forebody CD change M=8→14 = %.1f%% (should be <15%%)",
 							theta, change * 100));
+			for (double[] point : new double[][] { { 8.0, cd8.baseCd }, { 14.0, cd14.baseCd } }) {
+				double vacuum = 2.0 / (1.4 * point[0] * point[0]);
+				assertTrue(point[1] <= vacuum * (1 + 1e-9),
+						String.format("θ=%.0f° M=%.0f: base CD %.4f exceeds the vacuum bound %.4f",
+								theta, point[0], point[1], vacuum));
+			}
 		}
 	}
 

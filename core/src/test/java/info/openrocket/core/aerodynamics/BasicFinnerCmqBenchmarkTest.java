@@ -59,16 +59,13 @@ import info.openrocket.core.util.TestRepo;
  * {@code FlightConditions.pitchCenter} to that position so the ORP Cmq is
  * computed about the same reference as the experiment.
  * <p>
- * <b>Transonic augmentation is on for this benchmark.</b> The
- * {@code BarrowmanStabilityCalculator} multiplies Cmq by a Gaussian
- * {@code k_transonic = 1 + 2.5 * exp(-((M-1)/0.15)^2)} centred at M=1.
- * Several of the digitized points at M 1.05-1.25 fall inside the non-trivial
- * part of that Gaussian tail. The test reports ORP-vs-experiment at the
- * native ORP value (augmentation ON) since that is what the simulator uses
- * in flight.
+ * <b>No transonic augmentation.</b> The applied Cmq is the strip-theory sum at
+ * every Mach. The former 3.5x Gaussian {@code k_transonic} at M 1 put the
+ * M 1.05-1.12 points at 4-6x the data and was removed in the 2026-10 integration;
+ * MAPE 89.3 % with it, 31.9 % without.
  * <p>
  * <b>Constants untouched.</b> This test DOES NOT modify
- * {@code DAMPING_MULTIPLIER}, {@code TRANSONIC_CMQ_PEAK} or any other
+ * {@code DAMPING_MULTIPLIER} or any other
  * stability-calculator constant. Nor does it modify any A-level benchmark.
  * It is a pure comparison test: measure, export, document.
  *
@@ -83,12 +80,9 @@ import info.openrocket.core.util.TestRepo;
  *
  * <p>Per-band breakdown (diagnostic CSV in {@code build/reports/basic-finner-cmq/}):
  * <ul>
- *   <li><b>Near-transonic M 1.05-1.12:</b> ORP overpredicts |damping| by
- *       170-353 % due to the {@code k_transonic = 1 + 2.5 * exp(-((M-1)/0.15)^2)}
- *       Gaussian in {@code BarrowmanStabilityCalculator}. At M=1.056 the
- *       augmentation multiplier is &asymp; 3.25, which is larger than the
- *       experimental scatter supports. Peak amplitude and Gaussian width
- *       remain B-level heuristics.</li>
+ *   <li><b>Near-transonic M 1.05-1.12</b> (2026-04-17 figures, with the since-removed
+ *       {@code k_transonic} Gaussian): ORP overpredicted |damping| by 170-353 %.
+ *       Without it, +93 to +124 % (2026-10), from the transonic fin CNa hump.</li>
  *   <li><b>Supersonic M 1.25-4.5:</b> ORP consistently underpredicts
  *       |damping| by 20-50 %. The sign is correct at every point. The
  *       closest match is at M 1.254 (Table VIII, -0.6 %) and M 4.127 (Table
@@ -344,8 +338,8 @@ public class BasicFinnerCmqBenchmarkTest {
 	 * decade drift, unit scaling errors) while tolerating the current known
 	 * biases documented in the class Javadoc:
 	 * <ul>
-	 *   <li>Transonic (M&lt;=1.1): ORP overpredicts by up to ~3.7x due to
-	 *       the {@code k_transonic} Gaussian augmentation.</li>
+	 *   <li>Transonic (M&lt;=1.1): ORP overpredicts by about 2x (transonic fin CNa
+	 *       hump).</li>
 	 *   <li>Mid-supersonic: ORP under-predicts by 20-50 %.</li>
 	 * </ul>
 	 * The envelope {@code 0.5 < ratio < 5.0} admits both biases while still
