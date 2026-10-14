@@ -460,7 +460,14 @@ public class OpenRocketDocument implements ComponentChangeListener, StateChangeL
 	 * @return				the index of the simulation in the document
 	 */
 	public int getSimulationIndex(Simulation simulation) {
-		return simulations.indexOf(simulation);
+		// By identity: Simulation.equals compares content, so two simulations with the same
+		// name and conditions (e.g. a duplicate) are equal yet distinct entries.
+		for (int i = 0; i < simulations.size(); i++) {
+			if (simulations.get(i) == simulation) {
+				return i;
+			}
+		}
+		return -1;
 	}
 	
 	/**
@@ -493,7 +500,10 @@ public class OpenRocketDocument implements ComponentChangeListener, StateChangeL
 	 * @param simulation	the simulation to be removed
 	 */
 	public void removeSimulation(Simulation simulation) {
-		simulations.remove(simulation);
+		int index = getSimulationIndex(simulation);
+		if (index >= 0) {
+			simulations.remove(index);
+		}
 		simulationsChanged();
 		fireDocumentChangeEvent(new SimulationChangeEvent(simulation));
 	}
