@@ -10,7 +10,8 @@ import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
 
 /**
  * Closures of the shock-expansion march beyond attached-flow theory: the compression shock
- * through detachment ({@link ShockGeometry#compressionShock}).
+ * through detachment ({@link ShockGeometry#compressionShock}) and the Chapman-Korst separation
+ * turn on aft-facing surfaces ({@link ShockGeometry#separationTurnAngle}).
  */
 public class ShockGeometryClosureTest {
 
@@ -39,6 +40,24 @@ public class ShockGeometryClosureTest {
 				assertTrue(p >= prev - 1e-12, "pressure not monotone at M " + m + " theta " + th);
 				prev = p;
 			}
+		}
+	}
+
+	/**
+	 * Zero-boundary-layer Chapman-Korst turning angle: the turn by which the stream expands to the
+	 * dead-air pressure behind a rearward-facing step.
+	 */
+	@Test
+	void separationTurnAngleFollowsKorstTheory() {
+		assertEquals(5.0, Math.toDegrees(ShockGeometry.separationTurnAngle(1.0)), 0.1);
+		assertEquals(12.4, Math.toDegrees(ShockGeometry.separationTurnAngle(2.5)), 0.1);
+		assertEquals(5.4, Math.toDegrees(ShockGeometry.separationTurnAngle(10.0)), 0.1);
+		double prev = ShockGeometry.separationTurnAngle(1.0);
+		for (double m = 1.01; m < 25; m += 0.01) {
+			double t = ShockGeometry.separationTurnAngle(m);
+			// at most 0.2 deg per 0.01 in Mach (the steepest part is near M 1, about 0.16 deg)
+			assertTrue(t > 0 && Math.abs(t - prev) < Math.toRadians(0.2), "turn not smooth at M " + m);
+			prev = t;
 		}
 	}
 }

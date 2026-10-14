@@ -18,6 +18,7 @@ import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.MathUtil;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -523,7 +524,11 @@ public class ShockGeometry {
 
 		FlowState flow = new FlowState(mach);
 
+		// Direction of the surface stream (rad from the axis): the surface angle, except on a
+		// separated aft-facing surface, where it is the free-shear-layer angle.
 		double prevSurfaceAngle = 0;
+		// Mach number where the current aft-facing run began, NaN while not on one.
+		double aftStartMach = Double.NaN;
 		boolean hadInitialShock = false;
 
 		// Active pressure recovery along consecutive cylindrical segments: the
@@ -596,8 +601,22 @@ public class ShockGeometry {
 						surfAngle = Math.min(surfAngle, prevSurfaceAngle);
 					}
 
+					// On an aft-facing surface the stream separates once it has turned by the
+					// Chapman-Korst angle and then runs along the free shear layer instead of
+					// the wall (separationTurnAngle); the flow direction, not the surface,
+					// sets the turning here and at the reattachment corner downstream.
+					double flowAngle = surfAngle;
+					if (surfAngle < 0) {
+						if (Double.isNaN(aftStartMach)) {
+							aftStartMach = Math.max(flow.mach, 1.0);
+						}
+						flowAngle = Math.max(surfAngle, -separationTurnAngle(aftStartMach));
+					} else {
+						aftStartMach = Double.NaN;
+					}
+
 					// Compute turning from previous station
-					double turnAngle = prevSurfaceAngle - surfAngle;
+					double turnAngle = prevSurfaceAngle - flowAngle;
 					if (flow.mach < 1.0 && turnAngle > MIN_TURN_ANGLE) {
 						// Subsonic surface flow behind a detached (normal) shock accelerates to
 						// sonic speed where the surface first turns away from it and expands
@@ -614,7 +633,7 @@ public class ShockGeometry {
 					turn(flow, turnAngle);
 
 					stations.add(flow.at(xAbs));
-					prevSurfaceAngle = surfAngle;
+					prevSurfaceAngle = flowAngle;
 				}
 			} else {
 				// Cylindrical segment (body tube): surface angle 0
@@ -653,6 +672,7 @@ public class ShockGeometry {
 				stations.add(recoveredState(flow, compX + compLength, recoveryX, recoveryP, recoveryLambda));
 
 				prevSurfaceAngle = 0;
+				aftStartMach = Double.NaN;
 			}
 		}
 
@@ -701,7 +721,12 @@ public class ShockGeometry {
 		}
 		if (turnAngle > 0) {
 			try {
-				double newMach = PrandtlMeyerExpansion.downstreamMach(flow.mach, turnAngle, GAMMA);
+				// An expansion beyond the maximum Prandtl-Meyer angle reaches vacuum (M -> inf);
+				// saturate there rather than skip the turn, which would put the flow back at
+				// its upstream Mach one step past the limit.
+				double nu2 = Math.min(PrandtlMeyerExpansion.nu(flow.mach, GAMMA) + turnAngle,
+						PrandtlMeyerExpansion.nuMax(GAMMA) * (1.0 - 1e-6));
+				double newMach = PrandtlMeyerExpansion.machFromNu(nu2, GAMMA);
 				if (Double.isFinite(newMach) && newMach > 0) {
 					flow.setMach(newMach);
 				} else {
@@ -767,6 +792,89 @@ public class ShockGeometry {
 		double excess = Math.min(1.0, (compression - thetaMax) / (0.5 * Math.PI - thetaMax));
 		double beta = betaAtMax + excess * (0.5 * Math.PI - betaAtMax);
 		return ObliqueShockSolver.solveFromBeta(m1, Math.min(beta, 0.5 * Math.PI), GAMMA);
+	}
+
+	/**
+	 * Largest turn (rad) away from the axis that the flow follows on an aft-facing surface
+	 * (a boattail or reducer) reached at Mach {@code m1}: the free-shear-layer turning angle
+	 * of the Chapman-Korst model of separated flow behind a rearward-facing step.
+	 * <p>
+	 * A turbulent stream cannot follow a steep aft-facing surface down into a vacuum: it
+	 * separates, the separated region settles at a dead-air (base) pressure p_b, and the
+	 * outer stream turns only by the Prandtl-Meyer angle that expands it from M1 to the Mach
+	 * Mj at which p = p_b, then reattaches on the surface downstream through a shock turning
+	 * it back by the same angle. Korst's reattachment ("escape") criterion fixes p_b: the
+	 * dividing streamline of the constant-pressure mixing layer, with velocity ratio
+	 * phi_d = u_d/u_j = 0.587 (fully turbulent jet mixing, Korst, J. Appl. Mech. 23, 1956,
+	 * pp. 593-600; Korst, Page &amp; Childs, ME-TN-392-1, 1955), is brought to rest by the
+	 * reattachment pressure rise, so its stagnation pressure, isentropic from p_b at Crocco
+	 * number phi_d C_j, equals the static pressure behind the reattachment shock. The
+	 * zero-initial-boundary-layer solution is tabulated in M1 by {@link SeparationTable}: the
+	 * turn is 5.0 deg at M 1, peaks at 12.4 deg near M 2.5 and falls to 5.4 deg at M 10
+	 * (p_b/p_1 = 0.72, 0.40 and 0.23).
+	 * <p>
+	 * Following such a surface inviscidly instead expanded the stream past the maximum
+	 * Prandtl-Meyer angle at the vertical aft end of an ellipsoid, Haack or power reducer
+	 * (to M ~ 1e5, or a skipped turn one Mach step later) and then recompressed it through a
+	 * 90 deg normal shock onto the next tube, so the local Mach at fins behind such a reducer
+	 * jumped between 0 and about 3.
+	 *
+	 * @param m1 Mach number at the start of the aft-facing surface
+	 * @return the separation turning angle (rad)
+	 */
+	static double separationTurnAngle(double m1) {
+		return SeparationTable.get(m1);
+	}
+
+	/** Chapman-Korst separation turning angle, tabulated once on a Mach grid. */
+	static final class SeparationTable {
+		private static final double M_MIN = 1.0;
+		private static final double M_MAX = 30.0;
+		private static final double DM = 0.02;
+		/** Dividing-streamline velocity ratio of turbulent constant-pressure mixing (Korst). */
+		static final double PHI_D = 0.587;
+		private static final double[] TURN;
+
+		static {
+			int n = (int) Math.round((M_MAX - M_MIN) / DM) + 1;
+			TURN = new double[n];
+			for (int i = 0; i < n; i++) {
+				TURN[i] = solve(M_MIN + i * DM);
+			}
+		}
+
+		static double get(double m1) {
+			double pos = (MathUtil.clamp(m1, M_MIN, M_MAX) - M_MIN) / DM;
+			int i = Math.min((int) pos, TURN.length - 2);
+			double f = pos - i;
+			return TURN[i] + f * (TURN[i + 1] - TURN[i]);
+		}
+
+		/** Korst escape-criterion residual: p0 of the dividing streamline over p_b minus p_r / p_b. */
+		private static double residual(double m1, double mj) {
+			double turn = PrandtlMeyerExpansion.nu(mj, GAMMA) - PrandtlMeyerExpansion.nu(Math.max(m1, 1.0), GAMMA);
+			double half = 0.5 * (GAMMA - 1.0) * mj * mj;
+			double crocco2 = half / (1.0 + half);
+			double p0dOverPb = Math.pow(1.0 - PHI_D * PHI_D * crocco2, -GAMMA / (GAMMA - 1.0));
+			double prOverPb = turn > MIN_TURN_ANGLE ? compressionShock(mj, turn).pressureRatio : 1.0;
+			return p0dOverPb - prOverPb;
+		}
+
+		/** Turning angle for approach Mach m1: bisection on the jet Mach in (m1, 1000). */
+		private static double solve(double m1) {
+			double lo = Math.max(m1, 1.0) + 1e-9;
+			double hi = 1000.0;
+			for (int k = 0; k < 100 && hi - lo > 1e-10 * hi; k++) {
+				double mid = 0.5 * (lo + hi);
+				if (residual(m1, mid) > 0) {
+					lo = mid;
+				} else {
+					hi = mid;
+				}
+			}
+			double mj = 0.5 * (lo + hi);
+			return PrandtlMeyerExpansion.nu(mj, GAMMA) - PrandtlMeyerExpansion.nu(Math.max(m1, 1.0), GAMMA);
+		}
 	}
 
 	/**

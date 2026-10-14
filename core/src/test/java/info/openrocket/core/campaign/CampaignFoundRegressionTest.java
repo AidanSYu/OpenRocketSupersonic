@@ -88,4 +88,18 @@ public class CampaignFoundRegressionTest {
 		double step = cnaStep(seed, machA, machB);
 		assertTrue(step < 0.015, () -> "seed " + seed + " CNa step " + step + " across M " + machA + "-" + machB);
 	}
+
+	/**
+	 * Fuzz round 2: at M 4-10, fins behind an ellipsoid, Haack, power or parabolic reducer (whose
+	 * aft end is vertical) halved or doubled their CNa in one Mach step. ShockGeometry followed
+	 * the vertical face by Prandtl-Meyer past the vacuum limit (M ~ 1e5, or a skipped turn one
+	 * step later) and recompressed through a 90 deg normal shock, leaving a local Mach of 0 or
+	 * about 3. The stream now separates at the Chapman-Korst turning angle.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "1001631, 7.714, 7.716", "1001969, 8.860, 8.862", "1001701, 4.084, 4.086" })
+	void streamSeparatesFromASteepAftFacingSurface(long seed, double machA, double machB) {
+		double step = cnaStep(seed, machA, machB);
+		assertTrue(step < 0.01, () -> "seed " + seed + " CNa step " + step + " across M " + machA + "-" + machB);
+	}
 }
