@@ -19,6 +19,7 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.MathUtil;
+import info.openrocket.core.util.ModID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -201,6 +202,22 @@ public class ShockGeometry {
 		private static final int MAX_NODES = 512;
 
 		private List<SymmetricComponent> chainKey = null;
+
+		/*
+		 * Body chain and aft end of the configuration they were built for. Both walk the
+		 * component tree (the aft end through toAbsolute of every active component), and both
+		 * depend only on the tree, the component geometry and the active stages, so they are
+		 * rebuilt only when the configuration, its modID, the rocket's modID or the active
+		 * stage mask changes (as for the sanitizer geometry of BarrowmanCalculator).
+		 */
+		private FlightConfiguration bodyConfig = null;
+		private ModID bodyConfigModID = null;
+		private ModID bodyRocketModID = null;
+		private long bodyStageMask = 0;
+		private List<SymmetricComponent> bodyChain = null;
+		private boolean bodyAftXValid = false;
+		private double bodyAftX = Double.NaN;
+
 		private final Map<Long, List<LocalConditions>> nodes =
 				new LinkedHashMap<>(64, 0.75f, true) {
 					@Override
@@ -221,11 +238,11 @@ public class ShockGeometry {
 			if (mach <= 1.0) {
 				return SUBSONIC;
 			}
-			List<SymmetricComponent> bodyChain = buildBodyChain(configuration);
+			List<SymmetricComponent> bodyChain = bodyChain(configuration);
 			if (bodyChain.isEmpty()) {
 				return SUBSONIC;
 			}
-			if (!sameComponents(bodyChain, chainKey)) {
+			if (bodyChain != chainKey && !sameComponents(bodyChain, chainKey)) {
 				// Staging or a different configuration changes the body chain
 				nodes.clear();
 				chainKey = bodyChain;
@@ -254,13 +271,46 @@ public class ShockGeometry {
 				// The station layout is fixed by the geometry, so this is only a safety net.
 				stations = computeStations(mach, bodyChain);
 			}
-			return blendNearSonic(mach, stations, computeBodyAftX(configuration));
+			if (!bodyAftXValid) {
+				bodyAftX = computeBodyAftX(configuration);
+				bodyAftXValid = true;
+			}
+			return blendNearSonic(mach, stations, bodyAftX);
 		}
 
 		/** Forget all cached nodes (call when the rocket geometry changes). */
 		public void clear() {
 			nodes.clear();
 			chainKey = null;
+			bodyConfig = null;
+			bodyChain = null;
+			bodyAftXValid = false;
+		}
+
+		/**
+		 * The body chain of the configuration, rebuilt when the configuration or its active
+		 * stages changed since the last call (which also invalidates the aft end).
+		 */
+		private List<SymmetricComponent> bodyChain(FlightConfiguration configuration) {
+			long stageMask = 0;
+			int stages = configuration.getRocket().getStageCount();
+			for (int i = 0; i < stages; i++) {
+				if (configuration.isStageActive(i)) {
+					stageMask |= 1L << (i & 63);
+				}
+			}
+			ModID configModID = configuration.getModID();
+			ModID rocketModID = configuration.getRocket().getModID();
+			if (bodyChain == null || bodyConfig != configuration || bodyConfigModID != configModID
+					|| bodyRocketModID != rocketModID || bodyStageMask != stageMask) {
+				bodyChain = buildBodyChain(configuration);
+				bodyConfig = configuration;
+				bodyConfigModID = configModID;
+				bodyRocketModID = rocketModID;
+				bodyStageMask = stageMask;
+				bodyAftXValid = false;
+			}
+			return bodyChain;
 		}
 
 		private List<LocalConditions> node(long index, List<SymmetricComponent> bodyChain) {
