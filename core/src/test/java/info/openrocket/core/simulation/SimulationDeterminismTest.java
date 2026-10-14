@@ -115,6 +115,46 @@ public class SimulationDeterminismTest {
 	}
 
 	@Test
+	void multiLevelSeedFollowsTheLevelAltitudeNotItsListPosition() {
+		SimulationOptions twoLevels = turbulentOptions(SEED);
+		SimulationOptions threeLevels = turbulentOptions(SEED);
+		twoLevels.setWindModelType(WindModelType.MULTI_LEVEL);
+		threeLevels.setWindModelType(WindModelType.MULTI_LEVEL);
+		twoLevels.getMultiLevelWindModel().addWindLevel(3000, 9, 1.0, 1.5);
+		threeLevels.getMultiLevelWindModel().addWindLevel(3000, 9, 1.0, 1.5);
+		// A level inserted below shifts the 3000 m level's list position from 1 to 2.
+		threeLevels.getMultiLevelWindModel().addWindLevel(1000, 6, 0.5, 1.0);
+
+		WindModel a = twoLevels.toSimulationConditions().getWindModel();
+		WindModel b = threeLevels.toSimulationConditions().getWindModel();
+		for (double t = 0; t < 20; t += 0.37) {
+			// At and above the top level only that level's gusts apply.
+			assertEquals(a.getWindVelocity(t, 4000, 4000), b.getWindVelocity(t, 4000, 4000), "gust at t=" + t);
+		}
+	}
+
+	@Test
+	void independentlyBuiltOptionsWithTheSameWindAreEqual() {
+		// Each SimulationOptions draws its own wind-model seed at construction; that seed is not
+		// a condition (the flown copy is re-seeded from the simulation seed).
+		SimulationOptions source = turbulentOptions(SEED);
+		SimulationOptions target = turbulentOptions(SEED + 1);
+		target.getMultiLevelWindModel().loadFrom(source.getMultiLevelWindModel());
+		assertEquals(source, target);
+
+		int[] events = { 0 };
+		target.addChangeListener(e -> events[0]++);
+		target.copyConditionsFrom(source);
+		assertEquals(0, events[0], "identical conditions must not be reported as a change");
+		assertEquals(SEED + 1, target.getRandomSeed(), "the seed is copied only along with a real change");
+
+		source.getAverageWindModel().setAverage(7);
+		assertNotEquals(source, target);
+		target.copyConditionsFrom(source);
+		assertTrue(events[0] > 0, "a real wind change is reported");
+	}
+
+	@Test
 	void cloneHasItsOwnTurbulenceGenerator() {
 		PinkNoiseWindModel model = gusty(new PinkNoiseWindModel(SEED));
 		PinkNoiseWindModel reference = gusty(new PinkNoiseWindModel(SEED));

@@ -626,9 +626,8 @@ public class SimulationOptions implements ChangeSource, Cloneable, SimulationOpt
 			return;
 		}
 		this.randomSeed = randomSeed;
-		// The stored wind models are left alone (their seed is part of equals(), which
-		// copyConditionsFrom treats as a real change); toSimulationConditions() seeds the
-		// copy the simulation flies with instead.
+		// The stored wind models are left alone: toSimulationConditions() seeds the copy
+		// the simulation flies with, so their own seed never reaches a flight.
 		/*
 		 * This does not fire an event since we don't want to invalidate simulation
 		 * results

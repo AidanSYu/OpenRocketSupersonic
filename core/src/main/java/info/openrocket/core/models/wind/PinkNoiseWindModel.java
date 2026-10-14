@@ -272,10 +272,13 @@ public class PinkNoiseWindModel implements WindModel {
 		if (this == o) return true;
 		if (o == null || getClass() != o.getClass()) return false;
 		PinkNoiseWindModel that = (PinkNoiseWindModel) o;
+		// The seed is not a wind condition: every SimulationOptions draws its own at
+		// construction, and the copy a simulation flies with is re-seeded from the
+		// simulation's seed (SimulationOptions.toSimulationConditions). Comparing it made two
+		// otherwise identical options unequal, so copyConditionsFrom always saw a change.
 		return Double.compare(that.average, average) == 0 &&
 				Double.compare(that.standardDeviation, standardDeviation) == 0 &&
-				Double.compare(that.direction, direction) == 0 &&
-				seed == that.seed;
+				Double.compare(that.direction, direction) == 0;
 	}
 
 	@Override
@@ -284,7 +287,6 @@ public class PinkNoiseWindModel implements WindModel {
 		result = 31 * result + Double.hashCode(average);
 		result = 31 * result + Double.hashCode(standardDeviation);
 		result = 31 * result + Double.hashCode(direction);
-		result = 31 * result + seed;
 		return result;
 	}
 

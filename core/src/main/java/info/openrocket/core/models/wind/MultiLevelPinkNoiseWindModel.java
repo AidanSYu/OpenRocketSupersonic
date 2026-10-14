@@ -182,16 +182,27 @@ public class MultiLevelPinkNoiseWindModel implements WindModel {
 	}
 
 	/**
-	 * Seed every level's turbulence from one simulation seed. Each level gets its own derived
-	 * seed so the levels' gusts stay uncorrelated.
+	 * Seed every level's turbulence from one simulation seed. Each level's seed is derived
+	 * from its altitude, not its position in the list, so the levels' gusts stay uncorrelated
+	 * and adding or removing another level does not change the gusts at this one.
 	 *
 	 * @param seed the simulation's random seed
 	 */
 	@Override
 	public void setSeed(int seed) {
-		for (int i = 0; i < levels.size(); i++) {
-			levels.get(i).model.setSeed(seed + LEVEL_SEED_STRIDE * i);
+		for (LevelWindModel level : levels) {
+			level.model.setSeed(levelSeed(seed, level.altitude));
 		}
+	}
+
+	/**
+	 * @param seed     the simulation's random seed
+	 * @param altitude the level's altitude (m)
+	 * @return the turbulence seed for the level at that altitude
+	 */
+	static int levelSeed(int seed, double altitude) {
+		// + 0.0 maps -0.0 to 0.0, so both spellings of the ground level get the same seed
+		return seed + LEVEL_SEED_STRIDE * Double.hashCode(altitude + 0.0);
 	}
 
 	public void loadFrom(MultiLevelPinkNoiseWindModel source) {
