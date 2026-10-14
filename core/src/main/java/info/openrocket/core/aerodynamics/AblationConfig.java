@@ -232,6 +232,42 @@ public final class AblationConfig {
 	public static volatile boolean twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 
 	/**
+	 * Production default of {@link #planformStationMach}: the fin sees the ShockGeometry surface
+	 * Mach number carried out over its planform along the Mach lines with the axisymmetric
+	 * r^(-1/2) decay and area-averaged ({@code FinSetCalc.planformStationMach}; Whitham 1952),
+	 * instead of the station value at the root leading edge over the whole span. ON.
+	 */
+	public static final boolean DEFAULT_PLANFORM_STATION_MACH = true;
+	/** See {@link #DEFAULT_PLANFORM_STATION_MACH}. */
+	public static volatile boolean planformStationMach = DEFAULT_PLANFORM_STATION_MACH;
+
+	/**
+	 * Production default of {@link #finitePanelSupersonicLift}: the supersonic fin lift-curve
+	 * slope is the linear-theory value of the finite trapezoidal panel pair
+	 * ({@code SupersonicFinLift}: tip Mach-cone relief, subsonic-leading-edge lift and the
+	 * slender-wing limit, as in DATCOM figures 4.1.3.2-56) instead of the two-dimensional
+	 * Ackeret 4 / beta reduced only for a subsonic leading edge. OFF, pending the owner's
+	 * decision: it brings the Arcas wind-tunnel CNa (NASA TN D-4014, M 1.5-4.63) from 18.7 % to
+	 * 7.8 % MAPE and its CP from 2.06 to 0.69 %L, but the Basic Finner range CNa (ADA636861)
+	 * from 11.2 % to 16.0 % (13.2 % with the second-order thickness lift), past that test's
+	 * 12 % gate. The Basic Finner's fins end at the base, where the model's supersonic body
+	 * carry-over (NACA Report 1307, cut at the body end) is 0.04-0.12 of the panel lift against
+	 * the slender-body 0.49; with the 2-D panel lift that deficit was compensated.
+	 */
+	public static final boolean DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT = false;
+	/** See {@link #DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT}. */
+	public static volatile boolean finitePanelSupersonicLift = DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT;
+
+	/**
+	 * Production default of {@link #secondOrderFinThicknessLift}: a fin section that opens from
+	 * a sharp leading edge to a blunt trailing edge gains the second-order (Busemann) supersonic
+	 * lift slope 4 K2 (t_TE - t_LE) / (2 c) ({@code FinSetCalc.supersonicCNa1}). ON.
+	 */
+	public static final boolean DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT = true;
+	/** See {@link #DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT}. */
+	public static volatile boolean secondOrderFinThicknessLift = DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT;
+
+	/**
 	 * Production default of {@link #transonicFinWaveDrag}: the fin thickness wave drag between the
 	 * onset of the drag rise and M 1.2 follows the transonic similarity rule (DATCOM 4.1.5.1-B,
 	 * Fig. 4.1.5.1-29; NACA Report 1253) and reaches linear theory's sonic limit at M = 1
@@ -299,6 +335,9 @@ public final class AblationConfig {
 		laminarRunHaircut = DEFAULT_LAMINAR_RUN_HAIRCUT;
 		rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 		twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
+		planformStationMach = DEFAULT_PLANFORM_STATION_MACH;
+		finitePanelSupersonicLift = DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT;
+		secondOrderFinThicknessLift = DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT;
 		transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 		afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
 	}
@@ -329,6 +368,9 @@ public final class AblationConfig {
 				|| laminarRunHaircut != DEFAULT_LAMINAR_RUN_HAIRCUT
 				|| rasaeroSmoothAsOptimumPaint != DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT
 				|| twoDimensionalFinBaseDrag != DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG
+				|| planformStationMach != DEFAULT_PLANFORM_STATION_MACH
+				|| finitePanelSupersonicLift != DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT
+				|| secondOrderFinThicknessLift != DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT
 				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG
 				|| afterbodyWaveDrag != DEFAULT_AFTERBODY_WAVE_DRAG;
 	}

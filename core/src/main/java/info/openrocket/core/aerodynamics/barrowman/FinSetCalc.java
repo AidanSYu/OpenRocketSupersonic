@@ -181,18 +181,17 @@ public class FinSetCalc extends RocketComponentCalc {
 			return;
 		}
 
-		// Phase 3c: fin CNa is evaluated at the local Mach number of the fin station.
-		// The body-surface dynamic-pressure ratio is not applied: ShockGeometry gives the
-		// stream tube next to the body surface (behind a shoulder, the entropy layer, where
-		// p is back to p_inf but M stays low), while most of the fin span lies outside that
-		// layer. Applying it over the whole span moved the CP of fins behind a flare forward
-		// by ~17 cm at M3 on MESOS. A span-weighted q needs the layer height, which the
-		// station model does not provide.
+		// Phase 3c: fin CNa is evaluated at the body-flow Mach number averaged over the panel
+		// (planformStationMach). The body-surface dynamic-pressure ratio is not applied:
+		// ShockGeometry gives the stream tube next to the body surface (behind a shoulder, the
+		// entropy layer, where p is back to p_inf but M stays low), while most of the fin span
+		// lies outside that layer. Applying it over the whole span moved the CP of fins behind
+		// a flare forward by ~17 cm at M3 on MESOS.
 		double mach = conditions.getMach();
 		double localMach = mach;
-		ShockGeometry.LocalConditions local = getLocalConditions(shockGeometry);
-		if (local != null) {
-			double deltaMach = transonicLocalMachCorrection(mach, local.localMach);
+		double stationMach = planformStationMach(mach);
+		if (!Double.isNaN(stationMach)) {
+			double deltaMach = transonicLocalMachCorrection(mach, stationMach);
 			localMach = mach + localFlowWeight(deltaMach) * deltaMach;
 		}
 
@@ -575,6 +574,83 @@ public class FinSetCalc extends RocketComponentCalc {
 		return smoothstep(Math.abs(deltaMach) / LOCAL_MACH_WEIGHT_SCALE);
 	}
 
+	/** Span bands and chord points of the planform average in {@link #planformStationMach}. */
+	private static final int STATION_SPAN_BANDS = 12;
+	private static final int STATION_CHORD_POINTS = 4;
+
+	/**
+	 * Body-flow Mach number seen by the fin panel: the ShockGeometry surface Mach number carried
+	 * out over the planform along the Mach lines and averaged over the panel area, or NaN where
+	 * there is no supersonic body flow (subsonic, or no shock-geometry pass).
+	 * <p>
+	 * ShockGeometry gives the state of the stream tube along the body surface. A disturbance
+	 * that the body makes at station xi (the expansion at a nose shoulder or boattail, the
+	 * compression at a flare, and its pressure recovery behind) reaches the point at height y
+	 * above the fin root along the Mach line, at x = xi + beta y, and in an axisymmetric field
+	 * its strength falls as the inverse square root of the distance from the axis. That is the
+	 * first-order rule of axisymmetric supersonic flow: Whitham, "The flow pattern of a supersonic
+	 * projectile", Comm. Pure Appl. Math. 5 (1952) 301-348, whose pressure perturbation is
+	 * gamma M^2 F(x - beta r) / sqrt(2 beta r); the same r^(-1/2) decay of weak waves follows
+	 * from the axisymmetric term of the compatibility relations along the characteristics (Ames
+	 * Research Staff, NACA Report 1135, 1953, the axially symmetric method of characteristics).
+	 * The perturbation of the surface Mach number at the fin point (x, y) is
+	 * therefore taken as that of the surface station at x - beta y, scaled by
+	 * sqrt(r_b / (r_b + y)), and it is zero where that station lies ahead of the nose tip.
+	 * The panel then sees the area average of these values, sampled at the midpoints of
+	 * {@link #STATION_SPAN_BANDS} span bands and {@link #STATION_CHORD_POINTS} chord points,
+	 * weighted by the local chord. An area weighting is the load distribution of the Ackeret
+	 * panel, whose lift per unit area is uniform.
+	 * <p>
+	 * Before, the station value at the root leading edge was applied over the whole panel. The
+	 * expanded layer behind a nose shoulder or a reducer is thin compared with the span of most
+	 * fins, and the root-leading-edge value made the fins of short rockets behind such a corner
+	 * fly at up to 1.5 times freestream Mach over the whole span. At the root the rule returns
+	 * the station value, so a fin of vanishing span sees exactly the surface flow.
+	 *
+	 * @param mach freestream Mach number
+	 * @return area-averaged body-flow Mach number at the panel, or NaN
+	 */
+	double planformStationMach(double mach) {
+		if (shockGeometry == null || !shockGeometry.isSupersonic()) {
+			return Double.NaN;
+		}
+		if (!info.openrocket.core.aerodynamics.AblationConfig.planformStationMach
+				|| !onMainBody || !(bodyRadius > 0) || !(span > 0)) {
+			// Off the main body the stations do not describe the flow at the panel; keep the
+			// station at the fin position, as before.
+			ShockGeometry.LocalConditions local = getLocalConditions(shockGeometry);
+			return local != null ? local.localMach : Double.NaN;
+		}
+		double beta = MathUtil.safeSqrt(mach * mach - 1);
+		double sum = 0;
+		double weight = 0;
+		int perBand = DIVISIONS / STATION_SPAN_BANDS;
+		for (int band = 0; band < STATION_SPAN_BANDS; band++) {
+			int i = band * perBand + perBand / 2;
+			double chord = chordTrail[i] - chordLead[i];
+			if (!(chord > 0)) {
+				continue;
+			}
+			double y = i * span / (DIVISIONS - 1);
+			double decay = Math.sqrt(bodyRadius / (bodyRadius + y));
+			double bandSum = 0;
+			for (int k = 0; k < STATION_CHORD_POINTS; k++) {
+				double x = componentAbsoluteX + chordLead[i] + (k + 0.5) / STATION_CHORD_POINTS * chord;
+				double surfaceMach = shockGeometry.getSurfaceMachAt(x - beta * y);
+				if (!Double.isNaN(surfaceMach)) {
+					bandSum += (surfaceMach - mach) * decay;
+				}
+			}
+			sum += chord * bandSum / STATION_CHORD_POINTS;
+			weight += chord;
+		}
+		if (!(weight > 0)) {
+			ShockGeometry.LocalConditions local = getLocalConditions(shockGeometry);
+			return local != null ? local.localMach : Double.NaN;
+		}
+		return mach + sum / weight;
+	}
+
 	/**
 	 * Pre-calculates the fin geometry values.
 	 */
@@ -868,21 +944,37 @@ public class FinSetCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Effective K1 of this fin: the Busemann/Ackeret value 2/beta, reduced where the leading
-	 * edge lies inside the Mach cone by the subsonic-leading-edge delta-wing ratio.
+	 * Effective K1 of this fin: the Busemann/Ackeret two-dimensional value 2 / beta times the
+	 * linear-theory lift ratio of the finite panel pair, beta C_N,alpha / 4 from
+	 * {@link SupersonicFinLift} (tip Mach-cone relief, subsonic-leading-edge lift, and the
+	 * slender-wing limit pi A / 2 as beta A goes to zero), for the trapezoid with this fin's aspect
+	 * ratio, root and tip chords and leading-edge sweep.
+	 * <p>
+	 * Before, only a subsonic leading edge reduced K1 (the delta-wing ratio of
+	 * {@link #leadingEdgeLiftRatio}) and the panel otherwise carried the two-dimensional 4 / beta
+	 * over its whole area. That is exact only for a delta panel; for beta A below about 1 it was
+	 * 3-7 times the slender-wing lift and the transonic fin CNa fell steeply from it onto the
+	 * similarity value (fuzz round 4, lane D: seeds 9003766, 5028244, 5020622).
 	 */
 	private double k1Effective(double mach) {
 		double k1 = busemannK1(mach);
 		// Model-sensitivity knob (AblationConfig); off in production, and setting it raises
-		// Warning.ABLATION_ACTIVE. It skips the leading-edge correction.
+		// Warning.ABLATION_ACTIVE. It skips every three-dimensional correction.
 		if (info.openrocket.core.aerodynamics.AblationConfig.disableK1Floor) {
 			return k1;
+		}
+		double beta = MathUtil.safeSqrt(mach * mach - 1);
+		if (info.openrocket.core.aerodynamics.AblationConfig.finitePanelSupersonicLift
+				&& rootChord > MathUtil.EPSILON && span > MathUtil.EPSILON && ar > 0) {
+			double tanLE = (chordLead[DIVISIONS - 1] - chordLead[0]) / span;
+			double taper = (chordTrail[DIVISIONS - 1] - chordLead[DIVISIONS - 1]) / rootChord;
+			return k1 * SupersonicFinLift.betaCNaOver4(beta * ar, ar * tanLE, taper);
 		}
 		if (!(cosGammaLead > 0 && cosGammaLead < 1)) {
 			return k1;
 		}
 		double sinLE = Math.sqrt(1 - cosGammaLead * cosGammaLead);
-		double m = MathUtil.safeSqrt(mach * mach - 1) * cosGammaLead / sinLE;
+		double m = beta * cosGammaLead / sinLE;
 		return k1 * leadingEdgeLiftRatio(m);
 	}
 
@@ -899,9 +991,45 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * plate (Ackeret 1925; the C_N,alpha,W = 4 / beta of NACA Report 1307 and NASA TM X-653
 	 * eq. 8). Barrowman's form, K1 + K2 alpha + K3 alpha^2, is the windward face alone, half
 	 * the panel lift slope.
+	 * <p>
+	 * On a section whose faces are inclined by theta_s to the chord the faces turn the flow by
+	 * theta_s + alpha and theta_s - alpha, and the K2 terms leave 4 K2 theta_s alpha. Integrated
+	 * over the chord this is 4 K2 alpha (t_TE - t_LE) / (2 c): it cancels on a closed section
+	 * (a double wedge or an airfoil with a sharp trailing edge), but a section that thickens to a
+	 * blunt base, such as the single wedge of the Basic Finner, gains lift slope with thickness
+	 * (Busemann's second-order theory, "Aerodynamischer Auftrieb bei Ueberschallgeschwindigkeit",
+	 * Luftfahrtforschung 12, 1935; Liepmann &amp; Roshko, "Elements of Gasdynamics", 1957, the
+	 * second-order thin-airfoil theory of the chapter on two-dimensional supersonic flow). It is
+	 * weighted with the same finite-panel ratio as the linear term.
 	 */
 	private double supersonicCNa1(double mach, double alpha, double ref) {
-		return finArea * 2 * (k1Effective(mach) + busemannK3(mach) * pow2(alpha)) / ref;
+		double k1 = k1Effective(mach);
+		double thicknessTerm = 0;
+		double slope = meanFaceSlope();
+		if (slope > 0 && info.openrocket.core.aerodynamics.AblationConfig.secondOrderFinThicknessLift) {
+			thicknessTerm = 2 * busemannK2(mach) * slope * k1 / busemannK1(mach);
+		}
+		return finArea * 2 * (k1 + thicknessTerm + busemannK3(mach) * pow2(alpha)) / ref;
+	}
+
+	/**
+	 * Mean inclination of each face to the chord, (t_TE - t_LE) / (2 c), of a section whose
+	 * faces open from a sharp leading edge to a blunt trailing edge (a hexagonal or airfoil
+	 * section with a stated trailing-edge thickness); zero for sections with parallel faces
+	 * (square, rounded) or closed ones.
+	 */
+	private double meanFaceSlope() {
+		if (!(macLength > MathUtil.EPSILON)) {
+			return 0;
+		}
+		if (crossSection != FinSet.CrossSection.HEXAGONAL && crossSection != FinSet.CrossSection.AIRFOIL) {
+			return 0;
+		}
+		if (crossSection == FinSet.CrossSection.HEXAGONAL
+				&& (Double.isNaN(leadingEdgeBevelLength) || leadingEdgeBevelLength <= MathUtil.EPSILON)) {
+			return 0;
+		}
+		return trailingEdgeBaseThickness() / (2 * macLength);
 	}
 
 	protected double calculateFinCNa1(FlightConditions conditions) {

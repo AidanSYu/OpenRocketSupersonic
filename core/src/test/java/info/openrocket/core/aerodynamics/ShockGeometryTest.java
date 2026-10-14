@@ -280,4 +280,51 @@ public class ShockGeometryTest {
 			assertEquals(cpLinear, cp, 0.25 * cpLinear, at + ": surface Cp");
 		}
 	}
+	/**
+	 * Behind a reducer (a transition to a smaller tube) the stream turns by at most the
+	 * Chapman-Korst free-shear-layer angle (5-12 deg) and back again where it reattaches on the
+	 * tube, so the surface Mach number on the tube is close to freestream. For clipped
+	 * ellipsoid, Haack, ogive and power reducers the surface-angle difference at the last strip
+	 * straddled the aft end, where Transition.getRadius switches from the shape formula (clip
+	 * length solved to 0.1 mm) to the exact aft radius, and reported up to +-90 deg: a spurious
+	 * compression and a 60 deg Prandtl-Meyer expansion from sonic put Mach 3.4-5.8 on the tube at
+	 * every freestream Mach number (fuzz round 4, seeds 5024119 and 5030119).
+	 */
+	@Test
+	void testReducerOntoTubeKeepsNearFreestreamMach() {
+		for (var shape : new info.openrocket.core.rocketcomponent.Transition.Shape[] {
+				info.openrocket.core.rocketcomponent.Transition.Shape.ELLIPSOID,
+				info.openrocket.core.rocketcomponent.Transition.Shape.HAACK,
+				info.openrocket.core.rocketcomponent.Transition.Shape.OGIVE,
+				info.openrocket.core.rocketcomponent.Transition.Shape.POWER }) {
+			for (double length : new double[] { 0.018, 0.05, 0.186 }) {
+				var rocket = new info.openrocket.core.rocketcomponent.Rocket();
+				var stage = new info.openrocket.core.rocketcomponent.AxialStage();
+				rocket.addChild(stage);
+				stage.addChild(new info.openrocket.core.rocketcomponent.NoseCone(
+						info.openrocket.core.rocketcomponent.Transition.Shape.OGIVE, 0.3, 0.05));
+				stage.addChild(new info.openrocket.core.rocketcomponent.BodyTube(1.0, 0.05, 0.001));
+				var reducer = new info.openrocket.core.rocketcomponent.Transition();
+				reducer.setForeRadius(0.05);
+				reducer.setAftRadius(0.033);
+				reducer.setLength(length);
+				reducer.setShapeType(shape);
+				stage.addChild(reducer);
+				stage.addChild(new info.openrocket.core.rocketcomponent.BodyTube(0.3, 0.033, 0.001));
+				rocket.enableEvents();
+				var config = rocket.getSelectedConfiguration();
+				double tubeX = 1.3 + length;
+				for (double m = 1.3; m <= 3.0 + 1e-9; m += 0.1) {
+					var conditions = new FlightConditions(config);
+					conditions.setMach(m);
+					ShockGeometry sg = ShockGeometry.compute(config, conditions);
+					for (double dx : new double[] { 0.0, 0.01, 0.05, 0.2 }) {
+						double ml = sg.getConditionsAt(tubeX + dx).localMach;
+						String at = String.format(java.util.Locale.ROOT, "%s L %.3f M %.1f x+%.2f", shape, length, m, dx);
+						assertTrue(ml <= 1.05 * m && ml >= 0.8 * m, at + ": tube Mach " + ml);
+					}
+				}
+			}
+		}
+	}
 }
