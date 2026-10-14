@@ -93,7 +93,10 @@ public class TobakCmqBenchmarkTest {
 	// ---- Test rocket geometry ----
 	private static final double CONE_LENGTH_10DEG = 0.15;   // m
 	private static final double CONE_RADIUS = 0.025;        // m (50 mm diameter)
-	private static final double BODY_LENGTH = 0.01;         // minimal body tube (needed for model)
+	// Minimal body tube (needed for model). Tobak's data are for an isolated cone, and a
+	// supersonic cylinder behind a nose carries lift (DATCOM 4.2.1.1-21), so the stub is
+	// kept negligible (f_A / f_N < 0.01).
+	private static final double BODY_LENGTH = 0.001;
 	private static final double AOA_RAD = Math.toRadians(2.0);
 
 	@BeforeAll

@@ -9,31 +9,27 @@ import info.openrocket.core.util.MathUtil;
  * <p>
  * Report 1307 defines K_W(B), the lift of the wing panels in the presence of the body, and
  * K_B(W), the lift carried over onto the body, both relative to the exposed panels joined
- * into a wing alone. Its slender-body expressions depend only on tau = r / s_m (body radius
- * over body-plus-fin semispan). The report finds the slender-body K_W(B) adequate at
- * subsonic, transonic and supersonic speeds alike (linear theory changes it by only a few
- * percent), and recommends it everywhere; only K_B(W) has a significant Mach dependence,
- * through the Mach-cone footprint of the panel root on the afterbody.
+ * into a wing alone. Its slender-body expressions (eqs. 18 and 21) depend only on
+ * tau = r / s_m (body radius over body-plus-fin semispan). The report recommends the
+ * slender-body K_W(B) at every speed; K_B(W) has a significant Mach dependence, because at
+ * supersonic speed the panel's pressure field reaches the body only inside the Mach cones
+ * from the root chord (its figure 4), so how much of it lands on the body depends on
+ * beta d / c_r and on how far the body extends behind the panel.
  * <p>
- * The Barrowman fin model this corrects uses 1 + tau, which is Barrowman's approximation to
- * the slender-body K_W(B), and it carries no body carry-over term at all. The Mach
- * correction here is therefore:
- * <ul>
- * <li>F_WB: below M 0.9 exactly 1, so subsonic results are Barrowman's; through the
- * transonic range it blends (C1) to K_W(B)_sb / (1 + tau), so from M 1.2 the fin uses the
- * exact slender-body K_W(B) that Report 1307 recommends.</li>
- * <li>F_BW: 1 at every Mach. There is no K_B(W) in the baseline to correct, and a
- * multiplier below one would wrongly scale K_W(B) by a carry-over reduction.</li>
- * </ul>
- * The slender-body K_B(W) is provided for reference but is not added to the fin lift.
+ * {@link #supersonicCarryOver} evaluates that supersonic carry-over with the report's
+ * planar model: the body collapsed to a strip of width d at zero incidence next to the panel
+ * root, loaded by the linear-theory corner flow of the panel (eq. 23 for supersonic, eq. 25
+ * for subsonic leading edges) over the region between the Mach lines from the root leading
+ * and trailing edges. The report gives the two limits of a body that ends at the panel
+ * trailing edge (upper limit c_r, eqs. 30-31) and one that extends past the region of
+ * influence (upper limit c_r + beta eta, eqs. 24 and 26); here the upper limit is the
+ * actual body end behind the root chord, which reduces to those two limits.
+ * The report restricts the supersonic result to beta A (1 + lambda) (1 / (beta m) + 1) &gt;= 4
+ * (eq. 22, panel tip effects outside the carry-over region) and uses the slender-body
+ * K_B(W) below that.
  * <p>
- * Reference implementation, not wired into the production model: FinSetCalc applies
- * Barrowman's 1 + tau at every Mach. 1 + tau is Barrowman's approximation to the
- * slender-body K_W(B) and stays within 3.6 % of it at every tau (K_W(B) / (1 + tau) is
- * 0.979, 0.964, 0.967 and 0.993 at tau = 0.1, 0.35, 0.5 and 0.9), so F_WB would change the
- * fin lift by at most 3.6 %. What the baseline lacks is the body carry-over K_B(W), not a
- * choice between bounds. These factors are to be applied together with the supersonic
- * K_B(W) once that is implemented.
+ * {@link #computeF_WB} and {@link #computeF_BW} are the earlier Mach corrections to the
+ * Barrowman 1 + tau factor; FinSetCalc no longer uses them.
  */
 public class PittsNielsenKaattari {
 
@@ -115,5 +111,147 @@ public class PittsNielsenKaattari {
 	public static double kBWSlenderBody(double tau) {
 		double t = MathUtil.clamp(tau, 0.0, TAU_MAX);
 		return MathUtil.pow2(1 + t) - kWBSlenderBody(t);
+	}
+
+	/** Gauss-Legendre order of each axis of the carry-over quadrature. */
+	private static final int GAUSS_ORDER = 16;
+	private static final double[] GAUSS_NODE = new double[GAUSS_ORDER];
+	private static final double[] GAUSS_WEIGHT = new double[GAUSS_ORDER];
+
+	static {
+		// Nodes on [0, 1] from Newton iteration on the Legendre polynomial
+		// (Abramowitz &amp; Stegun 25.4.29).
+		int n = GAUSS_ORDER;
+		for (int i = 0; i < n; i++) {
+			double x = Math.cos(Math.PI * (i + 0.75) / (n + 0.5));
+			double dp = 0;
+			for (int iter = 0; iter < 100; iter++) {
+				double p0 = 1;
+				double p1 = x;
+				for (int k = 2; k <= n; k++) {
+					double p2 = ((2 * k - 1) * x * p1 - (k - 1) * p0) / k;
+					p0 = p1;
+					p1 = p2;
+				}
+				dp = n * (x * p1 - p0) / (x * x - 1);
+				double dx = p1 / dp;
+				x -= dx;
+				if (Math.abs(dx) < 1e-15) {
+					break;
+				}
+			}
+			GAUSS_NODE[i] = 0.5 * (1 - x);
+			GAUSS_WEIGHT[i] = 1.0 / ((1 - x * x) * dp * dp);
+		}
+	}
+
+	/** Leading edges within this fraction of sonic use the sonic-edge limit of eq. 25. */
+	private static final double SONIC_EDGE_BAND = 1e-4;
+
+	/**
+	 * Supersonic lift carried over onto the body by one panel, NACA Report 1307 eq. 23
+	 * (supersonic leading edge, beta m &gt; 1) or eq. 25 (subsonic leading edge, beta m &lt; 1),
+	 * with m = cot(Lambda_LE). In the report's coordinates (figure 4(b)) xi runs aft from the
+	 * root leading edge and eta inboard from the root over the body strip 0 &lt; eta &lt; d;
+	 * the carry-over region lies between the Mach lines xi = beta eta and
+	 * xi = c_r + beta eta from the root leading and trailing edges, and is cut at
+	 * xi = c_r + afterbody where the body ends.
+	 * <p>
+	 * Written with n = tan(Lambda_LE) = 1/m, so an unswept edge (m infinite) is regular:
+	 * <pre>
+	 * eq. 23:  L / (q alpha) = 4 / (pi sqrt(beta^2 - n^2)) Int Int acos[(n xi / beta + beta eta) / (n eta + xi)]
+	 * eq. 25:  L / (q alpha) = 8 sqrt(beta) / (pi (beta + n)) Int Int sqrt(xi / beta - eta) / sqrt(xi + n eta)
+	 * </pre>
+	 * Both tend to (4 / (pi beta)) Int Int sqrt((xi - beta eta) / (xi + beta eta)) at the sonic edge.
+	 *
+	 * @param beta      sqrt(M^2 - 1), positive
+	 * @param tanLE     tangent of the panel leading-edge sweep, &gt;= 0
+	 * @param diameter  body diameter d at the panel root
+	 * @param rootChord panel root chord c_r
+	 * @param afterbody body length behind the root trailing edge, &gt;= 0 (infinite for a long afterbody)
+	 * @return {lift / (q alpha) of one panel's carry-over in units of length squared, its
+	 *         center of pressure measured aft from the root leading edge}
+	 */
+	public static double[] supersonicCarryOver(double beta, double tanLE, double diameter,
+			double rootChord, double afterbody) {
+		if (!(beta > 0) || !(diameter > 0) || !(rootChord > 0)) {
+			return new double[] { 0, 0 };
+		}
+		double n = Math.max(tanLE, 0);
+		double after = Math.max(afterbody, 0);
+		boolean subsonicEdge = n >= beta * (1 - SONIC_EDGE_BAND);
+
+		// The strip ends at eta = d or where the region closes against the body end
+		double etaMax = Math.min(diameter, (rootChord + after) / beta);
+		// The upper xi limit switches from c_r + beta eta to c_r + afterbody at eta = afterbody / beta
+		double etaKink = after / beta;
+
+		double[] sums = new double[2];
+		if (etaKink > 0 && etaKink < etaMax) {
+			integrateStrip(0, etaKink, beta, n, rootChord, after, subsonicEdge, sums);
+			integrateStrip(etaKink, etaMax, beta, n, rootChord, after, subsonicEdge, sums);
+		} else {
+			integrateStrip(0, etaMax, beta, n, rootChord, after, subsonicEdge, sums);
+		}
+
+		double factor = subsonicEdge
+				? 8 * Math.sqrt(beta) / (Math.PI * (beta + n))
+				: 4 / (Math.PI * Math.sqrt(beta * beta - n * n));
+		double lift = factor * sums[0];
+		double xcp = sums[0] > 0 ? sums[1] / sums[0] : 0.5 * rootChord;
+		return new double[] { lift, xcp };
+	}
+
+	private static void integrateStrip(double eta0, double eta1, double beta, double n,
+			double rootChord, double after, boolean subsonicEdge, double[] sums) {
+		double deta = eta1 - eta0;
+		if (deta <= 0) {
+			return;
+		}
+		for (int i = 0; i < GAUSS_ORDER; i++) {
+			double eta = eta0 + deta * GAUSS_NODE[i];
+			double xiLow = beta * eta;
+			double xiHigh = rootChord + Math.min(beta * eta, after);
+			double range = xiHigh - xiLow;
+			if (range <= 0) {
+				continue;
+			}
+			double inner = 0;
+			double innerMoment = 0;
+			for (int j = 0; j < GAUSS_ORDER; j++) {
+				// xi = xiLow + range t^2 removes the square-root behaviour at the Mach line
+				double t = GAUSS_NODE[j];
+				double xi = xiLow + range * t * t;
+				double f = subsonicEdge
+						? Math.sqrt(Math.max(xi / beta - eta, 0)) / Math.sqrt(xi + n * eta)
+						: Math.acos(MathUtil.clamp((n * xi / beta + beta * eta) / (n * eta + xi), -1, 1));
+				double w = GAUSS_WEIGHT[j] * 2 * range * t * f;
+				inner += w;
+				innerMoment += w * xi;
+			}
+			sums[0] += GAUSS_WEIGHT[i] * deta * inner;
+			sums[1] += GAUSS_WEIGHT[i] * deta * innerMoment;
+		}
+	}
+
+	/**
+	 * Report 1307 applicability parameter of the supersonic carry-over, eq. 22:
+	 * beta A (1 + lambda) (1 / (beta m) + 1), with A the aspect ratio of the two exposed
+	 * panels joined and m = cot(Lambda_LE). The supersonic result applies where it is at
+	 * least 4; below that, panel tip effects reach the carry-over region and the report
+	 * uses the slender-body K_B(W).
+	 *
+	 * @param beta        sqrt(M^2 - 1)
+	 * @param aspectRatio aspect ratio of the exposed wing (two panels joined)
+	 * @param taper       taper ratio lambda = c_t / c_r
+	 * @param tanLE       tangent of the leading-edge sweep (1 / m)
+	 * @return the applicability parameter
+	 */
+	public static double supersonicApplicability(double beta, double aspectRatio, double taper,
+			double tanLE) {
+		if (!(beta > 0)) {
+			return 0;
+		}
+		return beta * aspectRatio * (1 + taper) * (Math.max(tanLE, 0) / beta + 1);
 	}
 }

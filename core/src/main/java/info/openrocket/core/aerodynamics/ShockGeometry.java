@@ -98,17 +98,22 @@ public class ShockGeometry {
 	/** Sorted list of local conditions along the body (nose to tail) */
 	private final List<LocalConditions> stations;
 
+	/** Aft end of the active body (m from the nose), NaN when not known. */
+	private final double bodyAftX;
+
 	/** Private constructor for subsonic passthrough */
 	private ShockGeometry() {
 		this.freestreamMach = 0;
 		this.isSupersonic = false;
 		this.stations = Collections.emptyList();
+		this.bodyAftX = Double.NaN;
 	}
 
-	private ShockGeometry(double freestreamMach, List<LocalConditions> stations) {
+	private ShockGeometry(double freestreamMach, List<LocalConditions> stations, double bodyAftX) {
 		this.freestreamMach = freestreamMach;
 		this.isSupersonic = true;
 		this.stations = stations;
+		this.bodyAftX = bodyAftX;
 	}
 
 	/**
@@ -142,14 +147,15 @@ public class ShockGeometry {
 		}
 
 		List<LocalConditions> stations = computeStations(mach, bodyChain);
-		return blendNearSonic(mach, stations);
+		return blendNearSonic(mach, stations, computeBodyAftX(configuration));
 	}
 
 	/**
 	 * Smooth activation: blend corrections toward freestream near M=1.0
 	 * to eliminate the step discontinuity when shock geometry first activates.
 	 */
-	private static ShockGeometry blendNearSonic(double mach, List<LocalConditions> stations) {
+	private static ShockGeometry blendNearSonic(double mach, List<LocalConditions> stations,
+			double bodyAftX) {
 		if (mach < SHOCK_BLEND_MACH) {
 			double blend = (mach - 1.0) / (SHOCK_BLEND_MACH - 1.0);
 			blend = Math.max(0, Math.min(1, blend));
@@ -162,7 +168,7 @@ public class ShockGeometry {
 				stations.set(i, new LocalConditions(s.x, bMach, bP, bT, bQ));
 			}
 		}
-		return new ShockGeometry(mach, stations);
+		return new ShockGeometry(mach, stations, bodyAftX);
 	}
 
 	/**
@@ -240,7 +246,7 @@ public class ShockGeometry {
 				// The station layout is fixed by the geometry, so this is only a safety net.
 				stations = computeStations(mach, bodyChain);
 			}
-			return blendNearSonic(mach, stations);
+			return blendNearSonic(mach, stations, computeBodyAftX(configuration));
 		}
 
 		/** Forget all cached nodes (call when the rocket geometry changes). */
@@ -344,6 +350,17 @@ public class ShockGeometry {
 	}
 
 	/**
+	 * Aft end of the active body: the largest x at which an active symmetric component on the
+	 * centerline ends, so a separated lower stage is not counted. Used for the length of body behind a fin
+	 * set, on which the supersonic fin-body carry-over lift lands (NACA Report 1307).
+	 *
+	 * @return axial position from the nose (m), or NaN for the subsonic passthrough
+	 */
+	public double getBodyAftX() {
+		return bodyAftX;
+	}
+
+	/**
 	 * @return true if this geometry was computed for supersonic conditions
 	 */
 	public boolean isSupersonic() {
@@ -372,6 +389,25 @@ public class ShockGeometry {
 	}
 
 	// ---- Body chain construction ----
+
+	private static double computeBodyAftX(FlightConfiguration configuration) {
+		double aft = Double.NaN;
+		for (RocketComponent comp : configuration.getActiveComponents()) {
+			if (comp instanceof SymmetricComponent) {
+				CoordinateIF[] abs = comp.toAbsolute(Coordinate.NUL);
+				for (CoordinateIF c : abs) {
+					if (Math.hypot(c.getY(), c.getZ()) > 1e-6) {
+						continue; // pods and side boosters are not part of the main body
+					}
+					double end = c.getX() + comp.getLength();
+					if (Double.isNaN(aft) || end > aft) {
+						aft = end;
+					}
+				}
+			}
+		}
+		return aft;
+	}
 
 	/**
 	 * Build the ordered list of SymmetricComponents from nose to tail

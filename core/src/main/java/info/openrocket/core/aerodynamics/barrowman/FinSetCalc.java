@@ -16,6 +16,7 @@ import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.util.BugException;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
@@ -84,6 +85,9 @@ public class FinSetCalc extends RocketComponentCalc {
 	 */
 	private final double xFinFromNose;
 
+	/** Aft end of the body chain from the component tree; see {@link #afterbodyLength()}. */
+	private final double staticBodyAftX;
+
 	// Aeroelastic coupling parameters (Phase 9a)
 	private final double shearModulus; // Shear modulus of fin material (Pa)
 	private final double torsionalJ; // Torsional second moment of area (m^4)
@@ -120,6 +124,7 @@ public class FinSetCalc extends RocketComponentCalc {
 			// If component is not yet attached, use 0
 		}
 		this.xFinFromNose = Math.max(xFin, 0.01); // floor to avoid degenerate cases
+		this.staticBodyAftX = computeStaticBodyAftX(component);
 
 		// Aeroelastic parameters from fin material
 		String materialName = (component.getMaterial() != null) ? component.getMaterial().getName() : null;
@@ -227,13 +232,19 @@ public class FinSetCalc extends RocketComponentCalc {
 			tau = 0;
 		double interferenceFactor = 1 + tau; // Classical Barrowman (subsonic)
 
-		// NACA Report 1307 (Pitts, Nielsen & Kaattari) puts the fin-body lift at
-		// (K_W(B) + K_B(W)) times the exposed-wing lift. Barrowman's 1 + tau is an
-		// approximation to the slender-body K_W(B), within 3.6 % of it at every tau; the
-		// body carry-over K_B(W) is what the model lacks. 1 + tau is kept at every Mach until
-		// the supersonic K_B(W) charts are implemented (PittsNielsenKaattari is the
-		// reference for both terms and is not applied here).
-		cna *= interferenceFactor;
+		// Fin-body interference, NACA Report 1307: below M 0.8 Barrowman's 1 + tau, so subsonic
+		// results are upstream OpenRocket's; above it the report's K_W(B) + K_B(W), with the
+		// supersonic body carry-over acting at its own center of pressure.
+		FinBodyInterference fbi = computeFinBodyInterference(localMach, tau, cna1,
+				conditions.getRefArea());
+		double xFinCP = macLead + calculateCPPos(localMach) * macLength;
+		double totalFactor = fbi.finFactor + fbi.slenderCarryOver + fbi.supersonicCarryOver;
+		double x = xFinCP;
+		if (fbi.supersonicCarryOver > 0 && totalFactor > 0) {
+			x = ((fbi.finFactor + fbi.slenderCarryOver) * xFinCP
+					+ fbi.supersonicCarryOver * fbi.carryOverCP) / totalFactor;
+		}
+		cna *= totalFactor;
 
 		// Phase 9a: Aeroelastic coupling — reduce CNa at high dynamic pressure
 		// Use single-fin CNa (cna1) for aeroelastic analysis, not the total
@@ -262,9 +273,6 @@ public class FinSetCalc extends RocketComponentCalc {
 				cna *= etaPlume;
 			}
 		}
-
-		// Calculate CP position at the local Mach number
-		double x = macLead + calculateCPPos(localMach) * macLength;
 
 		// Calculate roll forces, reduce forcing above stall angle
 
@@ -303,6 +311,142 @@ public class FinSetCalc extends RocketComponentCalc {
 		forces.setCside(0);
 		forces.setCyaw(0);
 
+	}
+
+	/** Mach band over which Barrowman's 1 + tau gives way to the NACA Report 1307 factors. */
+	private static final double INTERFERENCE_BLEND_LOW = 0.8;
+	private static final double INTERFERENCE_BLEND_HIGH = 1.2;
+	/**
+	 * Range of the Report 1307 applicability parameter (eq. 22) over which the slender-body
+	 * K_B(W) gives way to the supersonic carry-over: the supersonic result is valid from 4,
+	 * and the change is spread over one unit so the factor stays C1-continuous in Mach.
+	 */
+	private static final double CARRYOVER_APPLICABILITY_LOW = 4.0;
+	private static final double CARRYOVER_APPLICABILITY_HIGH = 5.0;
+	/** Mach number above which the supersonic carry-over is fully applied. */
+	private static final double CARRYOVER_MACH_FULL = 1.3;
+
+	/**
+	 * Fin-body interference multipliers of the no-interference fin CNa, and the supersonic
+	 * carry-over center of pressure in fin-local coordinates.
+	 */
+	static final class FinBodyInterference {
+		/** Lift of the panels in the presence of the body, acting at the fin CP. */
+		final double finFactor;
+		/** Slender-body carry-over, taken at the fin CP. */
+		final double slenderCarryOver;
+		/** Supersonic carry-over, acting at {@link #carryOverCP}. */
+		final double supersonicCarryOver;
+		final double carryOverCP;
+
+		FinBodyInterference(double finFactor, double slenderCarryOver, double supersonicCarryOver,
+				double carryOverCP) {
+			this.finFactor = finFactor;
+			this.slenderCarryOver = slenderCarryOver;
+			this.supersonicCarryOver = supersonicCarryOver;
+			this.carryOverCP = carryOverCP;
+		}
+	}
+
+	/**
+	 * Fin-body interference after Pitts, Nielsen &amp; Kaattari, NACA Report 1307.
+	 * <ul>
+	 * <li>Below M 0.8: Barrowman's 1 + tau and no carry-over, exactly as upstream.</li>
+	 * <li>Above M 1.2: the slender-body K_W(B) (eq. 18, which the report recommends at every
+	 * speed) plus the body carry-over K_B(W). The carry-over is the slender-body value
+	 * (eq. 21) where the applicability parameter of eq. 22 is below 4, and the supersonic
+	 * planar-model carry-over (eqs. 23 and 25, {@link PittsNielsenKaattari#supersonicCarryOver})
+	 * above 5, with a smoothstep between, faded in over M 1.0-1.3. The supersonic
+	 * carry-over lands on the body inside the Mach lines from the root chord, is cut where
+	 * the body ends, and acts at its own centroid.</li>
+	 * <li>M 0.8-1.2: a smoothstep blend of the two, so CNa and CP are C1 in Mach.</li>
+	 * </ul>
+	 * The supersonic carry-over is an absolute lift, so it is expressed relative to this
+	 * fin's own single-panel CNa.
+	 *
+	 * @param mach    Mach number at the fin
+	 * @param tau     body radius over body radius plus fin span
+	 * @param cna1    single-panel CNa (per reference area)
+	 * @param refArea reference area
+	 */
+	FinBodyInterference computeFinBodyInterference(double mach, double tau, double cna1,
+			double refArea) {
+		double barrowman = 1 + tau;
+		double wMach = smoothstep((mach - INTERFERENCE_BLEND_LOW)
+				/ (INTERFERENCE_BLEND_HIGH - INTERFERENCE_BLEND_LOW));
+		if (wMach <= 0 || tau <= 0) {
+			return new FinBodyInterference(barrowman, 0, 0, 0);
+		}
+		double kWB = PittsNielsenKaattari.kWBSlenderBody(tau);
+		double kBWSlender = PittsNielsenKaattari.kBWSlenderBody(tau);
+
+		double wSupersonic = 0;
+		double kBWSupersonic = 0;
+		double carryOverCP = 0;
+		if (mach > 1 && rootChord > MathUtil.EPSILON && span > MathUtil.EPSILON && cna1 > 0) {
+			double beta = Math.sqrt(mach * mach - 1);
+			double tanLE = Math.max(chordLead[DIVISIONS - 1] - chordLead[0], 0) / span;
+			double taper = (chordTrail[DIVISIONS - 1] - chordLead[DIVISIONS - 1]) / rootChord;
+			double applicability = PittsNielsenKaattari.supersonicApplicability(beta, ar,
+					MathUtil.clamp(taper, 0, 1), tanLE);
+			// Transonically the report (and DATCOM 4.3.1.2-B) uses slender-body theory, so the
+			// supersonic carry-over is also faded in over M 1.0-1.3
+			wSupersonic = smoothstep((applicability - CARRYOVER_APPLICABILITY_LOW)
+					/ (CARRYOVER_APPLICABILITY_HIGH - CARRYOVER_APPLICABILITY_LOW))
+					* smoothstep((mach - 1) / (CARRYOVER_MACH_FULL - 1));
+			if (wSupersonic > 0) {
+				double[] carry = PittsNielsenKaattari.supersonicCarryOver(beta, tanLE,
+						2 * bodyRadius, rootChord, afterbodyLength());
+				// Carry-over lift of one panel per unit (q alpha A_ref), relative to the panel CNa
+				kBWSupersonic = carry[0] / refArea / cna1;
+				carryOverCP = chordLead[0] + carry[1];
+			}
+		}
+		double fin = (1 - wMach) * barrowman + wMach * kWB;
+		double slender = wMach * (1 - wSupersonic) * kBWSlender;
+		double supersonic = wMach * wSupersonic * kBWSupersonic;
+		return new FinBodyInterference(fin, slender, supersonic, carryOverCP);
+	}
+
+	/**
+	 * Length of body behind the fin root trailing edge, from the active body's aft end in the
+	 * shock-geometry pass, else from the component tree; infinite (a long afterbody) when
+	 * neither is available.
+	 */
+	private double afterbodyLength() {
+		double bodyAft = shockGeometry != null ? shockGeometry.getBodyAftX() : Double.NaN;
+		if (Double.isNaN(bodyAft)) {
+			bodyAft = staticBodyAftX;
+		}
+		if (Double.isNaN(bodyAft)) {
+			return Double.POSITIVE_INFINITY;
+		}
+		return Math.max(bodyAft - (componentAbsoluteX + chordTrail[0]), 0);
+	}
+
+	/**
+	 * Aft end of the body chain the fin set is mounted on, from the component tree (all
+	 * stages), used when no shock-geometry pass provides the active body's aft end.
+	 */
+	private static double computeStaticBodyAftX(FinSet component) {
+		if (!(component.getParent() instanceof SymmetricComponent)) {
+			return Double.NaN;
+		}
+		double aft = Double.NaN;
+		SymmetricComponent s = (SymmetricComponent) component.getParent();
+		for (int i = 0; s != null && i < 256; i++) {
+			try {
+				CoordinateIF[] abs = s.toAbsolute(Coordinate.NUL);
+				if (abs.length > 0) {
+					double end = abs[0].getX() + s.getLength();
+					aft = Double.isNaN(aft) ? end : Math.max(aft, end);
+				}
+			} catch (Exception e) {
+				return aft;
+			}
+			s = s.getNextSymmetricComponent();
+		}
+		return aft;
 	}
 
 	/**
@@ -646,10 +790,22 @@ public class FinSetCalc extends RocketComponentCalc {
 		return k1 * leadingEdgeLiftRatio(m);
 	}
 
-	/** Supersonic single-fin CNa (per reference area) at the given Mach and angle of attack. */
+	/**
+	 * Supersonic single-fin CNa (per reference area) at the given Mach and angle of attack.
+	 * <p>
+	 * The normal force on a thin panel is the pressure difference between its two faces.
+	 * With Busemann's Cp = K1 eta + K2 eta^2 + K3 eta^3 on each face, the windward face turns
+	 * the flow by +alpha and the leeward face by -alpha, so
+	 * <pre>
+	 * CN = Cp(alpha) - Cp(-alpha) = 2 K1 alpha + 2 K3 alpha^3
+	 * </pre>
+	 * and the K2 terms cancel. The linear part is Ackeret's 4 / beta lift slope of a thin
+	 * plate (Ackeret 1925; the C_N,alpha,W = 4 / beta of NACA Report 1307 and NASA TM X-653
+	 * eq. 8). Barrowman's form, K1 + K2 alpha + K3 alpha^2, is the windward face alone, half
+	 * the panel lift slope.
+	 */
 	private double supersonicCNa1(double mach, double alpha, double ref) {
-		return finArea * (k1Effective(mach) + busemannK2(mach) * alpha +
-				busemannK3(mach) * pow2(alpha)) / ref;
+		return finArea * 2 * (k1Effective(mach) + busemannK3(mach) * pow2(alpha)) / ref;
 	}
 
 	protected double calculateFinCNa1(FlightConditions conditions) {
@@ -816,7 +972,6 @@ public class FinSetCalc extends RocketComponentCalc {
 	private double supersonicDampingMoment(FlightConditions conditions, double rollRate, double vel,
 			double mach) {
 		double k1 = busemannK1(mach);
-		double k2 = busemannK2(mach);
 		double k3 = busemannK3(mach);
 
 		// Phase 11b: Mach cone limits effective fin span for roll damping
@@ -836,7 +991,8 @@ public class FinSetCalc extends RocketComponentCalc {
 			}
 			double angle = rollRate * (bodyRadius + y) / vel;
 
-			sum += (k1 * angle + k2 * angle * angle + k3 * angle * angle * angle)
+			// Both faces of the strip, as in supersonicCNa1: 2 K1 eta + 2 K3 eta^3
+			sum += 2 * (k1 * angle + k3 * angle * angle * angle)
 					* chordLength[i] * (bodyRadius + y);
 		}
 
