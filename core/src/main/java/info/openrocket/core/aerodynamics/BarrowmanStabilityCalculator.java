@@ -31,6 +31,7 @@ import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.MathUtil;
+import info.openrocket.core.util.ModID;
 import info.openrocket.core.util.Reflection;
 
 /**
@@ -151,27 +152,20 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	 * Vortex Shedding from Bodies of Revolution", AIAA Progress in Astronautics and
 	 * Aeronautics Vol. 104, 1986; Champigny, AGARD CP-536, 1994).
 	 */
-	private static void setForebodyNormalForce(FlightConfiguration configuration, FlightConditions conditions,
+	private void setForebodyNormalForce(FlightConfiguration configuration, FlightConditions conditions,
 			Map<RocketComponent, AerodynamicForces> symmetricForces, AerodynamicForces total) {
-		SymmetricComponent nose = null;
-		for (RocketComponent comp : configuration.getActiveComponents()) {
-			if (comp instanceof SymmetricComponent
-					&& ((SymmetricComponent) comp).getPreviousSymmetricComponent() == null) {
-				nose = (SymmetricComponent) comp;
-				break;
-			}
-		}
+		SymmetricComponent nose = forebodyNose(configuration);
 		if (nose == null) {
 			total.setForebodyNormalForce(0, 0);
 			return;
 		}
 
-		double noseStart = nose.toAbsolute(Coordinate.NUL)[0].getX();
+		double noseStart = absoluteStartX(nose);
 		double forebodyEnd = noseStart + nose.getLength() + FOREBODY_BODY_CALIBERS * conditions.getRefLength();
 		double cn = 0;
 		double moment = 0;
 		for (SymmetricComponent comp = nose; comp != null; comp = comp.getNextSymmetricComponent()) {
-			double start = comp.toAbsolute(Coordinate.NUL)[0].getX();
+			double start = absoluteStartX(comp);
 			double length = comp.getLength();
 			if (start >= forebodyEnd) {
 				break;
@@ -195,6 +189,69 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		}
 		double x = (Math.abs(cn) > MathUtil.EPSILON) ? moment / cn : noseStart + nose.getLength();
 		total.setForebodyNormalForce(cn, x);
+	}
+
+	// Geometry of the forebody pass, which depends only on the component tree, the
+	// components' properties and the active stages, but was recomputed (an active-component
+	// walk and a transformation chain per component) at every evaluation.
+	private FlightConfiguration forebodyConfig;
+	private ModID forebodyRocketModID;
+	private long forebodyActiveStages;
+	private SymmetricComponent forebodyNose;
+	/** toAbsolute(NUL)[0].getX() per component, filled as the pass reaches them */
+	private final Map<SymmetricComponent, Double> forebodyStartX = new IdentityHashMap<>();
+
+	/**
+	 * The first active symmetric component without a predecessor (the nose), or null;
+	 * recomputed when the configuration object, the rocket's modification ID or the active
+	 * stages change, which also drops the cached component positions.
+	 */
+	private SymmetricComponent forebodyNose(FlightConfiguration configuration) {
+		ModID rocketModID = configuration.getRocket().getModID();
+		long activeStages = activeStageMask(configuration);
+		if (configuration == forebodyConfig && rocketModID == forebodyRocketModID
+				&& activeStages == forebodyActiveStages && activeStages != -1L) {
+			return forebodyNose;
+		}
+		SymmetricComponent nose = null;
+		for (RocketComponent comp : configuration.getActiveComponents()) {
+			if (comp instanceof SymmetricComponent
+					&& ((SymmetricComponent) comp).getPreviousSymmetricComponent() == null) {
+				nose = (SymmetricComponent) comp;
+				break;
+			}
+		}
+		forebodyStartX.clear();
+		forebodyConfig = configuration;
+		forebodyRocketModID = rocketModID;
+		forebodyActiveStages = activeStages;
+		forebodyNose = nose;
+		return nose;
+	}
+
+	/** Absolute x of the component's (first instance's) front, valid for the current forebodyNose key. */
+	private double absoluteStartX(SymmetricComponent comp) {
+		Double x = forebodyStartX.get(comp);
+		if (x == null) {
+			x = comp.toAbsolute(Coordinate.NUL)[0].getX();
+			forebodyStartX.put(comp, x);
+		}
+		return x;
+	}
+
+	/** Bit i set when stage i is active; -1 (never cached) for 63 or more stages. */
+	private static long activeStageMask(FlightConfiguration configuration) {
+		int stageCount = configuration.getRocket().getStageCount();
+		if (stageCount >= 63) {
+			return -1L;
+		}
+		long mask = 0;
+		for (int i = 0; i < stageCount; i++) {
+			if (configuration.isStageActive(i)) {
+				mask |= 1L << i;
+			}
+		}
+		return mask;
 	}
 
 	@Override
@@ -401,6 +458,7 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		cacheDiameter = -1;
 		cacheLength = -1;
 		shockGeometry = null;
+		forebodyConfig = null;
 	}
 
 	private AerodynamicForces calculateComponentNonAxialForces(FlightConditions conditions, RocketComponent comp,
