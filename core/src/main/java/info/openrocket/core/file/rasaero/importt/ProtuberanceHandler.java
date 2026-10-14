@@ -90,7 +90,7 @@ public class ProtuberanceHandler extends AbstractElementHandler {
 		}
 		if (!added.isEmpty()) {
 			warnings.add("RASAero protuberances on " + parent.getName() + " imported as rail buttons of equal"
-					+ " frontal area; OpenRocket's bluff rail-button drag overstates streamlined protuberances"
+					+ " frontal area; the bluff rail-button drag model overstates streamlined protuberances"
 					+ " and ignores the plate angle.");
 		}
 		return added;
