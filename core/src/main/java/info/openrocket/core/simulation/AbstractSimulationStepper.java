@@ -1,5 +1,6 @@
 package info.openrocket.core.simulation;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 
@@ -12,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.aerodynamics.BarrowmanStabilityCalculator;
 import info.openrocket.core.aerodynamics.FlightConditions;
+import info.openrocket.core.motor.Motor;
 import info.openrocket.core.motor.MotorConfiguration;
 import info.openrocket.core.masscalc.MassCalculator;
 import info.openrocket.core.masscalc.RigidBody;
@@ -294,6 +296,71 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 		return mask;
 	}
 
+	/**
+	 * {@link MassCalculator#calculateMotor(SimulationStatus)}, reused when called again with
+	 * identical inputs, as the second and third RK4 stages are (both at t + dt/2).
+	 * <p>
+	 * The motor mass is a function of the configuration (tree, properties, motor
+	 * configurations, active stages: the same key as the structure mass), the simulation
+	 * time, and, per active motor cluster in order, its motor and ignition time (which give
+	 * the motor time). All of those are compared exactly.
+	 */
+	private RigidBody motorMassOf(SimulationStatus status) {
+		FlightConfiguration config = status.getConfiguration();
+		ModID rocketModID = config.getRocket().getModID();
+		long activeStages = activeStageMask(config);
+		double time = status.getSimulationTime();
+		Collection<MotorClusterState> activeMotors = status.getActiveMotors();
+		int n = activeMotors.size();
+
+		boolean hit = config == motorMassConfig && rocketModID == motorMassRocketModID
+				&& activeStages == motorMassActiveStages && activeStages != UNCACHEABLE_STAGES
+				&& Double.doubleToRawLongBits(time) == Double.doubleToRawLongBits(motorMassTime)
+				&& n == motorMassStates.length;
+		if (hit) {
+			int i = 0;
+			for (MotorClusterState state : activeMotors) {
+				if (state != motorMassStates[i] || state.getMotor() != motorMassMotors[i]
+						|| Double.doubleToRawLongBits(state.getIgnitionTime()) != motorMassIgnition[i]) {
+					hit = false;
+					break;
+				}
+				i++;
+			}
+		}
+		if (hit) {
+			return motorMassCached;
+		}
+
+		RigidBody motorMass = MassCalculator.calculateMotor(status);
+		motorMassConfig = config;
+		motorMassRocketModID = rocketModID;
+		motorMassActiveStages = activeStages;
+		motorMassTime = time;
+		motorMassStates = new MotorClusterState[n];
+		motorMassMotors = new Motor[n];
+		motorMassIgnition = new long[n];
+		int i = 0;
+		for (MotorClusterState state : activeMotors) {
+			motorMassStates[i] = state;
+			motorMassMotors[i] = state.getMotor();
+			motorMassIgnition[i] = Double.doubleToRawLongBits(state.getIgnitionTime());
+			i++;
+		}
+		motorMassCached = motorMass;
+		return motorMass;
+	}
+
+	// Key and value of the motor mass cache (see motorMassOf)
+	private FlightConfiguration motorMassConfig;
+	private ModID motorMassRocketModID;
+	private long motorMassActiveStages;
+	private double motorMassTime;
+	private MotorClusterState[] motorMassStates = new MotorClusterState[0];
+	private Motor[] motorMassMotors;
+	private long[] motorMassIgnition;
+	private RigidBody motorMassCached;
+
 	// Key and value of the structure mass cache (see structureMassOf)
 	private FlightConfiguration structureMassConfig;
 	private ModID structureMassRocketModID;
@@ -309,7 +376,7 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 			return motorMass;
 		}
 
-		motorMass = MassCalculator.calculateMotor(status);
+		motorMass = motorMassOf(status);
 
 
 		// Call post-listener
