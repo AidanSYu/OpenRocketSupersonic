@@ -1,6 +1,7 @@
 package info.openrocket.core.aerodynamics.barrowman;
 
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
 
 import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
 import info.openrocket.core.aerodynamics.shocks.PrandtlMeyerExpansion;
@@ -125,13 +126,13 @@ public class RailButtonCalc extends RocketComponentCalc {
 	 * factor of upstream OpenRocket's model; from M 1.1 the shock-expansion front/rear pressure
 	 * difference of {@link #calculateSupersonicPressureCD}; a smoothstep in between.
 	 */
-	private double uniformFaceCdDirect(double m) {
+	private static double uniformFaceCdDirect(double totalHeight, double outerDiameter, double m) {
 		double sub = MathUtil.interpolate(cdDomain, cdRange, m)
 				* info.openrocket.core.aerodynamics.BarrowmanDragCalculator.calculateStagnationCD(m);
 		if (m <= WAVE_DRAG_BLEND_LOW) {
 			return sub;
 		}
-		double sup = supersonicFaceCd(Math.max(m, WAVE_DRAG_BLEND_HIGH));
+		double sup = supersonicFaceCd(totalHeight, outerDiameter, Math.max(m, WAVE_DRAG_BLEND_HIGH));
 		if (m >= WAVE_DRAG_BLEND_HIGH) {
 			return sup;
 		}
@@ -141,8 +142,8 @@ public class RailButtonCalc extends RocketComponentCalc {
 	}
 
 	/** Front-minus-rear pressure coefficient of {@link #calculateSupersonicPressureCD}, without area scaling. */
-	private double supersonicFaceCd(double mach) {
-		final double thetaP = Math.atan2(button.getTotalHeight(), button.getOuterDiameter() / 2.0);
+	private static double supersonicFaceCd(double totalHeight, double outerDiameter, double mach) {
+		final double thetaP = Math.atan2(totalHeight, outerDiameter / 2.0);
 		double cpFront;
 		double maxDeflection;
 		try {
@@ -175,13 +176,42 @@ public class RailButtonCalc extends RocketComponentCalc {
 		return Math.max(0, cpFront - cpRear);
 	}
 
+	/** Key of {@link #FACE_TABLES}: the exact bits of the only geometry the table depends on. */
+	private record FaceTableKey(double totalHeight, double outerDiameter) {
+	}
+
+	/** Bound on {@link #FACE_TABLES}; it is cleared when full. */
+	private static final int FACE_TABLE_CACHE_SIZE = 64;
+
+	/**
+	 * Uniform-inflow face tables per button geometry. A table is a pure function of the
+	 * button's total height and outer diameter, but every new calculator (each simulation,
+	 * each aerodynamic probe) built it again: 1201 oblique-shock and Prandtl-Meyer solves.
+	 * A table is shared read-only once published; a lookup returns the table that building
+	 * it again would produce, bit for bit, whatever the order of evaluation.
+	 */
+	private static final ConcurrentHashMap<FaceTableKey, double[]> FACE_TABLES = new ConcurrentHashMap<>();
+
+	private static double[] buildUniformFaceCd(double totalHeight, double outerDiameter) {
+		int n = (int) Math.round(UNIFORM_TABLE_MAX_MACH / UNIFORM_TABLE_DM) + 1;
+		double[] table = new double[n];
+		for (int i = 0; i < n; i++) {
+			table[i] = uniformFaceCdDirect(totalHeight, outerDiameter, i * UNIFORM_TABLE_DM);
+		}
+		return table;
+	}
+
 	private double uniformFaceCd(double m) {
 		double[] table = uniformFaceCd;
 		if (table == null) {
-			int n = (int) Math.round(UNIFORM_TABLE_MAX_MACH / UNIFORM_TABLE_DM) + 1;
-			table = new double[n];
-			for (int i = 0; i < n; i++) {
-				table[i] = uniformFaceCdDirect(i * UNIFORM_TABLE_DM);
+			FaceTableKey key = new FaceTableKey(button.getTotalHeight(), button.getOuterDiameter());
+			table = FACE_TABLES.get(key);
+			if (table == null) {
+				table = buildUniformFaceCd(key.totalHeight(), key.outerDiameter());
+				if (FACE_TABLES.size() >= FACE_TABLE_CACHE_SIZE) {
+					FACE_TABLES.clear();
+				}
+				FACE_TABLES.put(key, table);
 			}
 			uniformFaceCd = table;
 		}
