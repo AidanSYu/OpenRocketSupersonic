@@ -116,7 +116,7 @@ public class CrossflowDragTest {
 
 	/**
 	 * Supersonic crossflow: at Mach 2 and 90 deg AoA, the crossflow Mach is 2.0.
-	 * The Jorgensen crossflow Cd_c rises to ~1.95, so CN should increase.
+	 * The crossflow Cd_c there is 1.45 (Gowen & Perkins, NACA TN 2960), above the subsonic 1.2, so CN should increase.
 	 */
 	@Test
 	public void supersonicCrossflowIncreasesForce() {
@@ -127,7 +127,7 @@ public class CrossflowDragTest {
 		double cnSub = Math.abs(forcesSub.getCN());
 		double cnSup = Math.abs(forcesSup.getCN());
 
-		// At supersonic crossflow Mach, Cd_c rises from 1.2 to ~1.95
+		// At supersonic crossflow Mach, Cd_c rises from 1.2 to 1.45
 		assertTrue(cnSup > cnSub,
 				"CN at Mach 2 crossflow (" + cnSup + ") should exceed subsonic crossflow (" + cnSub + ")");
 	}

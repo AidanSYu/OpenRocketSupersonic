@@ -13,7 +13,15 @@ import info.openrocket.core.util.BugException;
 @Singleton
 public class MockPreferences extends ApplicationPreferences {
 
-	private final String NODENAME = "OpenRocket-test-mock";
+	private static final java.util.concurrent.atomic.AtomicInteger INSTANCES = new java.util.concurrent.atomic.AtomicInteger();
+
+	/**
+	 * Unique per instance and per JVM: a shared fixed node was removed by every new instance, so
+	 * concurrent test forks (and parallel campaign threads) clobbered each other's preferences
+	 * ("Node already removed") and results depended on test order.
+	 */
+	private final String NODENAME = "OpenRocket-test-mock-" + ProcessHandle.current().pid() + "-"
+			+ INSTANCES.incrementAndGet();
 	private final java.util.prefs.Preferences NODE;
 
 	public MockPreferences() {
@@ -26,6 +34,13 @@ public class MockPreferences extends ApplicationPreferences {
 			throw new BugException("Unable to clear preference node", e);
 		}
 		NODE = root.node(NODENAME);
+		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+			try {
+				NODE.removeNode();
+			} catch (BackingStoreException | IllegalStateException e) {
+				// already gone; nothing to clean up
+			}
+		}));
 	}
 
 	@Override

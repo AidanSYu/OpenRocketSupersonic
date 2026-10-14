@@ -50,6 +50,13 @@ public class ShockGeometry {
 	/** Minimum angle change to trigger shock/expansion computation (radians) */
 	private static final double MIN_TURN_ANGLE = 1e-6;
 
+	/**
+	 * Lowest static temperature, as a fraction of freestream, to which a Prandtl-Meyer
+	 * expansion is followed (see {@link #turn}): about 20-30 K, the condensation point of
+	 * nitrogen, below which the perfect-gas expansion no longer describes air.
+	 */
+	private static final double MIN_EXPANSION_TEMPERATURE_RATIO = 0.1;
+
 	/** Upper Mach limit for smooth shock geometry activation blending.
 	 *  Below M=1.0: no shock geometry. Above this: full corrections.
 	 *  Between M=1.0 and this value: corrections are linearly blended toward freestream. */
@@ -721,12 +728,30 @@ public class ShockGeometry {
 		}
 		if (turnAngle > 0) {
 			try {
-				// An expansion beyond the maximum Prandtl-Meyer angle reaches vacuum (M -> inf);
-				// saturate there rather than skip the turn, which would put the flow back at
-				// its upstream Mach one step past the limit.
-				double nu2 = Math.min(PrandtlMeyerExpansion.nu(flow.mach, GAMMA) + turnAngle,
-						PrandtlMeyerExpansion.nuMax(GAMMA) * (1.0 - 1e-6));
-				double newMach = PrandtlMeyerExpansion.machFromNu(nu2, GAMMA);
+				// The Prandtl-Meyer fan is bounded: as nu -> nu_max (130.45 deg for gamma 1.4) the
+				// stream expands to vacuum, M -> infinity and p, T -> 0 (Anderson, "Modern
+				// Compressible Flow", sec. 4.14). A steep contraction -- the vertical end of an
+				// ellipsoid shoulder, say -- asks the march for more turning than a hypersonic
+				// stream has left, and the solver then returned M ~ 1e154 or Infinity, with
+				// p = T = 0 at the station. The pressure recovery that follows divided by that
+				// zero, and every station behind it was Infinity or NaN (or Mach 0 behind the
+				// normal shock the march then put on the infinite-Mach stream), so the fins aft
+				// of the shoulder took a NaN CNa (fuzz campaign seed 1001202, M 6.06-9.3).
+				// Long before that limit the perfect-gas expansion stops describing air: below
+				// about a tenth of ambient temperature (some 20-30 K) the expanded flow would be
+				// under the condensation point of nitrogen, and the real flow has separated from
+				// the corner anyway. The fan is therefore cut where the static temperature falls
+				// to MIN_EXPANSION_TEMPERATURE_RATIO of freestream, which leaves every ordinary
+				// expansion (boattails, shoulders at moderate Mach) untouched.
+				double machLimit = Math.sqrt(2.0 / (GAMMA - 1.0)
+						* (flow.t0OverTInf / MIN_EXPANSION_TEMPERATURE_RATIO - 1.0));
+				if (flow.mach >= machLimit) {
+					return;
+				}
+				double nuLimit = PrandtlMeyerExpansion.nu(machLimit, GAMMA);
+				double nu1 = PrandtlMeyerExpansion.nu(flow.mach, GAMMA);
+				double effectiveTurn = Math.min(turnAngle, nuLimit - nu1);
+				double newMach = PrandtlMeyerExpansion.downstreamMach(flow.mach, effectiveTurn, GAMMA);
 				if (Double.isFinite(newMach) && newMach > 0) {
 					flow.setMach(newMach);
 				} else {

@@ -359,31 +359,19 @@ public abstract class SymmetricComponent extends BodyComponent implements BoxBou
 			return 10.0 * pow2(r1) / 6.0;
 		}
 
-		return (Math.pow(r2, 5) - Math.pow(r1, 5)) / (Math.pow(r2, 3) - Math.pow(r1, 3));
-	}
-
-	/**
-	 * helper method for calculateLongMOI(). Computes longitudinal MOI of a cone
-	 * uses 'h' for height of cone to avoid confusion with x1 and x2 in
-	 * calculateProperties()
-	 * requires multiplication by pi later
-	 *
-	 * @param h height of cone
-	 * @param r radius of cone
-	 * @return longitudinal moment of inertia relative to tip of cone
-	 */
-	private double calculateLongMOICone(double h, double r) {
-		final double m = pow2(r) * h;
-		final double Ixx = 3 * m * (pow2(r) / 20.0 + pow2(h) / 5.0);
-
-		return Ixx;
+		// (r2^5 - r1^5) / (r2^3 - r1^3), with the common factor (r2 - r1) divided out
+		// analytically. The quotient of differences cancels catastrophically when r1 and r2
+		// differ in the last few digits (a near-cylindrical slice, e.g. of an ogive
+		// transition between equal radii); this form is exact and well-conditioned.
+		final double r12 = r1 * r2;
+		final double r1s = pow2(r1);
+		final double r2s = pow2(r2);
+		return (r1s * r1s + r1s * r12 + r12 * r12 + r12 * r2s + r2s * r2s) / (r1s + r12 + r2s);
 	}
 
 	/**
 	 * helper method for calculateProperties(). Computes longitudinal MOI of a solid
 	 * frustum relative to CG
-	 * calculates by subtracting MOI of a shorter cone from MOI of longer cone
-	 * more readable than deriving and using the final formula
 	 * handles special case of cylinder
 	 * Caution! Requires multiplication by pi later
 	 *
@@ -404,28 +392,28 @@ public abstract class SymmetricComponent extends BodyComponent implements BoxBou
 			return moi;
 		}
 
-		// is the frustum "small end forward" or "small end aft"?
-		double shiftCG = cg.getX();
-		if (r1 > r2) {
-			final double tmp = r1;
-			r1 = r2;
-			r2 = tmp;
-			shiftCG = l - cg.getX();
-		}
-
-		// Find the heights of the two cones. Note that the h1 and h2 being calculated here
-		// are NOT the x1 and x2 used in calculateProperties()
-		final double h2 = l * r2 / (r2 - r1);
-		final double h1 = h2 * r1 / r2;
-
-		final double moi1 = calculateLongMOICone(h1, r1);
-		final double moi2 = calculateLongMOICone(h2, r2);
-
-		// compute MOI relative to tip of cones (they share the same tip, of course)
-		moi = moi2 - moi1;
-
-		// use parallel axis theorem to move MOI to be relative to CG of frustum.
-		moi = moi - pow2(h1 + shiftCG) * cg.getWeight();
+		// Integrate directly over the frustum, r(t) = r1 (1 - t) + r2 t with t = x / l:
+		//   I_fore = pi * integral_0^l r^2 (r^2 / 4 + x^2) dx
+		//          = pi * [ l (r1^4 + r1^3 r2 + r1^2 r2^2 + r1 r2^3 + r2^4) / 20
+		//                   + l^3 (r1^2 / 30 + r1 r2 / 10 + r2^2 / 5) ]
+		// about the fore end, then move it to the CG with the parallel-axis theorem. Both
+		// terms are sums of positive quantities, so the result is accurate for any r1, r2.
+		//
+		// This replaces the difference of two enclosing cones of heights l r2 / (r2 - r1)
+		// and l r1 / (r2 - r1). That form cancels catastrophically when r1 and r2 are close
+		// but not within EPSILON (each cone's MOI grows as 1 / (r2 - r1)^3 while their
+		// difference stays finite): an ogive transition between equal radii, whose profile
+		// differs from a cylinder only by rounding, came out with a negative longitudinal
+		// inertia and crashed the mass calculation (fuzz campaign seed 1000704).
+		//
+		// Like the cone form, the result is 3 / pi times the true MOI (pi deferred, and the
+		// 1/3 of the frustum volume folded into cg.getWeight()).
+		final double r12 = r1 * r2;
+		final double r1s = pow2(r1);
+		final double r2s = pow2(r2);
+		final double quartic = r1s * r1s + r1s * r12 + r12 * r12 + r12 * r2s + r2s * r2s;
+		final double iFore = 3.0 * (l * quartic / 20.0 + l * l * l * (r1s / 30.0 + r12 / 10.0 + r2s / 5.0));
+		moi = iFore - pow2(cg.getX()) * cg.getWeight();
 
 		return moi;
 	}

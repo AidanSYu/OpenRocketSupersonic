@@ -69,17 +69,24 @@ public class JorgensenCrossflowTest {
 		double cdAt12 = SymmetricComponentCalc.getCrossflowDragCoefficient(1.2);
 		double cdAt30 = SymmetricComponentCalc.getCrossflowDragCoefficient(3.0);
 		assertEquals(1.80, cdAt12, EPSILON, "Cd_c at M_cf = 1.2 should be 1.80");
-		assertEquals(2.00, cdAt30, EPSILON, "Cd_c at M_cf = 3.0 should be 2.00");
+		// Gowen & Perkins (NACA TN 2960): the supersonic cylinder Cd falls to ~1.33 by M 2.8
+		assertEquals(1.33, cdAt30, EPSILON, "Cd_c at M_cf = 3.0 should be 1.33");
+		assertEquals(1.50, SymmetricComponentCalc.getCrossflowDragCoefficient(1.6), EPSILON,
+				"Cd_c at M_cf = 1.6 should be 1.50 (Gowen & Perkins)");
+		assertEquals(1.45, SymmetricComponentCalc.getCrossflowDragCoefficient(2.0), EPSILON,
+				"Cd_c at M_cf = 2.0 should be 1.45 (Gowen & Perkins)");
 	}
 
 	@Test
 	public void crossflowCdClampsAboveMach5() {
-		assertEquals(2.00, SymmetricComponentCalc.getCrossflowDragCoefficient(5.0), EPSILON,
-				"Cd_c at M_cf = 5.0 should be 2.00");
-		assertEquals(2.00, SymmetricComponentCalc.getCrossflowDragCoefficient(10.0), EPSILON,
-				"Cd_c at M_cf = 10.0 should be clamped to 2.00");
-		assertEquals(2.00, SymmetricComponentCalc.getCrossflowDragCoefficient(100.0), EPSILON,
-				"Cd_c at M_cf = 100.0 should be clamped to 2.00");
+		// Penland (NACA RM L54A14): constant above about M 4; the modified-Newtonian
+		// (2/3) Cp_max plus a near-vacuum base gives the same ~1.3
+		assertEquals(1.33, SymmetricComponentCalc.getCrossflowDragCoefficient(5.0), EPSILON,
+				"Cd_c at M_cf = 5.0 should be 1.33");
+		assertEquals(1.33, SymmetricComponentCalc.getCrossflowDragCoefficient(10.0), EPSILON,
+				"Cd_c at M_cf = 10.0 should be clamped to 1.33");
+		assertEquals(1.33, SymmetricComponentCalc.getCrossflowDragCoefficient(100.0), EPSILON,
+				"Cd_c at M_cf = 100.0 should be clamped to 1.33");
 	}
 
 	@Test
