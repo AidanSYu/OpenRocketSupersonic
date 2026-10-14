@@ -17,6 +17,8 @@ java {
 }
 
 application {
+    // Name of the start scripts and of the distZip/distTar archives (not 'info.openrocket', the project name)
+    applicationName = 'OpenRocketPlus'
     mainModule = 'info.openrocket.swing'
     mainClass = 'info.openrocket.swing.startup.OpenRocket'
 
@@ -45,6 +47,10 @@ file('core/src/main/resources/build.properties').withInputStream { buildProperti
 group = 'info.openrocket'
 version = buildProperties['build.version']
 
+// The GitHub repository of this distribution is set in one place, ProductInfo.GITHUB_REPOSITORY
+def productInfoSource = file('core/src/main/java/info/openrocket/core/util/ProductInfo.java').text
+def githubRepository = (productInfoSource =~ /GITHUB_REPOSITORY\s*=\s*"([^"]+)"/)[0][1]
+
 def baseManifestAttributes = [
         'Description'          : 'Model-rocketry aerodynamics and trajectory simulation software',
         'SplashScreen-Image'   : 'pix/splashscreen.png',
@@ -52,7 +58,7 @@ def baseManifestAttributes = [
         'Implementation-Title' : 'OpenRocket Plus',
         'Implementation-Vendor': 'OpenRocket Plus (based on OpenRocket)',
         'Implementation-Vendor-Id': 'info.openrocket',
-        'Implementation-URL'   : 'https://github.com/AidanSYu/openrocketsupersonic',
+        'Implementation-URL'   : 'https://github.com/' + githubRepository,
         'Main-Class'           : application.mainClass.get(),
 ]
 
@@ -288,8 +294,11 @@ tasks.named('check') {
 //}
 
 // JAR config
+// The root project has no sources, so this jar holds only a manifest. It keeps the default base name
+// ('info.openrocket') so that it never overwrites the runnable shadow jar build/libs/OpenRocketPlus-<version>.jar,
+// which had the same file name: whichever of the two tasks ran last won, so e.g. running distZip after shadowJar
+// left a 0.5 kB jar under the release name.
 jar {
-    archiveBaseName = 'OpenRocketPlus'
 
     manifest {
         attributes(baseManifestAttributes)
@@ -308,6 +317,9 @@ tasks.named('shadowJar', ShadowJar) {
     archiveVersion = '' + version
     archiveClassifier = ''
     dependsOn(distTar, distZip)
+
+    // The GPL text (with the OpenRocket Plus modification notice) at the jar root; the license dialog links to it
+    from(rootProject.file('LICENSE.TXT'))
 
     manifest {
         attributes(baseManifestAttributes)
@@ -337,6 +349,16 @@ tasks.register('jacocoRootReport', JacocoReport) {
 
     // Collect class directories from all subprojects
     classDirectories.setFrom(subprojects.sourceSets.main.output.classesDirs)
+}
+
+// The license and readme go next to bin/ and lib/ in the distZip/distTar archives.
+distributions {
+    main {
+        contents {
+            from(rootProject.file('LICENSE.TXT'))
+            from(rootProject.file('README.md'))
+        }
+    }
 }
 
 // Package the application for distribution.

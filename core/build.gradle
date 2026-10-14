@@ -117,17 +117,20 @@ tasks.register('serializeEnginesExecuteDist', JavaExec) {
     doLast  { println "...serializeEnginesExecuteDist Completed" }
 }
 // Validates that the motor database file exists.
+// The check runs when the task executes, not when it is configured, so that listing or realizing all tasks
+// (e.g. 'gradlew tasks --all' or an IDE sync) does not fail on a checkout without the generated database.
 tasks.register('serializeEnginesValidate') {
-    if (!project.file(serializedEnginesPath).exists()) {
-        def message = "The SQLite motor database does not exist at the following location:\n${project.file(serializedEnginesPath)}.\n" +
-                "You will need to run the following from the command line in order to generate the SQLite motor database:\n"
-                "% ./gradlew serializeEngines\n" +
-                "\n";
+    doLast {
+        if (!project.file(serializedEnginesPath).exists()) {
+            def message = "The SQLite motor database does not exist at the following location:\n${project.file(serializedEnginesPath)}.\n" +
+                    "You will need to run the following from the command line in order to generate the SQLite motor database:\n" +
+                    "% ./gradlew serializeEngines\n" +
+                    "\n";
             println message
             throw new GradleException('Invalid motor database file.')
-    } else {
-        def message = "SQLite motor database found.\n\n";
-        println message
+        } else {
+            println "SQLite motor database found.\n"
+        }
     }
 }
 
