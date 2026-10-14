@@ -147,6 +147,14 @@ Retained up to M 1.3, extrapolated from fineness ratio 3 to the actual fineness 
 
 Below the first transonic table point, upstream's law `Cd = a*M^b + 0.8 sin^2(phi)` is used, with a and b matching the value and slope of the first table point (B2). Subsonic nose and flare pressure drag therefore equal upstream exactly. The former drag-divergence estimate `Mdd = 0.95 - 0.15 sin(theta_tip)^0.4` and its polynomial were removed (review dead-code).
 
+#### 4g. Afterbody (Boattail) Wave Drag (lane E, 2026-10)
+
+`AfterbodyWaveDrag`, called from `SymmetricComponentCalc.calculatePressureCD` for contracting transitions; switch `AblationConfig.afterbodyWaveDrag`. Upstream charges a boattail no pressure drag at a fineness length/(d_fore - d_aft) of 3 or more (attached flow) and a fraction (3 - f)/2 of the base drag below. With attached flow the contraction is a supersonic expansion and carries wave drag: the NACA RM-10's parabolic afterbody has half of the body's 0.042-0.045 forebody pressure drag (Evans, NACA Report 1160, Fig. 6), which ORP left out.
+
+- Supersonic (M >= 1.2): linearized flow, a line of sources U S'(x)/2pi over the body from its nose (or the last radius step, ahead of which a semi-infinite cylinder is assumed) to the end of the afterbody; u/U = -(1/2pi) Int S''(xi) dxi / sqrt((x-xi)^2 - beta^2 R^2) at the surface, Cp = -2u/U - R'^2, drag = Int Cp dS over the afterbody. S'' piecewise constant between stations plus concentrated jumps at kinks, integrated exactly with arccosh. This is the theory of DATCOM 4.2.3.1 Method 1 (Fraenkel, RAE Aero 2420), reproduced for conical afterbodies within 4 % (Fig. 4.2.3.1-28) and for parabolic ones within 20 % (Fig. 4.2.3.1-27, curve labels ambiguous); the forebody's interference is included. Tabulated once per component over beta.
+- Transonic: the M 1.2 value times the development of parabolic bodies' wave drag, C_Dw(M)/C_Dw(1.2) = 0.52, 0.74, 0.82, 0.93 at M 1.0, 1.025, 1.05, 1.1 (DATCOM Fig. 4.2.3.1-26, mean over fineness 7-11). Below M 1 a cubic from zero (from M 0.91, or DATCOM Fig. 4.2.3.1-25's drag-divergence Mach if lower) to the M 1 value with the chart's slope.
+- Weighted by the attached fraction (f - 1)/2, clamped to [0, 1], so the charge is continuous in geometry. Steep boattails (f <= 1, every corpus boattail) are unchanged.
+
 #### 4f. Modified Newtonian Theory (M > 4)
 
 For hypersonic flow `Cp = Cp_max * sin^2(theta)`, blended in from the shock-expansion result by a smoothstep over M 4-6, for the shock-expansion shapes (ogive, power, parabolic, Haack, ellipsoid) only; cones keep Taylor-Maccoll (Section 4a). Cp_max (`calculateNewtonianCpMax`) is the stagnation pressure behind a frozen (gamma = 1.4) normal shock, compressed isentropically to stagnation with the **effective gamma at the post-shock static temperature** (computed from the ambient temperature at run time), and normalised by free-stream q with gamma = 1.4 (B9). The geometric integral is stored with the curve; Cp_max is applied at evaluation time.
@@ -294,7 +302,12 @@ Section factor `K = c (1/x1 + 1/x3)`:
 
 For HEXAGONAL fins the drag is split into leading- and trailing-edge wedge terms. The leading-edge term is capped at the square-edge stagnation value `Cp_stag cos^2(Lambda_LE)`; the trailing-edge term is capped at the blunt base CD.
 
-Blended from zero at M 0.9 to the full value at M 1.2 by a cubic Hermite (value and slope matched at M 1.2).
+**Transonic (lane E, 2026-10; `FinSetCalc.transonicWaveDragPlanformCD`, `TransonicFinWaveDrag`, switch `AblationConfig.transonicFinWaveDrag`).** The former blend, zero at M 0.9 to the linear-theory value at M 1.2, gave thin swept fins a quarter of their supersonic wave drag at M 1.0, where Welsh's 60 deg delta wings (NACA TN 3650, Figs. 5-6) and the NACA RM-10 (TN 3320) carry all of it. Now:
+- At M = 1 the fin carries W1 = min(linear theory's limit as M -> 1+, the transonic-similarity value of an unswept wing of the same aspect ratio and thickness). A swept edge is subsonic just above M 1, so linear theory has the finite limit K tau^2 cot(Lambda_LE); for an unswept edge it is singular and the similarity value applies, scaled from the chart's section family by the ratio of linear-theory drags at M 1.2.
+- Below M 1: W1 times the subsonic flank of the transonic similarity function C_Dw/tau^(5/3) = F(xi, A tau^(1/3)), xi = sqrt|M^2-1|/tau^(1/3) (DATCOM 4.1.5.1-B, Fig. 4.1.5.1-29, from Rand RM-604 and NACA Report 1253), normalised at M 1. The rise starts at xi = -1.5 (M 0.83 at tau 0.05, M 0.91 at tau 0.02). The last half unit of xi is faired in M (C1, zero slope at M 1), since the chart's finite slope in xi is an infinite one in M. Nothing below M 0.8 (fins thicker than about 6 % take up the flank from its M 0.8 value), so subsonic parity is unchanged.
+- M 1 to 1.2: cubic Hermite from W1 (zero slope) to linear theory's value and slope at M 1.2 (DATCOM's end of the transonic range). Unchanged from M 1.2 up.
+
+Validation: `TransonicFinWaveDragTest` (the DATCOM sample problem for the TN 3529 A = 4 wing within 0.2 in F; ten TN 3529 Fig. 14 points for 4 % and 8 % unswept wings within 35 %), `NacaTn3650TransonicFinDragTest` (rise complete at M 1.0, small at M 0.9; ORP's supersonic level for the 6 % delta is about 60 % of the measured one, a limit of DATCOM Eq. 4.1.5.1-l for delta wings with subsonic leading edges, not of the transonic law), `NacaRm10FinnedBodyDragBenchmarkTest` (fore drag at M 1.00 / 1.04: -5 % / 0 %, was -35 % / -26 %).
 
 Compared with the former DATCOM implementation (`K/beta tau^2` for supersonic leading edges, `K cot(Lambda) tau^2` for subsonic), swept fins with supersonic leading edges now carry more wave drag (the `m/sqrt(m^2-1)` factor) and steeply beveled fins carry much more. This is the main reason the supersonic beveled HPR flights lost 3-5% apogee (SimVReal MAE 5.96% -> 5.60% with K forced to 4).
 
@@ -655,7 +668,8 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Finned-base augmentation | M 0.2-0.8-1.3, 3+ | **Piecewise linear** (continuous, slope kinks); rounded-fin scale smoothstep M 1.2-1.4 |
 | Power-on base drag | thrust level | Smoothstep in T/(0.15 T_max) |
 | Slender-body term (Fix C) | M 1.05-1.3 up, M 3-5 down | Smoothstep |
-| Fin wave drag | M 0.9-1.2; m 1-1.5 | Cubic Hermite from zero; Hermite bridge across the sonic leading edge |
+| Fin wave drag | M 0.8-1.2; m 1-1.5 | Transonic similarity flank (C1 sonic fairing) to M 1, cubic Hermite to linear theory at M 1.2; Hermite bridge across the sonic leading edge |
+| Afterbody wave drag | M 0.91-1.2 | Cubic from zero to DATCOM Fig. 4.2.3.1-26's M 1 value with its slope, then that chart's development to linear theory at M 1.2 |
 | Hexagonal LE bluntness | M_n 1.0-1.15; theta_max to 1.2 theta_max | Smoothstep ramps |
 | Fin CNa | M 0.9-1.5; m 0.9-1.1 | Cubic Hermite (value+slope); Hermite bridge of the LE lift ratio |
 | Fin-body interference | M 0.8-1.2 | Smoothstep from 1 + tau to K_W(B) + K_B(W) |
@@ -699,7 +713,9 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Slender-body term (Fix C) | L/D > 15, M 1.05-5 | Off by default (2026-10) | Corpus-calibrated; no external support found |
 | Shock geometry pre-pass | M 1.1-10 | Moderate | Axisymmetric core chain; recovery length capped at 2 diameters (binding above about M 3) |
 | Body crossflow (Jorgensen) | M > 1.2 | Moderate | TR R-474 eta and Cd_c tables |
-| Fin wave drag (g(m), bevel K) | M 1.2-5+ | Moderate-High | TN 3650 to M 1.6; symmetric bevel assumed |
+| Fin wave drag (g(m), bevel K) | M 1.2-5+ | Moderate-High | TN 3650 to M 1.6 (level about 60 % of the 60 deg delta data); symmetric bevel assumed |
+| Transonic fin wave drag (similarity) | M 0.8-1.2 | Moderate | TN 3529 within 35 %; TN 3650 and RM-10 rise timing |
+| Afterbody wave drag (linear theory) | M 1.2-8 attached boattails; transonic by chart | Moderate | DATCOM Fig. 4.2.3.1-28 within 4 %, -27 within 20 %; Report 1160 RM-10 body pressure within 8 % |
 | Transonic similarity | M 0.9-1.7 (t/c dependent) | Low-Moderate | Hand universal curve |
 | Pitch damping | All Mach | Linear strip-theory Cmq + Cm_alpha-dot about the CG | Tobak-Wehrend cone: -30% at M 1.5 to +18% at M 5; Basic Finner range: about 2x at M 1.05-1.12 |
 | Magnus, vortex side force | -- | Heuristic | Order of magnitude and sign |

@@ -44,9 +44,10 @@ import info.openrocket.core.util.TestLog;
  * data calls for an additional supersonic fin-body interference drag (such as the Barrowman
  * interference term that RASAero II reports, about equal to the fin friction).
  * <p>
- * Known gap, printed but not gated: the body's forebody pressure drag is 0.042-0.045 in the
- * tunnel and about half that in ORP, which charges a boattail of fineness ratio 3 or more no
- * supersonic pressure drag; the parabolic afterbody's expansion is missing.
+ * The body's forebody pressure drag, 0.042-0.045 in the tunnel, is the nose's wave drag plus that
+ * of the parabolic afterbody; ORP charged the latter nothing (a boattail of fineness ratio 3 or
+ * more had no pressure drag) until the afterbody wave drag of linearized theory
+ * ({@code barrowman.AfterbodyWaveDrag}) was added, and now matches within 8 %.
  */
 public class NacaReport1160Rm10ComponentDragTest {
 	static final double IN = 0.0254;
@@ -131,5 +132,6 @@ public class NacaReport1160Rm10ComponentDragTest {
 		assertEquals(finIncrement, orpFinIncrement, 0.12 * finIncrement, "fin foredrag increment");
 		assertEquals(bodyFriction, body[3], 0.12 * bodyFriction, "body friction");
 		assertEquals(bodyBase, body[1], 0.20 * bodyBase, "body base drag");
+		assertEquals(bodyPressure, body[2], 0.12 * bodyPressure, "body forebody pressure drag");
 	}
 }
