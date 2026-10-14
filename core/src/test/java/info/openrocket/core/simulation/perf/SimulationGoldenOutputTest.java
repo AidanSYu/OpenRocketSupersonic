@@ -20,10 +20,12 @@ import info.openrocket.core.util.TestRepo;
  * (see {@link PerfCorpus}) must reproduce, bit for bit, the fingerprints recorded in
  * {@code perf-golden/corpus-fingerprints.txt} before the simulation optimisations.
  * <p>
- * The flights run sequentially in a fixed order: SymmetricComponentCalc's static pressure-drag
- * curve cache keys on values quantised to 1e-9, so nearly identical noses of different vehicles
- * share whichever curve was built first, and the results of a flight can depend on what flew
- * before it in the same JVM (seen for Full Metal Jacket 1 when the corpus runs in parallel).
+ * The flights run sequentially in a fixed order. Until SymmetricComponentCalc's static
+ * pressure-drag curve cache was keyed on the exact inputs of the curve (it used to quantise the
+ * normalised profile to 1e-9), nearly identical noses of different vehicles shared whichever
+ * curve was built first, so a flight's results depended on what flew before it in the same JVM
+ * (Full Metal Jacket 1 moved when the corpus ran in parallel or in another order); the corpus is
+ * now order independent, and the fixed order only keeps the run simple to reproduce.
  * <p>
  * Regenerate (only for an intentional physics change):
  * {@code SimulationPerfMain golden core/src/test/resources/perf-golden/corpus-fingerprints.txt - 1}.

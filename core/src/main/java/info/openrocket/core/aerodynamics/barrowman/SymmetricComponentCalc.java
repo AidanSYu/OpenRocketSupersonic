@@ -4,7 +4,9 @@ import static info.openrocket.core.models.atmosphere.AtmosphericConditions.GAMMA
 import static info.openrocket.core.util.MathUtil.pow2;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 import info.openrocket.core.aerodynamics.AblationConfig;
@@ -753,17 +755,58 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	}
 
 	/**
-	 * Cache key: the curve depends only on the normalised profile, i.e. the shape,
-	 * its parameter, the fineness, the fore/aft radius ratio and whether the shape is
-	 * clipped, plus the tip angle and base slope (sinphi) taken from that profile.
-	 * Values are quantised to 1e-9.
+	 * Cache key: the exact bits of every input the curve build reads (the shape and
+	 * clipping, and the shape parameter, fineness, length, fore and aft radius, frontal
+	 * area, tip half angle, base slope sinphi and the sampled profile radii).
+	 * <p>
+	 * The key used to be the normalised profile quantised to 1e-9, but the build works on
+	 * the dimensional values, so two nearly identical (or similar but differently sized)
+	 * noses shared whichever curve was built first, and a flight's results depended on what
+	 * had been evaluated before it in the same JVM (and, with simulations running in
+	 * parallel, on thread timing). With every input in the key a cached curve is bit for bit
+	 * the curve this component would build itself.
 	 */
-	private record CurveKey(Transition.Shape shape, long param, long fineness, long tipAngle,
-			long radiusRatio, boolean clipped, long sinphi) {
-	}
+	private static final class CurveKey {
+		private final Transition.Shape shape;
+		private final boolean clipped;
+		private final long[] bits;
+		private final int hash;
 
-	private static long quantize(double value) {
-		return Math.round(value * 1e9);
+		CurveKey(Transition.Shape shape, boolean clipped, double[] values, double[] profile) {
+			this.shape = shape;
+			this.clipped = clipped;
+			int n = values.length + (profile == null ? 0 : profile.length);
+			this.bits = new long[n + 1];
+			int i = 0;
+			for (double v : values) {
+				bits[i++] = Double.doubleToRawLongBits(v);
+			}
+			if (profile != null) {
+				for (double v : profile) {
+					bits[i++] = Double.doubleToRawLongBits(v);
+				}
+			}
+			// Distinguishes a null profile from an empty one
+			bits[n] = profile == null ? -1 : profile.length;
+			this.hash = 31 * (31 * Objects.hashCode(shape) + Boolean.hashCode(clipped)) + Arrays.hashCode(bits);
+		}
+
+		@Override
+		public boolean equals(Object o) {
+			if (this == o) {
+				return true;
+			}
+			if (!(o instanceof CurveKey)) {
+				return false;
+			}
+			CurveKey k = (CurveKey) o;
+			return hash == k.hash && shape == k.shape && clipped == k.clipped && Arrays.equals(bits, k.bits);
+		}
+
+		@Override
+		public int hashCode() {
+			return hash;
+		}
 	}
 
 	// Scratch state used only while a curve is being built
@@ -773,8 +816,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 
 	private PressureDragCurve getPressureDragCurve() {
 		if (pressureDragCurve == null) {
-			CurveKey key = new CurveKey(shape, quantize(param), quantize(fineness), quantize(tipHalfAngle),
-					quantize(foreRadius / aftRadius), clipped, quantize(sinphi));
+			CurveKey key = new CurveKey(shape, clipped, new double[] { param, fineness, length, foreRadius,
+					aftRadius, frontalArea, tipHalfAngle, sinphi }, profileRadius);
 			PressureDragCurve curve = CURVE_CACHE.get(key);
 			if (curve == null) {
 				curve = buildPressureDragCurve();
