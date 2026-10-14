@@ -85,7 +85,9 @@ public abstract class AbstractEulerStepper extends AbstractSimulationStepper {
 
 		// but don't let it get *too* small
 		store.timeStep = Math.max(store.timeStep, MIN_TIME_STEP);
-		log.trace("timeStep is " + store.timeStep);
+		if (log.isTraceEnabled()) {
+			log.trace("timeStep is " + store.timeStep);
+		}
 		
 		// Perform Euler integration
 		EulerValues newVals = eulerIntegrate(status.getRocketPosition(), status.getRocketVelocity(), linearAcceleration, store.timeStep);
@@ -107,12 +109,16 @@ public abstract class AbstractEulerStepper extends AbstractSimulationStepper {
 			// If I've hit the ground, the new timestep is the solution of
 			// 1/2 at^2 + vt + z = 0
 			t = (-v - Math.sqrt(v*v - 2*a*z))/a;
-			log.trace("ground hit changes timeStep to " + t);
+			if (log.isTraceEnabled()) {
+				log.trace("ground hit changes timeStep to " + t);
+			}
 		} else if (v * newVals.vel.getZ() < 0) {
 			// If I've got apogee, the new timestep is the solution of
 			// v + at = 0
 			t = Math.abs(v / a);
-			log.trace("apogee changes timeStep to " + t);
+			if (log.isTraceEnabled()) {
+				log.trace("apogee changes timeStep to " + t);
+			}
 		} else {
 			// Use jerk to estimate accleration at end of time step.  Don't really need to redo all the atmospheric
 			// calculations to get it "right"; this will be close enough for our purposes.
@@ -138,7 +144,9 @@ public abstract class AbstractEulerStepper extends AbstractSimulationStepper {
 				double jz = jerk.getZ();
 				if (Math.abs(jz) > MathUtil.EPSILON) {
 					t = Math.abs(a / jz);
-					log.trace("oscillation avoidance changes timeStep to " + t);
+					if (log.isTraceEnabled()) {
+						log.trace("oscillation avoidance changes timeStep to " + t);
+					}
 				}
 			}
 		}

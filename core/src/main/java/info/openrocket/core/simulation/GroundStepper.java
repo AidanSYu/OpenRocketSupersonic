@@ -19,7 +19,9 @@ public class GroundStepper extends AbstractSimulationStepper {
 
 	@Override
 	public void step(SimulationStatus status, double timeStep) throws SimulationException {
-		log.trace("step:  position=" + status.getRocketPosition() + ", velocity=" + status.getRocketVelocity());
+		if (log.isTraceEnabled()) {
+			log.trace("step:  position=" + status.getRocketPosition() + ", velocity=" + status.getRocketVelocity());
+		}
 		
 		// Set to values sitting on the ground
 		landedValues(status, store);

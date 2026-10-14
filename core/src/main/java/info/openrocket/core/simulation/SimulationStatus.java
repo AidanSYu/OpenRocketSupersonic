@@ -502,7 +502,9 @@ public class SimulationStatus implements Cloneable, Monitorable {
 	}
 
 	public void addWarning(Warning warning) {
-		log.trace("Add warning: \"" + warning + "\"");
+		if (log.isTraceEnabled()) {
+			log.trace("Add warning: \"" + warning + "\"");
+		}
 		
 		if (null == warnings) {
 			setWarnings(new WarningSet());
@@ -760,7 +762,7 @@ public class SimulationStatus implements Cloneable, Monitorable {
 	public void addEvent(FlightEvent event) throws SimulationException {
 		if (SimulationListenerHelper.fireAddFlightEvent(this, event)) {
 			
-			if (event.getType() != FlightEvent.Type.ALTITUDE) {
+			if (event.getType() != FlightEvent.Type.ALTITUDE && log.isTraceEnabled()) {
 				log.trace("Adding event to queue:  " + event);
 			}
 			getEventQueue().add(event);
