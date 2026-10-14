@@ -334,8 +334,7 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 					// large AOA -- stalling.
 					if (margin < 0) {
 						// If we're stable, put a warning about large AOA
-						// note -- if cp is NaN (which it is while on the rod) cg > cp is false
-						if (cg > cp && !currentStatus.isInLaunchTransient()) {
+						if (!isStaticallyStableBeyondStall(cp, cg) && !currentStatus.isInLaunchTransient()) {
 							// Not stable, so transition to tumbling
 							currentStatus.addEvent(new FlightEvent(FlightEvent.Type.TUMBLE, currentStatus.getSimulationTime()));
 						} else {
@@ -911,5 +910,28 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 
 	public FlightData getFlightData() {
 		return flightData;
+	}
+
+	/**
+	 * Whether the rocket's own aerodynamic moment restores it toward zero angle of attack, judged
+	 * after the stall angle is exceeded.
+	 * <p>
+	 * The recorded CP location is the CN-alpha-weighted centre of the component lift slopes, a
+	 * small-angle quantity: above stall the fins' force is capped at the stall plateau while their
+	 * full CN-alpha still weights that CP, so it can sit aft of the CG while the forces actually
+	 * acting put the centre of pressure ahead of it. Past stall the test therefore uses the
+	 * recorded pitching moment about the CG, Cm_cg = CN (x_cp,eff - x_cg) / L: the rocket is
+	 * statically stable when Cm_cg and CN have the same sign (effective CP aft of the CG).
+	 * When CN is too small to define an effective CP (e.g. near base-first flight) the
+	 * small-angle CP comparison is kept.
+	 */
+	private boolean isStaticallyStableBeyondStall(double cp, double cg) {
+		final double cn = currentStatus.getFlightDataBranch().getLast(FlightDataType.TYPE_NORMAL_FORCE_COEFF);
+		final double cmCg = currentStatus.getFlightDataBranch().getLast(FlightDataType.TYPE_PITCH_MOMENT_COEFF);
+		if (Double.isFinite(cn) && Double.isFinite(cmCg) && Math.abs(cn) > 1e-3) {
+			return cmCg * cn > 0;
+		}
+		// note -- if cp is NaN (which it is while on the rod) cg > cp is false, i.e. stable
+		return !(cg > cp);
 	}
 }
