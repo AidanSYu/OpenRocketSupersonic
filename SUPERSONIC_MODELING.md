@@ -250,6 +250,8 @@ k_base(0.3) = 0.4    (piecewise-linear fit, 1.0 at A_e/A_b = 0 to 0 at >= 0.8)
 
 The reduction applies at all Mach, including subsonic flights. On the merged model switching it off raises the SimVReal mean apogee error from 6.25% to 6.92% (supersonic flights over-dragged without it; Proteus 6 and the over-predicted subsonic flights get worse with it).
 
+**Pressure thrust (round 4 lane N).** With a known nozzle exit area the thrust is the curve plus (p_ref - p_amb) A_e per nozzle (Sutton & Biblarz Eq. 2-14), computed in the shared stepper class (`AbstractSimulationStepper.calculateThrust`), so RK4 and RK6 apply the same correction (RK6 used to leave it out; `PressureThrustSteppersTest`). p_ref is the launch-site pressure; `AblationConfig.thrustCurveSeaLevelReference` (default OFF) takes 101325 Pa instead, as RASAero II does ("RASAero II assumes the thrust curve in the rasp.eng file is a sea level thrust curve", Users Manual p. 93). A curve holds the pressure thrust of its own test stand, which motor files do not record. ON raises SimVReal MAE 5.47 -> 6.01 % (AeroPac 104K +3.6 -> +8.8, Qu8k +10.5 -> +15.5, Proteus 6 +3.3 -> +7.2), past the 5.75 % gate.
+
 #### 5g. Forward-Facing Steps
 
 **Faces inside the boundary layer (round 2, R4-BFLARE):** supersonic face drag of shoulders, flares and steps is inviscid theory (Taylor-Maccoll on the shoulder, Rayleigh pitot on steps), but a fin-can shoulder 3-12 mm high sits inside a 20-40 mm boundary layer. Each strip of the face is now charged at the Mach number and dynamic pressure of a turbulent profile at its height (1/7-power velocity, Crocco-Busemann temperature, delta from the Van Driest II momentum thickness), after Hoerner 1965 p. 5-6 Eq. 9. A 0.02 in step at M 1.6-2 gets face Cd 0.36 against Hoerner's measured 0.14 (Fig. 34) to 0.75 (Fig. 35); before, 1.49. The immersion is phased in over M 1.3-1.5, where the shoulder curve hands over from upstream's empirical data to theory, so subsonic drag is upstream's (`BoundaryLayerImmersedDragTest`).
@@ -300,7 +302,8 @@ g(m) = m / sqrt(m^2 - 1)          m >= 1.5; simple-sweep theory (R.T. Jones, NAC
 cubic Hermite bridge (C1) for 1 < m < 1.5
 ```
 Section factor `K = c (1/x1 + 1/x3)`:
-- AIRFOIL / ROUNDED (biconvex): K = 16/3
+- AIRFOIL (biconvex): K = 16/3
+- ROUNDED: none (a plate with half-round edges; its flat faces carry no axial force, `AblationConfig.roundedFinPlateSection`, default ON since round 4 lane N; OFF charges the biconvex K = 16/3 too)
 - HEXAGONAL with unknown bevel: double wedge, x1 = x3 = c/2, K = 4
 - HEXAGONAL with a known bevel length (`FinSet.getLeadingEdgeBevelLength()`, from RASAero `FX1`): x1 = x3 = bevel (a symmetric profile is assumed; the RASAero trailing-edge bevel `FX3`, usually shorter, is not imported)
 
@@ -335,7 +338,8 @@ Compared with the former DATCOM implementation (`K/beta tau^2` for supersonic le
 
 #### 7b. Leading-Edge Bluntness Drag
 
-- AIRFOIL / ROUNDED: upstream's round-leading-edge correlation
+- ROUNDED: upstream's round-leading-edge correlation (Barrowman; Niskanen Eq. 3.89), the front of a cylinder of diameter t. Holder and Chinneck's semicircular plate edge (Hoerner p. 16-17 Fig. 22, x/t = 0.5) has C_D 0.95 at M 1.4 and 1.09 at M 1.8 on its frontal area, against 0.99 and 1.07 (`AirfoilRoundNoseDragTest`)
+- AIRFOIL: the same correlation by default. `AblationConfig.airfoilNoseRadius` (round 4 lane N, default OFF) keeps it to M 0.8 and above that charges the modified-Newtonian half cylinder (2/3) Cp_max(M_n) (2r) of the NACA four-digit nose radius r = 1.1019 (t/c)^2 c (Abbott & von Doenhoff Sec. 6.4) of each chord strip, with upstream's term faded out by a smoothstep over M 0.8-1.0; the rest of the section keeps the biconvex wave drag. Against NACA RM L9L16 (two-dimensional NACA 65-009 pressure drag, Fig. 12: 0.0476 / 0.0430 / 0.0416 at M 1.62 / 1.93 / 2.40) a 9 % section gives 0.0529 / 0.0460 / 0.0403 (+11 / +7 / -3 %), where upstream's cylinder gives 2.7-2.9 times the data. Off by default because the sounding corpus's Nike, Apache, Cajun and Deacon fins are AIRFOIL for want of a stated section and lose most of their edge drag (Nike-Apache 14.210 GI +8.3 -> +21.0 %, past the 20 % ceiling; Nike-Cajun UM +16.8 -> +48.0 %); SimVReal has no AIRFOIL fins. Transonically (M 1.0-1.3) the law is still 60-70 % above the measured drag of Alexander's AR 2.7 NACA 65-009 wing (RM L6J14 Fig. 6(b), less about 0.007 friction), and the 65-009 was measured below the circular arc there, which no additive nose term can give
 - SQUARE: stagnation coefficient (Section 5g)
 - HEXAGONAL: `hexagonalLeadingEdgeCD()`, below
 - All times `cos^2(Lambda_LE)` and the `span * thickness` area

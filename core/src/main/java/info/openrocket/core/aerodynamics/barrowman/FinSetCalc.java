@@ -90,6 +90,8 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * zero, on an AIRFOIL section marks a sharp biconvex rather than a round-nosed airfoil.
 	 */
 	private final double leadingEdgeRadius;
+	/** Nose diameter 2r / t implied for an AIRFOIL section without a stated radius; see {@link #airfoilNoseDiameterRatio}. */
+	private final double airfoilNoseDiameterRatio;
 	protected double rootChord = Double.NaN;
 
 	/**
@@ -163,6 +165,36 @@ public class FinSetCalc extends RocketComponentCalc {
 		calculatePoly();
 		calculateInterferenceFinCount(component);
 		this.planformStations = planformStations(component.getFinPoints());
+		this.airfoilNoseDiameterRatio = airfoilNoseDiameterRatio(chordLead, chordTrail, thickness);
+	}
+
+	/**
+	 * Leading-edge radius of the NACA four-digit sections as a fraction of t^2 / c:
+	 * r = 1.1019 (t/c)^2 c (Abbott and von Doenhoff, Theory of Wing Sections, Sec. 6.4 and
+	 * Appendix I, e.g. "L.E. radius: 1.10" percent c for the NACA 0010).
+	 */
+	static final double NACA_FOUR_DIGIT_NOSE_RADIUS = 1.1019;
+
+	/**
+	 * Span-averaged nose diameter 2r / t of a round-nosed AIRFOIL section whose leading-edge radius is
+	 * not stated, with the four-digit radius {@link #NACA_FOUR_DIGIT_NOSE_RADIUS} of the local chord
+	 * (the plate thickness t is constant over the span, so t/c grows toward a tapered tip), at most a
+	 * full round edge (2r = t). Trapezoidal rule over the chord strips of {@link #calculateFinGeometry}.
+	 */
+	static double airfoilNoseDiameterRatio(double[] lead, double[] trail, double thickness) {
+		if (!(thickness > 0)) {
+			return 0.0;
+		}
+		double sum = 0;
+		double weights = 0;
+		for (int i = 0; i < lead.length; i++) {
+			double chord = trail[i] - lead[i];
+			double ratio = chord > 0 ? Math.min(2 * NACA_FOUR_DIGIT_NOSE_RADIUS * thickness / chord, 1.0) : 1.0;
+			double w = (i == 0 || i == lead.length - 1) ? 0.5 : 1.0;
+			sum += w * ratio;
+			weights += w;
+		}
+		return weights > 0 ? sum / weights : 0.0;
 	}
 
 	/** Most span stations of the planform given to the area-rule wave drag. */
@@ -1713,8 +1745,9 @@ public class FinSetCalc extends RocketComponentCalc {
 
 
 		// ---- Leading-edge bluntness / pressure fore-drag ----
-		// For AIRFOIL/ROUNDED: empirical round-LE formula (Prandtl-Glauert subsonic,
-		// empirical supersonic correlation). Referenced to span * thickness area.
+		// For ROUNDED: upstream's round-LE formula, the front half of a cylinder of diameter t
+		// in cross flow. For AIRFOIL the same up to M 0.8, then the nose of the section's own
+		// radius (airfoilLeadingEdgeCD). Referenced to span * thickness area.
 		// For SQUARE: stagnation coefficient (normal shock at blunt leading edge).
 		// For HEXAGONAL: zero for a sharp or attached-shock wedge, whose drag is in the
 		// thickness wave drag below; a detached (blunt) bevel is handled by
@@ -1723,18 +1756,10 @@ public class FinSetCalc extends RocketComponentCalc {
 			// Sharp biconvex: no round-nose term; its edge drag is in the K = 16/3 wave drag
 			// below, plus the stated edge radius, if any.
 			cd = 0;
-		} else if (crossSection == FinSet.CrossSection.AIRFOIL ||
-				crossSection == FinSet.CrossSection.ROUNDED) {
-
-			// Round leading edge
-			if (mach < 0.9) {
-				cd = Math.pow(1 - pow2(mach), -0.417) - 1;
-			} else if (mach < 1) {
-				cd = 1 - 1.785 * (mach - 0.9);
-			} else {
-				cd = 1.214 - 0.502 / pow2(mach) + 0.1095 / pow2(pow2(mach));
-			}
-
+		} else if (crossSection == FinSet.CrossSection.AIRFOIL) {
+			cd = airfoilLeadingEdgeCD(mach);
+		} else if (crossSection == FinSet.CrossSection.ROUNDED) {
+			cd = roundEdgeCylinderCD(mach);
 		} else if (crossSection == FinSet.CrossSection.SQUARE) {
 			cd = stagnationCD;
 		} else if (crossSection == FinSet.CrossSection.HEXAGONAL) {
@@ -1751,17 +1776,19 @@ public class FinSetCalc extends RocketComponentCalc {
 		cd *= span * thickness / conditions.getRefArea();
 
 		// ---- Phase 2c: supersonic thin-airfoil wave drag ----
-		// Applies to AIRFOIL, ROUNDED, and HEXAGONAL cross-sections whose tapered
+		// Applies to AIRFOIL and HEXAGONAL cross-sections whose tapered
 		// thickness profiles generate oblique-shock wave drag. SQUARE fins are
 		// excluded because their flat surfaces produce zero linear-theory wave drag; the
 		// stagnation term above already captures the SQUARE leading-edge normal-shock
-		// drag. See waveDragPlanformCD.
+		// drag. ROUNDED is a plate with round edges and is excluded for the same reason
+		// (AblationConfig.roundedFinPlateSection): its only forward-facing surface is the
+		// round edge, charged above. See waveDragPlanformCD.
 		//
 		// Blended C1-continuously from zero at M = WAVE_DRAG_LOW to the supersonic
 		// value at M = WAVE_DRAG_HIGH via a cubic Hermite spline, matching
 		// both value and slope at the supersonic boundary.
 		if ((crossSection == FinSet.CrossSection.AIRFOIL ||
-				crossSection == FinSet.CrossSection.ROUNDED ||
+				(crossSection == FinSet.CrossSection.ROUNDED && !AblationConfig.roundedFinPlateSection) ||
 				crossSection == FinSet.CrossSection.HEXAGONAL) &&
 				macLength > MathUtil.EPSILON && thickness > 0) {
 
@@ -2085,15 +2112,74 @@ public class FinSetCalc extends RocketComponentCalc {
 				|| (crossSection != FinSet.CrossSection.HEXAGONAL && !isSharpBiconvex())) {
 			return 0.0;
 		}
+		return roundNoseCD(mach, 2 * Math.min(leadingEdgeRadius, thickness / 2) / thickness);
+	}
+
+	/**
+	 * Modified-Newtonian pressure drag of a round leading edge of diameter {@code diameterRatio} x t,
+	 * in the frame of the other leading-edge terms (frontal span x thickness coefficient, before the
+	 * caller's cos^2(Lambda_LE) sweep factor); see {@link #leadingEdgeRadiusCD} for the law. Zero at
+	 * and below an edge-normal Mach number of 0.8.
+	 */
+	private double roundNoseCD(double mach, double diameterRatio) {
 		double machNormal = mach * cosGammaLead;
-		if (machNormal <= LE_RADIUS_MACH_ONSET) {
+		if (machNormal <= LE_RADIUS_MACH_ONSET || !(diameterRatio > 0)) {
 			return 0.0;
 		}
 		double ramp = smoothstep((machNormal - LE_RADIUS_MACH_ONSET) / (1.0 - LE_RADIUS_MACH_ONSET));
 		// calculateStagnationCD is 0.85 Cp_max (a flat face); the Newtonian cylinder needs Cp_max.
 		double cpMax = BarrowmanDragCalculator.calculateStagnationCD(Math.max(machNormal, 1.0)) / 0.85;
-		double radius = Math.min(leadingEdgeRadius, thickness / 2);
-		return ramp * (2.0 / 3.0) * cpMax * (2 * radius / thickness);
+		return ramp * (2.0 / 3.0) * cpMax * diameterRatio;
+	}
+
+	/**
+	 * Upstream OpenRocket's round-leading-edge pressure drag: a circular cylinder of diameter t in
+	 * cross flow with no base drag, Barrowman's empirical formula (Niskanen, Development of an Open
+	 * Source Model Rocket Simulation Software, 2009, Eq. 3.89; Barrowman's thesis pp. 48-57), as a
+	 * frontal (span x thickness) coefficient. Kept for ROUNDED
+	 * fins, a plate whose edges are full half-cylinders (radius t/2): Holder and Chinneck's
+	 * semicircular plate edge (Aeronautical Quarterly 1954, in Hoerner p. 16-17 Fig. 22, x/t = 0.5) has
+	 * C_D = 0.95 at M 1.4 and 1.09 at M 1.8 on the edge's frontal area, against 0.99 and 1.07 here.
+	 */
+	private static double roundEdgeCylinderCD(double mach) {
+		if (mach < 0.9) {
+			return Math.pow(1 - pow2(mach), -0.417) - 1;
+		} else if (mach < 1) {
+			return 1 - 1.785 * (mach - 0.9);
+		} else {
+			return 1.214 - 0.502 / pow2(mach) + 0.1095 / pow2(pow2(mach));
+		}
+	}
+
+	/**
+	 * Leading-edge pressure drag of a round-nosed AIRFOIL section whose radius is not stated, as a
+	 * frontal (span x thickness) coefficient before the caller's cos^2(Lambda_LE) factor.
+	 * <p>
+	 * Up to M 0.8 this is upstream's {@link #roundEdgeCylinderCD}, the subsonic regime this code keeps
+	 * as upstream's. That formula is the drag of a round edge whose diameter is the whole thickness,
+	 * right for ROUNDED, but an airfoil's nose is far smaller: the NACA four-digit sections have
+	 * r = 1.1019 (t/c)^2 c (Abbott and von Doenhoff, Sec. 6.4), 0.89 % of the chord for a 9 % section
+	 * against t/2 = 4.5 %. Above M 0.8 ({@link AblationConfig#airfoilNoseRadius}) the nose is the
+	 * modified-Newtonian half cylinder of that radius ({@link #roundNoseCD}, the law used for a stated
+	 * radius), and the rest of the section carries the biconvex thickness wave drag below. Upstream's
+	 * term is faded out with a smoothstep from M 0.8 to M 1.0 (a continuity device, not physics; the
+	 * nose term ramps in over the same window of the edge-normal Mach number).
+	 * <p>
+	 * Data: Rainey (NACA RM L9L16, Fig. 12) measured the two-dimensional pressure drag of an NACA
+	 * 65-009 section, c_dp = 0.0476, 0.0430, 0.0416 at M 1.62, 1.93, 2.40. This law gives a 9 % section
+	 * 0.0529, 0.0460, 0.0403; upstream's gives 0.128, 0.124, 0.122. With the 65-009's own, smaller radius
+	 * (0.51 % c) the same law is 6-25 % low: the region just behind the nose, whose surface slopes are
+	 * too steep for linear theory, carries more compression than the biconvex arc gives it.
+	 * <p>
+	 * The switch is off in production; see {@link AblationConfig#DEFAULT_AIRFOIL_NOSE_RADIUS}.
+	 */
+	private double airfoilLeadingEdgeCD(double mach) {
+		double cylinder = roundEdgeCylinderCD(mach);
+		if (!AblationConfig.airfoilNoseRadius || mach <= SUBSONIC_PARITY_MACH) {
+			return cylinder;
+		}
+		double fade = smoothstep((mach - SUBSONIC_PARITY_MACH) / (1.0 - SUBSONIC_PARITY_MACH));
+		return (1 - fade) * cylinder + roundNoseCD(mach, airfoilNoseDiameterRatio);
 	}
 
 	/**
