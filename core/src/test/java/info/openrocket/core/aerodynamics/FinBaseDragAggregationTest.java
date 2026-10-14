@@ -1,11 +1,13 @@
 package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import info.openrocket.core.aerodynamics.barrowman.FinSetCalc;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.AxialStage;
 import info.openrocket.core.rocketcomponent.BodyTube;
@@ -22,7 +24,8 @@ import info.openrocket.core.util.BaseTestCase;
 /**
  * Cross-lane contract: FinSetCalc returns the square-fin trailing-edge base drag of one fin (F3), and
  * BarrowmanDragCalculator multiplies it by the fin set's instance count, so the rocket total carries
- * exactly N times the per-fin value (upstream OpenRocket's baseCD * span * t / Sref per fin).
+ * exactly N times the per-fin value (the two-dimensional base coefficient times span * t / Sref per fin;
+ * upstream OpenRocket used the axisymmetric baseCD).
  */
 public class FinBaseDragAggregationTest extends BaseTestCase {
 
@@ -56,7 +59,13 @@ public class FinBaseDragAggregationTest extends BaseTestCase {
 				BarrowmanCalculator calc = new BarrowmanCalculator();
 				Map<RocketComponent, AerodynamicForces> map = calc.getForceAnalysis(config, conditions, new WarningSet());
 
-				double perFin = BarrowmanDragCalculator.calculateBaseCD(mach) * SPAN * THICKNESS / conditions.getRefArea();
+				// The trailing edge is a two-dimensional base whose coefficient depends on the fin's own
+				// friction (TwoDimensionalBaseDrag), which the calculator passes per instance.
+				double perFin = new FinSetCalc(fins).calculateComponentBaseCD(conditions,
+						BarrowmanDragCalculator.calculateBaseCD(mach), map.get(fins).getFrictionCD(), new WarningSet());
+				double coefficient = perFin * conditions.getRefArea() / (SPAN * THICKNESS);
+				assertTrue(coefficient > BarrowmanDragCalculator.calculateBaseCD(mach),
+						"planar base above the axisymmetric one at M " + mach + ": " + coefficient);
 				assertEquals(perFin, map.get(fins).getBaseCD(), 1e-12, count + " fins, M " + mach + ": per-fin value");
 
 				double symmetricBase = 0;

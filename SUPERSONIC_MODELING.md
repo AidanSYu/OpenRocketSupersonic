@@ -337,7 +337,14 @@ else  max(0, Cp_max(M_n) sin^2(theta_n) - wedge term) * weight
 
 #### 7d. Fin Base and Junction Drag
 
-- **Trailing-edge base drag** (F3, F4): per fin, `baseCD * span * t_te / Sref`, multiplied once by the fin count by the caller (the former N^2 term is gone). t_te = t for SQUARE, t/2 for ROUNDED (upstream's value), 0 for AIRFOIL/HEXAGONAL, or the explicit `FinSet.getTrailingEdgeThickness()` when set (saved in `.ork`; no importer or GUI sets it yet).
+- **Trailing-edge base drag** (F3, F4; round 4 lane A): per fin, `C_DB,2D * span * t_te / Sref`, multiplied once by the fin count by the caller. t_te = t for SQUARE, t/2 for ROUNDED (upstream's value, kept: Hoerner 1965 Fig. 13-10 gives 75-80% for rounded fuselage ends at forebody drag C_fB ~ 0.5, where rounding matters least, and a section faired into a round edge, the reversed NACA 0012 of Fig. 6-28, keeps about an eighth; fins sit between at C_fB 0.1-0.3), 0 for AIRFOIL/HEXAGONAL, or the explicit `FinSet.getTrailingEdgeThickness()` when set (RASAero "Hexagonal Blunt Base" and "Single Wedge" imports set it).
+- **Two-dimensional base coefficient** `C_DB,2D` (`TwoDimensionalBaseDrag`): a blunt fin trailing edge is a planar base, not the axisymmetric body base the term used before (0.12 + 0.13 M^2, Devan-Ashwood). Planar bases carry two to three times the axisymmetric base drag at low supersonic Mach (Chapman, NACA RM A51J25 p. 17) and a vortex-street suction subsonically:
+  ```
+  C_DB = R(M) [1 - a(M) (1 - f_v)] - dP(M, X) * 2/(gamma M^2),   0 <= C_DB <= vacuum
+  ```
+  R(M): thin-boundary-layer straight-section curve, the flight data of Morrow & Katz (NACA TN 3548 Fig. 6) to M 1.2 and Chapman's turbulent correlation (RM A51J25 Fig. 7, pb/p') from M 1.3, monotone cubic Hermite; the M 0.98 spike of TN 3548 is represented by its M 1.0 value (0.77). f_v = min(1, 0.135 C_fB^(-1/3) / 0.546): Hoerner Eq. 3-39 for blunt trailing edges, C_fB being the fin's own skin friction (no junction term) on the base area; TN 3548's subsonic level is Eq. 3-39 at C_fB = 0.015, a largely laminar layer, as Hoerner (p. 3-22) reads those flights. a(M) = 1 to M 0.95, smoothstep to 0 at M 1.3 (Hoerner Fig. 16-12: the supersonic mechanism from about M 1.3). dP = 0.0346 (M - 1.32)(X - 0.5), X = c_MAC / (h Re_c^(1/5)): Chapman, Wimbrow & Kester, NACA Report 1109 Fig. 8 (slopes 0.0072, 0.0237, 0.0618 at M 1.5, 2.0, 3.1; M held to 1.32-3.1 and X to 0.5-4.5). `AblationConfig.twoDimensionalFinBaseDrag` (default on) restores the old charge.
+  Validation (`TwoDimensionalBaseDragTest`): Report 1109 Fig. 8 within 5% (9 points), TN 3548 flight at M 1.3-1.6 within 3%, Love RM L53C02 Fig. 5 compilation (Goin RM L52D21) within 5% at M 1.4-3.0, Hoerner Eq. 3-39 exactly. Whole vehicle: Basic Finner (ADA636861, blunt 0.08-cal trailing edges) MAPE 14.3% -> 7.6%. Against RASAero II's FinBase on the probe fins (D9/D11, 0.125 in): ORP 0.032 / 0.051 / 0.066 / 0.050 / 0.034 / 0.018 / 0.010 at M 0.8 / 1.05 / 1.2 / 1.5 / 2 / 3 / 4, RASAero 0.046 / 0.073 / 0.072 / 0.055 / 0.037 / 0.019 / 0.014 (it holds 0.289 on the base area subsonically and is at the vacuum value from M 4).
+  Open: straight-section data (TN 3548, Dugan RM A52E01, Goin RM L52D21 in Hoerner Fig. 16-11; the blunt wedge of Hoerner Fig. 6-28) put the subsonic planar base at 0.5-0.7, about twice Eq. 3-39 with a turbulent C_fB. Using that level (f_v = 1) raises SimVReal MAE from 6.22% to 6.82%; not adopted.
 - **Fin-body junction drag** (Hoerner 1965 p. 8-10 Eq. 12, Fig. 23): `t^2 * max(0, 0.75 t/c - 0.0003/(t/c)^2) / Sref` **per fin** (`FinSetCalc.junctionDragArea`). Hoerner's fit is negative below t/c ~ 7.4% (every HPR fin); it is floored at zero rather than credited. It replaced `Cf * 0.28 (t/c_root)^0.33 * c_root * t`, which had been attributed to Hoerner but is not in the book (2026-10 drag audit). Corpus effect: none above 0.03%.
 
 ### 8. Shock Geometry Pre-Pass (`ShockGeometry.java`)
@@ -686,7 +693,8 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Chapman laminar base drag | M 2.73-4.48 | High | TN 3393 laminar MAPE 4.4% |
 | BL base factor | M > 1.1 | Low-Moderate | ESDU 77021 trend relative to an estimated calibration BL |
 | Viswanath boattail factor | All Mach | Low-Moderate | Shape of the reviewed trends, not a fitted correlation |
-| Finned-base augmentation | M > 0.2 | Low (calibrated); contradicted below M 1.3 | Basic Finner anchor plus corpus-calibrated variants. Hart RM L52E06 (same body with/without fins, free flight): fins LOWER the base drag 23% subsonic, ~10% at M 1.05-1.1; the model raises it 35-70%. See Section 16 |
+| Finned-base augmentation | M > 0.2 | Low (calibrated); contradicted below M 1.3 | Basic Finner anchor plus corpus-calibrated variants. Hart RM L52E06 (same body with/without fins, free flight): fins LOWER the base drag 23% subsonic, ~10% at M 1.05-1.1; the model raises it 35-70%. The Basic Finner anchor was set while that vehicle's blunt fin trailing edges were modelled as sharp, so it partly double-counts their base drag now that they are charged (round 4). See Section 16 |
+| Fin trailing-edge base (planar) | All Mach | Moderate supersonic, Low-Moderate subsonic | Report 1109 / TN 3548 / Love Fig. 5 within 3-5% at M 1.3-3.1; subsonic Hoerner Eq. 3-39, about half the straight-section flight data (Section 7d) |
 | Power-on base drag | During burn | Low-Moderate | Default A_e/A_b = 0.3 when the nozzle is unknown |
 | Slender-body term (Fix C) | L/D > 15, M 1.05-5 | Off by default (2026-10) | Corpus-calibrated; no external support found |
 | Shock geometry pre-pass | M 1.1-10 | Moderate | Axisymmetric core chain; recovery length capped at 2 diameters (binding above about M 3) |
@@ -767,7 +775,8 @@ These constants were tuned to make the trajectory corpus (SimVReal, the sounding
 | 19 | Magnus body fraction | BRL 1193 | 0.3 within 0.3-0.8 range |
 | 20 | Vortex sideforce | Paul & Wedemeyer EOARD-TR-82-7 | Kv=0.20 ratio |
 | 21 | Hypersonic cone drag | DTIC AD0487365 | MAPE 14.7%, M 6.5-17.2 (19.8% with Newtonian cone pressure; viscous interaction missing) |
-| 22 | Finned vehicle total drag | ADA636861 Basic Finner | MAPE 13.6%, M 1.08-4.30 (-20% at M 1.8-2.7) |
+| 22 | Finned vehicle total drag | ADA636861 Basic Finner (single-wedge fins, blunt 0.08-cal trailing edges) | MAPE 7.6%, M 1.08-4.30 (+8/+15% at M 1.08/1.29, -7..-8% at M 1.8-2.7); 14.3% with the fins taken as sharp double wedges |
+| 22b | Planar (fin trailing-edge) base drag | NACA Report 1109 Fig. 8; TN 3548 Fig. 6; Love RM L53C02 Fig. 5 | Within 5% / 3% / 5% (`TwoDimensionalBaseDragTest`) |
 | 23 | Step face drag | Hoerner 1965 figs. 20-34/35 | 0.02 in step at M 1.6-2: Cd 0.36 vs 0.14-0.75 measured (1.49 before) |
 | 24 | Apache coast Cd | NASA X-721-66-568 Case 1 | M 2/2.5/3: 0.760/0.657/0.549 vs 0.704/0.643/0.590; M 5-8 still 4-36% low |
 

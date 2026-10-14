@@ -148,6 +148,14 @@ public class SubsonicUpstreamParityTest {
 		DRAG_ALLOWLIST.put("Transition|CDbase", new Allowance("boattail base-pressure factor, Viswanath (1996) "
 				+ "Prog. Aerospace Sci. 32 (calculateViswanathBoattailFactor), active at every Mach, times the "
 				+ "finned-body augmentation above M 0.2", 0));
+		// FinSetCalc.calculateComponentBaseCD: same blunt trailing-edge area as upstream, new coefficient.
+		String finBase = "blunt fin trailing edge charged as a two-dimensional base: Hoerner (1965) Eq. 3-39 "
+				+ "C_DB = 0.135 C_fB^(-1/3), C_fB the fin's own skin friction on the base area, capped at the "
+				+ "flight level of Morrow & Katz NACA TN 3548 Fig. 6, instead of upstream's axisymmetric "
+				+ "0.12 + 0.13 M^2 (TwoDimensionalBaseDrag)";
+		DRAG_ALLOWLIST.put("TrapezoidFinSet|CDbase", new Allowance(finBase, 0));
+		DRAG_ALLOWLIST.put("FreeformFinSet|CDbase", new Allowance(finBase, 0));
+		DRAG_ALLOWLIST.put("EllipticalFinSet|CDbase", new Allowance(finBase, 0));
 	}
 
 	static final Set<String> ASSEMBLY_TYPES = Set.of("TOTAL", "Rocket", "AxialStage", "ParallelStage",

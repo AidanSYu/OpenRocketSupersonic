@@ -110,6 +110,24 @@ public abstract class RocketComponentCalc {
 	}
 
 	/**
+	 * Calculates the base (trailing edge) drag of the component, given also its own skin
+	 * friction drag, for base flows whose pressure depends on the boundary layer arriving at
+	 * the base. The default ignores the friction and returns
+	 * {@link #calculateComponentBaseCD(FlightConditions, double, WarningSet)}.
+	 *
+	 * @param conditions the flight conditions.
+	 * @param baseCD     the current (axisymmetric) base drag coefficient
+	 * @param frictionCD this component's friction drag coefficient (one instance, on the
+	 *                   reference area), as computed by the drag calculator
+	 * @param warnings   set in which to store possible warnings
+	 * @return the base drag coefficient of the component
+	 */
+	public double calculateComponentBaseCD(FlightConditions conditions,
+			double baseCD, double frictionCD, WarningSet warnings) {
+		return calculateComponentBaseCD(conditions, baseCD, warnings);
+	}
+
+	/**
 	 * Calculation of Reynolds Number
 	 *
 	 * @param length     characteristic length

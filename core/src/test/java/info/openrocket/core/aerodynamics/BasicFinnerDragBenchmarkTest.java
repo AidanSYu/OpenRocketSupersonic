@@ -27,28 +27,32 @@ import info.openrocket.core.util.TestLog;
  * DTIC Accession Number: ADA636861.
  * <p>
  * The Basic Finner (Army-Navy Basic Finner, ANF) is the standard calibration
- * body for missile/projectile aerodynamics. 10-deg cone + cylinder (L/D=10) +
- * 4 rectangular fins with sharp leading edges (HEXAGONAL cross-section).
+ * body for missile/projectile aerodynamics: 10-deg cone + cylinder (L/D=10) +
+ * 4 rectangular 1 x 1 cal fins. Each fin is a single wedge over the whole chord,
+ * sharp at the leading edge (R 0.004 cal) and 0.08 cal thick at its blunt trailing
+ * edge (ADA636861 p. 3 and Fig. 2; see {@link SupersonicTestRockets#makeBasicFinner()}).
  * <p>
  * CX0 = zero-yaw axial force coefficient (total drag at alpha=0), referenced
  * to body cross-section area S = pi*d^2/4. Data from multiple-fit analysis
  * of aeroballistic range free-flight, M 1.077 to 4.30.
  * <p>
- * <b>First finned-vehicle total-drag benchmark in the repo.</b>
- * <p>
- * Baseline (2026-04-14): MAPE = 22.7 %, consistent underprediction (-14 to
- * -31 %). ORP underpredicts mid-supersonic drag, likely due to Reynolds number
- * mismatch (30mm model Re_d ~ 1-6e5 vs ORP full-scale) and simplified base
- * drag model for finned flat-base geometry.
+ * History: 22.7% (2026-04-14), 11.9% (Prompt 13), 14.3% at round 3 with the fins
+ * modelled as symmetric double wedges with sharp trailing edges (15-23% low at
+ * M 1.8-3.1). Round 4 (lane A) modelled the stated section: the four blunt
+ * trailing edges (0.41 of the reference area) charged as two-dimensional bases
+ * ({@link TwoDimensionalBaseDrag}), the single-wedge wave drag (K = 1 instead of
+ * the double wedge's 4) and the stated leading-edge radius: MAPE 7.6%, with
+ * +8% / +15% at M 1.08 / 1.29 and -7..-8% at M 1.8-2.7. The finned-body base
+ * augmentation (BarrowmanDragCalculator FINNED_BASE_K = 0.55) was calibrated to this
+ * vehicle while its fin trailing edges were taken as sharp, so part of it now
+ * double-counts the trailing-edge base drag; without it the MAPE is 9.7%
+ * (-19% at M 1.8-2.4, -2..-3% at M 1.08-1.29).
  */
 public class BasicFinnerDragBenchmarkTest {
 
-	/** MAPE gate. Baseline 22.7 % (2026-04-14). Gate at 30 % to catch regressions.
-	 * Remaining gap is understood: Re mismatch (30mm model Re_d ~3e5 vs ORP
-	 * full-scale ~1.4e6), simplified base drag for finned flat-base geometry,
-	 * and HEXAGONAL cross-section assumes sharp TE when the actual fins have
-	 * blunt trailing edges (0.08 cal). Do NOT tune model constants to close
-	 * this gap without independent validation from a second finned-body dataset. */
+	/** Loose MAPE gate (30%), kept to catch gross regressions; the tight gate is
+	 * {@link #testMapePostPrompt13TightGate()}. Do NOT tune model constants to this
+	 * vehicle: every constant of the fin trailing-edge law comes from other data. */
 	private static final double MAPE_GATE_PCT = 30.0;
 
 	@BeforeAll
@@ -91,17 +95,15 @@ public class BasicFinnerDragBenchmarkTest {
 
 	@ParameterizedTest(name = "Basic Finner M={0}: CX0_exp={1}")
 	@CsvSource({
-			// Near-transonic: ~14-16% underprediction
-			"1.077, 0.863, 25",
-			"1.293, 0.731, 25",
-			// Mid-supersonic: ~30% underprediction (base drag gap)
-			"1.832, 0.585, 40",
-			"2.375, 0.484, 40",
-			"2.718, 0.435, 40",
-			// High supersonic: improving to ~15-26%
-			"3.147, 0.373, 35",
-			"3.734, 0.309, 30",
-			"4.300, 0.271, 25",
+			// Round 4: +8.3 / +14.6 / -7.4 / -8.1 / -6.7 / -0.9 / +7.8 / +7.5 %
+			"1.077, 0.863, 13",
+			"1.293, 0.731, 19",
+			"1.832, 0.585, 12",
+			"2.375, 0.484, 12",
+			"2.718, 0.435, 11",
+			"3.147, 0.373, 6",
+			"3.734, 0.309, 12",
+			"4.300, 0.271, 12",
 	})
 	void testCx0VsADA636861(double mach, double cx0Exp, double tolPct) {
 		double cdOrp = computeTotalCd(mach);
@@ -170,9 +172,11 @@ public class BasicFinnerDragBenchmarkTest {
 	 * accepted alongside a Hart-anchoring tweak).
 	 * <p>
 	 * The existing {@link #testDiagnosticAndMAPE()} keeps the loose 30 %
-	 * scatter gate. This test adds the post-Prompt-13 tight gate so a
-	 * regression that pushes MAPE past 14 % — even one that still clears
-	 * the loose gate — will surface here. See
+	 * scatter gate. This test adds the tight gate so a regression that
+	 * still clears the loose gate will surface here. Round 4 (lane A: blunt
+	 * trailing edges as two-dimensional bases, the stated single-wedge
+	 * section) brought the MAPE from 14.3 % to 7.6 % and the gate from 14 %
+	 * to 9 %. See
 	 * paper/data/AST_PARALLEL_AGENT_ROADMAP.md "Session — Prompt 13
 	 * Implementation" and paper/data/transonic_base_drag_source_hunt.md.
 	 */
@@ -194,13 +198,12 @@ public class BasicFinnerDragBenchmarkTest {
 			sumAbsPctErr += Math.abs(cdOrp - row[1]) / row[1] * 100;
 		}
 		double mape = sumAbsPctErr / data.length;
-		double postP13TightGate = 14.0;
+		double postP13TightGate = 9.0;
 		assertTrue(mape <= postP13TightGate,
-				String.format("Basic Finner MAPE %.2f%% exceeds Prompt-20 post-P13 tight gate %.1f%%. "
-						+ "Prompt 13 baseline = 11.9%%; a change pushing MAPE past 14%% signals a "
-						+ "non-trivial supersonic drag regression even though it may still clear the "
-						+ "loose 30%% gate in testDiagnosticAndMAPE. See the Prompt 13 session log "
-						+ "in paper/data/AST_PARALLEL_AGENT_ROADMAP.md.",
+				String.format("Basic Finner MAPE %.2f%% exceeds the tight gate %.1f%% (round 4: 7.6%% "
+						+ "with the blunt trailing edges modelled, 14.3%% before). A change past it is "
+						+ "a non-trivial supersonic drag regression even though it may still clear the "
+						+ "loose 30%% gate in testDiagnosticAndMAPE.",
 						mape, postP13TightGate));
 	}
 
