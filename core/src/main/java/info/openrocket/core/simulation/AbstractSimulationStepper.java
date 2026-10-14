@@ -77,7 +77,8 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 				status.getSimulationConditions().isForceTurbulentBL());
 		// Skin temperature for the supersonic skin friction (NaN = adiabatic wall)
 		SkinTemperatureModel skin = status.getSkinTemperature();
-		store.flightConditions.setWallTemperature(skin != null ? skin.getSurfaceTemperature() : Double.NaN);
+		store.flightConditions.setWallTemperature(
+				skin != null ? skin.getSurfaceTemperature(status.getConfiguration()) : Double.NaN);
 		// The rotary derivatives (pitch/yaw damping, Magnus yaw moment) are taken about the
 		// pitch centre, which is the CG in flight; left unset it was the nose tip, which
 		// made the damping arms the distance from the nose instead of from the CG.

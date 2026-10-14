@@ -25,7 +25,7 @@ public class SkinTemperatureModelTest {
 		double alpha = k / (rho * c);
 		double h = 100;
 		double ti = 290, tinf = 590;
-		SkinTemperatureModel skin = new SkinTemperatureModel(k, rho, c, 0.010, ti);
+		SkinTemperatureModel.Slab skin = new SkinTemperatureModel.Slab(k, rho, c, 0.010, ti);
 		double dt = 0.05;
 		double t = 0;
 		for (double check : new double[] { 10, 30, 60 }) {
@@ -46,8 +46,9 @@ public class SkinTemperatureModelTest {
 	 */
 	@Test
 	void thinMetalSkinIsLumped() {
-		double rho = 2770, c = SkinTemperatureModel.METAL_SPECIFIC_HEAT, delta = 0.0015, h = 300;
-		SkinTemperatureModel skin = new SkinTemperatureModel(SkinTemperatureModel.METAL_CONDUCTIVITY, rho, c, delta, 250);
+		double rho = 2770, c = SkinTemperatureModel.ALUMINIUM_SPECIFIC_HEAT, delta = 0.0015, h = 300;
+		SkinTemperatureModel.Slab skin = new SkinTemperatureModel.Slab(SkinTemperatureModel.ALUMINIUM_CONDUCTIVITY, rho, c,
+				delta, 250);
 		double t = 0;
 		while (t < 20 - 1e-9) {
 			skin.advanceFixed(0.01, h, 600);
@@ -60,7 +61,7 @@ public class SkinTemperatureModelTest {
 	/** With no heating the skin stays at its initial temperature; heating never overshoots T_aw. */
 	@Test
 	void boundedByRecoveryTemperature() {
-		SkinTemperatureModel skin = new SkinTemperatureModel(0.35, 1850, 1100, 0.002, 280);
+		SkinTemperatureModel.Slab skin = new SkinTemperatureModel.Slab(0.35, 1850, 1100, 0.002, 280);
 		skin.advanceFixed(1.0, 0, 900);
 		assertEquals(280, skin.getSurfaceTemperature(), 1e-9);
 		for (int i = 0; i < 2000; i++) {

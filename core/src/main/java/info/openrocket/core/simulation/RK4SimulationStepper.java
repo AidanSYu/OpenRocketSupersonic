@@ -353,8 +353,7 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		SkinTemperatureModel skin = status.getSkinTemperature();
 		if (skin != null && store.flightConditions != null) {
 			skin.advance(store.timeStep, store.flightConditions.getMach(), store.flightConditions.getVelocity(),
-					store.flightConditions.getAtmosphericConditions(),
-					status.getConfiguration().getLengthAerodynamic());
+					store.flightConditions.getAtmosphericConditions(), status.getConfiguration());
 		}
 
 		// Early warning: log when values are growing large but haven't hit the hard limit yet
