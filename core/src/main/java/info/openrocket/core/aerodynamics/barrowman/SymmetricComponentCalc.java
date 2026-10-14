@@ -10,6 +10,7 @@ import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.aerodynamics.ShockGeometry;
 import info.openrocket.core.models.atmosphere.AtmosphericConditions;
 import info.openrocket.core.aerodynamics.BarrowmanCalculator;
+import info.openrocket.core.aerodynamics.BarrowmanDragCalculator;
 import info.openrocket.core.aerodynamics.FlightConditions;
 import info.openrocket.core.aerodynamics.shocks.NormalShockRelations;
 import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
@@ -447,9 +448,26 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		return componentCf * wetArea / refArea;
 	}
 
+	/**
+	 * Pressure drag of this component with no boundary layer ahead of it. In a rocket the
+	 * drag calculator passes the boundary-layer run instead
+	 * ({@link #calculatePressureCD(FlightConditions, double, double, WarningSet, double)}).
+	 */
 	@Override
 	public double calculatePressureCD(FlightConditions conditions,
 			double stagnationCD, double baseCD, WarningSet warnings) {
+		return calculatePressureCD(conditions, stagnationCD, baseCD, warnings, 0);
+	}
+
+	/**
+	 * Pressure drag of this component.
+	 *
+	 * @param boundaryLayerRun run length (m) of the boundary layer from the front of the
+	 *                         body to this component's fore face; a shoulder, flare or step
+	 *                         face is immersed in that boundary layer
+	 */
+	public double calculatePressureCD(FlightConditions conditions,
+			double stagnationCD, double baseCD, WarningSet warnings, double boundaryLayerRun) {
 
 		double cd;
 
@@ -458,7 +476,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			cd = 0;
 		} else if (length < 0.001) {
 			if (foreRadius < aftRadius) {
-				cd = stagnationCD * frontalArea / conditions.getRefArea();
+				cd = immersedStepCD(conditions, stagnationCD, boundaryLayerRun) * frontalArea / conditions.getRefArea();
 			} else {
 				cd = baseCD * frontalArea / conditions.getRefArea();
 			}
@@ -477,7 +495,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			// transition is a concave turn into the flow: it compresses the flow
 			// through an oblique/conical shock exactly as a nose does, so both use
 			// the same pressure-drag curve, applied to the annulus area.
-			cd = calculateExpandingPressureCD(conditions);
+			cd = calculateExpandingPressureCD(conditions, boundaryLayerRun);
 		}
 
 		// Forward-facing steps onto this component are charged once, as stagnation
@@ -486,12 +504,31 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	}
 
 	/**
+	 * Stagnation drag coefficient of a zero-length expanding step (a disk face), on its
+	 * annulus area, with the face immersed in the boundary layer of the body ahead of it
+	 * ({@link BarrowmanDragCalculator#immersedFaceCD}).
+	 */
+	private double immersedStepCD(FlightConditions conditions, double stagnationCD, double boundaryLayerRun) {
+		if (foreRadius <= 1e-6) {
+			return stagnationCD;
+		}
+		return BarrowmanDragCalculator.immersedFaceCD((m, t) -> BarrowmanCalculator.calculateStagnationCD(m),
+				foreRadius, aftRadius, boundaryLayerRun, conditions.getMach(),
+				conditions.getAtmosphericConditions().getTemperature(), conditions);
+	}
+
+	/**
 	 * Pressure drag of a nose cone or expanding transition referenced to the
 	 * vehicle reference area. A flare sits downstream of the nose, so when the
 	 * supersonic shock pre-pass is available its curve is evaluated at the local
 	 * Mach number upstream of the flare and rescaled by the local dynamic pressure.
+	 * A shoulder or flare also rises out of the boundary layer of the body ahead of it,
+	 * so its lower part sees the reduced dynamic pressure and Mach number of the
+	 * boundary-layer flow ({@link BarrowmanDragCalculator#immersedFaceCD}). For a
+	 * fin-can shoulder a few millimetres high this is most of the face; for a flare much
+	 * taller than the boundary layer it is a small correction.
 	 */
-	private double calculateExpandingPressureCD(FlightConditions conditions) {
+	private double calculateExpandingPressureCD(FlightConditions conditions, double boundaryLayerRun) {
 		double refArea = conditions.getRefArea();
 		if (refArea < 1e-12 || !Double.isFinite(frontalArea)) {
 			return 0;
@@ -509,7 +546,14 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				ambientTemperature *= local.temperatureRatio;
 			}
 		}
-		double interpCd = getPressureDragCurve().getValue(mach, ambientTemperature);
+		PressureDragCurve curve = getPressureDragCurve();
+		double interpCd;
+		if (foreRadius > 1e-6) {
+			interpCd = BarrowmanDragCalculator.immersedFaceCD(curve::getValue, foreRadius, aftRadius,
+					boundaryLayerRun, mach, ambientTemperature, conditions);
+		} else {
+			interpCd = curve.getValue(mach, ambientTemperature);
+		}
 		if (!Double.isFinite(interpCd)) {
 			return 0;
 		}
@@ -933,13 +977,40 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			return 0;
 		}
 		if (halfAngle < ConeTable.detachmentAngle(mach)) {
+			// The weak conical shock is weaker than the planar shock of a wedge of the same
+			// angle (three-dimensional relief), so wherever that wedge is attached the cone is
+			// attached with a shock angle below the wedge's. For cones of a fraction of a degree
+			// the weak root lies within the root-search tolerance of the Mach angle, and the
+			// search reports a detached shock or lands on the strong root; linear theory is
+			// exact in that limit.
+			boolean wedgeAttached = halfAngle < ObliqueShockSolver.maxDeflectionAngle(mach, GAMMA);
 			try {
-				return ObliqueShockSolver.conePressureCoefficient(mach, halfAngle, GAMMA);
+				ObliqueShockSolver.ObliqueShockResult cone = ObliqueShockSolver.solveCone(mach, halfAngle, GAMMA);
+				if (wedgeAttached
+						&& cone.beta > ObliqueShockSolver.betaFromTheta(mach, halfAngle, GAMMA, true) + 1e-9) {
+					return slenderConeCp(mach, halfAngle);
+				}
+				return 2.0 / (GAMMA * mach * mach) * (cone.pressureRatio - 1.0);
 			} catch (IllegalArgumentException e) {
+				if (wedgeAttached) {
+					return slenderConeCp(mach, halfAngle);
+				}
 				// Within interpolation error of detachment: use the detached branch
 			}
 		}
 		return calculateDetachedSurfaceCp(mach, halfAngle);
+	}
+
+	/**
+	 * Linearised surface pressure coefficient of a slender cone,
+	 * Cp = delta^2 (2 ln(2 / (beta delta)) - 1), beta = sqrt(M^2 - 1)
+	 * (von K&aacute;rm&aacute;n &amp; Moore 1932; Ashley &amp; Landahl, "Aerodynamics of Wings and Bodies", 1965, Ch. 6).
+	 * Within 2 % of Taylor-Maccoll at 2 degrees and M 2.
+	 */
+	static double slenderConeCp(double mach, double halfAngle) {
+		double beta = Math.sqrt(Math.max(mach * mach - 1.0, 1e-12));
+		double cp = halfAngle * halfAngle * (2.0 * Math.log(2.0 / (beta * halfAngle)) - 1.0);
+		return Math.max(0.0, cp);
 	}
 
 	/**

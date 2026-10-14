@@ -34,7 +34,8 @@ import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRepo;
 
 /**
- * Diagnostic test (prints a table; asserts only drag-breakdown invariants) used to compare
+ * Diagnostic table (asserting only drag-breakdown invariants), plus a check of the low-altitude
+ * coast Cd against the handbook, used to compare
  * OpenRocket Plus's coast-phase Cd against the NASA Apache Performance
  * Handbook canonical Apache drag table at high Mach.
  * <p>
@@ -171,13 +172,15 @@ public class NikeApacheCoastCdDiagnosticTest {
         // did, leaves the Nike booster flying alone and compares the wrong vehicle.)
         config.setOnlyStage(0);
 
-        // Reference area = Apache payload section frontal area (6.62 in dia)
-        // = pi * (0.0826/2)^2 m^2 = 5.36e-3 m^2.  ORP will use whatever the
-        // configuration's max-radius reference area is; verify it lines up.
+        // The handbook references Cd to the Apache payload section frontal area (6.62 in dia,
+        // 0.0222 m^2). ORP references it to the largest body diameter, the 7.5 in fin shroud
+        // (Handbook Fig. 6), so ORP's coefficients are rescaled to the handbook area.
         double refAreaOrp = config.getReferenceArea();
         double apachePayloadRefArea = Math.PI * Math.pow(6.62 * 0.0254 / 2.0, 2);
-        assertEquals(apachePayloadRefArea, refAreaOrp, 0.05 * apachePayloadRefArea,
-                "reference area should be the Apache payload frontal area; is the Nike booster still active?");
+        double apacheShroudRefArea = Math.PI * Math.pow(7.5 * 0.0254 / 2.0, 2);
+        assertEquals(apacheShroudRefArea, refAreaOrp, 0.05 * apacheShroudRefArea,
+                "reference area should be the Apache fin-shroud frontal area; is the Nike booster still active?");
+        double toHandbookArea = refAreaOrp / apachePayloadRefArea;
 
         TestLog.println();
         TestLog.println("=".repeat(105));
@@ -186,7 +189,7 @@ public class NikeApacheCoastCdDiagnosticTest {
         TestLog.printf(Locale.US,
                 "ORK file               : %s%n", ork.getAbsolutePath());
         TestLog.printf(Locale.US,
-                "ORP reference area     : %.5f m^2  (= apache payload frontal area %.5f m^2)%n",
+                "ORP reference area     : %.5f m^2  (Cd rescaled to the apache payload frontal area %.5f m^2)%n",
                 refAreaOrp, apachePayloadRefArea);
         TestLog.printf(Locale.US,
                 "Active configuration   : %s%n", config.getName());
@@ -223,10 +226,10 @@ public class NikeApacheCoastCdDiagnosticTest {
             WarningSet warnings = new WarningSet();
             AerodynamicForces total = calc.getAerodynamicForces(config, conditions, warnings);
 
-            double cdTotal = total.getCD();
-            double cdFric = total.getFrictionCD();
-            double cdPres = total.getPressureCD();
-            double cdBase = total.getBaseCD();
+            double cdTotal = total.getCD() * toHandbookArea;
+            double cdFric = total.getFrictionCD() * toHandbookArea;
+            double cdPres = total.getPressureCD() * toHandbookArea;
+            double cdBase = total.getBaseCD() * toHandbookArea;
 
             assertTrue(Double.isFinite(cdTotal) && cdFric > 0 && cdPres >= 0 && cdBase >= 0,
                     String.format(Locale.US, "non-physical drag breakdown at M=%.2f: fric=%.4f press=%.4f base=%.4f",
@@ -258,6 +261,39 @@ public class NikeApacheCoastCdDiagnosticTest {
         }
         TestLog.println("=".repeat(105));
         TestLog.println();
+    }
+
+    /**
+     * The Apache coasts alone from Nike separation (3.5 s, about M 3.2) to its own ignition
+     * (20 s, about M 2.3) below 15 km, where the handbook Case 1 coasting table is a continuum
+     * drag coefficient. ORP must match it there to within 15 %. Without the 7.5 in fin shroud of
+     * Handbook Fig. 6 (and AEDC-TR-69-57 Fig. 2), whose base is 1.33 times the motor's, ORP was
+     * 24-30 % low.
+     */
+    @Test
+    void apachePreIgnitionCoastCdMatchesHandbook() throws Exception {
+        File ork = findOrk("nike_apache.ork");
+        Assumptions.assumeTrue(ork != null, "nike_apache.ork not found");
+        FlightConfiguration config = new GeneralRocketLoader(ork).load().getRocket().getSelectedConfiguration();
+        config.setOnlyStage(0);
+        double toHandbookArea = config.getReferenceArea() / (Math.PI * Math.pow(6.62 * 0.0254 / 2.0, 2));
+        AtmosphericConditions atm = new ExtendedISAModel().getConditions(8000);
+        for (int i = 0; i < HANDBOOK_MACH.length; i++) {
+            double mach = HANDBOOK_MACH[i];
+            if (mach < 2.0 || mach > 3.0) {
+                continue;
+            }
+            FlightConditions conditions = new FlightConditions(config);
+            conditions.setMach(mach);
+            conditions.setAOA(0.0);
+            conditions.setAtmosphericConditions(atm);
+            conditions.setThrustLevel(0.0);
+            conditions.setNozzleAreaRatio(0.0);
+            double cd = new BarrowmanCalculator().getAerodynamicForces(config, conditions, new WarningSet()).getCD()
+                    * toHandbookArea;
+            assertEquals(HANDBOOK_CD_CASE1[i], cd, 0.15 * HANDBOOK_CD_CASE1[i],
+                    String.format(Locale.US, "Apache coast Cd at M %.2f, 8 km", mach));
+        }
     }
 
     /**
