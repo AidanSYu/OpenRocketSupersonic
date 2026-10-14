@@ -1458,6 +1458,9 @@ public class FinSetCalc extends RocketComponentCalc {
 			if (mach >= WAVE_DRAG_HIGH) {
 				waveCdPlanform = waveDragPlanformCD(mach);
 
+			} else if (AblationConfig.transonicFinWaveDrag) {
+				waveCdPlanform = transonicWaveDragPlanformCD(mach);
+
 			} else if (mach > WAVE_DRAG_LOW) {
 				// Transonic blend: cubic Hermite from (WAVE_LOW, 0, 0) to (WAVE_HIGH, f, f')
 				double fHigh = waveDragPlanformCD(WAVE_DRAG_HIGH);
@@ -1484,6 +1487,64 @@ public class FinSetCalc extends RocketComponentCalc {
 		}
 
 		return cd;
+	}
+
+	// ==================== Transonic thickness wave drag ====================
+
+	/** Mach number just above 1 at which linear theory's sonic limit is evaluated. */
+	private static final double WAVE_SONIC_LIMIT_MACH = 1.0 + 1e-3;
+
+	/**
+	 * Thickness wave drag between the onset of the drag rise and M 1.2, referenced to the
+	 * planform area ({@link AblationConfig#transonicFinWaveDrag}).
+	 * <ul>
+	 * <li>At M = 1 the fin carries the sonic value W1, the smaller of linear theory's limit as M
+	 * approaches 1 from above and the transonic-similarity value of an unswept wing of the same
+	 * aspect ratio and thickness ({@link TransonicFinWaveDrag#sonicPlanformCD}), scaled from the
+	 * chart's section family to this section by the ratio of their linear-theory drags at M 1.2.
+	 * A swept edge is subsonic just above M = 1, so linear theory has a finite limit there,
+	 * K (t/c)^2 cot(Lambda_LE) (DATCOM Eq. 4.1.5.1-l); for an unswept edge it is singular and the
+	 * similarity value applies.</li>
+	 * <li>Below M = 1 the drag is W1 times the subsonic flank of the transonic similarity
+	 * function, normalised at M = 1 ({@link TransonicFinWaveDrag#riseFactor}); zero below the
+	 * onset of the rise.</li>
+	 * <li>From M = 1 to M 1.2 (the end of DATCOM's transonic range) a cubic Hermite joins W1,
+	 * with zero slope, to linear theory's value and slope at M 1.2.</li>
+	 * </ul>
+	 * The data this reproduces: swept thin fins reach their supersonic wave drag at M = 1, as in
+	 * Welsh's 60 deg delta wings (NACA TN 3650, Figs. 5-6: the 6 % double wedge rises from M 0.92
+	 * to its supersonic level at M 1.0 and stays there to M 1.6) and the NACA RM-10 (TN 3320,
+	 * Fig. 7: the drag peak at M 1.04). The former blend, zero at M 0.9 to the linear-theory value
+	 * at M 1.2, gave such fins a quarter of it at M 1.0.
+	 */
+	double transonicWaveDragPlanformCD(double mach) {
+		if (AblationConfig.disableDatcomFinWaveDrag || !(macLength > MathUtil.EPSILON) || !(thickness > 0)) {
+			return 0.0;
+		}
+		double tau = thickness / macLength;
+		double a = (ar > 0 ? ar : 0.0) * Math.cbrt(tau);
+		double sonic = sonicWaveDragPlanformCD(tau, a);
+		if (mach <= 1.0) {
+			return sonic * TransonicFinWaveDrag.riseFactor(mach, tau, a);
+		}
+		double fHigh = waveDragPlanformCD(WAVE_DRAG_HIGH);
+		double dfHigh = (waveDragPlanformCD(WAVE_DRAG_HIGH + 0.01) - fHigh) / 0.01;
+		double dm = WAVE_DRAG_HIGH - 1.0;
+		double t = (mach - 1.0) / dm;
+		double t2 = t * t;
+		double t3 = t2 * t;
+		return (2 * t3 - 3 * t2 + 1) * sonic + (-2 * t3 + 3 * t2) * fHigh + (t3 - t2) * dm * dfHigh;
+	}
+
+	/** Sonic wave drag W1 of {@link #transonicWaveDragPlanformCD}, on the planform area. */
+	private double sonicWaveDragPlanformCD(double tau, double a) {
+		double linear = waveDragPlanformCD(WAVE_SONIC_LIMIT_MACH);
+		double beta = Math.sqrt(WAVE_DRAG_HIGH * WAVE_DRAG_HIGH - 1.0);
+		double biconvex = 16.0 / 3.0 * tau * tau
+				* sweptWaveDragFactor(beta, Math.min(1.0, cosGammaLead)) / beta;
+		double sectionScale = biconvex > 0 ? waveDragPlanformCD(WAVE_DRAG_HIGH) / biconvex : 0.0;
+		double similarity = sectionScale * TransonicFinWaveDrag.sonicPlanformCD(tau, a);
+		return Math.min(linear, similarity);
 	}
 
 	// ==================== Supersonic thickness wave drag ====================

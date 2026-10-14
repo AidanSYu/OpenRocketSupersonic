@@ -231,6 +231,17 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG}. */
 	public static volatile boolean twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 
+	/**
+	 * Production default of {@link #transonicFinWaveDrag}: the fin thickness wave drag between the
+	 * onset of the drag rise and M 1.2 follows the transonic similarity rule (DATCOM 4.1.5.1-B,
+	 * Fig. 4.1.5.1-29; NACA Report 1253) and reaches linear theory's sonic limit at M = 1
+	 * ({@code FinSetCalc.transonicWaveDragPlanformCD}). OFF restores the earlier cubic Hermite from
+	 * zero at M 0.9 to the linear-theory value at M 1.2.
+	 */
+	public static final boolean DEFAULT_TRANSONIC_FIN_WAVE_DRAG = true;
+	/** See {@link #DEFAULT_TRANSONIC_FIN_WAVE_DRAG}. */
+	public static volatile boolean transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -277,6 +288,7 @@ public final class AblationConfig {
 		laminarRunHaircut = DEFAULT_LAMINAR_RUN_HAIRCUT;
 		rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 		twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
+		transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -304,7 +316,8 @@ public final class AblationConfig {
 				|| finnedBaseFinCountSaturation != DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION
 				|| laminarRunHaircut != DEFAULT_LAMINAR_RUN_HAIRCUT
 				|| rasaeroSmoothAsOptimumPaint != DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT
-				|| twoDimensionalFinBaseDrag != DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
+				|| twoDimensionalFinBaseDrag != DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG
+				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
@@ -381,5 +394,9 @@ public final class AblationConfig {
 
 	public static void setTwoDimensionalFinBaseDrag(boolean value) {
 		twoDimensionalFinBaseDrag = value;
+	}
+
+	public static void setTransonicFinWaveDrag(boolean value) {
+		transonicFinWaveDrag = value;
 	}
 }
