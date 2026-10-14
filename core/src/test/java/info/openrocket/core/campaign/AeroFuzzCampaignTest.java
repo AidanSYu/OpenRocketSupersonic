@@ -83,6 +83,34 @@ public class AeroFuzzCampaignTest {
 
 	static final String[] Q = { "CD", "CNa", "xCP", "Cmq" };
 
+	/**
+	 * Smallest |CNa| (per radian) a continuity step is measured against. A rocket whose component
+	 * lift slopes nearly cancel (nose against boattail, no fins) has a total CNa near zero, where a
+	 * relative step of CNa, and any step of the CP it defines, is meaningless; 0.5 is a quarter of
+	 * a nose's slender-body CNa of 2.
+	 */
+	static final double CNA_FLOOR = 0.5;
+
+	/**
+	 * Quantity k as the continuity check compares it: the CP enters as the pitching-moment slope
+	 * CNa xCP / L, which stays continuous where the CP itself is singular (total CNa through zero).
+	 */
+	static double qc(AeroProbe.Sample s, int k, double L) {
+		return k == 2 ? s.cna * s.xcp / L : q(s, k);
+	}
+
+	/**
+	 * Step scale of quantity k between two samples: CNa and the moment slope against the larger
+	 * |CNa| (at least {@link #CNA_FLOOR}), so a 3 % step of the moment slope is a CP shift of 3 % of
+	 * the rocket length on a rocket of normal CNa; CD and Cmq against their own magnitude.
+	 */
+	static double continuityScale(AeroProbe.Sample s0, AeroProbe.Sample s1, int k, double a, double c) {
+		if (k == 1 || k == 2) {
+			return Math.max(CNA_FLOOR, Math.max(Math.abs(s0.cna), Math.abs(s1.cna)));
+		}
+		return Math.max(Math.abs(a), Math.abs(c));
+	}
+
 	static double q(AeroProbe.Sample s, int k) {
 		switch (k) {
 			case 0:
@@ -118,11 +146,11 @@ public class AeroFuzzCampaignTest {
 			}
 			for (int k = 0; k < 4; k++) {
 				for (int i = 1; i < machs.length; i++) {
-					double a = q(s[i - 1], k), c = q(s[i], k);
+					double a = qc(s[i - 1], k, L), c = qc(s[i], k, L);
 					if (!Double.isFinite(a) || !Double.isFinite(c)) {
 						continue;
 					}
-					double scale = (k == 2) ? L : Math.max(Math.abs(a), Math.abs(c));
+					double scale = continuityScale(s[i - 1], s[i], k, a, c);
 					if (scale < 1e-9) {
 						continue;
 					}
@@ -137,8 +165,8 @@ public class AeroFuzzCampaignTest {
 					boolean lowMach = machs[i - 1] < 0.05;
 					if (rel > JUMP) {
 						// isolated step vs steep-but-smooth: compare with neighbouring steps
-						double prev = (i >= 2) ? q(s[i - 1], k) - q(s[i - 2], k) : Double.NaN;
-						double next = (i + 1 < machs.length) ? q(s[i + 1], k) - q(s[i], k) : Double.NaN;
+						double prev = (i >= 2) ? qc(s[i - 1], k, L) - qc(s[i - 2], k, L) : Double.NaN;
+						double next = (i + 1 < machs.length) ? qc(s[i + 1], k, L) - qc(s[i], k, L) : Double.NaN;
 						double neighbours = Double.isNaN(prev) ? next : Double.isNaN(next) ? prev : 0.5 * (prev + next);
 						double irregular = Math.abs((c - a) - neighbours) / scale;
 						Finding f = new Finding("continuity", Q[k], machs[i - 1], machs[i], 0, 0, a, c, rel,
