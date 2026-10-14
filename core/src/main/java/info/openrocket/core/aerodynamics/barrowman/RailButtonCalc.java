@@ -161,11 +161,16 @@ public class RailButtonCalc extends RocketComponentCalc {
 			cpFront = calculateNormalShockCp(mach);
 		}
 		double cpRear;
-		try {
-			double m2 = PrandtlMeyerExpansion.downstreamMach(mach, thetaP, GAMMA);
-			cpRear = 2.0 / (GAMMA * mach * mach) * (PrandtlMeyerExpansion.pressureRatio(mach, m2, GAMMA) - 1.0);
-		} catch (IllegalArgumentException e) {
+		if (PrandtlMeyerExpansion.expansionFails(mach, thetaP, GAMMA)) {
+			// the value of the catch below, without the exception
 			cpRear = -2.0 / (GAMMA * mach * mach);
+		} else {
+			try {
+				double m2 = PrandtlMeyerExpansion.downstreamMach(mach, thetaP, GAMMA);
+				cpRear = 2.0 / (GAMMA * mach * mach) * (PrandtlMeyerExpansion.pressureRatio(mach, m2, GAMMA) - 1.0);
+			} catch (IllegalArgumentException e) {
+				cpRear = -2.0 / (GAMMA * mach * mach);
+			}
 		}
 		return Math.max(0, cpFront - cpRear);
 	}
@@ -360,7 +365,10 @@ public class RailButtonCalc extends RocketComponentCalc {
 
 		// Rear face: Prandtl-Meyer expansion around trailing shoulder
 		double cpRear = 0;
-		if (mach > 1.0) {
+		if (mach > 1.0 && PrandtlMeyerExpansion.expansionFails(mach, thetaP, GAMMA)) {
+			// the value of the catch below, without the exception
+			cpRear = -2.0 / (GAMMA * mach * mach);
+		} else if (mach > 1.0) {
 			try {
 				// The trailing shoulder turns the flow by approximately thetaP
 				double m2 = PrandtlMeyerExpansion.downstreamMach(mach, thetaP, GAMMA);

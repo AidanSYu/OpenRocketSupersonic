@@ -172,6 +172,36 @@ public final class PrandtlMeyerExpansion {
 	}
 
 	/**
+	 * Whether {@link #downstreamMach(double, double, double)} throws for these arguments:
+	 * M1 below 1, a negative turn, or a turn past the maximum Prandtl-Meyer angle. Callers that
+	 * substitute a limiting value for such an expansion test this first instead of building and
+	 * catching the exception (whose formatted message and stack trace cost far more than the
+	 * expansion itself). The tests are those of downstreamMach and machFromNu, on the same
+	 * nu(M1) + delta.
+	 *
+	 * @param m1    upstream Mach number
+	 * @param delta expansion turning angle in radians
+	 * @param gamma ratio of specific heats
+	 * @return true exactly when downstreamMach(m1, delta, gamma) throws IllegalArgumentException
+	 */
+	public static boolean expansionFails(double m1, double delta, double gamma) {
+		if (m1 < 1.0 || delta < 0.0) {
+			return true;
+		}
+		if (delta == 0.0) {
+			return false;
+		}
+		double nuTarget = nu(m1, gamma) + delta;
+		if (nuTarget < 0.0) {
+			return true;
+		}
+		if (nuTarget < 1e-12) {
+			return false;
+		}
+		return nuTarget > nuMax(gamma) + 1e-8;
+	}
+
+	/**
 	 * Downstream Mach after expansion for air (gamma = 1.4).
 	 */
 	public static double downstreamMach(double m1, double delta) {
