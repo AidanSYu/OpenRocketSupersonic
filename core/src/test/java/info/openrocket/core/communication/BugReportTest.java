@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import java.io.IOException;
 
 import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 
 import org.junit.jupiter.api.Test;
 
@@ -65,6 +66,16 @@ public class BugReportTest {
 		}
 
 		check(connection);
+	}
+
+	@Test
+	public void testBugReportsGoToThisDistributionsIssueTracker() {
+		if (System.getProperty("openrocket.debug.bugurl") != null) {
+			return;
+		}
+		assertTrue(Communicator.BUG_REPORT_URL.startsWith(ProductInfo.PROJECT_URL + "/issues"),
+				Communicator.BUG_REPORT_URL);
+		assertFalse(Communicator.BUG_REPORT_URL.contains("sourceforge"), Communicator.BUG_REPORT_URL);
 	}
 
 }

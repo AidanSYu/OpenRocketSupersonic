@@ -16,8 +16,10 @@ public abstract class Communicator {
 	static {
 		String url;
 		url = System.getProperty("openrocket.debug.bugurl");
-		if (url == null)
-			url = "http://openrocket.sourceforge.net/actions/reportbug";
+		if (url == null) {
+			// This distribution's issue tracker; upstream's SourceForge endpoint must not receive its reports.
+			url = ProductInfo.NEW_ISSUE_URL;
+		}
 		BUG_REPORT_URL = url;
 
 		url = System.getProperty("openrocket.debug.updateurl");
