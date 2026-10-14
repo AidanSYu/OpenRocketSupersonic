@@ -312,6 +312,11 @@ public class SimulationConditions implements Monitorable, Cloneable {
 		try {
 			// TODO: HIGH: Deep clone models
 			SimulationConditions clone = (SimulationConditions) super.clone();
+			// The wind model carries turbulence-generator state; a nested simulation (e.g. the
+			// optimum-coast run) must not advance the parent's gust sequence.
+			if (this.windModel != null) {
+				clone.windModel = this.windModel.clone();
+			}
 			clone.simulationListeners = new ArrayList<>(this.simulationListeners.size());
 			for (SimulationListener listener : this.simulationListeners) {
 				clone.simulationListeners.add(listener.clone());

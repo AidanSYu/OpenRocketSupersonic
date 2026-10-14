@@ -289,12 +289,7 @@ public class ExampleFilesTest extends BaseTestCase {
 			// profile, so warnings that sit near a threshold (high AoA, coefficient clamp)
 			// appear and disappear between runs and this test flickers. Pin the seed so the
 			// expectations below describe one reproducible flight.
-			//
-			// The wind model must be seeded directly: setRandomSeed() only records the value
-			// and never reaches the already-constructed model, so on its own it does not make
-			// the flight reproducible.
 			simulation.getOptions().setRandomSeed(EXAMPLE_SIMULATION_SEED);
-			simulation.getOptions().getAverageWindModel().setSeed(EXAMPLE_SIMULATION_SEED);
 			try {
 				simulation.simulate();
 			} catch (Exception e) {

@@ -55,7 +55,7 @@ public class PinkNoiseWindModel implements WindModel {
 	private double time1;
 	private double value1, value2;
 
-	private final List<StateChangeListener> listeners = new ArrayList<>();
+	private List<StateChangeListener> listeners = new ArrayList<>();
 
 	/**
 	 * Construct a new wind simulation with a specific seed value.
@@ -67,15 +67,15 @@ public class PinkNoiseWindModel implements WindModel {
 	}
 
 	/**
-	 * Re-seed the turbulence generator.
+	 * Re-seed the turbulence generator. Discards any generator state so the next
+	 * {@code getWindVelocity} call rebuilds from the new seed.
 	 * <p>
-	 * {@link SimulationOptions#setRandomSeed(int)} used to record the new seed without
-	 * reaching the already-constructed wind model, so a caller that pinned the seed to
-	 * reproduce a flight still flew a different gust profile on every run. Discards any
-	 * generator state so the next {@code getWindVelocity} call rebuilds from the new seed.
+	 * {@link info.openrocket.core.simulation.SimulationOptions#toSimulationConditions()} calls
+	 * this on the copy a simulation flies with, so the gusts follow the simulation's seed.
 	 *
 	 * @param seed the seed value
 	 */
+	@Override
 	public void setSeed(int seed) {
 		int randomized = seed ^ SEED_RANDOMIZATION;
 		if (this.seed == randomized) {
@@ -257,6 +257,10 @@ public class PinkNoiseWindModel implements WindModel {
 		try {
 			PinkNoiseWindModel clone = (PinkNoiseWindModel) super.clone();
 			clone.loadFrom(this);
+			// The generator holds mutable state: sharing it would let two simulations
+			// (possibly on different threads) advance each other's gust sequence.
+			clone.randomSource = null;
+			clone.listeners = new ArrayList<>();
 			return clone;
 		} catch (CloneNotSupportedException e) {
 			throw new AssertionError(); // This should never happen

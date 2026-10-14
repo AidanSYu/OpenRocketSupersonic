@@ -32,5 +32,14 @@ public interface WindModel extends Monitorable, Cloneable, ChangeSource {
 	 */
 	CoordinateIF getWindVelocity(double time, double altitude);
 
+	/**
+	 * Seed the model's random turbulence, so that two simulations with the same seed fly the
+	 * same gust profile. A model without random components can keep this no-op default.
+	 *
+	 * @param seed the simulation's random seed
+	 */
+	default void setSeed(int seed) {
+	}
+
 	WindModel clone();
 }
