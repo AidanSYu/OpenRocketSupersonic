@@ -2,12 +2,14 @@ package info.openrocket.core.aerodynamics.barrowman;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
  * The Mach-box solver behind {@link SupersonicFinLift} against exact linearised supersonic
  * wing theory and the DATCOM design charts.
  */
+@Tag("slow") // ~50 s of Mach-box solves; run with -Pslow
 public class MachBoxWingLiftTest {
 
 	private static final int ROWS = 120;

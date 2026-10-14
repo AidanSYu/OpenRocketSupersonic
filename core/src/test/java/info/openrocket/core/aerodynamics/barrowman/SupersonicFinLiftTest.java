@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 import com.google.inject.Guice;
@@ -65,6 +66,7 @@ public class SupersonicFinLiftTest {
 	 * the range of ordinary fins: beta A 0.4-9, A tan(Lambda_LE) 0-3, taper 0.1-0.9.
 	 */
 	@Test
+	@Tag("slow") // ~65 s of Mach-box solves; run with -Pslow
 	void tableInterpolatesTheLinearTheory() {
 		double worst = 0;
 		String at = "";
