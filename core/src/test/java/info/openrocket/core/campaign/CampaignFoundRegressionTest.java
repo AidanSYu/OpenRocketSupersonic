@@ -76,4 +76,16 @@ public class CampaignFoundRegressionTest {
 		double step = cnaStep(seed, machA, machB);
 		assertTrue(step < 0.01, () -> "seed " + seed + " CNa step " + step + " across M " + machA + "-" + machB);
 	}
+
+	/**
+	 * Fuzz round 2: fins behind a reducer or flare stepped in CNa by 10-20 % where the
+	 * compression onto the next tube passed the maximum deflection angle: ShockGeometry switched
+	 * from the weak oblique shock (M2 about 0.97) straight to a normal shock (M2 0.48 at M 2.9).
+	 */
+	@ParameterizedTest
+	@CsvSource({ "1000057, 1.588, 1.590", "1000198, 1.296, 1.298", "1000621, 1.158, 1.160" })
+	void compressionShockIsContinuousThroughDetachment(long seed, double machA, double machB) {
+		double step = cnaStep(seed, machA, machB);
+		assertTrue(step < 0.015, () -> "seed " + seed + " CNa step " + step + " across M " + machA + "-" + machB);
+	}
 }

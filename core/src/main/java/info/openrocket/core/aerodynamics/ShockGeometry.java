@@ -714,15 +714,12 @@ public class ShockGeometry {
 		}
 
 		double compression = -turnAngle;
-		if (flow.mach <= 1.0 || compression > ObliqueShockSolver.maxDeflectionAngle(flow.mach, GAMMA)) {
-			log.debug("Detached compression of {} rad at M={}; using a normal shock",
-					compression, flow.mach);
+		if (flow.mach <= 1.0) {
 			normalShock(flow);
 			return;
 		}
 		try {
-			ObliqueShockSolver.ObliqueShockResult result =
-					ObliqueShockSolver.solve(flow.mach, compression, GAMMA, true);
+			ObliqueShockSolver.ObliqueShockResult result = compressionShock(flow.mach, compression);
 			if (Double.isFinite(result.m2) && result.m2 > 0
 					&& Double.isFinite(result.pressureRatio)
 					&& Double.isFinite(result.temperatureRatio)
@@ -738,6 +735,38 @@ public class ShockGeometry {
 			log.debug("Oblique shock failed at M={}: {}; using a normal shock", flow.mach, e.getMessage());
 			normalShock(flow);
 		}
+	}
+
+	/**
+	 * State behind the shock that turns a supersonic stream at Mach {@code m1} into a concave
+	 * corner of {@code compression} rad, continuous through shock detachment.
+	 * <p>
+	 * Up to the maximum deflection theta_max(M) it is the weak oblique shock. Beyond it the
+	 * shock stands detached ahead of the corner and is curved; the streamline along the wall
+	 * crosses its strong part. The wall-streamline wave angle is taken to move linearly in
+	 * the excess turn from the wave angle at maximum deflection (incipient detachment, where
+	 * the detached shock collapses onto the attached one) to 90 deg (a forward-facing step,
+	 * whose bow shock is normal ahead of the face), and the state is the strong-branch
+	 * oblique shock at that angle. The wall pressure is thereby continuous through
+	 * detachment, as Vincenti &amp; Wagoner found for the wedge (NACA Report 1095, 1952), and
+	 * reaches the normal-shock value for a 90 deg step. Switching straight to a normal shock
+	 * at theta_max, as before, dropped the local Mach behind the corner from about 1 to the
+	 * normal-shock value (0.48 at M 2.9) in one Mach step, and with it the CNa of fins
+	 * behind a flare or reducer.
+	 *
+	 * @param m1          upstream Mach number (&gt; 1)
+	 * @param compression turning angle into the flow (rad, &gt; 0)
+	 * @return the post-shock state
+	 */
+	static ObliqueShockSolver.ObliqueShockResult compressionShock(double m1, double compression) {
+		double thetaMax = ObliqueShockSolver.maxDeflectionAngle(m1, GAMMA);
+		if (compression <= thetaMax) {
+			return ObliqueShockSolver.solve(m1, compression, GAMMA, true);
+		}
+		double betaAtMax = ObliqueShockSolver.betaFromTheta(m1, thetaMax, GAMMA, true);
+		double excess = Math.min(1.0, (compression - thetaMax) / (0.5 * Math.PI - thetaMax));
+		double beta = betaAtMax + excess * (0.5 * Math.PI - betaAtMax);
+		return ObliqueShockSolver.solveFromBeta(m1, Math.min(beta, 0.5 * Math.PI), GAMMA);
 	}
 
 	/**
