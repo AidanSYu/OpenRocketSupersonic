@@ -45,18 +45,61 @@ public final class ObliqueShockSolver {
 	 */
 	private static final double MAX_ATTACHED_CONE_ANGLE = Math.toRadians(57.6);
 
-	/** Bound on the cone-shock cache; it is simply cleared when full. */
-	private static final int CONE_CACHE_MAX_ENTRIES = 2048;
+	/** Entries per generation of the cone-shock caches (each holds at most twice this). */
+	private static final int CONE_CACHE_GENERATION = 4096;
 
-	/** Key of the cone shock angle cache. */
+	/** Key of the cone shock angle cache: the exact bits of the inputs (record equality). */
 	private record ConeKey(double m1, double coneAngle, double gamma) {
 	}
 
 	/** Cone shock angle per (M1, cone angle, gamma); NaN marks a detached shock. */
-	private static final ConcurrentHashMap<ConeKey, Double> CONE_BETA_CACHE = new ConcurrentHashMap<>();
+	private static final ConeCache<Double> CONE_BETA_CACHE = new ConeCache<>();
 
 	/** Cone surface solution per (M1, cone angle, gamma); results are immutable. */
-	private static final ConcurrentHashMap<ConeKey, ObliqueShockResult> CONE_SURFACE_CACHE = new ConcurrentHashMap<>();
+	private static final ConeCache<ObliqueShockResult> CONE_SURFACE_CACHE = new ConeCache<>();
+
+	/**
+	 * Bounded, thread-safe memo of a pure function of a {@link ConeKey}, kept in two
+	 * generations: new entries go to the young one, and when that is full it becomes the old
+	 * one (the previous old one is dropped); a hit in the old generation is copied back to the
+	 * young one. A cleared cache, as this once was every 2048 entries, also dropped the Mach
+	 * nodes of the shock geometry that every simulation of the same rocket solves again,
+	 * among the one-off keys of the nose pressure-drag solves of a flight; most cone solves of
+	 * the flight corpus were such repeats.
+	 * <p>
+	 * A value is only ever stored under the key it was computed from, so a lookup returns
+	 * either nothing or exactly what the solve would return, whatever the evaluation order or
+	 * thread interleaving: a lookup racing a generation change at worst misses and solves
+	 * again.
+	 */
+	private static final class ConeCache<V> {
+		private volatile ConcurrentHashMap<ConeKey, V> young = new ConcurrentHashMap<>();
+		private volatile ConcurrentHashMap<ConeKey, V> old = new ConcurrentHashMap<>();
+
+		V get(ConeKey key) {
+			V value = young.get(key);
+			if (value == null) {
+				value = old.get(key);
+				if (value != null) {
+					put(key, value);
+				}
+			}
+			return value;
+		}
+
+		void put(ConeKey key, V value) {
+			ConcurrentHashMap<ConeKey, V> y = young;
+			y.put(key, value);
+			if (y.size() >= CONE_CACHE_GENERATION) {
+				synchronized (this) {
+					if (young == y) {
+						old = y;
+						young = new ConcurrentHashMap<>();
+					}
+				}
+			}
+		}
+	}
 
 	// Cache for betaAtMaxDeflection — avoids repeated golden section searches
 	// with the same (m1, gamma) within a single solve() call.
@@ -423,9 +466,6 @@ public final class ObliqueShockSolver {
 		Double cached = CONE_BETA_CACHE.get(key);
 		if (cached == null) {
 			double beta = solveConeShockAngle(m1, coneAngle, gamma);
-			if (CONE_BETA_CACHE.size() >= CONE_CACHE_MAX_ENTRIES) {
-				CONE_BETA_CACHE.clear();
-			}
 			CONE_BETA_CACHE.put(key, beta);
 			cached = beta;
 		}
@@ -616,9 +656,6 @@ public final class ObliqueShockSolver {
 			return cached;
 		}
 		ObliqueShockResult result = solveConeSurface(m1, coneAngle, gamma, betaCone);
-		if (CONE_SURFACE_CACHE.size() >= CONE_CACHE_MAX_ENTRIES) {
-			CONE_SURFACE_CACHE.clear();
-		}
 		CONE_SURFACE_CACHE.put(key, result);
 		return result;
 	}
