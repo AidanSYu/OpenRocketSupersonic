@@ -275,10 +275,12 @@ public final class FinThicknessWaveDrag {
 			lead[i] = dLL[i] + dLT[i];
 			trail[i] = dTT[i] + dLT[i];
 		}
+		double[] average = new double[2];
 		for (int j = 0; j < n; j++) {
 			double beta = j * BETA_STEP;
-			wLead[j] = sectionCorrection * machAverage(k, lead, beta);
-			wTrail[j] = sectionCorrection * machAverage(k, trail, beta);
+			machAverage(k, lead, trail, beta, average);
+			wLead[j] = sectionCorrection * average[0];
+			wTrail[j] = sectionCorrection * average[1];
 		}
 		cLead = cumulative(wLead);
 		cTrail = cumulative(wTrail);
@@ -583,28 +585,40 @@ public final class FinThicknessWaveDrag {
 		return a > 0 ? 0.5 * a * a * Math.log(a) - 0.75 * a * a : 0.0;
 	}
 
-	/** (2 / pi) Integral_0^beta D(k) dk / sqrt(beta^2 - k^2), D linear between grid points. */
-	private static double machAverage(double[] k, double[] d, double beta) {
+	/**
+	 * (2 / pi) Integral_0^beta D(k) dk / sqrt(beta^2 - k^2), D linear between grid points, of the
+	 * two functions d0 and d1 on the same k grid, into out[0] and out[1]. The arcsines and square
+	 * roots of the grid, the costly part, are shared; each sum takes its terms in the same order as
+	 * it would alone.
+	 */
+	private static void machAverage(double[] k, double[] d0, double[] d1, double beta, double[] out) {
 		if (beta <= k[0]) {
-			return d[0];
+			out[0] = d0[0];
+			out[1] = d1[0];
+			return;
 		}
-		double sum = 0;
+		double sum0 = 0;
+		double sum1 = 0;
 		double sPrev = Math.sqrt(beta * beta - k[0] * k[0]);
 		double aPrev = Math.asin(k[0] / beta);
-		// The first interval [0, k0], at the value d[0]
-		sum += d[0] * aPrev;
+		sum0 += d0[0] * aPrev;
+		sum1 += d1[0] * aPrev;
 		for (int i = 0; i < k.length - 1 && k[i] < beta; i++) {
 			double a = k[i];
 			double b = Math.min(k[i + 1], beta);
-			double slope = (d[i + 1] - d[i]) / (k[i + 1] - k[i]);
-			double intercept = d[i] - slope * a;
 			double aNext = Math.asin(b / beta);
 			double sNext = Math.sqrt(Math.max(beta * beta - b * b, 0.0));
-			sum += intercept * (aNext - aPrev) - slope * (sNext - sPrev);
+			double slope0 = (d0[i + 1] - d0[i]) / (k[i + 1] - k[i]);
+			double intercept0 = d0[i] - slope0 * a;
+			sum0 += intercept0 * (aNext - aPrev) - slope0 * (sNext - sPrev);
+			double slope1 = (d1[i + 1] - d1[i]) / (k[i + 1] - k[i]);
+			double intercept1 = d1[i] - slope1 * a;
+			sum1 += intercept1 * (aNext - aPrev) - slope1 * (sNext - sPrev);
 			aPrev = aNext;
 			sPrev = sNext;
 		}
-		return sum * 2 / Math.PI;
+		out[0] = sum0 * 2 / Math.PI;
+		out[1] = sum1 * 2 / Math.PI;
 	}
 
 	private static double[] cumulative(double[] w) {

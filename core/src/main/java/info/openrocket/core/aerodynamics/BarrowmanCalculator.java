@@ -184,8 +184,13 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 
 		prepareShockGeometry(configuration, conditions);
 
-		StabilityForceBreakdown breakdown = stabilityCalculator.getForceAnalysis(configuration, conditions,
-				actualWarnings);
+		// A caller that discards the warnings may take the component forces of the last
+		// evaluation at these exact inputs (the simulation's data store, right after the step's
+		// first evaluation)
+		StabilityForceBreakdown breakdown = warnings == null
+				&& stabilityCalculator instanceof BarrowmanStabilityCalculator barrowman
+						? barrowman.getForceAnalysisReusingLast(configuration, conditions, actualWarnings)
+						: stabilityCalculator.getForceAnalysis(configuration, conditions, actualWarnings);
 
 		Map<RocketComponent, AerodynamicForces> eachMap = breakdown.getComponentForces();
 		Map<RocketComponent, AerodynamicForces> assemblyMap = breakdown.getAssemblyForces();
