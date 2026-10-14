@@ -1,7 +1,9 @@
 package info.openrocket.core.simulation;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -14,6 +16,7 @@ import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.util.MathUtil;
+import info.openrocket.core.util.ModID;
 
 /**
  * Transient temperature of the airframe skin under aerodynamic heating, for the wall temperature
@@ -81,6 +84,21 @@ public final class SkinTemperatureModel {
 	/** Slabs of the body components, in the configuration's component order. */
 	private final Map<RocketComponent, Slab> slabs = new LinkedHashMap<>();
 
+	/*
+	 * The modelled slabs among the active components of a configuration, in its component
+	 * order, with their wetted areas: getActiveComponents walks the component tree, and both
+	 * the surface temperature (every aerodynamic evaluation) and the step advance need them.
+	 * They depend on the tree, the component geometry and the active stages only, so they are
+	 * rebuilt when the configuration, its modID, the rocket's modID or the active-stage mask
+	 * changes.
+	 */
+	private FlightConfiguration activeConfig = null;
+	private ModID activeConfigModID = null;
+	private ModID activeRocketModID = null;
+	private long activeStageMask = 0;
+	private Slab[] activeSlabs = null;
+	private double[] activeWetAreas = null;
+
 	private SkinTemperatureModel() {
 	}
 
@@ -116,17 +134,52 @@ public final class SkinTemperatureModel {
 	 * 	none is modelled
 	 */
 	public double getSurfaceTemperature(FlightConfiguration configuration) {
+		updateActive(configuration);
+		Slab[] active = activeSlabs;
+		double[] wetAreas = activeWetAreas;
 		double sum = 0;
 		double area = 0;
+		for (int i = 0; i < active.length; i++) {
+			double wet = wetAreas[i];
+			sum += wet * active[i].getSurfaceTemperature();
+			area += wet;
+		}
+		return area > 0 ? sum / area : Double.NaN;
+	}
+
+	/** Rebuild the active slabs and their wetted areas when the configuration changed. */
+	private void updateActive(FlightConfiguration configuration) {
+		long stageMask = 0;
+		int stages = configuration.getRocket().getStageCount();
+		for (int i = 0; i < stages; i++) {
+			if (configuration.isStageActive(i)) {
+				stageMask |= 1L << (i & 63);
+			}
+		}
+		ModID configModID = configuration.getModID();
+		ModID rocketModID = configuration.getRocket().getModID();
+		if (activeSlabs != null && activeConfig == configuration && activeConfigModID == configModID
+				&& activeRocketModID == rocketModID && activeStageMask == stageMask) {
+			return;
+		}
+		List<Slab> active = new ArrayList<>();
+		List<Double> wetAreas = new ArrayList<>();
 		for (RocketComponent c : configuration.getActiveComponents()) {
 			Slab slab = slabs.get(c);
 			if (slab != null) {
-				double wet = ((SymmetricComponent) c).getComponentWetArea();
-				sum += wet * slab.getSurfaceTemperature();
-				area += wet;
+				active.add(slab);
+				wetAreas.add(((SymmetricComponent) c).getComponentWetArea());
 			}
 		}
-		return area > 0 ? sum / area : Double.NaN;
+		activeSlabs = active.toArray(new Slab[0]);
+		activeWetAreas = new double[wetAreas.size()];
+		for (int i = 0; i < activeWetAreas.length; i++) {
+			activeWetAreas[i] = wetAreas.get(i);
+		}
+		activeConfig = configuration;
+		activeConfigModID = configModID;
+		activeRocketModID = rocketModID;
+		activeStageMask = stageMask;
 	}
 
 	/**
@@ -176,11 +229,9 @@ public final class SkinTemperatureModel {
 		double te = atmosphere.getTemperature();
 		double taw = te * (1.0 + RECOVERY_FACTOR * (AtmosphericConditions.GAMMA - 1.0) / 2.0 * mach * mach);
 		double h = heatTransferCoefficient(mach, velocity, atmosphere, configuration.getLengthAerodynamic(), wall);
-		for (RocketComponent c : configuration.getActiveComponents()) {
-			Slab slab = slabs.get(c);
-			if (slab != null) {
-				slab.advance(dt, h, taw, te);
-			}
+		// getSurfaceTemperature above has brought the active slabs up to date
+		for (Slab slab : activeSlabs) {
+			slab.advance(dt, h, taw, te);
 		}
 	}
 
