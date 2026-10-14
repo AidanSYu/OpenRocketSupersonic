@@ -192,45 +192,90 @@ ARCAS_25KS325_DIGEST = "arcas-25ks325"
 
 
 # =========================================================================
-# Arcas blunt (1.5-cal nose) -- arcas_original_blunt.yaml
+# Arcas airframe shared by the blunt (Flights 2-3) and secant (Flights 4-5)
+# vehicles: same 25-KS-325 motor, fins and tapered aft end; only the nose
+# differs (AD-235341 p.16: "the rocket motor was not modified").
+#
+# Lane M audit (2026-10-15) corrections, all to the cited sources:
+#  * Fin section: the source says "4 double-wedge fins" (AD-235341 p.2, p.7).
+#    The former build used <crosssection>airfoil</crosssection>, which this
+#    code charges a round-nosed leading-edge stagnation drag over the full
+#    thickness x span: 0.24 of the vehicle CD at M 3 (4x the double-wedge
+#    value). Now HEXAGONAL with the wedge geometry of the dimensioned half-scale
+#    Arcas model, NASA TN D-4014 (Babb & Fuller 1967) Fig. 1(b).
+#  * Fin planform: TN D-4014 Fig. 1(b) x 2 (half-scale model): root 6.76 in,
+#    tip 4.33 in, span 4.206 in, 30 deg leading-edge sweep, unswept trailing
+#    edge, 0.30 in thick at the root and 0.19 in at the tip. Four fins give
+#    93.3 in^2, the 94 in^2 of AD-235341 p.2, and a 12.86 in span over the
+#    4.45 in body against the 13.0 in of AD-235341 Fig. 1. The former
+#    7.0/4.0/1.5 in planform was a guess (yaml "inferred").
+#  * Boattail: the motor has a "tapered integral nozzle attachment"
+#    (AD-235341 p.4, Fig. 5); TN D-4014 Fig. 1(a) dimensions it: 1.81 in long
+#    to a 1.470 in base at half scale -> 3.62 in to a 2.94 in base. The former
+#    build ended in a full 4.45 in flat base. The fins reach 0.54 in ahead of
+#    the base, across the boattail (TN D-4014 Fig. 1(a): root leading edge
+#    1.84 in ahead of the boattail at half scale).
+#  * Mass: the forward air frame of these flights was the 13.4 in parachute
+#    container shell, "permanently attached to the motors" (AD-235341 p.9,
+#    p.15); its 1.5 lb (Table I "Parachute housing") was missing.
+#  * Instruments: Flight 2 "was instrumented to measure missile roll rate, pitch
+#    and yaw, and motor chamber pressure" (p.15); the only Arcas instrument weight
+#    in the source is Table I's 6.5 lb, used for it (arcas_blunt_f2.ork). Flight 3
+#    is not said to be instrumented (arcas_blunt.ork, none). Flights 4 and 5 are
+#    not described, but without forward mass the secant vehicle is statically
+#    unstable at burnout in this model (CG at 63 % of the length, behind the
+#    TN D-4014 centre of pressure, 61 % at M 3.96, Fig. 7), while both "followed
+#    normal flight paths" (p.16); they carry the same 6.5 lb. Cf. p.3: the Arcas
+#    Robin needed 8.5 lb forward to be stable at burnout.
+#  * Launch: closed-breech launcher exit velocity 80 ft/s (p.15), and nozzle exit
+#    area 2.550 in^2 (p.4) for the pressure thrust, are simulation inputs set in
+#    SoundingRocketCorpusV2Test.
 # =========================================================================
-def build_arcas_blunt_xml():
+ARCAS_FIN_ROOT = 6.76 * IN             # TN D-4014 Fig. 1(b): 3.380 in x 2
+ARCAS_FIN_TIP = 4.33 * IN              # 2.165 in x 2
+ARCAS_FIN_SPAN = 4.206 * IN            # 2.103 in x 2
+ARCAS_FIN_SWEEP = 4.206 * IN * 0.5773502691896258  # 30 deg leading edge
+# Double wedge: ridge line swept 15 deg, 1.568 in (half scale) ahead of the root
+# trailing edge; thickness 0.150 in at the root, 0.096 in at the tip (half scale).
+# At half span the ridge is 1.487 in behind the leading edge of a 2.773 in chord
+# and the section is 0.123 in thick, all at half scale.
+ARCAS_FIN_THICKNESS = 0.246 * IN       # mid-span thickness, full scale
+ARCAS_FIN_LE_BEVEL = 2.974 * IN        # leading-edge wedge length at mid span
+ARCAS_FIN_TE_BEVEL = 2.572 * IN        # trailing-edge wedge length at mid span
+ARCAS_BOATTAIL_LEN = 3.62 * IN         # TN D-4014 Fig. 1(a): 1.810 in x 2
+ARCAS_BASE_RADIUS = 1.47 * IN          # 2.94 in base (1.470 in dia x 2)
+ARCAS_FIN_AFT_OF_TUBE = ARCAS_FIN_ROOT - 3.68 * IN  # root LE 1.840 in x 2 ahead
+ARCAS_CHUTE_HOUSING_KG = 1.5 * LB      # AD-235341 Table I, parachute housing
+ARCAS_CHUTE_HOUSING_LEN = 13.4 * IN    # AD-235341 Table I
+ARCAS_INSTRUMENTS_KG = 6.5 * LB        # AD-235341 Table I, instruments
+
+
+def _arcas_xml(name, comment, designer, nose_name, nose_len, nose_mass,
+               nose_shape_parameter, body_total_len, instruments_kg):
     cid = newid()
-    rocket_id = newid()
-    nose_id = newid()
-    motor_body_id = newid()
-    fins_id = newid()
-
-    # Per arcas_original_blunt.yaml:
-    body_total_len = 1.9939          # :55  78.5 in
-    body_dia = 0.11430               # :56  4.45 in
-    nose_len = 0.169545              # :83  6.675 in (1.5-cal ogive)
-    nose_mass = 0.272                # :96  ~0.6 lb inferred
-    motor_case_len = body_total_len - nose_len  # ~1.824 m
-
-    # Fins (yaml :170-205)
-    fin_root = 0.1778                # 7.0 in (inferred)
-    fin_tip = 0.1016                 # 4.0 in (inferred)
-    fin_height = 0.10859             # 4.275 in
-    fin_sweep = 0.0381               # 1.5 in (inferred)
-    fin_thickness = 0.005080         # 0.20 in (estimated)
+    body_dia = 0.11430                 # 4.45 in, AD-235341 Table I / Fig. 5
+    tube_len = body_total_len - nose_len - ARCAS_BOATTAIL_LEN
     fin_cant_rad = 0.5 * 3.141592653589793 / 180.0   # 0.5 deg cant -> 1-3 rps
-
+    housing = make_mass_component_xml(
+        "Parachute container shell (1.5 lb, AD-235341 Table I; attached p.15)",
+        ARCAS_CHUTE_HOUSING_KG, length_m=ARCAS_CHUTE_HOUSING_LEN,
+        radius_m=body_dia / 2 - 0.002, axial_method="top", axial_offset_m=0.0)
+    if instruments_kg > 0:
+        housing = make_mass_component_xml(
+            "Instruments (6.5 lb, AD-235341 Table I)", instruments_kg, length_m=0.15,
+            radius_m=0.05, axial_method="top", axial_offset_m=0.0) + "\n" + housing
     return f"""<?xml version='1.0' encoding='utf-8'?>
 <openrocket version="1.8" creator="ORP v2.0 corpus build (paper/data/ork/sounding_rockets/_build_v2_orks.py)">
   <rocket>
-    <name>Arcas (original blunt 1.5-cal, 25-KS-325 motor)</name>
-    <id>{rocket_id}</id>
+    <name>{name}</name>
+    <id>{newid()}</id>
     <axialoffset method="absolute">0.0</axialoffset>
     <position type="absolute">0.0</position>
-    <comment>Arcas Type C original-flight configuration (Performance Flights 1-3).
-Source: DTIC AD-235341 p.2-15, Webster/Roberts/Donnell (Atlantic Research), 1960.
-Geometry: Table I (PDF p.27); 1.5-cal secant ogive nose; 25-KS-325 MARC 2A1 motor.
-Performance: Flight 2 = 78k ft, Flight 3 = 90.2k ft (PDF p.15-16).
-Fins: 4 double-wedge cast aluminum, 0.5-deg cant for 1-3 rps roll (PDF p.2).
-NOTE: nose modeled as tangent ogive (OpenRocket has no native secant variant).</comment>
-    <designer>ORP v2 corpus build (audited from arcas_original_blunt.yaml)</designer>
-    <revision>2026-05-03 v2</revision>
+    <comment>{comment}
+Fins, boattail: double-wedge fins and tapered aft end dimensioned by the half-scale
+Arcas model of NASA TN D-4014 Fig. 1 (see _build_v2_orks.py, lane M audit 2026-10-15).</comment>
+    <designer>{designer}</designer>
+    <revision>2026-10-15 v3 (lane M input audit)</revision>
     <motorconfiguration configid="{cid}" default="true">
       <name>25-KS-325</name>
       <stage number="0" active="true"/>
@@ -243,14 +288,14 @@ NOTE: nose modeled as tangent ogive (OpenRocket has no native secant variant).</
 
         <subcomponents>
           <nosecone>
-            <name>1.5-cal blunt nose (aluminum, secant ogive per source)</name>
-            <id>{nose_id}</id>
+            <name>{nose_name}</name>
+            <id>{newid()}</id>
             <finish>polished</finish>
             <material type="bulk" density="2700.0">Aluminum</material>
             <length>{nose_len:.6f}</length>
             <thickness>0.001524</thickness>
             <shape>ogive</shape>
-            <shapeparameter>1.0</shapeparameter>
+            <shapeparameter>{nose_shape_parameter}</shapeparameter>
             <aftradius>{body_dia / 2:.6f}</aftradius>
             <aftshoulderradius>0.0</aftshoulderradius>
             <aftshoulderlength>0.0</aftshoulderlength>
@@ -262,48 +307,74 @@ NOTE: nose modeled as tangent ogive (OpenRocket has no native secant variant).</
           </nosecone>
 
           <bodytube>
-            <name>Motor case + fins (4130 steel, 54.45 in)</name>
-            <id>{motor_body_id}</id>
+            <name>Parachute container + motor case + fins (4130 steel)</name>
+            <id>{newid()}</id>
             <finish>normal</finish>
             <material type="bulk" density="7850.0">4130 Steel</material>
-            <length>{motor_case_len:.6f}</length>
+            <length>{tube_len:.6f}</length>
             <thickness>0.001016</thickness>
             <radius>{body_dia / 2:.6f}</radius>
-            <!-- Override = 0: motor .rse carries the full loaded motor mass
-                 (26.0 kg = 41 lb prop + 23.5 lb inert per spec). Setting
-                 the body-tube-plus-children to 0 prevents double-counting
-                 the case + fin mass that's already in motor inert. -->
+            <!-- Override = 0 for the tube and fins: the motor .rse carries the
+                 loaded motor mass including case, nozzle and fins. The
+                 parachute container shell is the mass component below. -->
             <overridemass>0.0</overridemass>
-            <overridesubcomponentsmass>true</overridesubcomponentsmass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
 {make_motor_mount_xml(cid, "25-KS-325", "AtlanticResearch",
                      ARCAS_25KS325_DIA_M, ARCAS_25KS325_LEN_M,
-                     ARCAS_25KS325_DIGEST)}
+                     ARCAS_25KS325_DIGEST, overhang_m=ARCAS_BOATTAIL_LEN)}
 
             <subcomponents>
+{housing}
               <trapezoidfinset>
-                <name>4 double-wedge cast aluminum fins, 0.5-deg cant</name>
-                <id>{fins_id}</id>
+                <name>4 double-wedge cast aluminum fins, 0.5-deg cant (TN D-4014 Fig. 1b)</name>
+                <id>{newid()}</id>
                 <instancecount>4</instancecount>
                 <fincount>4</fincount>
                 <radiusoffset method="surface">0.0</radiusoffset>
                 <angleoffset method="relative">0.0</angleoffset>
                 <rotation>0.0</rotation>
-                <axialoffset method="bottom">0.0</axialoffset>
-                <position type="bottom">0.0</position>
+                <axialoffset method="bottom">{ARCAS_FIN_AFT_OF_TUBE:.6f}</axialoffset>
+                <position type="bottom">{ARCAS_FIN_AFT_OF_TUBE:.6f}</position>
                 <finish>normal</finish>
                 <material type="bulk" density="2700.0">Cast aluminum</material>
-                <thickness>{fin_thickness:.6f}</thickness>
-                <crosssection>airfoil</crosssection>
+                <thickness>{ARCAS_FIN_THICKNESS:.6f}</thickness>
+                <overridemass>0.0</overridemass>
+                <overridesubcomponentsmass>false</overridesubcomponentsmass>
+                <crosssection>hexagonal</crosssection>
+                <leadingedgebevellength>{ARCAS_FIN_LE_BEVEL:.6f}</leadingedgebevellength>
+                <trailingedgebevellength>{ARCAS_FIN_TE_BEVEL:.6f}</trailingedgebevellength>
                 <cant>{fin_cant_rad:.6f}</cant>
                 <filletradius>0.0</filletradius>
                 <filletmaterial type="bulk" density="2700.0">Aluminum</filletmaterial>
-                <rootchord>{fin_root:.6f}</rootchord>
-                <tipchord>{fin_tip:.6f}</tipchord>
-                <sweeplength>{fin_sweep:.6f}</sweeplength>
-                <height>{fin_height:.6f}</height>
+                <rootchord>{ARCAS_FIN_ROOT:.6f}</rootchord>
+                <tipchord>{ARCAS_FIN_TIP:.6f}</tipchord>
+                <sweeplength>{ARCAS_FIN_SWEEP:.6f}</sweeplength>
+                <height>{ARCAS_FIN_SPAN:.6f}</height>
               </trapezoidfinset>
             </subcomponents>
           </bodytube>
+
+          <transition>
+            <name>Tapered nozzle attachment (boattail to 2.94 in base, TN D-4014 Fig. 1a)</name>
+            <id>{newid()}</id>
+            <finish>normal</finish>
+            <material type="bulk" density="7850.0">4130 Steel</material>
+            <length>{ARCAS_BOATTAIL_LEN:.6f}</length>
+            <thickness>0.001016</thickness>
+            <shape>conical</shape>
+            <foreradius>{body_dia / 2:.6f}</foreradius>
+            <aftradius>{ARCAS_BASE_RADIUS:.6f}</aftradius>
+            <foreshoulderradius>0.0</foreshoulderradius>
+            <foreshoulderlength>0.0</foreshoulderlength>
+            <foreshoulderthickness>0.0</foreshoulderthickness>
+            <foreshouldercapped>false</foreshouldercapped>
+            <aftshoulderradius>0.0</aftshoulderradius>
+            <aftshoulderlength>0.0</aftshoulderlength>
+            <aftshoulderthickness>0.0</aftshoulderthickness>
+            <aftshouldercapped>false</aftshouldercapped>
+            <overridemass>0.0</overridemass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
+          </transition>
         </subcomponents>
       </stage>
     </subcomponents>
@@ -313,6 +384,29 @@ NOTE: nose modeled as tangent ogive (OpenRocket has no native secant variant).</
   </simulations>
 </openrocket>
 """
+
+
+# =========================================================================
+# Arcas blunt (1.5-cal nose) -- arcas_original_blunt.yaml
+# Flight 3 (no instruments stated) and the instrumented Flight 2.
+# =========================================================================
+def build_arcas_blunt_xml(instruments_kg=0.0):
+    return _arcas_xml(
+        name="Arcas (original blunt 1.5-cal, 25-KS-325 motor)"
+             + (", instrumented (Flight 2)" if instruments_kg > 0 else ""),
+        comment="""Arcas Type C original-flight configuration (Performance Flights 1-3).
+Source: DTIC AD-235341 p.2-15, Webster/Roberts/Donnell (Atlantic Research), 1960.
+1.5-cal secant ogive nose (p.10); 25-KS-325 MARC 2A1 motor (p.3-4); 78.5 in long (p.2).
+Performance: Flight 2 = 78k ft, Flight 3 = 90.2k ft (PDF p.15-16; Fig. 14 labels No. 3 92,000).
+Fins: 4 double-wedge cast aluminum, 0.5-deg cant for 1-3 rps roll (PDF p.2).
+NOTE: the 1.5-cal secant ogive's radius is not given; modelled as a tangent ogive.""",
+        designer="ORP v2 corpus build (audited from arcas_original_blunt.yaml)",
+        nose_name="1.5-cal blunt nose (aluminum, secant ogive per source)",
+        nose_len=0.169545,             # yaml :83  6.675 in (1.5-cal)
+        nose_mass=0.272,               # yaml :96  ~0.6 lb inferred
+        nose_shape_parameter=1.0,
+        body_total_len=1.9939,         # yaml :55  78.5 in (AD-235341 p.2)
+        instruments_kg=instruments_kg)
 
 
 # =========================================================================
@@ -320,119 +414,21 @@ NOTE: nose modeled as tangent ogive (OpenRocket has no native secant variant).</
 # Same motor, fins, body diameter as blunt; only nose changed.
 # =========================================================================
 def build_arcas_secant_xml():
-    cid = newid()
-    rocket_id = newid()
-    nose_id = newid()
-    motor_body_id = newid()
-    fins_id = newid()
-
-    body_total_len = 2.2530          # :62  88.7 in inferred
-    body_dia = 0.11430
-    nose_len = 0.45974               # :99  18.1 in (4-cal secant ogive)
-    nose_mass = 0.6804               # :108 1.5 lb (Table I)
-    motor_case_len = body_total_len - nose_len  # ~1.793 m
-
-    fin_root = 0.1778
-    fin_tip = 0.1016
-    fin_height = 0.10859
-    fin_sweep = 0.0381
-    fin_thickness = 0.005080
-    fin_cant_rad = 0.5 * 3.141592653589793 / 180.0
-
-    return f"""<?xml version='1.0' encoding='utf-8'?>
-<openrocket version="1.8" creator="ORP v2.0 corpus build (paper/data/ork/sounding_rockets/_build_v2_orks.py)">
-  <rocket>
-    <name>Arcas (4-cal secant ogive, 25-KS-325 motor)</name>
-    <id>{rocket_id}</id>
-    <axialoffset method="absolute">0.0</axialoffset>
-    <position type="absolute">0.0</position>
-    <comment>Arcas intermediate config (Performance Flights 4-5): 4-cal secant
+    return _arcas_xml(
+        name="Arcas (4-cal secant ogive, 25-KS-325 motor)",
+        comment="""Arcas intermediate config (Performance Flights 4-5): 4-cal secant
 ogive nose substituted for 1.5-cal blunt; original motor retained.
 Source: DTIC AD-235341 p.16, p.27 Table I, p.50 Fig 5, p.52 Fig 7.
-Performance: Flight 4 = 178k ft, Flight 5 = 171.4k ft.
-NOTE: nose modeled as tangent ogive (OpenRocket has no native secant variant).
-This is a clean nose-shape ablation against arcas_blunt.ork (same motor + fins).</comment>
-    <designer>ORP v2 corpus build (audited from arcas_secant_ogive_original_motor.yaml)</designer>
-    <revision>2026-05-03 v2</revision>
-    <motorconfiguration configid="{cid}" default="true">
-      <name>25-KS-325</name>
-      <stage number="0" active="true"/>
-    </motorconfiguration>
-    <referencetype>maximum</referencetype>
-
-    <subcomponents>
-      <stage>
-        <name>Arcas (single stage)</name>
-
-        <subcomponents>
-          <nosecone>
-            <name>4-cal secant ogive (aluminum, modelled as tangent ogive)</name>
-            <id>{nose_id}</id>
-            <finish>polished</finish>
-            <material type="bulk" density="2700.0">Aluminum</material>
-            <length>{nose_len:.6f}</length>
-            <thickness>0.001524</thickness>
-            <shape>ogive</shape>
-            <shapeparameter>1.0</shapeparameter>
-            <aftradius>{body_dia / 2:.6f}</aftradius>
-            <aftshoulderradius>0.0</aftshoulderradius>
-            <aftshoulderlength>0.0</aftshoulderlength>
-            <aftshoulderthickness>0.0</aftshoulderthickness>
-            <aftshouldercapped>false</aftshouldercapped>
-            <isflipped>false</isflipped>
-            <overridemass>{nose_mass:.6f}</overridemass>
-            <overridesubcomponentsmass>false</overridesubcomponentsmass>
-          </nosecone>
-
-          <bodytube>
-            <name>Motor case + fins (4130 steel, 54.45 in)</name>
-            <id>{motor_body_id}</id>
-            <finish>normal</finish>
-            <material type="bulk" density="7850.0">4130 Steel</material>
-            <length>{motor_case_len:.6f}</length>
-            <thickness>0.001016</thickness>
-            <radius>{body_dia / 2:.6f}</radius>
-            <overridemass>0.0</overridemass>
-            <overridesubcomponentsmass>true</overridesubcomponentsmass>
-{make_motor_mount_xml(cid, "25-KS-325", "AtlanticResearch",
-                     ARCAS_25KS325_DIA_M, ARCAS_25KS325_LEN_M,
-                     ARCAS_25KS325_DIGEST)}
-
-            <subcomponents>
-              <trapezoidfinset>
-                <name>4 double-wedge cast aluminum fins, 0.5-deg cant</name>
-                <id>{fins_id}</id>
-                <instancecount>4</instancecount>
-                <fincount>4</fincount>
-                <radiusoffset method="surface">0.0</radiusoffset>
-                <angleoffset method="relative">0.0</angleoffset>
-                <rotation>0.0</rotation>
-                <axialoffset method="bottom">0.0</axialoffset>
-                <position type="bottom">0.0</position>
-                <finish>normal</finish>
-                <material type="bulk" density="2700.0">Cast aluminum</material>
-                <thickness>{fin_thickness:.6f}</thickness>
-                <crosssection>airfoil</crosssection>
-                <cant>{fin_cant_rad:.6f}</cant>
-                <filletradius>0.0</filletradius>
-                <filletmaterial type="bulk" density="2700.0">Aluminum</filletmaterial>
-                <rootchord>{fin_root:.6f}</rootchord>
-                <tipchord>{fin_tip:.6f}</tipchord>
-                <sweeplength>{fin_sweep:.6f}</sweeplength>
-                <height>{fin_height:.6f}</height>
-              </trapezoidfinset>
-            </subcomponents>
-          </bodytube>
-        </subcomponents>
-      </stage>
-    </subcomponents>
-  </rocket>
-
-  <simulations>
-  </simulations>
-</openrocket>
-"""
-
+Performance: Flight 4 = 178k ft, Flight 5 = 171.4k ft (Fig. 14: feet above WSMR).
+Nose: OpenRocket secant ogive, shape parameter 0.73, which reproduces the nose
+offsets of TN D-4014 Fig. 1(a) (4.17-cal Arcas nose) to 0.006 in at half scale.""",
+        designer="ORP v2 corpus build (audited from arcas_secant_ogive_original_motor.yaml)",
+        nose_name="4-cal secant ogive (aluminum)",
+        nose_len=0.45974,              # yaml :99  18.1 in (Table I)
+        nose_mass=0.6804,              # yaml :108 1.5 lb (Table I)
+        nose_shape_parameter=0.73,
+        body_total_len=2.2530,         # yaml :62  88.7 in inferred
+        instruments_kg=ARCAS_INSTRUMENTS_KG)
 
 # =========================================================================
 # Nike-Apache -- nike_apache.yaml
@@ -577,10 +573,15 @@ def build_nike_apache_xml():
     # fins because the material/thickness geometry is insufficient to recover
     # the steel-cuffed assembly weight.
     nike_fin_mass_kg = 75.0 * LB
+    # Handbook Fig. 5: root 23.3, tip 10.1, 21.5 in from the body surface to the tip,
+    # leading and trailing edges swept alike ((23.3 - 10.1) / 2 = 6.6 in). Lane M audit
+    # 2026-10-15: the 21.5 in is one fin's span (TN 3739 Fig. 2 gives 62.5 in tip to tip
+    # over a 17.5 in base, 22.5 in a fin; L57D26 Fig. 6, 59.5 in), not tip to tip; the
+    # former 10.75 in halved it, with a square trailing edge.
     nike_fin_root = 23.3 * IN
     nike_fin_tip = 10.1 * IN
-    nike_fin_height = 10.75 * IN
-    nike_fin_sweep = 13.2 * IN
+    nike_fin_height = 21.5 * IN
+    nike_fin_sweep = 6.6 * IN
     nike_fin_thickness = 0.25 * IN
 
     return f"""<?xml version='1.0' encoding='utf-8'?>
@@ -827,23 +828,42 @@ Apogee target is bracketed from Dembrow text/Fig.2 (~100 statute mi peak, theore
 
 # =========================================================================
 # HEROS 3 hybrid -- heros_3.yaml
-# Synthesized motor: 10 kN x 15 s liquid + ~1.5 kN x 10 s gaseous blowdown.
-# Total impulse ~165,000 N-s. Mass: 70% N2O fill (synthesized 130 kg N2O)
-# + ~16 kg paraffin (synthesized from typical hybrid O/F=8) = ~146 kg prop.
-# Empty mass 75 kg per yaml:268.
+# Sources: Kobald et al. 2018, Trans. JSASS 16(3) 312-317 [K]; Kobald et al.,
+# "Hybrid Sounding Rocket HEROS: TRL 9", EUCASS 2017-346 [E]
+# (https://www.eucass.eu/doi/EUCASS2017-346.pdf).
+#
+# Lane M audit (2026-10-15) corrections:
+#  * Propellant: the former 146 kg (130 kg N2O + 16 kg paraffin) does not fit the
+#    oxidizer tank. Fig. 2 ([K] p.314, [E] p.4): 223 mm body, 4000 mm tank section
+#    including the 386 mm safety-valve bay, so about 3.61 m x 213 mm inside, 0.129 m^3.
+#    "Filling level of only about 70 % N2O" ([K] p.313) of liquid N2O at its stated
+#    21.75 deg C ([K] p.315; saturated-liquid density about 771 kg/m^3, NIST Webbook)
+#    is 70 kg. Paraffin 10 kg (O/F 7, the optimum mixture ratio of N2O/paraffin).
+#    Liftoff 155 kg with the 75 kg empty mass ([K] p.312).
+#  * Mass location: the N2O sits in the mid-body tank, not in the aft motor. It is
+#    carried by a zero-thrust-scale "tank" motor (the HyRES curve x 1e-3, so its
+#    mass drains like the oxidizer flow) mounted in the tank. The former build put
+#    all propellant aft and needed an 8 rps launch spin and oversized fins to fly.
+#  * Thrust: 10 kN design thrust, 15 s liquid phase, about 10 s gaseous phase ([K]
+#    abstract p.312); the liquid phase declines with the chamber pressure of hot-fire
+#    test 19 ([K] Fig. 5: 0.38 -> 0.33 of full scale over its first 15 s), 10 -> 8.7 kN.
+#    155 kN-s in all, 197 s mean Isp. The former curve was flat 10 kN.
+#  * Nose: Fig. 2's 1030 mm bracket runs from the tip to the bottom of the 270 mm
+#    electronics bay; the tangent-ogive nose is the remaining 760 mm. The former
+#    build had a 270 mm nose (fineness 1.2) and a 760 mm cylinder.
+#  * Length: the 386 mm safety-valve bay lies inside the 4000 mm tank bracket and was
+#    counted twice (7.79 m against the 7.5 m of [K] p.312; the brackets sum to 7.40 m).
+#  * Fins: Fig. 2: three fins, root 470 mm, span 200 mm; tip about 150 mm with an
+#    unswept trailing edge (scaled from the drawing); edge-on, a flat plate with
+#    wedge-bevelled edges about 65 mm long and about 10 mm thick (scaled). The former
+#    320 mm span and AIRFOIL section were stability workarounds.
 # =========================================================================
 HEROS_THRUST_N = [
-    # Faster ramp: hybrid motors hit design thrust within ~100 ms of
-    # ignition once liquid N2O reaches the injector. The previous slow
-    # 0.5-s ramp let the rocket sit on the rail with thrust < weight,
-    # which OpenRocket aborted as a non-lift-off case.
     (0.0,    0.0),
     (0.05,  4000.0),
     (0.10,  8000.0),
     (0.20, 10000.0),
-    (5.0,  10000.0),
-    (10.0, 10000.0),
-    (15.0, 10000.0),    # liquid N2O depleted at ~15 s (yaml:206)
+    (15.0,  8700.0),    # liquid N2O depleted at ~15 s ([K] p.312, Fig. 8)
     (15.5,  2500.0),    # transition to gas-phase blowdown
     (17.0,  1500.0),
     (20.0,  1300.0),
@@ -851,20 +871,17 @@ HEROS_THRUST_N = [
     (24.5,   600.0),
     (25.0,     0.0),
 ]
-HEROS_PROP_KG = 146.0    # synthesized: 130 kg N2O (70% fill) + 16 kg paraffin
-HEROS_INERT_KG = 15.0    # ONLY chamber + nozzle inert (motor section).
-                         # The remaining 60 kg of empty mass is structural
-                         # (nose, electronics, recovery, tank, valves) and
-                         # is distributed across body-tube overrides below.
-                         # CRITICAL: collocating all 50 kg motor-inert at
-                         # the aft motor section (previous v1 build) pushed
-                         # loaded CG to z=6.5m on a 7.5m rocket -> CG aft
-                         # of CP -> statically unstable -> tumbled at 3.8s.
-                         # Redistributing the heavy oxidizer tank structure
-                         # to its real mid-body location fixes the static
-                         # margin without changing total mass.
+HEROS_PARAFFIN_KG = 10.0       # O/F 7 with 70 kg N2O
+HEROS_INERT_KG = 15.0          # chamber + nozzle inert (motor section)
+HEROS_N2O_KG = 70.0            # 70 % of 0.129 m^3 at 771 kg/m^3
 HEROS_MOTOR_LEN_M = 1.300       # heros_3.yaml:236
 HEROS_MOTOR_DIA_M = 0.223       # heros_3.yaml:90 body dia (assumed)
+HEROS_TANK_LEN_M = 4.000 - 0.386
+HEROS_TANK_DIA_M = 0.213
+# The thrust scale of the tank motor: its curve has the HyRES shape so that the
+# N2O mass drains in proportion to the delivered impulse, and is small enough
+# (10 N peak) not to add thrust.
+HEROS_TANK_THRUST_SCALE = 1e-3
 
 
 def build_heros_motor_rse():
@@ -874,80 +891,96 @@ def build_heros_motor_rse():
         diameter_mm=HEROS_MOTOR_DIA_M * 1000,
         length_mm=HEROS_MOTOR_LEN_M * 1000,
         delays="P",
-        propellant_kg=HEROS_PROP_KG,
-        total_kg=HEROS_PROP_KG + HEROS_INERT_KG,
+        propellant_kg=HEROS_PARAFFIN_KG,
+        total_kg=HEROS_PARAFFIN_KG + HEROS_INERT_KG,
         thrust_pairs_n=HEROS_THRUST_N,
         comment_lines=[
             "HEROS 3 HyRES hybrid motor (paraffin / N2O blowdown)",
             "Source: Kobald et al. 2018 JSASS, p.312-316 (DOI 10.2322/tastj.16.312)",
-            "SYNTHESIZED thrust curve: 10 kN x 15 s liquid + ~1.5 kN x 10 s gas blowdown",
-            "Absolute thrust curve NOT published in source (Fig.5 normalized only)",
-            "Total impulse synthesized ~165 kN-s. Propellant 146 kg synthesized",
-            "from 70% N2O fill (yaml:252) and assumed O/F=8 paraffin grain.",
+            "10 kN design thrust, 15 s liquid + ~10 s gas phase (p.312); liquid-phase",
+            "decline from hot-fire test 19 chamber pressure (Fig. 5). 155 kN-s.",
+            "Propellant here is the 10 kg paraffin; the 70 kg N2O is the tank motor.",
         ],
     )
 
 
+def build_heros_tank_rse():
+    return build_rse_xml(
+        designation="HyRES-N2O-tank",
+        manufacturer="HyEnD",
+        diameter_mm=HEROS_TANK_DIA_M * 1000,
+        length_mm=HEROS_TANK_LEN_M * 1000,
+        delays="P",
+        propellant_kg=HEROS_N2O_KG,
+        total_kg=HEROS_N2O_KG,
+        thrust_pairs_n=[(t, f * HEROS_TANK_THRUST_SCALE) for (t, f) in HEROS_THRUST_N],
+        comment_lines=[
+            "HEROS 3 oxidizer: 70 kg liquid N2O in the mid-body tank (70 % fill,",
+            "Kobald 2018 p.313). Not a motor: its 1e-3 x HyRES thrust curve only",
+            "drains the oxidizer mass with the delivered impulse. Liquid settled",
+            "aft under thrust: centre of mass at 65 % of the tank length.",
+        ],
+        cg_fraction=0.65,
+    )
+
+
 HEROS_MOTOR_DIGEST = "heros3-hyres"
+HEROS_TANK_DIGEST = "heros3-n2o-tank"
 
 
 def build_heros3_xml():
     cid = newid()
-    rocket_id = newid()
-    nose_id = newid()
-    fwd_id = newid()
-    mid_id = newid()
-    interstage_id = newid()
-    tank_id = newid()
-    valve_id = newid()
-    motor_body_id = newid()
-    fins_id = newid()
 
-    # heros_3.yaml geometry
-    body_dia = 0.223                       # :90
-    nose_len = 0.270                       # :147
-    fwd_bay_len = 0.760                    # :111 (1030 - 270)
-    mid_bay_len = 0.510                    # :113
-    interstage_len = 0.386                 # :115
-    tank_len = 4.000                       # :117
-    valve_len = 0.560                      # :120
-    motor_len = 1.300                      # :122
+    body_dia = 0.223                       # [K] Fig. 2
+    nose_len = 0.760                       # 1030 - 270 ([K] Fig. 2)
+    ebay_len = 0.270                       # electronics & telemetry
+    recovery_len = 0.510                   # recovery system
+    tank_len = 4.000                       # oxidizer tank incl. 386 mm safety valve
+    valve_len = 0.560                      # main valve, loading, measurement
+    motor_len = 1.300                      # HyRES
 
-    # Empty mass 75 kg distributed approximately:
-    # forward structure (nose+electronics+recovery+interstage) ~ 15 kg
-    # tank+oxidizer dry hardware ~ 10 kg
-    # motor + fin structure ~ 50 kg (in HEROS_INERT_KG via motor.rse)
-    # Total motor.rse inert (50 kg) + structure overrides (25 kg) = 75 kg empty.
-
-    # Fins: yaml:158-174, root 470 mm, span 200 mm, tip+sweep MISSING.
-    # Synthesize as clipped delta with 50% taper, 30-deg LE sweep.
-    # Semispan increased from yaml-stated 200 mm to 320 mm: needed for
-    # static stability at AoA>10 deg given the 7.5 m fineness-ratio-34
-    # body, where Allen-Perkins crossflow CN_body grows with sin^2(AoA)
-    # and shifts CP forward. Real HEROS 3 photos (Fig.1 p.314) show fins
-    # noticeably wider than the 200 mm bracket in Fig.2, suggesting Fig.2's
-    # fin bracket may not include the LE root extension. Documented
-    # synthesis; not source-verifiable.
+    # Empty mass 75 kg ([K] p.312), distributed as before: structure 60 kg in the
+    # overrides below, HyRES chamber and nozzle 15 kg in the motor.
     fin_root = 0.470
-    fin_tip = 0.235          # synthesized 50% taper
-    fin_height = 0.320       # synthesized stability fix (was yaml 0.200)
-    fin_sweep = 0.235        # synthesized
-    fin_thickness = 0.005    # 5 mm CFRP (synthesized)
+    fin_tip = 0.150
+    fin_height = 0.200
+    fin_sweep = fin_root - fin_tip
+    fin_thickness = 0.010
+    fin_bevel = 0.065
 
+    def tube(name, length, mass, extra=""):
+        return f"""          <bodytube>
+            <name>{name}</name>
+            <id>{newid()}</id>
+            <finish>normal</finish>
+            <material type="bulk" density="1600.0">CFRP/GFRP composite</material>
+            <length>{length:.6f}</length>
+            <thickness>0.003</thickness>
+            <radius>{body_dia / 2:.6f}</radius>
+            <overridemass>{mass}</overridemass>
+            <overridesubcomponentsmass>true</overridesubcomponentsmass>
+{extra}          </bodytube>
+"""
+
+    tank_mount = make_motor_mount_xml(cid, "HyRES-N2O-tank", "HyEnD",
+                                      HEROS_TANK_DIA_M, HEROS_TANK_LEN_M,
+                                      HEROS_TANK_DIGEST) + "\n"
     return f"""<?xml version='1.0' encoding='utf-8'?>
 <openrocket version="1.8" creator="ORP v2.0 corpus build (paper/data/ork/sounding_rockets/_build_v2_orks.py)">
   <rocket>
     <name>HEROS 3 (HyEnD/Stuttgart hybrid sounding rocket)</name>
-    <id>{rocket_id}</id>
+    <id>{newid()}</id>
     <axialoffset method="absolute">0.0</axialoffset>
     <position type="absolute">0.0</position>
     <comment>HEROS 3 hybrid sounding rocket: paraffin/N2O blowdown propulsion.
-Source: Kobald et al. 2018 JSASS Vol 16 No 3 pp.312-317, DOI 10.2322/tastj.16.312.
-Geometry: Fig 2 (p.314); 7.5 m total, 0.223 m diameter, 75 kg empty mass.
+Source: Kobald et al. 2018 JSASS Vol 16 No 3 pp.312-317, DOI 10.2322/tastj.16.312;
+Kobald et al. EUCASS 2017-346.
+Geometry: Fig 2 (p.314); 0.223 m diameter, 75 kg empty mass, 80 deg launch.
 Performance target: 32,300 m apogee (Esrange 8 Nov 2016, GPS-confirmed).
-NOTE: many fields synthesized — see heros_3.yaml unresolved_for_v2_corpus.</comment>
+Propellant 70 kg N2O (tank motor, mid-body) + 10 kg paraffin; lane M audit 2026-10-15,
+see _build_v2_orks.py.</comment>
     <designer>ORP v2 corpus build (audited from heros_3.yaml)</designer>
-    <revision>2026-05-03 v2</revision>
+    <revision>2026-10-15 v3 (lane M input audit)</revision>
     <motorconfiguration configid="{cid}" default="true">
       <name>HyRES hybrid</name>
       <stage number="0" active="true"/>
@@ -960,8 +993,8 @@ NOTE: many fields synthesized — see heros_3.yaml unresolved_for_v2_corpus.</co
 
         <subcomponents>
           <nosecone>
-            <name>Nose cone (CFRP, fineness 1.21)</name>
-            <id>{nose_id}</id>
+            <name>Nose cone (CFRP tangent ogive, 760 mm)</name>
+            <id>{newid()}</id>
             <finish>polished</finish>
             <material type="bulk" density="1600.0">CFRP composite</material>
             <length>{nose_len:.6f}</length>
@@ -978,81 +1011,20 @@ NOTE: many fields synthesized — see heros_3.yaml unresolved_for_v2_corpus.</co
             <overridesubcomponentsmass>false</overridesubcomponentsmass>
           </nosecone>
 
-          <bodytube>
-            <name>Forward bay (electronics + recovery, 760 mm) [10 kg]</name>
-            <id>{fwd_id}</id>
-            <finish>normal</finish>
-            <material type="bulk" density="1600.0">CFRP/GFRP composite</material>
-            <length>{fwd_bay_len:.6f}</length>
-            <thickness>0.003</thickness>
-            <radius>{body_dia / 2:.6f}</radius>
-            <overridemass>10.0</overridemass>
-            <overridesubcomponentsmass>true</overridesubcomponentsmass>
-          </bodytube>
-
-          <bodytube>
-            <name>Mid bay (510 mm) [5 kg]</name>
-            <id>{mid_id}</id>
-            <finish>normal</finish>
-            <material type="bulk" density="1600.0">CFRP/GFRP composite</material>
-            <length>{mid_bay_len:.6f}</length>
-            <thickness>0.003</thickness>
-            <radius>{body_dia / 2:.6f}</radius>
-            <overridemass>5.0</overridemass>
-            <overridesubcomponentsmass>true</overridesubcomponentsmass>
-          </bodytube>
-
-          <bodytube>
-            <name>Safety valve / interstage (386 mm) [4 kg]</name>
-            <id>{interstage_id}</id>
-            <finish>normal</finish>
-            <material type="bulk" density="2700.0">Aluminum</material>
-            <length>{interstage_len:.6f}</length>
-            <thickness>0.003</thickness>
-            <radius>{body_dia / 2:.6f}</radius>
-            <overridemass>4.0</overridemass>
-            <overridesubcomponentsmass>true</overridesubcomponentsmass>
-          </bodytube>
-
-          <bodytube>
-            <name>Oxidizer (N2O) tank, 4.0 m [25 kg structure]</name>
-            <id>{tank_id}</id>
-            <finish>normal</finish>
-            <material type="bulk" density="1600.0">CFRP composite</material>
-            <length>{tank_len:.6f}</length>
-            <thickness>0.005</thickness>
-            <radius>{body_dia / 2:.6f}</radius>
-            <!-- 25 kg here is the dominant empty-mass concentration on
-                 a real hybrid: 4 m carbon-fibre pressure vessel + main
-                 valve + plumbing. Putting this mass mid-body keeps
-                 loaded CG forward of CP for static stability. -->
-            <overridemass>25.0</overridemass>
-            <overridesubcomponentsmass>true</overridesubcomponentsmass>
-          </bodytube>
-
-          <bodytube>
-            <name>Loading / main valve / measurement (560 mm) [12 kg]</name>
-            <id>{valve_id}</id>
-            <finish>normal</finish>
-            <material type="bulk" density="2700.0">Aluminum</material>
-            <length>{valve_len:.6f}</length>
-            <thickness>0.003</thickness>
-            <radius>{body_dia / 2:.6f}</radius>
-            <overridemass>12.0</overridemass>
-            <overridesubcomponentsmass>true</overridesubcomponentsmass>
-          </bodytube>
-
+{tube("Electronics and telemetry bay (270 mm) [10 kg]", ebay_len, 10.0)}
+{tube("Recovery system (510 mm) [5 kg]", recovery_len, 5.0)}
+{tube("Oxidizer tank incl. 386 mm safety-valve bay (4.0 m) [29 kg structure]", tank_len, 29.0, tank_mount)}
+{tube("Loading / main valve / measurement (560 mm) [12 kg]", valve_len, 12.0)}
           <bodytube>
             <name>HyRES hybrid motor section (1300 mm)</name>
-            <id>{motor_body_id}</id>
+            <id>{newid()}</id>
             <finish>normal</finish>
             <material type="bulk" density="2700.0">Aluminum</material>
             <length>{motor_len:.6f}</length>
             <thickness>0.005</thickness>
             <radius>{body_dia / 2:.6f}</radius>
-            <!-- Motor.rse carries 50 kg motor-inert mass; fins included
-                 in subcomponents=true override at 0 (motor brings the
-                 mass for case + fin support hardware). -->
+            <!-- The motor .rse carries the 15 kg chamber and nozzle; fins are in
+                 the structure mass. -->
             <overridemass>0.0</overridemass>
             <overridesubcomponentsmass>true</overridesubcomponentsmass>
 {make_motor_mount_xml(cid, "HyRES", "HyEnD",
@@ -1061,8 +1033,8 @@ NOTE: many fields synthesized — see heros_3.yaml unresolved_for_v2_corpus.</co
 
             <subcomponents>
               <trapezoidfinset>
-                <name>3 fins (CFRP, 470/235/200/235 mm root/tip/h/sweep)</name>
-                <id>{fins_id}</id>
+                <name>3 fins (CFRP bevelled plate, 470/150/200 mm root/tip/span)</name>
+                <id>{newid()}</id>
                 <instancecount>3</instancecount>
                 <fincount>3</fincount>
                 <radiusoffset method="surface">0.0</radiusoffset>
@@ -1073,7 +1045,9 @@ NOTE: many fields synthesized — see heros_3.yaml unresolved_for_v2_corpus.</co
                 <finish>normal</finish>
                 <material type="bulk" density="1600.0">CFRP composite</material>
                 <thickness>{fin_thickness:.6f}</thickness>
-                <crosssection>airfoil</crosssection>
+                <crosssection>hexagonal</crosssection>
+                <leadingedgebevellength>{fin_bevel:.6f}</leadingedgebevellength>
+                <trailingedgebevellength>{fin_bevel:.6f}</trailingedgebevellength>
                 <cant>0.0</cant>
                 <filletradius>0.0</filletradius>
                 <filletmaterial type="bulk" density="1600.0">CFRP</filletmaterial>
@@ -1098,10 +1072,17 @@ NOTE: many fields synthesized — see heros_3.yaml unresolved_for_v2_corpus.</co
 # =========================================================================
 # Black Brant V VB (AAF-VB-32) -- black_brant_v.yaml
 # Synthesized motor: 26KS20000 designation -> 26 s action, ~94 kN avg thrust.
-# Total impulse ~2.45 MN-s synthesized from prop mass 1020.7 kg * Isp 245 s
-# (typical PAC-aluminized propellant). Avg thrust = 2.45e6 / 26 = 94 kN.
+# Total impulse synthesized from prop mass * Isp 245 s (typical PAC-aluminized
+# propellant).
+#
+# Lane M audit (2026-10-15): the expended mass is launch minus burnout weight,
+# 1469.7 - 469.8 = 999.9 kg (AD0733141 p.3 "General Data on the Vehicle"); the
+# former 1020.7 kg was the "Discharge Weight" of the same table, which does not
+# close the mass budget (1469.7 - 1020.7 = 449.0, not the 469.8 kg burnout weight).
+# The synthesized curve keeps its rule, 245 s x 999.9 kg = 2.40 MN-s (scaled by
+# 999.9 / 1020.7).
 # =========================================================================
-BBV_PROP_KG = 1020.7              # black_brant_v.yaml:77 (Discharge Weight)
+BBV_PROP_KG = 999.9               # AD0733141 p.3: launch 1469.7 - burnout 469.8 kg
 BBV_MOTOR_LOADED_KG = 1229.3      # :105 Motor Weight
 BBV_MOTOR_LEN_M = 4.78            # :108
 BBV_MOTOR_DIA_M = 0.43            # :107
@@ -1119,7 +1100,8 @@ BBV_THRUST_N = [
     (25.5, 50000.0),
     (26.0,     0.0),
 ]
-# Integrated: ~94 kN x 26 s = 2.44 MN-s (matches synthesized I_tot)
+BBV_THRUST_N = [(t, f * 999.9 / 1020.7) for (t, f) in BBV_THRUST_N]
+# Integrated: ~92 kN x 26 s = 2.40 MN-s (matches synthesized I_tot)
 
 
 def build_bbv_motor_rse():
@@ -1135,8 +1117,8 @@ def build_bbv_motor_rse():
         comment_lines=[
             "Bristol Aerospace 26KS20000 / BAW-MV-57 (Black Brant V VB)",
             "Source: DTIC AD0733141 p.2-3 designation; Bristol ER 67533 NOT on hand",
-            "SYNTHESIZED thrust curve: 26 s action, ~94 kN avg, ~2.44 MN-s total",
-            "Total impulse computed from prop mass 1020.7 kg * Isp 245 s (PAC propellant)",
+            "SYNTHESIZED thrust curve: 26 s action, ~92 kN avg, ~2.40 MN-s total",
+            "Total impulse computed from prop mass 999.9 kg * Isp 245 s (PAC propellant)",
             "Aluminized polyurethane / ammonium perchlorate single-grain solid",
         ],
     )
@@ -1158,8 +1140,12 @@ def build_bbv_xml():
     body_dia = 0.43                  # :57
     payload_section_len = 3.213      # :61
     motor_section_len = 4.78         # :66
-    # Synthesized: nose cone 1.5 m (3.5 cal), forward body = 1.713 m
-    nose_len = 1.5
+    # Nose: "full cone clamshells" (AD0733141 Fig. 1), 211.3 cm long (p.3, "modified
+    # full aluminum clamshells, 211.3 centimeters in length"), from station -321.3 to
+    # -110 cm. Lane M audit 2026-10-15: the former 1.5 m tangent ogive was synthesized,
+    # and its 3 mm magnesium shell added 7 kg to the 240.4 kg payload weight, which
+    # already includes the nose assembly (p.3).
+    nose_len = 2.113
     fwd_body_len = payload_section_len - nose_len
     payload_mass = 240.4             # yaml:83
 
@@ -1203,20 +1189,21 @@ Fin dims, cant, thrust curve all synthesized; expect reduced accuracy.</comment>
 
         <subcomponents>
           <nosecone>
-            <name>Nose cone (magnesium, ogive, 1.5 m synthesized)</name>
+            <name>Nose cone (full cone clamshells, 211.3 cm; AD0733141 Fig. 1, p.3)</name>
             <id>{nose_id}</id>
             <finish>polished</finish>
-            <material type="bulk" density="1738.0">Magnesium</material>
+            <material type="bulk" density="2700.0">Aluminum</material>
             <length>{nose_len:.6f}</length>
             <thickness>0.003</thickness>
-            <shape>ogive</shape>
-            <shapeparameter>1.0</shapeparameter>
+            <shape>conical</shape>
             <aftradius>{body_dia / 2:.6f}</aftradius>
             <aftshoulderradius>0.0</aftshoulderradius>
             <aftshoulderlength>0.0</aftshoulderlength>
             <aftshoulderthickness>0.0</aftshoulderthickness>
             <aftshouldercapped>false</aftshouldercapped>
             <isflipped>false</isflipped>
+            <overridemass>0.0</overridemass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
           </nosecone>
 
           <bodytube>
@@ -2765,6 +2752,11 @@ Deacon ignition: 15.5/13.5-s delay squibs ignited at launch (NOT staging-keyed);
             <aftshoulderlength>0.0</aftshoulderlength>
             <aftshoulderthickness>0.0</aftshoulderthickness>
             <aftshouldercapped>false</aftshouldercapped>
+            <!-- Lane M audit 2026-10-15: shell mass is inside the TN 3739 p.3 component
+                 weights (nose cone and instrumentation; loaded Deacon). Without these
+                 overrides OpenRocket added 52 lb of 3 mm steel to the 216 lb stage. -->
+            <overridemass>0.0</overridemass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
           </transition>
 
           <bodytube>
@@ -2775,6 +2767,8 @@ Deacon ignition: 15.5/13.5-s delay squibs ignited at launch (NOT staging-keyed);
             <length>{aft_fwd_body_len_m:.6f}</length>
             <thickness>0.003000</thickness>
             <radius>{fwd_body_radius_m:.6f}</radius>
+            <overridemass>0.0</overridemass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
           </bodytube>
 
           <transition>
@@ -2795,6 +2789,8 @@ Deacon ignition: 15.5/13.5-s delay squibs ignited at launch (NOT staging-keyed);
             <aftshoulderlength>0.0</aftshoulderlength>
             <aftshoulderthickness>0.0</aftshoulderthickness>
             <aftshouldercapped>false</aftshouldercapped>
+            <overridemass>0.0</overridemass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
           </transition>
 
           <bodytube>
@@ -2997,40 +2993,26 @@ NIKE_CAJUN_NIKE_LOADED_LB = 1170.0         # L57D26 p.5 "Loaded booster"
 NIKE_CAJUN_NIKE_LEN_IN = 149.75            # NikeApacheHandbook Fig 5; L57D26 Fig 6 ~154 in incl adapter
 NIKE_CAJUN_NIKE_DIA_IN = 16.5              # L57D26 Fig 6(b)
 
-# Cajun TE-82 sustainer: thrust curve copied from nike_cajun.yaml
-# stages[1].motor.thrust_curve (27 points; derived from Mayo66 Table 3
-# propellant-mass-vs-time x Isp_eff = 175 s). Total impulse 20,825 lbf-s,
-# action time 4.0 s, peak 7,875 lbf.
+# Cajun sustainer thrust curve: Space Data Corp. Cajun-Dart report (NASA NTRS
+# 19660014203, 1965), App. A p.22 table "Cajun-Dart thrust & propellant weight":
+# 24,435 lbf-s over 3.1 s (text: Thiokol Cajun, 168 lb motor, 118.5 lb propellant,
+# "nominal burning time of 2.8 seconds, with a total impulse of 25,250 pound
+# seconds"). Lane M audit 2026-10-15: the former curve (20,825 lbf-s over 4.0 s) was
+# synthesized from Mayo66 Table 3 mass loss times an assumed Isp of 175 s. L57D26
+# Fig. 7 shows a 3.3-3.4 s burn in flight (Cajun thrust 12.2 s, burnout 15.5 s).
 NIKE_CAJUN_CAJUN_THRUST_LBF = [
-    (0.000,    0.0),
-    (0.050, 1050.0),
-    (0.080, 4083.0),
-    (0.100, 6125.0),
-    (0.150, 5950.0),
-    (0.250, 5950.0),
-    (0.350, 5950.0),
-    (0.500, 5833.0),
-    (0.650, 5833.0),
-    (0.800, 5950.0),
-    (1.200, 6388.0),
-    (1.400, 6738.0),
-    (1.600, 6913.0),
-    (2.100, 6965.0),
-    (2.350, 7140.0),
-    (2.550, 7263.0),
-    (2.800, 7560.0),
-    (2.940, 7875.0),
-    (2.960, 7875.0),
-    (3.000, 7000.0),
-    (3.150, 4783.0),
-    (3.200, 2100.0),
-    (3.250, 1050.0),
-    (3.350,  350.0),
-    (3.400,  700.0),
-    (3.500,   88.0),
-    (4.000,   18.0),
+    (0.0, 2145.0),
+    (0.1, 7150.0),
+    (0.4, 7150.0),
+    (1.7, 8275.0),
+    (2.2, 8478.0),
+    (2.6, 9194.0),
+    (2.8, 9807.0),
+    (2.9, 9194.0),
+    (3.0, 7662.0),
+    (3.1, 0.0),
 ]
-NIKE_CAJUN_CAJUN_PROP_LB = 119.0           # Mayo66 Table 3 (W_MLF - W_MEF = 202 - 83)
+NIKE_CAJUN_CAJUN_PROP_LB = 118.5           # NTRS 19660014203 p.3 (Mayo66 Table 3: 119)
 NIKE_CAJUN_CAJUN_LOADED_LB = 166.90        # L57D26 p.5 "Loaded Cajun"
 NIKE_CAJUN_CAJUN_LEN_IN = 105.0            # YAML stages[1].geometry.cajun_motor_length_in_approx
 NIKE_CAJUN_CAJUN_DIA_IN = 6.50             # L57D26 Fig 6, Fig 13
@@ -3068,7 +3050,7 @@ def build_nike_cajun_nike_motor_rse():
 def build_nike_cajun_cajun_motor_rse():
     return build_rse_xml(
         designation="Cajun TE-82",
-        manufacturer="AtlanticResearch",
+        manufacturer="Thiokol",
         diameter_mm=NIKE_CAJUN_CAJUN_DIA_IN * IN * 1000,
         length_mm=NIKE_CAJUN_CAJUN_LEN_IN * IN * 1000,
         delays="P",
@@ -3076,16 +3058,11 @@ def build_nike_cajun_cajun_motor_rse():
         total_kg=NIKE_CAJUN_CAJUN_LOADED_LB * LB,
         thrust_pairs_n=lbf_pairs_to_n(NIKE_CAJUN_CAJUN_THRUST_LBF),
         comment_lines=[
-            "Cajun TE-82 sustainer for Nike-Cajun (CAN), NACA RM L57D26.",
-            "L57D26 silent on F(t); curve derived from NASA TM X-55440",
-            "(Mayo66) Table 3 propellant-mass-vs-time x Isp_eff = 175 s.",
-            "27 points, total impulse 20,825 lbf-s = 92.6 kN-s, action",
-            "time 4.0 s, peak 7,875 lbf at t=2.94 s. Profile is mildly",
-            "progressive (5,950 -> 7,875 lbf) with sharp tail-off.",
-            "Loaded motor 166.90 lb, propellant 119 lb (Mayo66 Table 3).",
-            "NB: Mayo66 SL profile; Cajun ignites at ~40,000 ft so true",
-            "action time at altitude ~3.3 s (L57D26 Fig 7) -- impulse",
-            "integral conserved.",
+            "Cajun (Thiokol) sustainer for Nike-Cajun (CAN), NACA RM L57D26.",
+            "L57D26 silent on F(t); curve from the Cajun-Dart report,",
+            "NASA NTRS 19660014203 App. A p.22 (24,435 lbf-s over 3.1 s;",
+            "25,250 lbf-s nominal, 2.8 s, 118.5 lb propellant, p.3).",
+            "Loaded motor 166.90 lb (L57D26 p.5).",
         ],
         cg_fraction=0.5,
     )
@@ -3171,8 +3148,8 @@ def build_nike_cajun_xml(payload_lb, flight_label, total_length_in,
     nike_body_len_in = NIKE_CAJUN_NIKE_LEN_IN
     nike_fin_root_in = 23.3                  # NikeApacheHandbook Fig 5
     nike_fin_tip_in = 10.1                   # NikeApacheHandbook Fig 5
-    nike_fin_height_in = 10.75               # NikeApacheHandbook Fig 5
-    nike_fin_sweep_in = 13.2                 # = 23.3 - 10.1
+    nike_fin_height_in = 21.5                # Handbook Fig 5: body surface to tip (was 10.75)
+    nike_fin_sweep_in = 6.6                  # symmetric trapezoid, (23.3 - 10.1) / 2
     nike_fin_thickness_in = 0.25             # not stated; ~1% chord typical
 
     # Component masses (L57D26 p.5):
@@ -3510,6 +3487,7 @@ def main():
     }
     heros_attachments = {
         f"thrustcurves/{HEROS_MOTOR_DIGEST}.rse": heros_motor_rse,
+        f"thrustcurves/{HEROS_TANK_DIGEST}.rse": build_heros_tank_rse(),
     }
     nike_apache_attachments = {
         f"thrustcurves/{NIKE_MOTOR_DIGEST}.rse": nike_motor_rse,
@@ -3551,6 +3529,8 @@ def main():
 
     pack_ork(os.path.join(HERE, "arcas_blunt.ork"),
              build_arcas_blunt_xml(), arcas_attachments)
+    pack_ork(os.path.join(HERE, "arcas_blunt_f2.ork"),
+             build_arcas_blunt_xml(ARCAS_INSTRUMENTS_KG), arcas_attachments)
     pack_ork(os.path.join(HERE, "arcas_secant.ork"),
              build_arcas_secant_xml(), arcas_attachments)
     pack_ork(os.path.join(HERE, "nike_apache.ork"),
@@ -3583,7 +3563,7 @@ def main():
              build_nike_cajun_hurricane_xml(), nike_cajun_attachments)
 
     print("v2 corpus .ork files built:")
-    for f in ("arcas_blunt.ork", "arcas_secant.ork", "nike_apache.ork",
+    for f in ("arcas_blunt.ork", "arcas_blunt_f2.ork", "arcas_secant.ork", "nike_apache.ork",
               "heros3.ork", "bbv.ork",
               "terrier_improved_orion.ork", "terrier_improved_malemute.ork",
               "black_brant_ix_aspire_sr02.ork", "aerobee_150a_4_65gi.ork",

@@ -543,3 +543,17 @@ missing_from_source:
 # =====================================================================
 # END nike_cajun.yaml
 # =====================================================================
+
+# ---------------------------------------------------------------------
+# Lane M input audit, 2026-10-15
+# ---------------------------------------------------------------------
+lane_m_audit_2026_10_15:
+  cajun_motor: >-
+    Thrust curve from the Cajun-Dart report (NASA NTRS 19660014203, App. A p.22):
+    24,435 lbf-s over 3.1 s (25,250 nominal, 2.8 s, 118.5 lb propellant, Thiokol).
+    Replaces the curve synthesized from Mayo66 mass loss x an assumed 175 s Isp
+    (20,825 lbf-s over 4.0 s).
+  nike_fins: span 21.5 in per fin (Handbook Fig. 5, body surface to tip), symmetric sweep 6.6 in; was 10.75 in.
+  hurricane_reference: >-
+    No beacon, skin tracked for part of the flight (L57D26 p.5); Fig. 7 Hurricane
+    curve is the dashed "Calculated" one, peak ~404k ft (not 412k measured).

@@ -342,3 +342,18 @@ sources:
   - path: "paper/data/pdf/New/incoming/black_brant_v/NASA_NTRS_20200002361_ASPIRE_Reconstruction.pdf"
     citekey: "NTRS_20200002361"
     role: "CROSS-REFERENCE ONLY: ASPIRE trajectory reconstruction; same Black Brant IX caveat as above."
+
+# ---------------------------------------------------------------------
+# Lane M input audit, 2026-10-15 (details in the BBV section of _build_v2_orks.py)
+# ---------------------------------------------------------------------
+lane_m_audit_2026_10_15:
+  nose: 211.3 cm full cone (AD0733141 p.3, Fig. 1), no separate shell mass (inside the 240.4 kg payload).
+  propellant: >-
+    999.9 kg = launch 1469.7 - burnout 469.8 kg (p.3); the 1020.7 kg "discharge
+    weight" does not close the mass budget. Synthesized curve rescaled to 2.40 MN-s.
+  burnout_velocity: >-
+    Not in the source; ~2,100-2,450 m/s from the source masses. The test's former
+    "~1000 m/s / M 3.34" was the ASPIRE Black Brant IX second stage.
+  fins_open_question: >-
+    Section and planform still synthesized (square, 12 mm). A HEXAGONAL section
+    instead gives 271.8 km (-0.6 %) against 243.9 km (-10.8 %); no source for either.

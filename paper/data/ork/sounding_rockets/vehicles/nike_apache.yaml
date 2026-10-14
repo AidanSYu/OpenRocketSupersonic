@@ -364,3 +364,13 @@ missing_from_source:
 # =====================================================================
 # END nike_apache.yaml
 # =====================================================================
+
+# ---------------------------------------------------------------------
+# Lane M input audit, 2026-10-15
+# ---------------------------------------------------------------------
+lane_m_audit_2026_10_15:
+  nike_fins: >-
+    Handbook Fig. 5's 21.5 in is one fin's span (body surface to tip; TN 3739
+    Fig. 2 and L57D26 Fig. 6 agree, 22.5 and 21.5 in), not tip to tip; the
+    trailing edge is swept like the leading edge (6.6 in each). The .ork had
+    10.75 in with a square trailing edge. The nine 1965 flights inherit it.

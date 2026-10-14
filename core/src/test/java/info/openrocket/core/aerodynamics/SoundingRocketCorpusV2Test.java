@@ -111,6 +111,12 @@ public class SoundingRocketCorpusV2Test {
         final double launchAltitudeM;
         final double exitSpinRateRevPerSec;
         final boolean ascentOnly;
+        /** Nozzle exit diameter (m) by stage number, for the pressure-thrust correction; NaN unknown. */
+        double[] nozzleExitDiametersM = {};
+        /** Launcher exit velocity (m/s) along the launch direction, for launchers stronger than a rail. */
+        double launcherExitVelocityMps = 0;
+        /** The reference apogee is the source's calculation, not a measurement: reported, not scored. */
+        boolean calculatedReference = false;
 
         Spec(String orkFile, String vehicle, double apogeeRealFt, String sourceDoc,
              double launchAngleFromVerticalDeg, double launchAltitudeM,
@@ -125,15 +131,36 @@ public class SoundingRocketCorpusV2Test {
             this.ascentOnly = ascentOnly;
         }
 
+        /** Nozzle exit diameters (m) by stage number (0 = the uppermost stage). */
+        Spec nozzleExitDiameters(double... diametersM) {
+            this.nozzleExitDiametersM = diametersM;
+            return this;
+        }
+
+        Spec launcherExitVelocity(double velocityMps) {
+            this.launcherExitVelocityMps = velocityMps;
+            return this;
+        }
+
+        Spec calculatedReference() {
+            this.calculatedReference = true;
+            return this;
+        }
+
         Row simulate(File orkDir) throws Exception {
             File ork = new File(orkDir, orkFile);
-            return ascentOnly
-                    ? simulateAscentOnly(ork, vehicle, apogeeRealFt, sourceDoc,
-                            launchAngleFromVerticalDeg, launchAltitudeM, exitSpinRateRevPerSec)
-                    : SoundingRocketCorpusV2Test.simulate(ork, vehicle, apogeeRealFt, sourceDoc,
-                            launchAngleFromVerticalDeg, launchAltitudeM, exitSpinRateRevPerSec);
+            Row row = ascentOnly
+                    ? SoundingRocketCorpusV2Test.simulate(ork, this, 320.0, 90_000L, 0.05, 5.0)
+                    : SoundingRocketCorpusV2Test.simulate(ork, this, 900.0, 600_000L, 0.02, 3.0);
+            row.calculatedReference = calculatedReference;
+            return row;
         }
     }
+
+    /** Arcas 25-KS-325 nozzle exit: 2.550 in^2 (AD-235341 p.4), 1.802 in in diameter. */
+    static final double ARCAS_NOZZLE_EXIT_DIAMETER_M = 0.045768;
+    /** Arcas closed-breech launcher exit velocity, 80 ft/s (AD-235341 p.15, Flights 1-5). */
+    static final double ARCAS_LAUNCHER_EXIT_VELOCITY_MPS = 80 * 0.3048;
 
     /** Flights of {@link #testV2SoundingRocketsAgainstSourceApogee}, in report order. */
     private static final List<Spec> SOUNDING = new ArrayList<>();
@@ -143,42 +170,45 @@ public class SoundingRocketCorpusV2Test {
     static {
         // -------- Phase A (high confidence) --------
         // HEROS 3 (Tier A): 80 deg QE Esrange, 32,300 m apogee, GPS-confirmed.
-        // Per heros_3.yaml: passive rail launcher (no helical-tube spin).
-        // Spin injection 3.0 rps is a *modeling workaround*, NOT a documented
-        // physical spin: OpenRocket lumps all 146 kg of N2O+paraffin propellant
-        // at the aft motor mount, forcing loaded CG aft of CP. Real HEROS 3
-        // has N2O (130 kg) in the mid-body tank so loaded CG is much more
-        // forward. We inject spin to gyroscopically stabilize against the
-        // model's CG-aft bias. Will be revisited when a hybrid-propellant
-        // distributed-mass extension is in scope.
+        // Passive rail launcher (MRL, EUCASS 2017-346 Table 2). No launch spin: the
+        // former 8 rps injection compensated propellant lumped at the aft motor; the
+        // 70 kg N2O now sits in the mid-body tank (lane M audit, _build_v2_orks.py).
+        // The measured roll peaks at 0.5 Hz (Kobald 2018 p.316).
         SOUNDING.add(new Spec("heros3.ork",
                 "HEROS 3",
                 106_000.0,    // 32,300 m * 3.28084 ft/m -> 105,971 ft
                 "Kobald 2018 JSASS p.312-313 (Esrange 8 Nov 2016, GPS apogee)",
                 /* launchAngleFromVerticalDeg */ 10.0,   // 80 deg QE
                 /* launchAltitudeM           */ 391.0,   // Esrange canonical
-                /* exitSpinRateRevPerSec     */ 8.0, false));   // see comment above
+                /* exitSpinRateRevPerSec     */ 0.0, false));
 
-        // Arcas Performance Flight 2 (Tier B): 78,000 ft, blunt 1.5-cal nose,
-        // closed-breech tube launcher, 85 deg elevation, WSMR.
-        // Fin cant 0.5 deg in .ork yields 1-3 rps roll natively.
-        SOUNDING.add(new Spec("arcas_blunt.ork",
+        // Arcas Performance Flights 2-5 (AD-235341 p.15-16): WSMR, 85 deg elevation,
+        // closed-breech launcher with an 80 ft/s exit velocity, 25-KS-325 motor with a
+        // 2.550 in^2 nozzle exit (p.4; 1.802 in diameter) for the pressure thrust.
+        // Apogees are feet above WSMR, the launch site (Fig. 14). Fin cant 0.5 deg in
+        // the .ork yields roll natively. Flight 2 was instrumented (p.15; 6.5 lb,
+        // arcas_blunt_f2.ork); Flight 3, "made to confirm the results", is not said to
+        // be (arcas_blunt.ork). Fig. 14 labels Flight 3 92,000 ft against the text's
+        // 90,200 ft.
+        SOUNDING.add(new Spec("arcas_blunt_f2.ork",
                 "Arcas Performance Flight 2 (blunt)",
                 78_000.0,
                 "DTIC AD-235341 p.15 (orig blunt, 25-KS-325, 78k ft apogee)",
                 /* launchAngleFromVerticalDeg */ 5.0,    // 85 deg QE
                 /* launchAltitudeM           */ 1219.2,  // WSMR canonical
-                /* exitSpinRateRevPerSec     */ 0.0, false));   // cant-induced only
+                /* exitSpinRateRevPerSec     */ 0.0, false)   // cant-induced only
+                .nozzleExitDiameters(ARCAS_NOZZLE_EXIT_DIAMETER_M)
+                .launcherExitVelocity(ARCAS_LAUNCHER_EXIT_VELOCITY_MPS));
 
-        // Arcas Performance Flight 3 (Tier B): 90,200 ft, same vehicle as F2.
-        // Same launcher, same vehicle, same launch elevation.
         SOUNDING.add(new Spec("arcas_blunt.ork",
                 "Arcas Performance Flight 3 (blunt)",
                 90_200.0,
                 "DTIC AD-235341 p.15-16 (orig blunt, 25-KS-325, 90.2k ft)",
                 /* launchAngleFromVerticalDeg */ 5.0,
                 /* launchAltitudeM           */ 1219.2,
-                /* exitSpinRateRevPerSec     */ 0.0, false));
+                /* exitSpinRateRevPerSec     */ 0.0, false)
+                .nozzleExitDiameters(ARCAS_NOZZLE_EXIT_DIAMETER_M)
+                .launcherExitVelocity(ARCAS_LAUNCHER_EXIT_VELOCITY_MPS));
 
         // -------- Phase B (extension, higher risk) --------
         // Arcas Performance Flight 4 (intermediate): 178,000 ft, 4-cal secant
@@ -189,7 +219,9 @@ public class SoundingRocketCorpusV2Test {
                 "DTIC AD-235341 p.16 (4-cal secant ogive, 25-KS-325, 178k ft)",
                 /* launchAngleFromVerticalDeg */ 5.0,
                 /* launchAltitudeM           */ 1219.2,
-                /* exitSpinRateRevPerSec     */ 0.0, false));
+                /* exitSpinRateRevPerSec     */ 0.0, false)
+                .nozzleExitDiameters(ARCAS_NOZZLE_EXIT_DIAMETER_M)
+                .launcherExitVelocity(ARCAS_LAUNCHER_EXIT_VELOCITY_MPS));
 
         // Arcas Performance Flight 5 (intermediate): 171,400 ft, same vehicle as F4.
         SOUNDING.add(new Spec("arcas_secant.ork",
@@ -198,7 +230,9 @@ public class SoundingRocketCorpusV2Test {
                 "DTIC AD-235341 p.16 (4-cal secant ogive, 25-KS-325, 171.4k ft)",
                 /* launchAngleFromVerticalDeg */ 5.0,
                 /* launchAltitudeM           */ 1219.2,
-                /* exitSpinRateRevPerSec     */ 0.0, false));
+                /* exitSpinRateRevPerSec     */ 0.0, false)
+                .nozzleExitDiameters(ARCAS_NOZZLE_EXIT_DIAMETER_M)
+                .launcherExitVelocity(ARCAS_LAUNCHER_EXIT_VELOCITY_MPS));
 
         // Nike-Apache NASA 14.108 GI: Dembrow/Jamieson postflight comparison.
         // Dembrow gives a tracked trajectory and states the theoretical peak
@@ -305,11 +339,15 @@ public class SoundingRocketCorpusV2Test {
                 426_000.0,
                 "NACA RM L57D26 p.5 (apogee 426k ft beacon-tracked, 51.85 lb nose+instr)",
                 15.0, 0.0, 0.0, true));
+        // The Hurricane rocket carried no beacon and was skin tracked "for only a
+        // portion of its flight" (L57D26 p.5); its Fig. 7 trajectory is the dashed
+        // "Calculated" curve, peaking at about 404,000 ft (formerly misread as 412k
+        // measured). Flown and reported, not scored.
         HISTORICAL.add(new Spec("nike_cajun_hurricane.ork",
                 "Nike-Cajun Hurricane (Wallops 1956-57)",
-                412_000.0,
-                "NACA RM L57D26 Fig 7 p.21 (apogee ~412k ft from plot, 75.77 lb nose+instr)",
-                15.0, 0.0, 0.0, true));
+                404_000.0,
+                "NACA RM L57D26 Fig 7 p.21 (CALCULATED apogee ~404k ft; no beacon, p.5; 75.77 lb nose+instr)",
+                15.0, 0.0, 0.0, true).calculatedReference());
 
         // -------- Nike-Deacon (NACA TN 3739) --------
         HISTORICAL.add(new Spec("nike_deacon_flight1.ork",
@@ -422,31 +460,35 @@ public class SoundingRocketCorpusV2Test {
     /**
      * Known failures of the sounding-rocket set, with the reason. They must still fly (finite
      * apogee) and stay within {@link #KNOWN_FAILURE_CEILING_PCT}, but are exempt from the
-     * per-vehicle ceiling. Every other vehicle must meet it.
+     * per-vehicle ceiling. Every other vehicle must meet it. Empty since the lane M input audit
+     * (2026-10-15): HEROS 3 was -58.7 % with 146 kg of propellant lumped at the aft motor (the
+     * tank holds about 70 kg of N2O), and the secant Arcas -50 % with round-nosed fin drag on its
+     * double-wedge fins and no boattail.
      */
-    private static final Set<String> SOUNDING_KNOWN_FAILURES = Set.of(
-            // OpenRocket lumps the N2O at the aft mount; the loaded CG is far aft of the real one.
-            "HEROS 3",
-            // Secant-nose Arcas: no longer tumbles since the round-2 static-margin fixes (P1-P3),
-            // but apogee is still about 45 % low; not diagnosed. The blunt-nose flights 2 and 3
-            // now meet the per-vehicle ceiling and are no longer exempt.
-            "Arcas Performance Flight 4 (secant)",
-            "Arcas Performance Flight 5 (secant)");
-    /** Per-vehicle |error| ceiling for the other sounding rockets (worst now about 27 %). */
-    private static final double SOUNDING_ROW_CEILING_PCT = 35.0;
-    /** Mean |error| ceiling over all seven sounding rockets (29.6 % now, 54.8 % at round 1, 43.8 % pre-fix). */
-    private static final double SOUNDING_MEAN_CEILING_PCT = 35.0;
+    private static final Set<String> SOUNDING_KNOWN_FAILURES = Set.of();
+    /**
+     * Per-vehicle |error| ceiling for the sounding rockets. Worst now HEROS 3 at -21.6 % (thrust
+     * curve and propellant load reconstructed, not published), then the blunt Arcas at +17-18 %
+     * (the 1.5-cal nose is not dimensioned in the source).
+     */
+    private static final double SOUNDING_ROW_CEILING_PCT = 25.0;
+    /** Mean |error| ceiling over the seven sounding rockets (12.6 % now, 31.7 % before the lane M audit). */
+    private static final double SOUNDING_MEAN_CEILING_PCT = 15.0;
 
     /** Known failures of the historical solids; see {@link #SOUNDING_KNOWN_FAILURES}. */
     private static final Set<String> HISTORICAL_KNOWN_FAILURES = Set.of();
-    /** Per-vehicle |error| ceiling for the other historical solids (worst now about 22 %). */
-    private static final double HISTORICAL_ROW_CEILING_PCT = 30.0;
-    /** Mean |error| ceiling over the historical solids that flew (13.1 % now, about 25 % at round 1). */
-    private static final double HISTORICAL_MEAN_CEILING_PCT = 20.0;
     /**
-     * Ceiling for a known failure: beyond it the failure has got materially worse (HEROS 3 is at
-     * 58 %, the secant Arcas at 44-46 %; at round 1 the Arcas tumbled to -85 %).
+     * Per-vehicle |error| ceiling for the historical solids. Worst now Nike-Cajun UM at +16.8 %,
+     * whose Nike booster reaches about 8 % more velocity than the measured Nike burnout (L57D26
+     * Fig. 9a).
      */
+    private static final double HISTORICAL_ROW_CEILING_PCT = 20.0;
+    /**
+     * Mean |error| ceiling over the scored historical solids (4.7 % now, 13.1 % before the lane M
+     * audit, about 25 % at round 1). The Hurricane rocket's calculated reference is not scored.
+     */
+    private static final double HISTORICAL_MEAN_CEILING_PCT = 7.0;
+    /** Ceiling for a known failure: beyond it the failure has got materially worse. */
     private static final double KNOWN_FAILURE_CEILING_PCT = 60.0;
 
     private static void checkAccuracy(List<Row> rows, Set<String> knownFailures, double rowCeilingPct,
@@ -457,6 +499,9 @@ public class SoundingRocketCorpusV2Test {
             double err = Math.abs(r.errPct());
             assertTrue(Double.isFinite(err), r.vehicle + " did not fly: " + r.note);
             assertFalse(r.tumbledBeforeApogee, r.vehicle + " tumbled before apogee");
+            if (r.calculatedReference) {
+                continue;
+            }
             double ceiling = knownFailures.contains(r.vehicle) ? KNOWN_FAILURE_CEILING_PCT : rowCeilingPct;
             assertTrue(err <= ceiling, String.format(Locale.US, "%s apogee error %.1f %% exceeds %.0f %%",
                     r.vehicle, r.errPct(), ceiling));
@@ -465,36 +510,6 @@ public class SoundingRocketCorpusV2Test {
         }
         assertTrue(n > 0 && sum / n <= meanCeilingPct, String.format(Locale.US,
                 "mean apogee error %.1f %% exceeds %.0f %%", sum / n, meanCeilingPct));
-    }
-
-    private static Row simulate(File ork, String vehicle, double apogeeRealFt, String sourceDoc,
-                                double launchAngleFromVerticalDeg, double launchAltitudeM,
-                                double exitSpinRateRevPerSec)
-            throws Exception {
-        return simulate(ork, vehicle, apogeeRealFt, sourceDoc,
-                launchAngleFromVerticalDeg, launchAltitudeM, exitSpinRateRevPerSec,
-                900.0, 600_000L, 0.02, 3.0, false);
-    }
-
-    /**
-     * Fast-mode helper for the historical-solids sweep. Truncates simulation
-     * 0.5 s after the APOGEE event (descent is not validated against any
-     * source) and uses 0.05 s timestep + 90 s wall timeout. Cuts ~5x off the
-     * default per-flight runtime.
-     */
-    private static Row simulateAscentOnly(File ork, String vehicle, double apogeeRealFt,
-                                          String sourceDoc,
-                                          double launchAngleFromVerticalDeg,
-                                          double launchAltitudeM,
-                                          double exitSpinRateRevPerSec)
-            throws Exception {
-        return simulate(ork, vehicle, apogeeRealFt, sourceDoc,
-                launchAngleFromVerticalDeg, launchAltitudeM, exitSpinRateRevPerSec,
-                /* maxSimulationTimeS */ 320.0,
-                /* wallTimeoutMs      */ 90_000L,
-                /* timeStepS          */ 0.05,
-                /* maxStepAngleDeg    */ 5.0,
-                /* ascentOnly         */ true);
     }
 
     /**
@@ -508,8 +523,8 @@ public class SoundingRocketCorpusV2Test {
      *       Apogees read off the published radar altitude-vs-time plots,
      *       precision +/- 10,000 ft.</li>
      *   <li>Nike-Cajun (CAN): NACA RM L57D26 (Royall &amp; Garland 1957). UM
-     *       sounding flight 426k ft beacon-tracked; Hurricane variant ~412k ft
-     *       digitized from Fig 7.</li>
+     *       sounding flight 426k ft beacon-tracked; Hurricane variant ~404k ft
+     *       from the calculated (dashed) curve of Fig 7, reported but not scored.</li>
      *   <li>Nike-Deacon (DAN): NACA TN 3739 (Heitkotter 1956). Two flights at
      *       356k ft and 350k ft, 75 deg launch elevation, Wallops Island.</li>
      * </ul>
@@ -536,8 +551,9 @@ public class SoundingRocketCorpusV2Test {
         }
         TestLog.println("V2 historical-solids ORP runs CSV: " + csv.getAbsolutePath());
         for (Row r : rows) {
-            TestLog.printf(Locale.US, "  %s: real=%.0f ft, orp=%.0f ft, err=%+.2f%%, note=%s%n",
-                    r.vehicle, r.apogeeRealFt, r.apogeeOrpFt, r.errPct(), r.note);
+            TestLog.printf(Locale.US, "  %s: real=%.0f ft, orp=%.0f ft, err=%+.2f%%, note=%s%s%n",
+                    r.vehicle, r.apogeeRealFt, r.apogeeOrpFt, r.errPct(), r.note,
+                    r.calculatedReference ? " (calculated reference, not scored)" : "");
         }
 
         // Soft sanity: at least half of the candidates must produce a finite
@@ -553,12 +569,18 @@ public class SoundingRocketCorpusV2Test {
         checkAccuracy(rows, HISTORICAL_KNOWN_FAILURES, HISTORICAL_ROW_CEILING_PCT, HISTORICAL_MEAN_CEILING_PCT);
     }
 
-    private static Row simulate(File ork, String vehicle, double apogeeRealFt, String sourceDoc,
-                                double launchAngleFromVerticalDeg, double launchAltitudeM,
-                                double exitSpinRateRevPerSec, double maxSimulationTimeS,
-                                long wallTimeoutMs, double timeStepS, double maxStepAngleDeg,
-                                boolean ascentOnly)
+    /**
+     * Fly one corpus flight. The historical solids run ascent only (truncated 0.5 s after
+     * apogee; descent is not validated against any source) with a 0.05 s step and a 90 s wall
+     * timeout, about 5x faster than the full flights' 0.02 s step.
+     */
+    private static Row simulate(File ork, Spec spec, double maxSimulationTimeS, long wallTimeoutMs,
+                                double timeStepS, double maxStepAngleDeg)
             throws Exception {
+        String vehicle = spec.vehicle;
+        double apogeeRealFt = spec.apogeeRealFt;
+        String sourceDoc = spec.sourceDoc;
+        boolean ascentOnly = spec.ascentOnly;
         if (!ork.exists()) {
             return new Row(vehicle, sourceDoc, apogeeRealFt, Double.NaN,
                     "ORK FILE MISSING: " + ork.getAbsolutePath());
@@ -606,18 +628,23 @@ public class SoundingRocketCorpusV2Test {
             // already captured.
             sim.getOptions().setMaxSimulationTime(maxSimulationTimeS);
             sim.getOptions().setRandomSeed(0x51A7EA);
-            sim.getOptions().setLaunchRodAngle(Math.toRadians(launchAngleFromVerticalDeg));
-            sim.getOptions().setLaunchAltitude(launchAltitudeM);
+            sim.getOptions().setLaunchRodAngle(Math.toRadians(spec.launchAngleFromVerticalDeg));
+            sim.getOptions().setLaunchAltitude(spec.launchAltitudeM);
+            for (int stage = 0; stage < spec.nozzleExitDiametersM.length; stage++) {
+                sim.getOptions().setNozzleExitDiameterForStage(stage, spec.nozzleExitDiametersM[stage]);
+            }
 
             final LaunchSpinListener spinListener =
-                    new LaunchSpinListener(exitSpinRateRevPerSec * 2.0 * Math.PI);
+                    new LaunchSpinListener(spec.exitSpinRateRevPerSec * 2.0 * Math.PI);
             final ApogeeCutoffListener apogeeCutoff = new ApogeeCutoffListener(ascentOnly);
+            final LauncherExitVelocityListener launcher =
+                    new LauncherExitVelocityListener(spec.launcherExitVelocityMps);
 
             // Run with a generous timeout (sounding rockets descend slowly from 100+ km).
             final Throwable[] simErr = new Throwable[1];
             Thread t = new Thread(() -> {
                 try {
-                    sim.simulate(spinListener, apogeeCutoff);
+                    sim.simulate(spinListener, apogeeCutoff, launcher);
                 } catch (Throwable th) {
                     simErr[0] = th;
                 }
@@ -816,7 +843,10 @@ public class SoundingRocketCorpusV2Test {
         double apogeeAlt = data.getMaxAltitude();
         double maxAccel = data.getMaxAcceleration();
 
-        // YAML spec values (black_brant_v.yaml)
+        // Source values, AD0733141 p.3 and Fig. 6. No source states the burnout velocity: with
+        // the source masses (mass ratio 3.13) and an Isp of 240-260 s it is about 2,100-2,450
+        // m/s. The former "~1000 m/s / M 3.34" column was the ASPIRE Black Brant IX second
+        // stage, a different vehicle.
         double specLiftoffMass = 1469.7;
         double specBurnoutMass = 469.8;
         double specApogeeAlt = 273_600.0;
@@ -834,10 +864,10 @@ public class SoundingRocketCorpusV2Test {
         verifyRow("Apogee time (s, T+)", specApogeeTime, tApogee);
         TestLog.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Liftoff time (s, T+)", "(implicit T0)", tLiftoff);
         TestLog.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Rod-cleared time (s, T+)", "(internal)", tRodCleared);
-        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Burnout time (s, T+)", "~26 (designation)", tBurnout);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3fs%n", "Burnout time (s, T+)", "26.9 (810-HB F-139)", tBurnout);
         TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m%n", "Burnout altitude (m)", "(not in source)", burnoutAlt);
-        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m/s%n", "Burnout velocity (m/s)", "~1000 (M3.34)", burnoutVel);
-        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f%n", "Burnout Mach", "~3.34 (ASPIRE proxy)", burnoutMach);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m/s%n", "Burnout velocity (m/s)", "n/a (~2200 derived)", burnoutVel);
+        TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f%n", "Burnout Mach", "n/a (~7.2-7.5)", burnoutMach);
         TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m/s^2%n", "Peak acceleration (m/s^2)", "(not in source)", maxAccel);
         TestLog.println("======================================================================");
     }
@@ -1071,6 +1101,8 @@ public class SoundingRocketCorpusV2Test {
         final String note;
         /** Whether the rocket's own branch recorded a TUMBLE event before its apogee. */
         boolean tumbledBeforeApogee;
+        /** See {@link Spec#calculatedReference}: reported, but not held to the error ceilings. */
+        boolean calculatedReference;
 
         Row(String vehicle, String sourceDoc, double apogeeRealFt, double apogeeOrpFt, String note) {
             this(vehicle, sourceDoc, apogeeRealFt, apogeeOrpFt,
@@ -1169,6 +1201,27 @@ public class SoundingRocketCorpusV2Test {
             if (enabled && apogeeReached
                     && status.getSimulationTime() > apogeeTime + 0.5) {
                 throw new SimulationException(MARKER);
+            }
+        }
+    }
+
+    /**
+     * Starts the flight with the launcher's documented exit velocity along the launch direction.
+     * The Arcas closed-breech launcher accelerates the round by piston action on its own exhaust
+     * (AD-235341 p.13-15), which a thrust-only launch rail cannot reproduce.
+     */
+    static final class LauncherExitVelocityListener extends AbstractSimulationListener {
+        private final double velocityMps;
+
+        LauncherExitVelocityListener(double velocityMps) {
+            this.velocityMps = velocityMps;
+        }
+
+        @Override
+        public void startSimulation(SimulationStatus status) {
+            if (velocityMps > 0) {
+                status.setRocketVelocity(status.getRocketOrientationQuaternion()
+                        .rotate(new Coordinate(0, 0, velocityMps)));
             }
         }
     }
