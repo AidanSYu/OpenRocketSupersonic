@@ -104,11 +104,13 @@ def lbf_pairs_to_n(pairs):
 # =========================================================================
 def make_motor_mount_xml(configid, designation, manufacturer,
                          diameter_m, length_m, digest,
-                         ignition_event="automatic", ignition_delay=0.0):
+                         ignition_event="automatic", ignition_delay=0.0,
+                         overhang_m=0.0):
+    overhang = "0.0" if overhang_m == 0.0 else f"{overhang_m:.6f}"
     return f"""              <motormount>
                 <ignitionevent>{ignition_event}</ignitionevent>
                 <ignitiondelay>{ignition_delay}</ignitiondelay>
-                <overhang>0.0</overhang>
+                <overhang>{overhang}</overhang>
                 <motor configid="{configid}">
                   <type>single</type>
                   <manufacturer>{manufacturer}</manufacturer>
@@ -551,9 +553,25 @@ def build_nike_apache_xml():
     apache_fin_mass_kg = 27.25 * LB
     apache_fin_root = 18.20 * IN
     apache_fin_tip = 4.90 * IN
+    # AEDC-TR-69-57 Fig. 2 measures the 3.538 in (model) fin height from the surface of the
+    # 2.310 in fin shroud, the model's largest diameter, so the full-scale 9.97 in is taken
+    # from the 7.5 in shroud here. Tip to tip that is 27.44 in against the 25.5 in of
+    # Handbook Fig. 6 (9.0 in from the shroud): at the stated 0.355 scale the AEDC shroud
+    # would be 6.5 in, so the two sources disagree on scale by 7.5/6.5. The AEDC fin
+    # dimensions (measured on the flight-model fins) are kept; see vehicles/nike_apache.yaml.
     apache_fin_height = 9.97 * IN
     apache_fin_sweep = 13.30 * IN
     apache_fin_thickness = 0.225 * IN
+
+    # Fin shroud (Handbook X-721-66-568 Fig. 6; AEDC-TR-69-57 Fig. 2): a 7.5 in shroud
+    # carrying the fins at the aft end of the 6.5 in motor, behind a short conical fairing.
+    # Fixed ids, so the nine 1965 orks derived from this one keep them.
+    apache_fairing_id = "5e0c2f8a-3d1b-4c7e-9a52-7f1b0d6e4a11"
+    apache_shroud_id = "8b4d6e2c-1a9f-4f3b-8c07-2e5a9d3b7c22"
+    apache_shroud_radius = 7.5 * IN / 2.0
+    apache_fairing_len = 1.3 * IN
+    apache_shroud_len = 0.558781
+    apache_case_len = APACHE_MOTOR_LEN_M - apache_fairing_len - apache_shroud_len
 
     # Nike fins: 75 lb total, Fig. 5 planform. Use a mass override on the
     # fins because the material/thickness geometry is insufficient to recover
@@ -621,11 +639,11 @@ Apogee target is bracketed from Dembrow text/Fig.2 (~100 statute mi peak, theore
           </bodytube>
 
           <bodytube>
-            <name>Apache TE-307 Mod II motor + fin can</name>
+            <name>Apache TE-307 Mod II motor case 6.5 in</name>
             <id>{apache_body_id}</id>
             <finish>normal</finish>
             <material type="bulk" density="2700.0">Aluminum</material>
-            <length>{APACHE_MOTOR_LEN_M:.6f}</length>
+            <length>{apache_case_len:.6f}</length>
             <thickness>0.002000</thickness>
             <radius>{apache_radius:.6f}</radius>
             <overridemass>0.0</overridemass>
@@ -633,8 +651,41 @@ Apogee target is bracketed from Dembrow text/Fig.2 (~100 statute mi peak, theore
 {make_motor_mount_xml(cid, "TE-307 Mod II", "Thiokol",
                      APACHE_MOTOR_DIA_M, APACHE_MOTOR_LEN_M,
                      APACHE_MOTOR_DIGEST,
-                     ignition_event="burnout", ignition_delay=16.5)}
+                     ignition_event="burnout", ignition_delay=16.5,
+                     overhang_m=APACHE_MOTOR_LEN_M - apache_case_len)}
+          </bodytube>
+          <transition>
+            <name>Apache fin-shroud fairing 6.5 to 7.5 in (Handbook Fig. 6; AEDC-TR-69-57 Fig. 2)</name>
+            <id>{apache_fairing_id}</id>
+            <finish>normal</finish>
+            <material type="bulk" density="2700.0">Aluminum</material>
+            <length>{apache_fairing_len:.6f}</length>
+            <thickness>0.002000</thickness>
+            <shape>conical</shape>
+            <foreradius>{apache_radius:.6f}</foreradius>
+            <aftradius>{apache_shroud_radius:.6f}</aftradius>
+            <foreshoulderradius>0.0</foreshoulderradius>
+            <foreshoulderlength>0.0</foreshoulderlength>
+            <foreshoulderthickness>0.0</foreshoulderthickness>
+            <foreshouldercapped>false</foreshouldercapped>
+            <aftshoulderradius>0.0</aftshoulderradius>
+            <aftshoulderlength>0.0</aftshoulderlength>
+            <aftshoulderthickness>0.0</aftshoulderthickness>
+            <aftshouldercapped>false</aftshouldercapped>
+            <overridemass>0.0</overridemass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
+          </transition>
 
+          <bodytube>
+            <name>Apache fin shroud 7.5 in (mass in the 27.25 lb fin assembly)</name>
+            <id>{apache_shroud_id}</id>
+            <finish>normal</finish>
+            <material type="bulk" density="2700.0">Aluminum</material>
+            <length>{apache_shroud_len:.6f}</length>
+            <thickness>0.002000</thickness>
+            <radius>{apache_shroud_radius:.6f}</radius>
+            <overridemass>0.0</overridemass>
+            <overridesubcomponentsmass>false</overridesubcomponentsmass>
             <subcomponents>
               <trapezoidfinset>
                 <name>Apache fins (AEDC full-scale, 27.25 lb assembly)</name>

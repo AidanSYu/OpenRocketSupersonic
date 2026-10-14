@@ -57,18 +57,32 @@ final class StaticMarginReferenceData {
 	};
 
 	/**
-	 * Army-Navy Basic Finner free-flight CNa per radian, DREV aeroballistic range, multiple-fit
-	 * reductions (Dupuis &amp; Hathaway, ADA636861, Table IX): {Mach, CNa}.
+	 * Army-Navy Basic Finner free-flight CNa per radian, DREV aeroballistic range, all eight
+	 * multiple-fit reductions (Dupuis &amp; Hathaway, ADA636861, Table IX;
+	 * paper/data/csv/ADA636861_basic_finner_cx0.csv): {Mach, CNa}.
 	 */
 	static final double[][] BASIC_FINNER_RANGE = {
-			{ 1.85, 11.80 },
-			{ 2.364, 10.17 },
-			{ 2.414, 9.92 },
-			{ 2.663, 8.95 },
-			{ 2.97, 8.72 },
-			{ 3.312, 8.41 },
-			{ 3.682, 8.13 },
-			{ 3.745, 8.45 },
+			{ 1.077, 18.47 },
+			{ 1.293, 18.27 },
+			{ 1.832, 11.78 },
+			{ 2.375, 10.52 },
+			{ 2.718, 9.01 },
+			{ 3.147, 8.69 },
+			{ 3.734, 8.32 },
+			{ 4.300, 7.74 },
+	};
+
+	/**
+	 * Basic Finner single-shot CNa per radian in the transonic band, ADA636861 single-fit
+	 * reductions (paper/data/csv/ADA636861_basic_finner_single_shots.csv): {Mach, CNa}.
+	 */
+	static final double[][] BASIC_FINNER_TRANSONIC_SHOTS = {
+			{ 1.056, 18.73 },
+			{ 1.058, 18.02 },
+			{ 1.116, 18.50 },
+			{ 1.254, 18.81 },
+			{ 1.332, 16.29 },
+			{ 1.377, 16.37 },
 	};
 
 	private static final double INCH = 0.0254;

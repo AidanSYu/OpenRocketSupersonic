@@ -907,7 +907,9 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// isentropic value subsonically and a fit to the Rayleigh pitot Cp_max
 		// supersonically, with Hoerner's 0.85 disk factor (see calculateStagnationCD).
 		double stagnation = calculateStagnationCD(conditions.getMach());
-		double base = calculateBaseCD(conditions.getMach());
+		// The base Cd charged to boattails, aft-facing steps and tube interstices is bounded
+		// like that of the true bases (calculateBaseCD below)
+		double base = Math.min(calculateBaseCD(conditions.getMach()), vacuumBaseCD(conditions.getMach()));
 
 		double total = 0;
 		InstanceMap imap = configuration.getActiveInstances();
@@ -1109,9 +1111,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				// and Hoerner Ch.16 show 40-60% higher base drag for finned bodies.
 				correctedBase *= bg.finned.factor(mach);
 
-				// The base pressure cannot fall below vacuum (Hoerner, "Fluid-Dynamic Drag",
-				// 1965, p. 16-6): Devan-Ashwood's constant A, and the finned-body factor on
-				// top of it, would cross that bound from about M 4.
+				// The base pressure cannot fall below vacuum: Devan-Ashwood's constant A, and the
+				// finned-body factor on top of it, would cross that bound (see vacuumBaseCD).
 				correctedBase = Math.min(correctedBase, vacuumBaseCD(mach));
 
 				if (bg.plumeBase) {
@@ -1144,6 +1145,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	/**
 	 * Largest possible base drag coefficient, on the base area: the base pressure at
 	 * vacuum, -Cp = 2 / (gamma M^2) (Hoerner, "Fluid-Dynamic Drag", 1965, p. 16-6, Eq. 10).
+	 * <p>
+	 * It caps every base, and is active from about M 2.6 for fin cans on an expanding sleeve,
+	 * M 3.5 for four-fin bases and M 4.4 for plain bases, where the base pressure is then
+	 * taken as zero; measured base-drag ratios stay below 0.73 of vacuum at M 3 and 0.92 at
+	 * M 5 (Hoerner 1965, fig. 16-6). See SUPERSONIC_MODELING.md, Known limitations.
 	 */
 	static double vacuumBaseCD(double mach) {
 		if (mach <= 0) {
@@ -1537,6 +1543,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double maxRadius;
 		/** Cylindrical core components and their summed lengths, for breakdown shares. */
 		final Map<RocketComponent, Double> cylinderLengths = new IdentityHashMap<>();
+		/**
+		 * Sum of {@link #cylinderLengths}, accumulated in instance-map (component-tree) order:
+		 * an IdentityHashMap iterates in identity-hash order, which changes from run to run.
+		 */
+		double cylinderLengthTotal;
 	}
 
 	/**
@@ -1566,6 +1577,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				if (cylinder && sc.getLength() > 0) {
 					intervals.add(new double[] { loc.getX(), loc.getX() + sc.getLength() });
 					stack.cylinderLengths.merge(c, sc.getLength(), Double::sum);
+					stack.cylinderLengthTotal += sc.getLength();
 				}
 			}
 		}
@@ -1761,10 +1773,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			CoreStack stack = coreStack(configuration);
 			this.coreBodyTubeLength = stack.bodyTubeLength;
 			this.referenceBodyRadius = stack.maxRadius;
-			double summed = 0;
-			for (double len : stack.cylinderLengths.values()) {
-				summed += len;
-			}
+			double summed = stack.cylinderLengthTotal;
 			if (summed > MathUtil.EPSILON) {
 				for (Map.Entry<RocketComponent, Double> e : stack.cylinderLengths.entrySet()) {
 					slenderShares.put(e.getKey(), e.getValue() / summed);

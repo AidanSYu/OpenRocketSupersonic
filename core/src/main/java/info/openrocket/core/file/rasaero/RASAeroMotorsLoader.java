@@ -5,6 +5,7 @@ import info.openrocket.core.database.motor.ThrustCurveMotorSet;
 import info.openrocket.core.file.motor.AbstractMotorLoader;
 import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.ProductInfo;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -45,7 +46,7 @@ public abstract class RASAeroMotorsLoader {
             return motor;
         }
         warnings.add("Could not find motor '" + motorString
-                + "' in the OpenRocket motors database. Please add it manually.");
+                + "' in the " + ProductInfo.PRODUCT_NAME + " motor database. Please add it manually.");
         return null;
     }
 
@@ -105,7 +106,8 @@ public abstract class RASAeroMotorsLoader {
             }
         } catch (Exception e) {
             if (warnings != null) {
-                warnings.add("Unable to load motors from the OpenRocket motor database: " + e.getMessage());
+                warnings.add("Unable to load motors from the " + ProductInfo.PRODUCT_NAME + " motor database: "
+                        + e.getMessage());
             }
         }
         return motors;

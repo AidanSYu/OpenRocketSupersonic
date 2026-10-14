@@ -11,6 +11,7 @@ import info.openrocket.core.ServicesForTesting;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Supersonic whole-vehicle normal-force slope and center of pressure against wind-tunnel and
@@ -79,6 +80,26 @@ public class StaticMarginValidationTest {
 			rows.append(String.format(" M%.2f %.2f/%.2f", r[0], cna, r[1]));
 		}
 		double mape = 100 * sum / StaticMarginReferenceData.BASIC_FINNER_RANGE.length;
+		TestLog.println("Basic Finner CNa (Table IX) model/data:" + rows + String.format(" MAPE %.1f%%", mape));
 		assertTrue(mape <= 12.0, String.format("Basic Finner CNa MAPE %.1f%% (model/data):%s", mape, rows));
+	}
+
+	/**
+	 * Transonic residual: from M 1.05 to 1.3 the model's Basic Finner CNa is below the range
+	 * shots (the slender-body interference and the transonic fin bridge do not reach the
+	 * measured 18-19 per rad), and above them from about M 1.35. This tracks that residual so
+	 * a change in it is seen; it is not a validation of the transonic fin lift.
+	 */
+	@Test
+	void basicFinnerTransonicNormalForceSlopeResidual() {
+		Rocket rocket = SupersonicTestRockets.makeBasicFinner();
+		StringBuilder rows = new StringBuilder();
+		for (double[] r : StaticMarginReferenceData.BASIC_FINNER_TRANSONIC_SHOTS) {
+			double cna = StaticMarginReferenceData.evaluate(rocket, r[0], 0.0)[0];
+			double err = 100 * (cna - r[1]) / r[1];
+			rows.append(String.format(" M%.3f %.2f/%.2f (%+.1f%%)", r[0], cna, r[1], err));
+			assertTrue(Math.abs(err) <= 25.0, String.format("Basic Finner transonic CNa:%s", rows));
+		}
+		TestLog.println("Basic Finner transonic CNa model/data:" + rows);
 	}
 }

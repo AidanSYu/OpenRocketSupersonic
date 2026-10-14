@@ -3,6 +3,8 @@ package info.openrocket.core.aerodynamics.barrowman;
 import static info.openrocket.core.models.atmosphere.AtmosphericConditions.GAMMA;
 import static info.openrocket.core.util.MathUtil.pow2;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 import info.openrocket.core.aerodynamics.AblationConfig;
@@ -124,10 +126,14 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	private static final double NOSE_CYLINDER_BLEND_HIGH = 1.2;
 	/** Nose fineness l_N / d for the DATCOM nose-cylinder charts; NaN when this is not a nose. */
 	private final double noseFineness;
-	/** Afterbody-to-nose fineness ratio f_A / f_N, limited to the charted range. */
-	private final double noseAfterbodyRatio;
-	/** Nose plus charted afterbody length, the reference length of the chart CP. */
-	private final double noseCylinderLength;
+	/**
+	 * Cylinders behind the nose (absolute fore-end X and length), in order, over all stages.
+	 * The afterbody length is taken from them per evaluation, cut at the active body's aft
+	 * end: getNextSymmetricComponent crosses stage boundaries, and this calc is kept across
+	 * stage separation.
+	 */
+	private final double[] afterbodyStartX;
+	private final double[] afterbodyLengths;
 	/** Cone-cylinder chart (true) or ogive-cylinder chart (false). */
 	private final boolean coneNose;
 
@@ -206,7 +212,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		// A pointed nose followed by a cylinder: DATCOM supersonic nose-cylinder lift
 		if (shape != null && foreRadius < 1e-9 && aftRadius > 1e-9 && length > 0) {
 			double d = 2 * aftRadius;
-			double afterbody = 0;
+			List<double[]> cylinders = new ArrayList<>();
 			SymmetricComponent s = component.getNextSymmetricComponent();
 			for (int i = 0; s != null && i < 256; i++) {
 				boolean cylinder = s.getLength() > 0
@@ -215,19 +221,87 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				if (!cylinder) {
 					break;
 				}
-				afterbody += s.getLength();
+				cylinders.add(new double[] { absoluteX(s), s.getLength() });
 				s = s.getNextSymmetricComponent();
 			}
+			afterbodyStartX = new double[cylinders.size()];
+			afterbodyLengths = new double[cylinders.size()];
+			for (int i = 0; i < cylinders.size(); i++) {
+				afterbodyStartX[i] = cylinders.get(i)[0];
+				afterbodyLengths[i] = cylinders.get(i)[1];
+			}
 			noseFineness = length / d;
-			noseAfterbodyRatio = Math.min(afterbody / length, NoseCylinderSupersonicLift.MAX_AFTERBODY_RATIO);
-			noseCylinderLength = length * (1 + noseAfterbodyRatio);
-			coneNose = shape == Transition.Shape.CONICAL
-					|| (shape == Transition.Shape.POWER && param >= 0.75);
+			coneNose = isConicalNose(shape, param, length, aftRadius);
 		} else {
 			noseFineness = Double.NaN;
-			noseAfterbodyRatio = 0;
-			noseCylinderLength = 0;
+			afterbodyStartX = new double[0];
+			afterbodyLengths = new double[0];
 			coneNose = false;
+		}
+	}
+
+	/**
+	 * Profile fullness, nose volume over that of the enclosing cylinder, at and below which a
+	 * nose takes the cone-cylinder chart: that of the x^(3/4) power nose, 1 / (1 + 2 n) = 0.4.
+	 * A cone has 1/3, a tangent ogive about 0.53.
+	 */
+	private static final double CONE_CHART_FULLNESS = 0.4;
+
+	/**
+	 * Whether a pointed nose takes the DATCOM cone-cylinder chart rather than the
+	 * ogive-cylinder one. Besides cones and power noses with n &gt;= 3/4 this includes the
+	 * near-conical ogives (a secant ogive tends to a cone as the parameter goes to 0) and
+	 * parabolic noses (parameter 0 is a cone), by the same profile fullness as the power
+	 * rule. Ellipsoid noses are blunt, outside both charts; they take the ogive chart as the
+	 * nearer one.
+	 */
+	static boolean isConicalNose(Transition.Shape shape, double param, double length, double radius) {
+		if (shape == Transition.Shape.CONICAL) {
+			return true;
+		}
+		if (shape == Transition.Shape.POWER) {
+			return param >= 0.75;
+		}
+		if (shape != Transition.Shape.OGIVE && shape != Transition.Shape.PARABOLIC) {
+			return false;
+		}
+		// Simpson's rule on (r/R)^2 over the nose length
+		int n = 400;
+		double sum = 0;
+		for (int i = 0; i <= n; i++) {
+			double r = shape.getRadius(length * i / n, radius, length, param) / radius;
+			double w = (i == 0 || i == n) ? 1 : (i % 2 == 1 ? 4 : 2);
+			sum += w * r * r;
+		}
+		return sum / (3.0 * n) <= CONE_CHART_FULLNESS;
+	}
+
+	/**
+	 * Length of cylinder behind the nose, cut at the aft end of the active body when the
+	 * shock-geometry pass provides it (a separated lower stage is not counted).
+	 */
+	private double noseAfterbodyLength() {
+		double bodyAft = shockGeometry != null ? shockGeometry.getBodyAftX() : Double.NaN;
+		double sum = 0;
+		for (int i = 0; i < afterbodyLengths.length; i++) {
+			double len = afterbodyLengths[i];
+			if (!Double.isNaN(bodyAft)) {
+				len = Math.min(len, bodyAft - afterbodyStartX[i]);
+				if (len <= 1e-9) {
+					break;
+				}
+			}
+			sum += len;
+		}
+		return sum;
+	}
+
+	private static double absoluteX(RocketComponent c) {
+		try {
+			CoordinateIF[] abs = c.toAbsolute(Coordinate.NUL);
+			return abs.length > 0 ? abs[0].getX() : 0;
+		} catch (Exception e) {
+			return 0;
 		}
 	}
 
@@ -324,6 +398,9 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				// Supersonic lift carried onto the cylinder behind the nose, DATCOM 4.2.1.1-21
 				// and 4.2.2.1-23, faded in above M 1 so CNa and CP stay C1 in Mach
 				double beta = Math.sqrt(mach * mach - 1);
+				double noseAfterbodyRatio = Math.min(noseAfterbodyLength() / length,
+						NoseCylinderSupersonicLift.MAX_AFTERBODY_RATIO);
+				double noseCylinderLength = length * (1 + noseAfterbodyRatio);
 				double[] chart = NoseCylinderSupersonicLift.evaluate(beta, noseFineness,
 						noseAfterbodyRatio, coneNose, cpCache / noseCylinderLength);
 				double w = smoothstep((mach - NOSE_CYLINDER_BLEND_LOW)
@@ -906,7 +983,12 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		}
 
 		for (double m = SUPERSONIC_BLEND_LOW + 0.02; m <= MAX_SUPERSONIC_MACH + 0.001; m += 0.05) {
-			double wn = newtonianBlendWeight(m);
+			// A cone keeps its exact (Taylor-Maccoll) surface pressure at every Mach: inviscid
+			// conical flow has no Mach limit, and Modified Newtonian is 15-35% low on sharp
+			// slender cones (Anderson, "Hypersonic and High-Temperature Gas Dynamics", 2006,
+			// Ch. 3). Past detachment calculateConeSurfaceCp already takes the Newtonian
+			// form, so the blend is kept for the shock-expansion shapes only.
+			double wn = isCone ? 0 : newtonianBlendWeight(m);
 			double analytical = 0;
 			if (wn < 1) {
 				analytical = isCone ? calculateConeTaylorMaccollCd(m) : calculateShockExpansionCd(m);

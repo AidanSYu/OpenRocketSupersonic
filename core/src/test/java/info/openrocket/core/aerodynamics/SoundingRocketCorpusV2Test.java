@@ -1,5 +1,6 @@
 package info.openrocket.core.aerodynamics;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -261,10 +262,13 @@ public class SoundingRocketCorpusV2Test {
     private static final Set<String> HISTORICAL_KNOWN_FAILURES = Set.of();
     /** Per-vehicle |error| ceiling for the other historical solids (worst now about 22 %). */
     private static final double HISTORICAL_ROW_CEILING_PCT = 30.0;
-    /** Mean |error| ceiling over the historical solids that flew (13.3 % now, about 25 % at round 1). */
+    /** Mean |error| ceiling over the historical solids that flew (13.1 % now, about 25 % at round 1). */
     private static final double HISTORICAL_MEAN_CEILING_PCT = 20.0;
-    /** Ceiling for a known failure: beyond it the failure has got materially worse. */
-    private static final double KNOWN_FAILURE_CEILING_PCT = 90.0;
+    /**
+     * Ceiling for a known failure: beyond it the failure has got materially worse (HEROS 3 is at
+     * 58 %, the secant Arcas at 44-46 %; at round 1 the Arcas tumbled to -85 %).
+     */
+    private static final double KNOWN_FAILURE_CEILING_PCT = 60.0;
 
     private static void checkAccuracy(List<Row> rows, Set<String> knownFailures, double rowCeilingPct,
             double meanCeilingPct) {
@@ -273,6 +277,7 @@ public class SoundingRocketCorpusV2Test {
         for (Row r : rows) {
             double err = Math.abs(r.errPct());
             assertTrue(Double.isFinite(err), r.vehicle + " did not fly: " + r.note);
+            assertFalse(r.tumbledBeforeApogee, r.vehicle + " tumbled before apogee");
             double ceiling = knownFailures.contains(r.vehicle) ? KNOWN_FAILURE_CEILING_PCT : rowCeilingPct;
             assertTrue(err <= ceiling, String.format(Locale.US, "%s apogee error %.1f %% exceeds %.0f %%",
                     r.vehicle, r.errPct(), ceiling));
@@ -551,13 +556,15 @@ public class SoundingRocketCorpusV2Test {
                         String note = intentionalCutoff
                                 ? "ASCENT-ONLY-CUTOFF (apogee captured)"
                                 : "DESCENT-NAN (apogee captured): " + simErr[0].getMessage();
-                        return new Row(vehicle, sourceDoc, apogeeRealFt,
+                        Row row = new Row(vehicle, sourceDoc, apogeeRealFt,
                                 partialApogeeFt,
                                 partial.getMaxMachNumber(),
                                 partial.getMaxVelocity(),
                                 partial.getMaxAcceleration(),
                                 partial.getFlightTime(),
                                 note);
+                        row.tumbledBeforeApogee = tumbledBeforeApogee(partial);
+                        return row;
                     }
                 }
                 return new Row(vehicle, sourceDoc, apogeeRealFt, Double.NaN,
@@ -601,9 +608,11 @@ public class SoundingRocketCorpusV2Test {
                         hasMotors, data.getFlightTime(),
                         warns.length() > 200 ? warns.substring(0, 200) + "..." : warns);
             }
-            return new Row(vehicle, sourceDoc, apogeeRealFt, apogeeFt,
+            Row row = new Row(vehicle, sourceDoc, apogeeRealFt, apogeeFt,
                     data.getMaxMachNumber(), data.getMaxVelocity(),
                     data.getMaxAcceleration(), data.getFlightTime(), diagnostic);
+            row.tumbledBeforeApogee = tumbledBeforeApogee(data);
+            return row;
         } catch (Throwable th) {
             return new Row(vehicle, sourceDoc, apogeeRealFt, Double.NaN,
                     "LOAD ERROR: " + th.getClass().getSimpleName() + ": " + th.getMessage());
@@ -945,6 +954,17 @@ public class SoundingRocketCorpusV2Test {
                 label, spec, model, diffPct);
     }
 
+    /** Whether the rocket's own (first) branch recorded a TUMBLE event before its apogee. */
+    private static boolean tumbledBeforeApogee(FlightData data) {
+        FlightDataBranch branch = data.getBranch(0);
+        FlightEvent tumble = branch.getFirstEvent(FlightEvent.Type.TUMBLE);
+        if (tumble == null) {
+            return false;
+        }
+        FlightEvent apogee = branch.getFirstEvent(FlightEvent.Type.APOGEE);
+        return apogee == null || tumble.getTime() < apogee.getTime();
+    }
+
     /** The corpus is part of the repository: a missing directory fails the slow tier. */
     private static File findDir(String relativePath) {
         return TestRepo.find(relativePath);
@@ -960,6 +980,8 @@ public class SoundingRocketCorpusV2Test {
         final double maxAccelMps2;
         final double flightTimeS;
         final String note;
+        /** Whether the rocket's own branch recorded a TUMBLE event before its apogee. */
+        boolean tumbledBeforeApogee;
 
         Row(String vehicle, String sourceDoc, double apogeeRealFt, double apogeeOrpFt, String note) {
             this(vehicle, sourceDoc, apogeeRealFt, apogeeOrpFt,

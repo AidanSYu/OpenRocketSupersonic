@@ -155,7 +155,9 @@ public class PittsNielsenKaattari {
 	 * root leading edge and eta inboard from the root over the body strip 0 &lt; eta &lt; d;
 	 * the carry-over region lies between the Mach lines xi = beta eta and
 	 * xi = c_r + beta eta from the root leading and trailing edges, and is cut at
-	 * xi = c_r + afterbody where the body ends.
+	 * xi = c_r + afterbody where the body ends. A body that ends ahead of the root trailing
+	 * edge (a panel overhanging the body end, negative afterbody) also cuts the region along
+	 * the root chord; one that ends ahead of the root leading edge carries nothing.
 	 * <p>
 	 * Written with n = tan(Lambda_LE) = 1/m, so an unswept edge (m infinite) is regular:
 	 * <pre>
@@ -168,7 +170,8 @@ public class PittsNielsenKaattari {
 	 * @param tanLE     tangent of the panel leading-edge sweep, &gt;= 0
 	 * @param diameter  body diameter d at the panel root
 	 * @param rootChord panel root chord c_r
-	 * @param afterbody body length behind the root trailing edge, &gt;= 0 (infinite for a long afterbody)
+	 * @param afterbody body length behind the root trailing edge (infinite for a long afterbody, negative
+	 *                  where the panel overhangs the body end)
 	 * @return {lift / (q alpha) of one panel's carry-over in units of length squared, its
 	 *         center of pressure measured aft from the root leading edge}
 	 */
@@ -178,7 +181,7 @@ public class PittsNielsenKaattari {
 			return new double[] { 0, 0 };
 		}
 		double n = Math.max(tanLE, 0);
-		double after = Math.max(afterbody, 0);
+		double after = Math.max(afterbody, -rootChord);
 		boolean subsonicEdge = n >= beta * (1 - SONIC_EDGE_BAND);
 
 		// The strip ends at eta = d or where the region closes against the body end

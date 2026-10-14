@@ -87,6 +87,11 @@ public class FinSetCalc extends RocketComponentCalc {
 
 	/** Aft end of the body chain from the component tree; see {@link #afterbodyLength()}. */
 	private final double staticBodyAftX;
+	/**
+	 * Whether the fins sit on the main (on-axis) body, whose aft end the shock-geometry pass
+	 * reports; fins on a pod or side booster use their own body chain instead.
+	 */
+	private final boolean onMainBody;
 
 	// Aeroelastic coupling parameters (Phase 9a)
 	private final double shearModulus; // Shear modulus of fin material (Pa)
@@ -125,6 +130,7 @@ public class FinSetCalc extends RocketComponentCalc {
 		}
 		this.xFinFromNose = Math.max(xFin, 0.01); // floor to avoid degenerate cases
 		this.staticBodyAftX = computeStaticBodyAftX(component);
+		this.onMainBody = isOnMainBody(component);
 
 		// Aeroelastic parameters from fin material
 		String materialName = (component.getMaterial() != null) ? component.getMaterial().getName() : null;
@@ -411,22 +417,45 @@ public class FinSetCalc extends RocketComponentCalc {
 	/**
 	 * Length of body behind the fin root trailing edge, from the active body's aft end in the
 	 * shock-geometry pass, else from the component tree; infinite (a long afterbody) when
-	 * neither is available.
+	 * neither is available. Negative where the root chord overhangs the body end, so that the
+	 * carry-over is cut along the root chord too.
 	 */
 	private double afterbodyLength() {
-		double bodyAft = shockGeometry != null ? shockGeometry.getBodyAftX() : Double.NaN;
+		double bodyAft = shockGeometry != null && onMainBody ? shockGeometry.getBodyAftX() : Double.NaN;
 		if (Double.isNaN(bodyAft)) {
 			bodyAft = staticBodyAftX;
 		}
 		if (Double.isNaN(bodyAft)) {
 			return Double.POSITIVE_INFINITY;
 		}
-		return Math.max(bodyAft - (componentAbsoluteX + chordTrail[0]), 0);
+		return bodyAft - (componentAbsoluteX + chordTrail[0]);
+	}
+
+	/**
+	 * Whether the body the fin set is mounted on lies on the rocket axis, as the main body of
+	 * the shock-geometry pass does (an on-axis pod set counts as main body).
+	 */
+	private static boolean isOnMainBody(FinSet component) {
+		RocketComponent parent = component.getParent();
+		if (parent == null) {
+			return true;
+		}
+		try {
+			for (CoordinateIF c : parent.toAbsolute(Coordinate.NUL)) {
+				if (Math.hypot(c.getY(), c.getZ()) <= 1e-6) {
+					return true;
+				}
+			}
+			return false;
+		} catch (Exception e) {
+			return true;
+		}
 	}
 
 	/**
 	 * Aft end of the body chain the fin set is mounted on, from the component tree (all
-	 * stages), used when no shock-geometry pass provides the active body's aft end.
+	 * stages), used when no shock-geometry pass provides the active body's aft end and for
+	 * fins on a pod or side booster.
 	 */
 	private static double computeStaticBodyAftX(FinSet component) {
 		if (!(component.getParent() instanceof SymmetricComponent)) {

@@ -19,6 +19,7 @@ import info.openrocket.core.rocketcomponent.BodyTube;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.TestLog;
 
 /**
  * Low-aspect-ratio delta fins of NASA TM X-653 (Jorgensen, Spahr &amp; Hill 1962): 20 deg
@@ -72,9 +73,17 @@ public class NasaTmX653K1FloorTest {
 	// 0.0481 per deg at M 5.82; forebody N_B C, figure 3(a): 0.0358 and 0.028 per deg.
 	// Fin increments 0.0257 and 0.0201 per deg = 1.47 and 1.15 per rad.
 	// The report gives +-0.0015 per deg on each CNa; with the reading of the scanned
-	// figures the increment is uncertain by about +-0.004 per deg (+-15-20 %).
-	// The model with half the panel lift slope (2/beta, one face) and no carry-over gave
-	// 0.66 and 0.46 per rad, 55-60 % low.
+	// figures the increment is uncertain by about +-0.004 per deg, +-15.6 % at M 4.06 and
+	// +-19.9 % at M 5.82. The gate is that 20 %; the model's +16.9 % at M 4.06 (1.72 per rad)
+	// lies outside the +-15.6 % there. The model with half the panel lift slope (2/beta, one
+	// face) and no carry-over gave 0.66 and 0.46 per rad, 55-60 % low.
+	//
+	// Figure 11(a) also has sharp-finned points near M 3.0 and 5.1; they are not used until
+	// the matching forebody values are read from figure 3(a) (the former M 3.0 and 5.11
+	// values here were not the report's). The forebody itself is subtracted, so this does not
+	// check the nose-cylinder lift: the model's sharp cone plus 2 d forebody is 2.87 per rad
+	// (0.050 per deg) at M 4-6, where figure 3(a) reads roughly 0.04-0.045 per deg for N_S C
+	// (approximate reading; see SUPERSONIC_MODELING.md, Known limitations).
 	// ─────────────────────────────────────────────────────────────────────────
 
 	private static double computeFinIncrement(double mach) {
@@ -94,6 +103,8 @@ public class NasaTmX653K1FloorTest {
 	void testFinIncrementVsTmX653(double mach, double observedPerRad) {
 		double predicted = computeFinIncrement(mach);
 		double errorPct = Math.abs(predicted - observedPerRad) / observedPerRad * 100.0;
+		TestLog.printf("TM X-653 fin increment M %.2f: model %.3f /rad, data %.3f /rad (%+.1f %%)%n",
+				mach, predicted, observedPerRad, 100.0 * (predicted - observedPerRad) / observedPerRad);
 		assertTrue(errorPct < 20.0,
 				String.format("M=%.2f: fin CNa increment predicted=%.3f/rad, observed=%.3f/rad, error=%.1f%%",
 						mach, predicted, observedPerRad, errorPct));

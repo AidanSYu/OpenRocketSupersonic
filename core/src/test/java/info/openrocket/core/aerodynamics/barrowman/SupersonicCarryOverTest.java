@@ -10,11 +10,13 @@ import com.google.inject.Guice;
 
 import info.openrocket.core.ServicesForTesting;
 import info.openrocket.core.aerodynamics.FlightConditions;
+import info.openrocket.core.aerodynamics.ShockGeometry;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.AxialStage;
 import info.openrocket.core.rocketcomponent.BodyTube;
 import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.NoseCone;
+import info.openrocket.core.rocketcomponent.PodSet;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
@@ -168,5 +170,130 @@ public class SupersonicCarryOverTest {
 		assertEquals(0.0, f.slenderCarryOver, 1e-12);
 		assertTrue(f.supersonicCarryOver > 0.02, "carry-over " + f.supersonicCarryOver);
 		assertTrue(f.supersonicCarryOver < PittsNielsenKaattari.kBWSlenderBody(tau));
+	}
+
+	@Test
+	public void bodyEndingAheadOfTrailingEdgeCutsTheRootChord() {
+		// A panel overhanging the body end carries nothing over behind the body end
+		double beta = Math.sqrt(3);
+		double d = 0.1;
+		double cr = 0.15;
+		double[] flush = PittsNielsenKaattari.supersonicCarryOver(beta, 0.5, d, cr, 0.0);
+		double[] overhang = PittsNielsenKaattari.supersonicCarryOver(beta, 0.5, d, cr, -0.05);
+		assertTrue(overhang[0] < 0.7 * flush[0], "overhang " + overhang[0] + " vs flush " + flush[0]);
+		assertTrue(overhang[1] < cr - 0.05, "carry-over CP ahead of the body end, was " + overhang[1]);
+		// A body ending ahead of the root leading edge carries nothing
+		assertEquals(0.0, PittsNielsenKaattari.supersonicCarryOver(beta, 0.5, d, cr, -0.2)[0], 0.0);
+	}
+
+	@Test
+	public void overhangingFinsCarryLessThanFlushFins() {
+		double[] carry = new double[2];
+		double[] afterbodies = { 0.0, -0.05 };
+		for (int i = 0; i < 2; i++) {
+			TrapezoidFinSet fins = finnedBody(afterbodies[i]);
+			FinSetCalc calc = new FinSetCalc(fins);
+			FlightConditions c = new FlightConditions(((Rocket) fins.getRoot()).getSelectedConfiguration());
+			c.setMach(2.0);
+			carry[i] = calc.computeFinBodyInterference(2.0, 0.05 / 0.15, calc.calculateFinCNa1(c), c.getRefArea())
+					.supersonicCarryOver;
+		}
+		assertTrue(carry[0] > 0.02, "test premise: carry-over active, was " + carry[0]);
+		assertTrue(carry[1] < 0.7 * carry[0], "overhang " + carry[1] + " vs flush " + carry[0]);
+	}
+
+	/**
+	 * Fins on a pod measure their afterbody on the pod, not on the core, whose aft end is what
+	 * the shock-geometry pass reports.
+	 */
+	@Test
+	public void podFinsUseTheirOwnBodyEnd() {
+		Rocket rocket = new Rocket();
+		AxialStage stage = new AxialStage();
+		rocket.addChild(stage);
+		stage.addChild(new NoseCone(Transition.Shape.OGIVE, 0.3, 0.05));
+		BodyTube core = new BodyTube(1.0, 0.05, 0.001);
+		stage.addChild(core);
+		PodSet pods = new PodSet();
+		core.addChild(pods);
+		pods.setInstanceCount(2);
+		pods.setRadiusOffset(0.15);
+		pods.setAxialMethod(AxialMethod.TOP);
+		pods.setAxialOffset(0.0);
+		BodyTube pod = new BodyTube(0.5, 0.03, 0.001);
+		pods.addChild(pod);
+		TrapezoidFinSet fins = new TrapezoidFinSet(3, 0.1, 0.05, 0.04, 0.05);
+		fins.setThickness(0.003);
+		fins.setAxialMethod(AxialMethod.BOTTOM);
+		fins.setAxialOffset(0.0);
+		pod.addChild(fins);
+		rocket.enableEvents();
+
+		FlightConditions c = new FlightConditions(rocket.getSelectedConfiguration());
+		c.setMach(3.0);
+		FinSetCalc calc = new FinSetCalc(fins);
+		double cna1 = calc.calculateFinCNa1(c);
+		double tau = 0.03 / 0.08;
+		FinSetCalc.FinBodyInterference ownBody = calc.computeFinBodyInterference(3.0, tau, cna1, c.getRefArea());
+		calc.setShockGeometry(ShockGeometry.compute(rocket.getSelectedConfiguration(), c));
+		FinSetCalc.FinBodyInterference withPass = calc.computeFinBodyInterference(3.0, tau, cna1, c.getRefArea());
+		assertTrue(ownBody.supersonicCarryOver > 0, "test premise: carry-over active");
+		assertEquals(ownBody.supersonicCarryOver, withPass.supersonicCarryOver, 1e-12);
+		assertEquals(ownBody.carryOverCP, withPass.carryOverCP, 1e-12);
+	}
+
+	/**
+	 * Shape of the total interference factor K_W(B) + K_B(W) in Mach, which adds to the
+	 * transonic fin CNa hump (SUPERSONIC_MODELING.md 9c): Barrowman's 1 + tau to M 0.8 (subsonic
+	 * parity; Barrowman leaves out the carry-over), rising to the slender-body (1 + tau)^2 by
+	 * M 1.2, then falling where Report 1307's planar supersonic carry-over takes over (eq. 22
+	 * parameter 4-5, from M 1.1 to 2 for these panels). This pins that shape: Barrowman below
+	 * M 0.8, no rise above M 1.2, never above the slender-body value, and no step larger than
+	 * 2% per 0.005 in Mach.
+	 */
+	@Test
+	public void interferenceFactorRisesToTheSlenderBodyValueThenFalls() {
+		double[][] panels = { { 0.15, 0.08, 0.07, 0.10, 0.0 }, { 0.15, 0.08, 0.07, 0.10, 0.5 },
+				{ 0.15, 0.06, 0.0, 0.10, 0.0 }, { 0.15, 0.06, 0.10, 0.10, 0.0 }, { 0.30, 0.10, 0.25, 0.10, 0.0 },
+				{ 0.10, 0.10, 0.0, 0.20, 0.0 }, { 0.20, 0.05, 0.15, 0.05, 0.0 } };
+		for (double[] p : panels) {
+			Rocket rocket = new Rocket();
+			AxialStage stage = new AxialStage();
+			rocket.addChild(stage);
+			stage.addChild(new NoseCone(Transition.Shape.OGIVE, 0.3, 0.05));
+			BodyTube body = new BodyTube(1.0 + p[4], 0.05, 0.001);
+			stage.addChild(body);
+			TrapezoidFinSet fins = new TrapezoidFinSet(4, p[0], p[1], p[2], p[3]);
+			fins.setThickness(0.003);
+			fins.setAxialMethod(AxialMethod.BOTTOM);
+			fins.setAxialOffset(-p[4]);
+			body.addChild(fins);
+			rocket.enableEvents();
+			FinSetCalc calc = new FinSetCalc(fins);
+			double tau = 0.05 / (0.05 + p[3]);
+			String panel = "panel cr " + p[0] + " ct " + p[1] + " sweep " + p[2] + " span " + p[3];
+
+			double previous = Double.NaN;
+			for (int k = 0; k <= 1580; k++) {
+				double mach = 0.1 + 0.005 * k;
+				FlightConditions c = new FlightConditions(rocket.getSelectedConfiguration());
+				c.setMach(mach);
+				FinSetCalc.FinBodyInterference f = calc.computeFinBodyInterference(mach, tau,
+						calc.calculateFinCNa1(c), c.getRefArea());
+				double total = f.finFactor + f.slenderCarryOver + f.supersonicCarryOver;
+				assertTrue(total <= (1 + tau) * (1 + tau) + 1e-9, panel + " above slender body at M " + mach);
+				if (!Double.isNaN(previous)) {
+					double step = (total - previous) / previous;
+					assertTrue(Math.abs(step) < 0.02, panel + " step " + step + " at M " + mach);
+					if (mach > 1.2 + 1e-9) {
+						assertTrue(step < 5e-4, panel + " rises above M 1.2: " + step + " at M " + mach);
+					}
+				}
+				if (mach <= 0.8) {
+					assertEquals(1 + tau, total, 1e-12, panel + " Barrowman below M 0.8");
+				}
+				previous = total;
+			}
+		}
 	}
 }

@@ -589,6 +589,7 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 					SimulationStatus boosterStatus = new SimulationStatus(currentStatus);
 					// A separating stage is not leaving a rail, so it gets no launch-transient exemption
 					boosterStatus.endLaunchTransient();
+					boosterStatus.markSeparatedStage();
 
 					// Prepare the new simulation branch
 					boosterStatus.setFlightDataBranch(new FlightDataBranch(boosterStage.getName(), boosterStage, currentStatus.getFlightDataBranch()));
@@ -715,9 +716,15 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 					break;
 				
 				final boolean tooMuchThrust = currentStatus.getFlightDataBranch().getLast(FlightDataType.TYPE_THRUST_FORCE) > THRUST_TUMBLE_CONDITION;
-				if (tooMuchThrust) {
+				if (tooMuchThrust && !currentStatus.isSeparatedStage()) {
 					currentStatus.abortSimulation(SimulationAbort.Cause.TUMBLE_UNDER_THRUST);
 				} else {
+					// A separated stage or pod set that tumbles while its motor tails off is not
+					// the rocket under design: it tumbles (the tumble model has no thrust), with a
+					// warning, instead of aborting the whole simulation
+					if (tooMuchThrust) {
+						currentStatus.addWarning(Warning.TUMBLE_UNDER_THRUST);
+					}
 					currentStepper = tumbleStepper;
 					currentStatus = currentStepper.initialize(currentStatus);
 					

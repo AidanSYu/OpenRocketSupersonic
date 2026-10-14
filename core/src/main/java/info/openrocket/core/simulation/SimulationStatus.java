@@ -95,6 +95,9 @@ public class SimulationStatus implements Cloneable, Monitorable {
 	 */
 	private boolean launchTransient = false;
 
+	/** True for the branch of a stage (or pod set) that has separated from the rocket. */
+	private boolean separatedStage = false;
+
 	/** Set to true when apogee has been detected. */
 	private boolean apogeeReached = false;
 
@@ -209,6 +212,7 @@ public class SimulationStatus implements Cloneable, Monitorable {
 		this.liftoff = orig.liftoff;
 		this.launchRodCleared = orig.launchRodCleared;
 		this.launchTransient = orig.launchTransient;
+		this.separatedStage = orig.separatedStage;
 		this.apogeeReached = orig.apogeeReached;
 		this.tumbling = orig.tumbling;
 		this.landed = orig.landed;
@@ -420,6 +424,20 @@ public class SimulationStatus implements Cloneable, Monitorable {
 		if (launchTransient && !Double.isNaN(previousAoa) && !(aoa < previousAoa)) {
 			endLaunchTransient();
 		}
+	}
+
+	/** Mark this status as the branch of a stage that has separated from the rocket. */
+	public void markSeparatedStage() {
+		separatedStage = true;
+		modID = new ModID();
+	}
+
+	/**
+	 * @return whether this is the branch of a stage (or pod set) that has separated from the
+	 *         rocket, rather than the rocket itself
+	 */
+	public boolean isSeparatedStage() {
+		return separatedStage;
 	}
 
 	/** End the post-rail-exit transient, e.g. for a stage that separates from the rocket. */

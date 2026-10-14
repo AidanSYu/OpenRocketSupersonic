@@ -172,8 +172,11 @@ public class SupersonicBaselineTest {
 	@ParameterizedTest(name = "Cone-Cylinder-Fins CNa at M{0}")
 	@CsvSource({
 			"0.3,  8.471678",
-			"1.0,  11.071041", // P3 two-face 4/beta fin lift, transonic end (was 9.414960)
-			"1.5,  11.379165", // P1/P3 4/beta fin lift + NACA 1307 interference (was 6.414273)
+			// The M 1.0 and 1.5 rows include the known transonic fin-lift hump (SUPERSONIC_MODELING.md
+			// 9b-9d): CNa above the M 0.3 value is not validated physics, and a fix of the hump
+			// will move them
+			"1.0,  11.071041", // P3 two-face 4/beta fin lift, transonic end (was 9.414960); known residual
+			"1.5,  11.379165", // P1/P3 4/beta fin lift + NACA 1307 interference (was 6.414273); known residual
 			"2.0,  8.658276", // P1/P3 4/beta fin lift + NACA 1307 interference (was 5.008001)
 			"3.0,  6.822227", // P1/P3 4/beta fin lift + NACA 1307 interference (was 4.053841)
 			"5.0,  5.541006", // P1/P3 4/beta fin lift + NACA 1307 interference (was 3.421468)

@@ -40,12 +40,10 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 public class ExampleFilesTest extends BaseTestCase {
@@ -59,9 +57,6 @@ public class ExampleFilesTest extends BaseTestCase {
 
 	private static final Map<String, ExpectedWarnings> EXPECTATIONS = new HashMap<>();
 
-	/** Simulations ("file/simulation") that abort by design; every other one must complete. */
-	private static final Set<String> EXPECTED_ABORTS = Set.of(
-			"Pods--powered with recovery deployment.ork/Powered Pods with Recovery Devices");
 	static {
 		EXPECTATIONS.put("A simple model rocket.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
@@ -183,14 +178,15 @@ public class ExampleFilesTest extends BaseTestCase {
 
 		// Powered Pods with Recovery Devices: the pods separate during their motors' tail-off and
 		// are statically unstable on their own (CG 0.761 m aft of CP 0.732 m), so a separated pod
-		// diverges, passes 15 deg AoA (informative=1 is Warning.HIGH_AOA) and the simulation aborts
-		// with "tumble under thrust" in the pod branch (see EXPECTED_ABORTS). The quadratic damping
-		// heuristic about the nose tip had held the pod's attitude. The unpowered pods pass 15 deg
-		// the same way before they tumble (informative=1), with no thrust to abort on.
+		// diverges, passes 15 deg AoA (informative=1 is Warning.HIGH_AOA) and tumbles while its
+		// motor still has thrust (critical=1 is Warning.TUMBLE_UNDER_THRUST). A separated stage
+		// tumbling under thrust no longer aborts the simulation; only the rocket itself does.
+		// The quadratic damping heuristic about the nose tip had held the pod's attitude. The
+		// unpowered pods pass 15 deg the same way before they tumble (informative=1).
 		EXPECTATIONS.put("Pods--powered with recovery deployment.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("BoosterOnly [Turn off Sustainer]", 0, 0, 0)
-				.simulationWarnings("Powered Pods with Recovery Devices", 1, 0, 0)
+				.simulationWarnings("Powered Pods with Recovery Devices", 1, 0, 1)
 				.simulationWarnings("Sustainer Only [Turn Off Booster]", 0, 0, 0)
 				.simulationWarnings("Unpowered Pods", 1, 0, 0)
 				.build());
@@ -322,13 +318,9 @@ public class ExampleFilesTest extends BaseTestCase {
 						(warnings == null ? "<null WarningSet>" : formatWarnings(warnings)));
 			}
 
-			if (EXPECTED_ABORTS.contains(fileName + "/" + simulation.getName())) {
-				assertTrue(simulation.hasErrors(),
-						() -> "Simulation expected to abort for " + orkFile + " (" + simulation.getName() + ")");
-			} else {
-				assertFalse(simulation.hasErrors(),
-						() -> "Simulation aborted for " + orkFile + " (" + simulation.getName() + ")");
-			}
+			// Every bundled example simulation must complete
+			assertFalse(simulation.hasErrors(),
+					() -> "Simulation aborted for " + orkFile + " (" + simulation.getName() + ")");
 		}
 
 		if (expected == null) {

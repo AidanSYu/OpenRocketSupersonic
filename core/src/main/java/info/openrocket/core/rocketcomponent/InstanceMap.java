@@ -4,70 +4,79 @@ import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 import info.openrocket.core.util.Transformation;
 
 /**
+ * The active component instances of a configuration, keyed by component.
+ * <p>
+ * Iterates in insertion order, i.e. component-tree order. A RocketComponent hashes by its
+ * random UUID, so a hash map's own iteration order changes every time a design is loaded;
+ * the aerodynamic calculators sum per-component terms while iterating this map, and
+ * floating-point sums in a different order differ in the last bits, which made seeded
+ * simulations differ run to run. The map is therefore a synchronized LinkedHashMap
+ * behind the {@link AbstractMap} interface: every mutator (including the Map default
+ * methods putIfAbsent, compute, merge, ... and putAll) goes through {@link #put} and
+ * {@link #remove(Object)}, and every view (entrySet, keySet, values, forEach) is a
+ * read-only snapshot in insertion order.
  *
  * @author teyrana (aka Daniel Williams) <equipoise@gmail.com>
  *
  */
-public class InstanceMap extends ConcurrentHashMap<RocketComponent, ArrayList<InstanceContext>> {
+public class InstanceMap extends AbstractMap<RocketComponent, ArrayList<InstanceContext>> {
 
-	/**
-	 * Keys in insertion order, i.e. component-tree order. A RocketComponent hashes by its
-	 * random UUID, so the hash map's own iteration order changes every time a design is
-	 * loaded; the aerodynamic calculators sum per-component terms while iterating this map,
-	 * and floating-point sums in a different order differ in the last bits, which made
-	 * seeded simulations differ run to run.
-	 */
-	private final List<RocketComponent> insertionOrder = new CopyOnWriteArrayList<>();
+	private final Map<RocketComponent, ArrayList<InstanceContext>> map = new LinkedHashMap<>();
 
 	// =========== Public Functions ========================
 
-	// public InstanceMap() {}
-
 	@Override
-	public ArrayList<InstanceContext> put(RocketComponent key, ArrayList<InstanceContext> value) {
-		ArrayList<InstanceContext> previous = super.put(key, value);
-		if (previous == null) {
-			insertionOrder.add(key);
+	public synchronized ArrayList<InstanceContext> put(RocketComponent key, ArrayList<InstanceContext> value) {
+		if (key == null || value == null) {
+			throw new NullPointerException();
 		}
-		return previous;
+		return map.put(key, value);
 	}
 
 	@Override
-	public ArrayList<InstanceContext> remove(Object key) {
-		ArrayList<InstanceContext> previous = super.remove(key);
-		if (previous != null) {
-			insertionOrder.remove(key);
-		}
-		return previous;
+	public synchronized ArrayList<InstanceContext> get(Object key) {
+		return map.get(key);
 	}
 
 	@Override
-	public void clear() {
-		super.clear();
-		insertionOrder.clear();
+	public synchronized boolean containsKey(Object key) {
+		return map.containsKey(key);
+	}
+
+	@Override
+	public synchronized ArrayList<InstanceContext> remove(Object key) {
+		return map.remove(key);
+	}
+
+	@Override
+	public synchronized void clear() {
+		map.clear();
+	}
+
+	@Override
+	public synchronized int size() {
+		return map.size();
+	}
+
+	@Override
+	public synchronized boolean isEmpty() {
+		return map.isEmpty();
 	}
 
 	/**
 	 * @return the components in insertion (component-tree) order; a snapshot
 	 */
-	public List<RocketComponent> keysInOrder() {
-		List<RocketComponent> keys = new ArrayList<>(insertionOrder.size());
-		for (RocketComponent key : insertionOrder) {
-			if (containsKey(key)) {
-				keys.add(key);
-			}
-		}
-		return keys;
+	public synchronized List<RocketComponent> keysInOrder() {
+		return new ArrayList<>(map.keySet());
 	}
 
 	/**
@@ -75,30 +84,28 @@ public class InstanceMap extends ConcurrentHashMap<RocketComponent, ArrayList<In
 	 * reproducible. A read-only snapshot.
 	 */
 	@Override
-	public Set<Map.Entry<RocketComponent, ArrayList<InstanceContext>>> entrySet() {
+	public synchronized Set<Map.Entry<RocketComponent, ArrayList<InstanceContext>>> entrySet() {
 		Set<Map.Entry<RocketComponent, ArrayList<InstanceContext>>> entries = new LinkedHashSet<>();
-		for (RocketComponent key : insertionOrder) {
-			ArrayList<InstanceContext> value = get(key);
-			if (value != null) {
-				entries.add(new AbstractMap.SimpleImmutableEntry<>(key, value));
-			}
+		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> e : map.entrySet()) {
+			entries.add(new AbstractMap.SimpleImmutableEntry<>(e.getKey(), e.getValue()));
 		}
 		return Collections.unmodifiableSet(entries);
+	}
+
+	/**
+	 * The keys in insertion (component-tree) order. A read-only snapshot.
+	 */
+	@Override
+	public synchronized Set<RocketComponent> keySet() {
+		return Collections.unmodifiableSet(new LinkedHashSet<>(map.keySet()));
 	}
 
 	/**
 	 * The values in insertion (component-tree) order. A read-only snapshot.
 	 */
 	@Override
-	public Collection<ArrayList<InstanceContext>> values() {
-		List<ArrayList<InstanceContext>> values = new ArrayList<>(insertionOrder.size());
-		for (RocketComponent key : insertionOrder) {
-			ArrayList<InstanceContext> value = get(key);
-			if (value != null) {
-				values.add(value);
-			}
-		}
-		return Collections.unmodifiableList(values);
+	public synchronized Collection<ArrayList<InstanceContext>> values() {
+		return Collections.unmodifiableList(new ArrayList<>(map.values()));
 	}
 
 	public int count(final RocketComponent key) {
@@ -109,7 +116,7 @@ public class InstanceMap extends ConcurrentHashMap<RocketComponent, ArrayList<In
 		}
 	}
 
-	public void emplace(final RocketComponent component, int number, final Transformation transform) {
+	public synchronized void emplace(final RocketComponent component, int number, final Transformation transform) {
 		if (!containsKey(component)) {
 			put(component, new ArrayList<>());
 		}

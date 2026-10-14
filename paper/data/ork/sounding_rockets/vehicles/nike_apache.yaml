@@ -186,12 +186,15 @@ stages:
       le_sweep_angle_deg: 53.0        # AEDC Fig 2 (model) explicit; same on full-scale (no scale on angle)
       root_chord_in: 18.20             # AEDC Fig 2: 6.461 in model / 0.355
       tip_chord_in:   4.90             # AEDC Fig 2: 1.738 in model / 0.355
-      span_per_fin_in: 9.97            # AEDC Fig 2: 3.538 in model / 0.355 (height from body to tip)
-      tip_to_tip_in:  25.5             # Handbook Fig 6 directly (matches AEDC: 2*9.97 + 6.5 motor = 26.4 ?)
-      # Note: Handbook Fig 6 labels overall fin assembly span "25.5"" (tip-to-tip);
-      # that implies span_per_fin = (25.5 - 6.5)/2 = 9.50 in, vs AEDC scaling 9.97 in.
-      # ~5% discrepancy attributed to Fig 6 being a vehicle outline schematic
-      # while AEDC measured the actual flight-model fins. Adopting AEDC value.
+      span_per_fin_in: 9.97            # AEDC Fig 2: 3.538 in model / 0.355, measured from the 2.310 in (model) fin-shroud surface
+      tip_to_tip_in:  25.5             # Handbook Fig 6 directly
+      # Note: AEDC Fig 2 dimensions the 3.538 in fin height from the fin shroud (the
+      # model's 2.310 in maximum diameter), and the orks mount the fins on the 7.5 in
+      # shroud of Handbook Fig 6, so tip to tip is 7.5 + 2 * 9.97 = 27.44 in against the
+      # 25.5 in of Fig 6, which implies (25.5 - 7.5)/2 = 9.0 in from the shroud. The AEDC
+      # 0.355 scale makes the shroud 2.310 / 0.355 = 6.5 in, so the two sources disagree on
+      # scale by 7.5/6.5. Adopting the AEDC fin dimensions (measured on the flight-model
+      # fins); the span is 8 % above Fig 6.
       sweep_length_in: 13.30           # derived: (root_chord - tip_chord) = 13.30 in (LE-aligned, TE square)
       thickness_in: 0.225              # AEDC Fig 2: 0.080 in model / 0.355; rounded LE 0.040R model -> 0.113 in full
       cross_section: rounded-LE wedge with 0.040R model (0.113-in full-scale) leading-edge radius

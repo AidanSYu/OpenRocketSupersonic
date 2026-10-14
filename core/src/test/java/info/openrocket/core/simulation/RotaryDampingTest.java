@@ -59,11 +59,12 @@ public class RotaryDampingTest extends BaseTestCase {
 		return new int[] { start, apogee };
 	}
 
-	@Test
-	public void flightDampingIsLinearInTheBodyRates() throws SimulationException {
-		Simulation sim = alphaSimulation();
-		sim.simulate();
-		FlightDataBranch b = sim.getSimulatedData().getBranch(0);
+	/**
+	 * Checks moment = -derivative * rate * d / (2V) on the recorded ascent, for pitch and yaw.
+	 *
+	 * @return the number of rows checked
+	 */
+	private static int assertMomentMatchesRecordedDerivative(FlightDataBranch b) {
 		List<Double> pitchMoment = b.get(FlightDataType.TYPE_PITCH_DAMPING_MOMENT_COEFF);
 		List<Double> yawMoment = b.get(FlightDataType.TYPE_YAW_DAMPING_MOMENT_COEFF);
 		List<Double> derivative = b.get(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE);
@@ -90,7 +91,15 @@ public class RotaryDampingTest extends BaseTestCase {
 					"yaw damping moment = -(Cmq + Cm_alpha-dot) r d / 2V");
 			checked++;
 		}
-		assertTrue(checked > 20, "test premise: the ascent was sampled");
+		return checked;
+	}
+
+	@Test
+	public void flightDampingIsLinearInTheBodyRates() throws SimulationException {
+		Simulation sim = alphaSimulation();
+		sim.simulate();
+		FlightDataBranch b = sim.getSimulatedData().getBranch(0);
+		assertTrue(assertMomentMatchesRecordedDerivative(b) > 20, "test premise: the ascent was sampled");
 	}
 
 	@Test
@@ -197,5 +206,16 @@ public class RotaryDampingTest extends BaseTestCase {
 		for (Double q : pitchRate) {
 			assertTrue(Double.isNaN(q) || Math.abs(q) < 50, "pitch rate stays bounded, was " + q);
 		}
+
+		// The recorded derivative is the one applied: capped below the imposed one, and
+		// consistent with the recorded (capped) moments
+		int[] range = ascent(b);
+		boolean capped = false;
+		for (int i = range[0]; i < range[1]; i++) {
+			double d = b.get(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE).get(i);
+			capped |= d < 0 && Math.abs(d) < 0.5 * Math.abs(STIFF_DERIVATIVE);
+		}
+		assertTrue(capped, "test premise: the stepper capped the stiff damping");
+		assertTrue(assertMomentMatchesRecordedDerivative(b) > 20, "test premise: the ascent was sampled");
 	}
 }

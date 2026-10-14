@@ -37,9 +37,8 @@ import info.openrocket.core.util.TestLog;
  * <h2>Purpose</h2>
  * Validates ORP's empirical pitch-damping model against Tobak's
  * closed-form analytical stability derivatives for cones at supersonic
- * speeds. This anchors the pitch-damping multiplier (currently 3&times;)
- * and body damping coefficient (0.275) against an independent
- * theoretical derivation.
+ * speeds. This checks the strip-theory pitch-damping derivative that the
+ * simulation applies against an independent theoretical derivation.
  *
  * <h2>What TN 3788 provides</h2>
  * <ul>
@@ -172,16 +171,29 @@ public class TobakCmqBenchmarkTest {
 	}
 
 	/**
-	 * Validates ORP Cmq against Tobak TN 3788 with proper normalization conversion.
+	 * Converts a Tobak pitch-damping derivative to ORP's normalisation.
 	 * <p>
-	 * Tobak normalizes Cmq by cone length L as moment reference.
-	 * ORP normalizes Cmq by body diameter d as moment reference.
-	 * Conversion: Cmq_d = Cmq_L × (L/d)²
+	 * Tobak's derivatives are per q L / V with moment reference L: the slender-body limits
+	 * CNq = 2 and Cmq = -(3/4) CNq = -3/2 (eq. 46) hold only for that rate normalisation
+	 * (pitching a slender cone about its apex gives CN = 2 qL/V, Cm_L = -(3/2) qL/V). ORP's
+	 * Cmq is per q d / (2V) with moment reference d. Then Cm_d = Cm_L (L/d) and
+	 * qL/V = (q d / 2V)(2L/d), so Cmq_d = 2 (L/d)^2 Cmq_L.
+	 */
+	static double tobakToOrpCmq(double cmqL, double lOverD) {
+		return 2.0 * lOverD * lOverD * cmqL;
+	}
+
+	/**
+	 * Validates ORP Cmq against Tobak TN 3788 with proper normalization conversion
+	 * ({@link #tobakToOrpCmq}).
 	 * <p>
-	 * Additionally, ORP uses Nelson strip-theory (Cmq = -2 Σ CNa_i (arm/d)²)
-	 * while Tobak uses exact potential theory (Cmq = -(3/4)(1+τ²) CNq).
-	 * These differ by a factor that depends on cone angle; agreement within
-	 * 50% validates the strip-theory approach against exact theory.
+	 * ORP uses strip theory (Cmq = -2 Σ CNa_i (arm/d)², each component's lift lumped at its
+	 * CP) while Tobak uses exact potential theory (Cmq = -(3/4)(1+τ²) CNq). Strip theory
+	 * leaves out the apparent-mass term of the local cross-section: for a slender cone pitching
+	 * about its apex, continuous strip theory gives Cmq_L = -1.0 against the exact -1.5, so it
+	 * is expected to under-predict at low supersonic Mach, where Tobak's CNq is near the
+	 * slender-body value, and to over-predict at high Mach, where ORP's CNa stays near 2 while
+	 * Tobak's falls. The comparison checks that both effects stay within 35%.
 	 */
 	@Test
 	public void testCmqQuantitativeVsTobak() {
@@ -218,10 +230,10 @@ public class TobakCmqBenchmarkTest {
 
 			// Apply Tobak axis transfer from apex to CG, then L→d normalization
 			double cmqTobakL = tobakCmqAtCG(CNQ_10DEG[i], CNA_10DEG[i], tauSq, x0OverL);
-			double cmqTobakD = cmqTobakL * lOverD * lOverD;
+			double cmqTobakD = tobakToOrpCmq(cmqTobakL, lOverD);
 
 			double errPct = (cmqOrp - cmqTobakD) / cmqTobakD * 100;
-			String status = Math.abs(errPct) < 50 ? "OK" : "WARN";
+			String status = Math.abs(errPct) < 35 ? "OK" : "WARN";
 
 			TestLog.printf("M=%-4.1f %-10.4f %-12.4f %-12.1f %-10s%n",
 					mach, cmqOrp, cmqTobakD, errPct, status);
@@ -230,28 +242,10 @@ public class TobakCmqBenchmarkTest {
 			assertTrue(cmqOrp < 0,
 					String.format("Cmq should be negative at M=%.1f, got %.4f", mach, cmqOrp));
 
-			// Quantitative analysis: ORP strip-theory uses slender-body CNa = 2.0
-			// (Mach-independent) while Tobak's exact second-order theory gives
-			// CNa decreasing from 1.92 at M=1.5 to 1.15 at M=5.0. This is a
-			// well-understood limitation of slender-body theory, not a code bug.
-			//
-			// At M=1.5: ORP/Tobak ratio ≈ 1.39 (39% overprediction, conservative)
-			// At M=5.0: ORP/Tobak ratio ≈ 2.47 (slender-body limit vs exact theory)
-			//
-			// For A-level validation we require:
-			// - Correct sign (negative, stabilizing) at all Mach: CHECKED ABOVE
-			// - ORP consistently overpredicts (conservative): ratio > 1.0
-			// - At lowest supersonic Mach (M=1.5), error < 50%
-			// ORP must not undershoot (underpredicting damping would be unsafe)
-			assertTrue(cmqOrp / cmqTobakD >= 0.8,
-					String.format("ORP should not undershoot Tobak by >20%% at M=%.1f: " +
-							"ratio=%.2f", mach, cmqOrp / cmqTobakD));
-			// At M=1.5 (lowest supersonic with attached shock), require <50% agreement
-			if (mach <= 1.5) {
-				assertTrue(Math.abs(errPct) < 50,
-						String.format("At M<=1.5, ORP should agree within 50%%: " +
-								"M=%.1f err=%.1f%%", mach, errPct));
-			}
+			// Strip theory under-predicts at M 1.5 (no apparent-mass term) and over-predicts at
+			// M 5 (Mach-independent cone CNa); both stay within 35% of the exact theory.
+			assertTrue(Math.abs(errPct) < 35,
+					String.format("ORP Cmq should agree with Tobak within 35%%: M=%.1f err=%.1f%%", mach, errPct));
 
 			// Trend: magnitude should not increase with Mach
 			if (prevCmq != Double.NEGATIVE_INFINITY) {
@@ -399,6 +393,37 @@ public class TobakCmqBenchmarkTest {
 			TestLog.printf("%-10s %-6s %-10s %-12s %-12s%n",
 					row[0] + "°", row[1], row[2], row[3], row[4]);
 		}
+	}
+
+	/**
+	 * The normalisation conversion, checked against slender-body theory computed directly in
+	 * ORP's normalisation: a slender cone pitching about its apex at rate q carries
+	 * dN/dx = rho V d(S(x) q x)/dx (Munk), and its moment about the apex, per q_dyn S_b d and per
+	 * q d / (2V), must equal Tobak's slender-body -3/2 (per q L / V, reference L) converted.
+	 */
+	@Test
+	public void testNormalisationConversionMatchesSlenderBodyTheory() {
+		double length = 0.15;
+		double radius = 0.025;
+		double lOverD = length / (2 * radius);
+		double rho = 1.2;
+		double velocity = 300;
+		double q = 0.1;
+		double baseArea = Math.PI * radius * radius;
+
+		// M = -Int x dN/dx dx with S(x) w(x) = S_b (x/L)^2 q x, integrated by the midpoint rule
+		int n = 200000;
+		double dx = length / n;
+		double moment = 0;
+		for (int i = 0; i < n; i++) {
+			double x = (i + 0.5) * dx;
+			double dSwDx = baseArea * q * 3 * x * x / (length * length);
+			moment -= x * rho * velocity * dSwDx * dx;
+		}
+		double cmD = moment / (0.5 * rho * velocity * velocity * baseArea * 2 * radius);
+		double cmqD = cmD / (q * 2 * radius / (2 * velocity));
+
+		assertEquals(tobakToOrpCmq(tobakCmqApex(CNQ_SLENDER_BODY, 0.0), lOverD), cmqD, 1e-3 * Math.abs(cmqD));
 	}
 
 	/**

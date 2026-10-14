@@ -756,15 +756,16 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_MOMENT_COEFF, forces.getCroll());
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_FORCING_COEFF, forces.getCrollForce());
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_DAMPING_COEFF, forces.getCrollDamp());
-				// The damping moments as applied by the stepper, and the derivative only where
-				// the linear damping model applied it (NaN where the heuristic stood in)
+				// The damping moments and the derivative as applied by the stepper (scaled where
+				// the damping was too stiff for the smallest step); the derivative only where the
+				// linear damping model applied it (NaN where the heuristic stood in)
 				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_MOMENT_COEFF,
 						dampingScale * forces.getPitchDampingMoment());
 				dataBranch.setValue(FlightDataType.TYPE_YAW_DAMPING_MOMENT_COEFF,
 						dampingScale * forces.getYawDampingMoment());
 				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE,
 						BarrowmanStabilityCalculator.isLinearDampingDefined(forces.getPitchDampingDerivative())
-								? forces.getPitchDampingDerivative() : Double.NaN);
+								? dampingScale * forces.getPitchDampingDerivative() : Double.NaN);
 				dataBranch.setValue(FlightDataType.TYPE_MAGNUS_SIDE_FORCE, forces.getCyPa());
 
 				if (null != rocketMass && null != flightConditions) {

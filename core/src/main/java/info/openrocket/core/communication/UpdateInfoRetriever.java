@@ -178,6 +178,12 @@ public class UpdateInfoRetriever {
 			return new ReleaseInfo(latestObj);
 		}
 
+		/** Source of a release page's JSON text, so that the release retrieval can be tested offline. */
+		@FunctionalInterface
+		interface PageFetcher {
+			String fetch(String url) throws Exception;
+		}
+
 		/**
 		 * Retrieve all the GitHub release JSON objects from the repository of this distribution
 		 *
@@ -192,23 +198,42 @@ public class UpdateInfoRetriever {
 			Map<String, String> params = new HashMap<>();
 			params.put("accept", "application/vnd.github.v3+json"); // Recommended by the GitHub API
 
-			// Get release tags from release page
-			String relUrl = Communicator.UPDATE_URL;
-			relUrl = GitHubAPIUtil.generateUrlWithParameters(relUrl, params);
-			JsonArray arr1 = retrieveReleaseJSONArr(relUrl);
+			String relUrl = GitHubAPIUtil.generateUrlWithParameters(Communicator.UPDATE_URL, params);
+			String latestRelUrl = Communicator.UPDATE_URL_LATEST == null ? null
+					: GitHubAPIUtil.generateUrlWithParameters(Communicator.UPDATE_URL_LATEST, params);
+			return retrieveAllReleaseObjects(GitHubAPIUtil::fetchPageInfo, relUrl, latestRelUrl);
+		}
+
+		/**
+		 * Retrieve the release objects from the '/releases' page and, if given, the '/releases/latest' page.
+		 * <p>
+		 * GitHub answers '/releases/latest' with 404 while a repository has only pre-releases (as during a beta
+		 * series), so a failure of that page alone is not an error: the '/releases' page is used on its own.
+		 *
+		 * @param fetcher      source of the page text
+		 * @param relUrl       URL of the '/releases' page
+		 * @param latestRelUrl URL of the '/releases/latest' page, or null
+		 * @return JSON array containing all the GitHub release JSON objects, or null if the '/releases' page has none
+		 * @throws UpdateCheckerException if the '/releases' page could not be retrieved
+		 */
+		static JsonArray retrieveAllReleaseObjects(PageFetcher fetcher, String relUrl, String latestRelUrl)
+				throws UpdateCheckerException {
+			JsonArray arr1 = retrieveReleaseJSONArr(fetcher, relUrl);
 
 			if (arr1 == null)
 				return null;
-			if (Communicator.UPDATE_URL_LATEST == null)
+			if (latestRelUrl == null)
 				return arr1;
 
-			// Get release tags from latest release page
-			String latestRelUrl = Communicator.UPDATE_URL_LATEST;
-			latestRelUrl = GitHubAPIUtil.generateUrlWithParameters(latestRelUrl, params);
-			JsonArray arr2 = retrieveReleaseJSONArr(latestRelUrl);
-
+			JsonArray arr2;
+			try {
+				arr2 = retrieveReleaseJSONArr(fetcher, latestRelUrl);
+			} catch (UpdateCheckerException e) {
+				log.info("No latest full release (" + e.getMessage() + "); using the release list only");
+				return arr1;
+			}
 			if (arr2 == null)
-				return null;
+				return arr1;
 
 			// Combine both arrays
 			JsonArray combined = new JsonArray();
@@ -224,13 +249,15 @@ public class UpdateInfoRetriever {
 
 		/**
 		 * Retrieve the JSON array of GitHub release objects from the specified URL link
+		 * @param fetcher source of the page text
 		 * @param urlLink URL link from which to retrieve the JSON array
 		 * @return JSON array containing the GitHub release objects
 		 * @throws UpdateCheckerException if an error occurred (e.g. no internet connection)
 		 */
-		private JsonArray retrieveReleaseJSONArr(String urlLink) throws UpdateCheckerException {
+		private static JsonArray retrieveReleaseJSONArr(PageFetcher fetcher, String urlLink)
+				throws UpdateCheckerException {
 			try {
-				String pageInfo = GitHubAPIUtil.fetchPageInfo(urlLink);
+				String pageInfo = fetcher.fetch(urlLink);
 
 				// Read the release page as a JSON object
 				JsonElement root = JsonParser.parseString(pageInfo);

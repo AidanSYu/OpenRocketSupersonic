@@ -36,14 +36,14 @@ from upstream OpenRocket. Designs open in both applications.
 
 The models are validated against flight data and published wind-tunnel results. The test suite includes a
 24-flight apogee benchmark (SimVReal) and a sounding-rocket corpus. **The results are not yet good enough for a
-stable release.** At the last full run (2026-10-13):
+stable release.** At the last full run (2026-10-14):
 
-- The mean absolute apogee error on the 24-flight benchmark is about 6%. The gate is 5%, and RASAero II gets 5.55%
+- The mean absolute apogee error on the 24-flight benchmark is 5.67%. The gate is 5%, and RASAero II gets 5.55%
   on the same flights.
-- The MESOS two-stage flight to 293,000 ft fails: the simulated sustainer becomes statically unstable above about
-  Mach 3.4 and tumbles. The most likely cause is missing supersonic fin-body carry-over lift, which is being
-  worked on.
-- Several historical sounding rockets (Arcas, HEROS, Nike-Apache) still show apogee errors of 20% or more.
+- The MESOS two-stage flight to 293,000 ft is within 1% (291,265 ft). Supersonic fin-body carry-over lift
+  (NACA Report 1307), two-face supersonic fin lift and supersonic nose-cylinder lift are implemented.
+- Several historical sounding rockets still show large apogee errors: the Arcas flights are 16-46% low, HEROS 3
+  58% low, and the Nike-Apache flights 10-21% high.
 
 The current numbers and known gaps are listed in SUPERSONIC_MODELING.md under "Current status" and "Corpus
 results". Treat supersonic predictions from this build as research-grade, and check them against other tools

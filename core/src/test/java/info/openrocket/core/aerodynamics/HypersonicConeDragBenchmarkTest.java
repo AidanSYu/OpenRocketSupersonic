@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvFileSource;
@@ -209,13 +210,13 @@ public class HypersonicConeDragBenchmarkTest {
 	@Test
 	void testDragFlatteningAboveMach8() {
 		// Mach-number independence (Oswatitsch 1951; Anderson, Hypersonic and High-Temperature
-		// Gas Dynamics, sec. 4.13) holds for the forebody: its pressure and skin-friction drag
-		// change < 15% between M=8 and M=14. The base cannot follow: its drag is bounded by the
-		// vacuum value 2/(gamma M^2) (Hoerner p. 16-6), 0.022 at M 8 and 0.007 at M 14. This
-		// test used to assert the flattening on the total, which held only because the base
-		// drag exceeded that bound (0.051 at M 9 for the 8 deg cone; soundingdrag R4-BFLARE fix).
-		// The flat DTIC totals at M 9-17 come from laminar viscous interaction, which the model
-		// does not include (see SUPERSONIC_MODELING.md, known limitations).
+		// Gas Dynamics, sec. 4.13) holds for the forebody: the Taylor-Maccoll surface pressure
+		// tends to its hypersonic limit, and pressure plus skin-friction drag change < 15%
+		// between M=8 and M=14. The base cannot follow: its drag is bounded by the vacuum value
+		// 2/(gamma M^2) (Hoerner p. 16-6), 0.022 at M 8 and 0.007 at M 14. This test used to
+		// assert the flattening on the total, which held only because the base drag exceeded
+		// that bound (0.051 at M 9 for the 8 deg cone; vacuum base bound, round 2, R1). The
+		// total-drag trend is kept as a known shortfall in totalDragFlattensAboveMach8.
 		for (double theta : new double[]{8, 12, 16}) {
 			CdBreakdown cd8 = computeCd(theta, 8.0);
 			CdBreakdown cd14 = computeCd(theta, 14.0);
@@ -232,6 +233,25 @@ public class HypersonicConeDragBenchmarkTest {
 						String.format("θ=%.0f° M=%.0f: base CD %.4f exceeds the vacuum bound %.4f",
 								theta, point[0], point[1], vacuum));
 			}
+		}
+	}
+
+	/**
+	 * The DTIC totals stay flat (8 deg cone: 0.080 at M 9, 0.090 at M 14.3) while the model's
+	 * total falls with the vacuum-bounded base drag (0.071 to 0.061). The difference is laminar
+	 * viscous interaction, which the model does not include.
+	 */
+	@Disabled("Known shortfall: no hypersonic viscous interaction (SUPERSONIC_MODELING.md, Known limitations); "
+			+ "the 8 deg cone total falls 15% from M 8 to M 14 where the DTIC data rise")
+	@Test
+	void totalDragFlattensAboveMach8() {
+		for (double theta : new double[]{8, 12, 16}) {
+			double total8 = computeCd(theta, 8.0).totalCd;
+			double total14 = computeCd(theta, 14.0).totalCd;
+			double change = Math.abs(total14 - total8) / total8;
+			assertTrue(change < 0.10,
+					String.format("θ=%.0f°: total CD change M=8→14 = %.1f%% (DTIC: flat to rising)",
+							theta, change * 100));
 		}
 	}
 

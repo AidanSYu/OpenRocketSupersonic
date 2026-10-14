@@ -6,6 +6,7 @@ import info.openrocket.core.arch.SystemInfo;
 import info.openrocket.core.document.Simulation;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.ProductInfo;
 import com.jthemedetecor.OsThemeDetector;
 
 import org.slf4j.Logger;
@@ -188,7 +189,7 @@ public class Icons {
 	public static final Icon FILE_QUIT = loadIcon(
 			"pix/icons/lucide/power.svg",
 			"pix/icons/application-exit.png",
-			"Quit OpenRocket",
+			"Quit " + ProductInfo.PRODUCT_NAME,
 			Map.of(
 					SVG_THEME_COLOR_RGB, "OR.colors.red"
 			));

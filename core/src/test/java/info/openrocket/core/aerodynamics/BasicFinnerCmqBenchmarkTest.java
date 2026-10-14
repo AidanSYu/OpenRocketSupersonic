@@ -82,12 +82,13 @@ import info.openrocket.core.util.TestRepo;
  * <ul>
  *   <li><b>Near-transonic M 1.05-1.12</b> (2026-04-17 figures, with the since-removed
  *       {@code k_transonic} Gaussian): ORP overpredicted |damping| by 170-353 %.
- *       Without it, +93 to +124 % (2026-10), from the transonic fin CNa hump.</li>
- *   <li><b>Supersonic M 1.25-4.5:</b> ORP consistently underpredicts
- *       |damping| by 20-50 %. The sign is correct at every point. The
- *       closest match is at M 1.254 (Table VIII, -0.6 %) and M 4.127 (Table
- *       VIII, -5.7 %). This is a systematic magnitude bias, not a sign or
- *       scaling error.</li>
+ *       Without it, +84 to +124 % (2026-10). This is not a fin CNa excess: the model's
+ *       Basic Finner CNa is 14-17 % below the range data there. The excess comes from
+ *       where the strip sum puts the lift (weighted by its arm squared) and from the fixed
+ *       Cm_alpha-dot = 0.4 Cmq; not diagnosed further.</li>
+ *   <li><b>Supersonic</b> (2026-10): +17 to +75 % at M 1.25-1.85, within -27 to
+ *       +28 % from M 2.3 to 4.5. The sign is correct at every point. (The
+ *       2026-04-17 figures, -20 to -50 % here, predate the two-face fin lift.)</li>
  * </ul>
  *
  * <p>Per AST roadmap rules: MAPE &ge; 40 % &rArr; document as a finding, do
@@ -97,13 +98,12 @@ import info.openrocket.core.util.TestRepo;
 public class BasicFinnerCmqBenchmarkTest {
 
 	/**
-	 * Regression guard. Set to 75 %, strictly above the measured baseline of
-	 * 69.1 % (2026-04-17, commit on branch supersonic-aero-dev). Do NOT tune
-	 * downward without re-measuring. Changes that improve (decrease) the MAPE
-	 * below 50 % should tighten this gate; changes that push it above 75 %
+	 * Regression guard, ratcheted after the transonic augmentation was removed: 40 %, above
+	 * the measured 31.9 % (2026-10). It was 75 % against the 69.1 % of 2026-04-17; a return
+	 * of the 4-6x transonic over-prediction would now fail. Changes that push it above 40 %
 	 * fail and require investigation.
 	 */
-	private static final double MAPE_GATE_PCT = 75.0;
+	private static final double MAPE_GATE_PCT = 40.0;
 
 	/** CmAlphaDot / Cmq ratio hard-coded in BarrowmanStabilityCalculator line 188. */
 	private static final double ORP_CMADOT_OVER_CMQ = 0.4;
@@ -338,13 +338,13 @@ public class BasicFinnerCmqBenchmarkTest {
 	 * decade drift, unit scaling errors) while tolerating the current known
 	 * biases documented in the class Javadoc:
 	 * <ul>
-	 *   <li>Transonic (M&lt;=1.1): ORP overpredicts by about 2x (transonic fin CNa
-	 *       hump).</li>
-	 *   <li>Mid-supersonic: ORP under-predicts by 20-50 %.</li>
+	 *   <li>Transonic (M&lt;=1.1): ORP overpredicts by about 2x (see the class
+	 *       Javadoc; not a fin CNa excess).</li>
+	 *   <li>Supersonic: within -27 to +75 %.</li>
 	 * </ul>
-	 * The envelope {@code 0.5 < ratio < 5.0} admits both biases while still
-	 * asserting the sign is correct and the magnitude is not orders of
-	 * magnitude off.
+	 * The envelope {@code 0.5 < ratio < 3.0} admits both biases while still
+	 * asserting the sign is correct; a reintroduced transonic augmentation
+	 * (4-6x) fails it.
 	 */
 	@Test
 	void testEnvelopeVsMultiFit() throws IOException {
@@ -358,9 +358,9 @@ public class BasicFinnerCmqBenchmarkTest {
 			assertTrue(ratio > 0.0,
 					"ORP damping sign differs from experiment at M=" + p.mach
 							+ " (orp=" + combined + " exp=" + p.cmqExp + ")");
-			assertTrue(ratio > 0.5 && ratio < 5.0,
+			assertTrue(ratio > 0.5 && ratio < 3.0,
 					String.format(Locale.US,
-							"ORP/exp ratio out of 0.5..5.0 envelope at M=%.3f: "
+							"ORP/exp ratio out of 0.5..3.0 envelope at M=%.3f: "
 									+ "orp=%.2f exp=%.2f ratio=%.2f",
 							p.mach, combined, p.cmqExp, ratio));
 			checked++;

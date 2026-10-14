@@ -71,6 +71,30 @@ public class ForkUpdateCheckTest extends BaseTestCase {
 				() -> UpdateInfoFetcher.selectLatestRelease(null, false));
 	}
 
+	/**
+	 * While the fork has only pre-releases (a beta series), GitHub answers '/releases/latest' with 404. The check
+	 * must then use the '/releases' page alone and offer the newest beta, not fail with the 404.
+	 */
+	@Test
+	public void testMissingLatestFullReleaseFallsBackToReleaseList() throws UpdateCheckerException {
+		String relUrl = "https://api.github.com/repos/x/y/releases";
+		String latestUrl = relUrl + "/latest";
+		String page = releases("plus-1.0.0-beta.1", "plus-1.0.0-beta.2").toString();
+		JsonArray arr = UpdateInfoFetcher.retrieveAllReleaseObjects(url -> {
+			if (url.equals(latestUrl)) {
+				throw new Exception("Bad response code from server: 404");
+			}
+			return page;
+		}, relUrl, latestUrl);
+		assertEquals(2, arr.size());
+		assertEquals("1.0.0-beta.2", UpdateInfoFetcher.selectLatestRelease(arr, false).getReleaseName());
+
+		// The release list itself failing is still an error
+		assertThrows(UpdateCheckerException.class, () -> UpdateInfoFetcher.retrieveAllReleaseObjects(url -> {
+			throw new Exception("Bad response code from server: 500");
+		}, relUrl, latestUrl));
+	}
+
 	@Test
 	public void testForkVersionComparison() throws UpdateCheckerException {
 		assertEquals(ReleaseStatus.OLDER, UpdateInfoFetcher.compareLatest("1.0.0-beta.1", "1.0.0-beta.2"));
