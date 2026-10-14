@@ -262,6 +262,8 @@ public class ShockGeometry {
 		private ModID bodyRocketModID = null;
 		private long bodyStageMask = 0;
 		private List<SymmetricComponent> bodyChain = null;
+		/** Fore-end x of each chain component (computeStations' toAbsolute), built with the first node. */
+		private ChainPositions chainPositions = null;
 		private boolean bodyAftXValid = false;
 		private double bodyAftX = Double.NaN;
 
@@ -319,6 +321,7 @@ public class ShockGeometry {
 			chainKey = null;
 			bodyConfig = null;
 			bodyChain = null;
+			chainPositions = null;
 			bodyAftXValid = false;
 		}
 
@@ -343,6 +346,7 @@ public class ShockGeometry {
 				bodyConfigModID = configModID;
 				bodyRocketModID = rocketModID;
 				bodyStageMask = stageMask;
+				chainPositions = null;
 				bodyAftXValid = false;
 			}
 			return bodyChain;
@@ -353,7 +357,10 @@ public class ShockGeometry {
 			if (stations == null) {
 				// Node 0 sits exactly on M = 1, where no shock can form; evaluate it just above.
 				double nodeMach = Math.max(1.0 + index * MACH_STEP, 1.0 + 1e-6);
-				stations = Collections.unmodifiableList(computeStations(nodeMach, bodyChain));
+				if (chainPositions == null || chainPositions.chain != bodyChain) {
+					chainPositions = new ChainPositions(bodyChain);
+				}
+				stations = Collections.unmodifiableList(computeStations(nodeMach, bodyChain, chainPositions));
 				nodes.put(index, stations);
 			}
 			return stations;
@@ -681,6 +688,36 @@ public class ShockGeometry {
 	 */
 	private static List<LocalConditions> computeStations(double mach,
 			List<SymmetricComponent> bodyChain) {
+		return computeStations(mach, bodyChain, new ChainPositions(bodyChain));
+	}
+
+	/**
+	 * Fore-end axial positions of the components of a body chain, as computeStations reads
+	 * them (the first absolute instance location). They depend on the geometry only, not on
+	 * the Mach number, so a {@link Cache} evaluates them once for all of its Mach nodes.
+	 */
+	private static final class ChainPositions {
+		final List<SymmetricComponent> chain;
+		/** Whether the component has an absolute location (computeStations skips it if not). */
+		final boolean[] located;
+		final double[] x;
+
+		ChainPositions(List<SymmetricComponent> chain) {
+			this.chain = chain;
+			this.located = new boolean[chain.size()];
+			this.x = new double[chain.size()];
+			for (int i = 0; i < chain.size(); i++) {
+				CoordinateIF[] absCoords = chain.get(i).toAbsolute(Coordinate.NUL);
+				if (absCoords != null && absCoords.length > 0) {
+					located[i] = true;
+					x[i] = absCoords[0].getX();
+				}
+			}
+		}
+	}
+
+	private static List<LocalConditions> computeStations(double mach,
+			List<SymmetricComponent> bodyChain, ChainPositions positions) {
 		List<LocalConditions> stations = new ArrayList<>();
 
 		FlowState flow = new FlowState(mach);
@@ -699,12 +736,12 @@ public class ShockGeometry {
 		double recoveryP = 1.0;
 		double recoveryLambda = 1.0;
 
-		for (SymmetricComponent comp : bodyChain) {
-			CoordinateIF[] absCoords = comp.toAbsolute(Coordinate.NUL);
-			if (absCoords == null || absCoords.length == 0) {
+		for (int chainIndex = 0; chainIndex < bodyChain.size(); chainIndex++) {
+			SymmetricComponent comp = bodyChain.get(chainIndex);
+			if (!positions.located[chainIndex]) {
 				continue;
 			}
-			double compX = absCoords[0].getX();
+			double compX = positions.x[chainIndex];
 			double compLength = comp.getLength();
 
 			if (compLength < 1e-6) {
