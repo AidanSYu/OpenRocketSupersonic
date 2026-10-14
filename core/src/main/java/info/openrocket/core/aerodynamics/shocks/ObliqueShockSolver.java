@@ -753,16 +753,25 @@ public final class ObliqueShockSolver {
 		double h = (coneAngle - beta) / 200.0;
 		int maxSteps = 50000;
 
+		// Slope dVθ/dθ at the current state, shared by the full and first half step and kept
+		// across rejected iterations (valid while the state is unchanged)
+		double k1t = 0;
+		boolean k1Valid = false;
+
 		for (int step = 0; step < maxSteps; step++) {
 			double remaining = coneAngle - theta;
 			if (Math.abs(remaining) < 1e-14) break;
 			if (Math.abs(h) > Math.abs(remaining)) h = remaining;
 
-			tm.step(theta, vr, vtheta, h);
+			if (!k1Valid) {
+				k1t = tm.dVthetaDtheta(theta, vr, vtheta);
+				k1Valid = true;
+			}
+			tm.step(theta, vr, vtheta, k1t, h);
 			double fullVr = tm.outVr;
 			double fullVt = tm.outVt;
 			double hh = h * 0.5;
-			tm.step(theta, vr, vtheta, hh);
+			tm.step(theta, vr, vtheta, k1t, hh);
 			tm.step(theta + hh, tm.outVr, tm.outVt, hh);
 			double halfVr = tm.outVr;
 			double halfVt = tm.outVt;
@@ -794,6 +803,7 @@ public final class ObliqueShockSolver {
 				vr = newVr;
 				vtheta = newVt;
 				theta += h;
+				k1Valid = false;
 			}
 
 			h *= factor;
@@ -824,9 +834,17 @@ public final class ObliqueShockSolver {
 		}
 
 		void step(double theta, double vr, double vt, double h) {
+			step(theta, vr, vt, dVthetaDtheta(theta, vr, vt), h);
+		}
+
+		/**
+		 * One RK4 step whose first slope k1t = dVθ/dθ(theta, vr, vt) the caller already has:
+		 * the full step and the first half step of a step-doubling iteration start from the
+		 * same state, and a rejected iteration retries from it.
+		 */
+		void step(double theta, double vr, double vt, double k1t, double h) {
 			double hh = 0.5 * h;
 			double k1r = vt;
-			double k1t = dVthetaDtheta(theta, vr, vt);
 			double v2r = vr + hh * k1r;
 			double v2t = vt + hh * k1t;
 			double k2r = v2t;
