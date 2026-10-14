@@ -124,6 +124,32 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	static final double FINNED_BASE_ONSET_LOW = 1.3;
 	static final double FINNED_BASE_ONSET_HIGH = 1.5;
 
+	/**
+	 * Supersonic base-pressure decrement of fins whose trailing edges are at the base, from their
+	 * trailing-edge expansion ({@link AblationConfig#finnedBaseTrailingEdgeLaw}):
+	 * <pre>
+	 *   -dCp_b = K_TE theta_TE (n / 4) cos^2(Lambda_TE) / (M^2 - 1)
+	 * </pre>
+	 * theta_TE is the turning of the surface flow at the fin trailing edge: 2 t/c for a biconvex
+	 * section, atan(t / (2 x3)) for a bevel of length x3, and for a blunt trailing edge the turn to
+	 * its two-dimensional base pressure ({@link #trailingEdgeAngle}). Linear theory makes the
+	 * trailing-edge pressure -2 theta_TE / beta, and its influence on the dead-air region of the body
+	 * base falls with the Mach angle, giving the 1/beta^2 form. K_TE = 0.87 is the least-squares fit
+	 * of Love, NACA RM L53C02 (1953), Fig. 33: four unswept circular-arc fins of 0, 5 and 10 %
+	 * thickness with their trailing edges at the base of an ogive-cylinder, span 3.6 body diameters,
+	 * turbulent boundary layer, M 1.50, 2.00 (Spahr &amp; Dickey data, ref. 30) and 2.41; the five
+	 * points fit within 0.008 in Cp_b. The sweep factor is simple-sweep theory for the trailing edge;
+	 * it reproduces the RM-10's 60-deg swept fins (Love Fig. 34) within 0.006. theta_TE is held at
+	 * the 0.2 rad of the thickest fin measured (10 % biconvex); n/4 scales the four-fin data to other
+	 * fin counts. The blunt trailing edge is an extension of the same mechanism, not fitted: the
+	 * Basic Finner (ADA636861), whose fins end bluntly, checks it.
+	 */
+	static final double FINNED_BASE_TE_K = 0.87;
+	/** Largest trailing-edge angle in Love's data (10 % circular arc, 2 t/c). */
+	static final double FINNED_BASE_TE_MAX_ANGLE = 0.2;
+	/** Lowest Mach number of Love's data; below it the law is held at its M 1.5 value. */
+	static final double FINNED_BASE_TE_MIN_MACH = 1.5;
+
 	// ==================== Boundary-layer thickness effect on base drag ====================
 	//
 	// A thicker approaching boundary layer RAISES base pressure and so LOWERS base
@@ -1252,7 +1278,16 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				if (AblationConfig.forebodyViscousBaseDrag) {
 					finned = 1.0 + viscousBaseHandover(mach) * (finned - 1.0);
 				}
+				// Supersonically the fins' trailing-edge expansion law (Love, NACA RM L53C02) takes
+				// over from the multiplicative augmentation across the Hart / Spahr onset band.
+				double teWeight = FinnedBaseGeometry.trailingEdgeLawWeight(mach);
+				if (teWeight > 0) {
+					finned = 1.0 + (1.0 - teWeight) * (finned - 1.0);
+				}
 				correctedBase *= finned;
+				if (teWeight > 0) {
+					correctedBase += teWeight * bg.finned.trailingEdgeIncrement(mach);
+				}
 
 				// The base pressure cannot fall below vacuum: Devan-Ashwood's constant A, and the
 				// finned-body factor on top of it, would cross that bound (see vacuumBaseCD).
@@ -1510,6 +1545,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double maxSpan = 0;
 		double bodyRadius = s.getAftRadius();
 		boolean hasRoundedFin = false;
+		List<double[]> teTerms = new ArrayList<>();
 
 		// Check children of this component for FinSets
 		double sAftX = s.toAbsolute(new Coordinate(s.getLength(), 0, 0))[0].getX();
@@ -1519,6 +1555,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				FinSet fin = (FinSet) child;
 				if (finTrailingEdgeNearAftFace(s, sAftX, fin)) {
 					totalFinCount += fin.getFinCount();
+					teTerms.add(trailingEdgeTerms(fin));
 					maxSpan = Math.max(maxSpan, fin.getSpan());
 					hasRoundedFin |= fin.getCrossSection() == FinSet.CrossSection.ROUNDED;
 				}
@@ -1546,6 +1583,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 							if (nephew instanceof FinSet) {
 								FinSet fin = (FinSet) nephew;
 								totalFinCount += fin.getFinCount();
+								teTerms.add(trailingEdgeTerms(fin));
 								maxSpan = Math.max(maxSpan, fin.getSpan());
 								hasRoundedFin |= fin.getCrossSection() == FinSet.CrossSection.ROUNDED;
 							}
@@ -1555,6 +1593,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				if (sibling instanceof FinSet) {
 					FinSet fin = (FinSet) sibling;
 					totalFinCount += fin.getFinCount();
+					teTerms.add(trailingEdgeTerms(fin));
 					maxSpan = Math.max(maxSpan, fin.getSpan());
 					hasRoundedFin |= fin.getCrossSection() == FinSet.CrossSection.ROUNDED;
 				}
@@ -1586,6 +1625,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 							|| (finX < sAftInstanceX && finTE >= sAftInstanceX - X_TOL)) {
 						FinSet fin = (FinSet) c;
 						totalFinCount += fin.getFinCount();
+						teTerms.add(trailingEdgeTerms(fin));
 						maxSpan = Math.max(maxSpan, fin.getSpan());
 						hasRoundedFin |= fin.getCrossSection() == FinSet.CrossSection.ROUNDED;
 						break;  // counted this FinSet, move to next
@@ -1598,26 +1638,137 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			return FinnedBaseGeometry.NONE;
 		}
 		return new FinnedBaseGeometry(totalFinCount, maxSpan, bodyRadius, hasRoundedFin,
-				hasExpandingFinCanSleeve(s));
+				hasExpandingFinCanSleeve(s), teTerms.toArray(new double[0][]));
+	}
+
+	/**
+	 * Geometric terms of a fin set for the trailing-edge base law ({@link #FINNED_BASE_TE_K}):
+	 * {(n / 4) cos^2(Lambda_TE), trailing-edge bevel angle (rad), blunt fraction of the trailing
+	 * edge}. A bevel turns the surface flow through its angle; a blunt trailing edge turns it at the
+	 * corner to the two-dimensional base pressure ({@link #trailingEdgeAngle}).
+	 */
+	static double[] trailingEdgeTerms(FinSet fin) {
+		double thickness = fin.getThickness();
+		double span = fin.getSpan();
+		if (thickness <= 0 || span <= MathUtil.EPSILON) {
+			return new double[] { 0, 0, 0 };
+		}
+		double meanChord = fin.getPlanformArea() / span;
+		double bevelAngle = 0;
+		double blunt = 0;
+		double stated = fin.getTrailingEdgeThickness();
+		switch (fin.getCrossSection()) {
+			case AIRFOIL:
+				// biconvex: surface slope 2 t/c at the trailing edge
+				bevelAngle = 2 * thickness / Math.max(meanChord, MathUtil.EPSILON);
+				break;
+			case HEXAGONAL: {
+				double x3 = fin.getTrailingEdgeBevelLength();
+				if (Double.isNaN(x3)) {
+					double x1 = fin.getLeadingEdgeBevelLength();
+					x3 = Double.isNaN(x1) ? 0.5 * meanChord : Math.min(x1, 0.5 * meanChord);
+				}
+				bevelAngle = x3 > MathUtil.EPSILON ? Math.atan(0.5 * thickness / x3) : 0;
+				blunt = x3 > MathUtil.EPSILON ? 0 : 1;
+				break;
+			}
+			case ROUNDED:
+				// charged as half a blunt base, as in FinSetCalc
+				blunt = 0.5;
+				break;
+			default:
+				blunt = 1;
+				break;
+		}
+		if (!Double.isNaN(stated)) {
+			blunt = MathUtil.clamp(stated / thickness, 0, 1);
+			if (blunt >= 1) {
+				bevelAngle = 0;
+			}
+		}
+		// Trailing-edge sweep from the outline: the last two points run from the tip to the root
+		// trailing edge.
+		CoordinateIF[] points = fin.getFinPoints();
+		double cos2 = 1.0;
+		if (points.length >= 2) {
+			CoordinateIF tip = points[points.length - 2];
+			CoordinateIF root = points[points.length - 1];
+			double dx = root.getX() - tip.getX();
+			double dy = root.getY() - tip.getY();
+			double len2 = dx * dx + dy * dy;
+			if (len2 > MathUtil.EPSILON) {
+				cos2 = dy * dy / len2;
+			}
+		}
+		return new double[] { fin.getFinCount() / 4.0 * cos2, bevelAngle, blunt };
+	}
+
+	/**
+	 * Turning angle of the surface flow at a fin trailing edge: the bevel angle, or for a blunt
+	 * trailing edge the Prandtl-Meyer turn, in linear theory dtheta = -Cp beta / 2, that brings the
+	 * flow to the two-dimensional base pressure ({@link TwoDimensionalBaseDrag}), whichever is
+	 * larger; held at {@link #FINNED_BASE_TE_MAX_ANGLE}.
+	 */
+	static double trailingEdgeAngle(double[] terms, double mach) {
+		double beta = Math.sqrt(Math.max(mach * mach - 1, 0));
+		double bluntAngle = terms[2] * TwoDimensionalBaseDrag.referenceCurve(mach) * beta / 2;
+		return Math.min(Math.max(terms[1], bluntAngle), FINNED_BASE_TE_MAX_ANGLE);
+	}
+
+	/** Sum over fin sets of (n / 4) cos^2(Lambda_TE) theta_TE at the Mach number. */
+	static double trailingEdgeExpansion(double[][] terms, double mach) {
+		double sum = 0;
+		for (double[] t : terms) {
+			sum += t[0] * trailingEdgeAngle(t, mach);
+		}
+		return sum;
 	}
 
 	/** Fins found at a component's aft face, for the finned-base augmentation. */
 	private static final class FinnedBaseGeometry {
-		static final FinnedBaseGeometry NONE = new FinnedBaseGeometry(0, 0, 0, false, false);
+		static final FinnedBaseGeometry NONE = new FinnedBaseGeometry(0, 0, 0, false, false, new double[0][]);
 
 		final int finCount;
 		final double maxSpan;
 		final double bodyRadius;
 		final boolean roundedFin;
 		final boolean expandingSleeve;
+		/** Trailing-edge terms of each fin set ({@link #trailingEdgeTerms}). */
+		final double[][] teTerms;
 
 		FinnedBaseGeometry(int finCount, double maxSpan, double bodyRadius, boolean roundedFin,
-				boolean expandingSleeve) {
+				boolean expandingSleeve, double[][] teTerms) {
 			this.finCount = finCount;
 			this.maxSpan = maxSpan;
 			this.bodyRadius = bodyRadius;
 			this.roundedFin = roundedFin;
 			this.expandingSleeve = expandingSleeve;
+			this.teTerms = teTerms;
+		}
+
+		/**
+		 * Weight of the trailing-edge law against the multiplicative augmentation: 0 up to
+		 * {@link #FINNED_BASE_ONSET_LOW}, 1 from {@link #FINNED_BASE_ONSET_HIGH}; 0 when the law is
+		 * switched off.
+		 */
+		static double trailingEdgeLawWeight(double mach) {
+			if (!AblationConfig.finnedBaseTrailingEdgeLaw) {
+				return 0;
+			}
+			return smoothstep((mach - FINNED_BASE_ONSET_LOW) / (FINNED_BASE_ONSET_HIGH - FINNED_BASE_ONSET_LOW));
+		}
+
+		/**
+		 * Base drag coefficient (on the base area) added by the fins' trailing-edge expansion,
+		 * {@link #FINNED_BASE_TE_K}; the span factor of {@link #factor} carries small fins.
+		 */
+		double trailingEdgeIncrement(double mach) {
+			if (AblationConfig.disableFinnedBaseCore || finCount == 0 || bodyRadius < MathUtil.EPSILON) {
+				return 0;
+			}
+			double m = Math.max(mach, FINNED_BASE_TE_MIN_MACH);
+			double spanFactor = MathUtil.clamp(maxSpan / bodyRadius, 0.3, 1.0);
+			return FINNED_BASE_TE_K * spanFactor * trailingEdgeExpansion(teTerms, m) / (m * m - 1);
 		}
 
 		double factor(double mach) {

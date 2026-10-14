@@ -115,6 +115,20 @@ public final class AblationConfig {
 	 * simulation are adiabatic either way.
 	 */
 	public static final boolean DEFAULT_SKIN_TEMPERATURE_FRICTION = true;
+
+	/**
+	 * Supersonic finned-body base drag from the fins' trailing-edge expansion (Love, NACA RM L53C02
+	 * Figs. 33-34; BarrowmanDragCalculator.FINNED_BASE_TE_K) in place of the constant augmentation
+	 * FINNED_BASE_K = 0.55 sized on the Basic Finner, whose blunt trailing edges are now charged as
+	 * two-dimensional bases. It takes over across M 1.3-1.5; below, the subsonic augmentation
+	 * switches apply. OFF by default: it reproduces Love's data and the Basic Finner (MAPE 8.3 %
+	 * against 7.6 % with the constant sized on it) but raises SimVReal MAE 5.49 -> 6.38 %, mostly
+	 * on the fin-can flights (Kinsel, Don't Debate This, Qu8k), where the constant and the fin-can
+	 * sleeve scale have been standing in for drag the model does not otherwise carry.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW = false;
+	/** See {@link #DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW}. */
+	public static volatile boolean finnedBaseTrailingEdgeLaw = DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW;
 	/** See {@link #DEFAULT_SKIN_TEMPERATURE_FRICTION}. */
 	public static volatile boolean skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
 	// ---- Corpus-sized constants audit (lane C, 2026-10) ----------------------------------
@@ -253,6 +267,7 @@ public final class AblationConfig {
 		railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 		rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 		skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
+		finnedBaseTrailingEdgeLaw = DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW;
 		finnedBaseSubsonicAugmentation = DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION;
 		finnedBaseRoundedFinScale = DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE;
 		finnedBaseRoundedFinRamp = DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP;
@@ -280,6 +295,7 @@ public final class AblationConfig {
 				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION
 				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE
 				|| skinTemperatureFriction != DEFAULT_SKIN_TEMPERATURE_FRICTION
+				|| finnedBaseTrailingEdgeLaw != DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW
 				|| finnedBaseSubsonicAugmentation != DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION
 				|| finnedBaseRoundedFinScale != DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE
 				|| finnedBaseRoundedFinRamp != DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP
@@ -349,6 +365,10 @@ public final class AblationConfig {
 
 	public static void setRailButtonBoundaryLayerImmersion(boolean value) {
 		railButtonBoundaryLayerImmersion = value;
+	}
+
+	public static void setFinnedBaseTrailingEdgeLaw(boolean value) {
+		finnedBaseTrailingEdgeLaw = value;
 	}
 
 	public static void setSkinTemperatureFriction(boolean value) {
