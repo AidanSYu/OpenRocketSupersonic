@@ -26,7 +26,8 @@ short:
 - **Stability and dynamics**: supersonic body and fin corrections, transonic similarity, pitch/yaw/roll damping,
   Magnus effect, vortex side force and a gyroscopic term.
 
-Subsonic static stability matches upstream OpenRocket exactly; this is checked by `SubsonicUpstreamParityTest`.
+Subsonic static stability matches upstream OpenRocket exactly, except the tube-fin CP from Mach 0.5, where upstream
+has a defect; this is checked by `SubsonicUpstreamParityTest`.
 Subsonic drag differs on purpose in a few terms, each listed in SUPERSONIC_MODELING.md.
 
 Everything else (the user interface, the component editor, the motor database and the `.ork` file format) comes
@@ -38,7 +39,7 @@ The models are validated against flight data and published wind-tunnel and range
 includes a 24-flight apogee benchmark (SimVReal) and a sounding-rocket corpus. **This is a beta.** At the last
 full run (2026-10-15):
 
-- On the 24-flight benchmark the mean absolute apogee error is 5.47% (RASAero II: 5.55% on the same
+- On the 24-flight benchmark the mean absolute apogee error is 5.46% (RASAero II: 5.55% on the same
   flights); 87.5% of flights are within 10% and 50% within 5%. Each flight is flown in the launch-site
   atmosphere its RASAero file defines, and the 16 barometric records are compared as the reading of a
   standard-atmosphere altimeter, not as a geometric height. Earlier figures ([earlier figure], [earlier figure]) were measured in
@@ -46,8 +47,8 @@ full run (2026-10-15):
 - A Monte Carlo over launch inputs (motor impulse, mass, wind, rod angle) puts the input-noise spread at 1.3-7%
   of apogee per flight. Several subsonic flights are 4-6 spreads low and A-601 Kinsel is about 3 spreads high,
   so model bias remains.
-- The MESOS two-stage flight to 293,000 ft is within 2% (287,793 ft).
-- Range and wind-tunnel checks include the Basic Finner (zero-yaw drag within 7.6% mean error over M 1.1-4.3),
+- The MESOS two-stage flight to 293,000 ft is within 2% (287,757 ft).
+- Range and wind-tunnel checks include the Basic Finner (zero-yaw drag within 7.5% mean error over M 1.1-4.3),
   the Arcas (normal-force slope within 5%), NACA delta wings (fin wave drag within 6% on Report 1238) and the
   RM-10 (fore drag within 6% against TN 3320 flight data).
 - On the sounding-rocket corpus, after an audit of every record's inputs against its primary source and
