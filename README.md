@@ -50,9 +50,11 @@ full run (2026-10-15):
 - Range and wind-tunnel checks include the Basic Finner (zero-yaw drag within 7.6% mean error over M 1.1-4.3),
   the Arcas (normal-force slope within 5%), NACA delta wings (fin wave drag within 6% on Report 1238) and the
   RM-10 (fore drag within 6% against TN 3320 flight data).
-- Several historical sounding rockets still show large apogee errors: the Arcas flights are 19-51% low,
-  HEROS 3 59% low, the Nike-Deacon flights 20% low; the Nike-Apache flights are 1-12% high. Their inputs are
-  under audit.
+- On the sounding-rocket corpus, after an audit of every record's inputs against its primary source, the
+  mean absolute apogee error is 12.6% (4.7% on the historical solid-motor flights). The largest remaining
+  errors are HEROS 3 (-22%; its thrust curve and propellant load are reconstructed), the blunt-nose Arcas
+  (+17-18%; the nose is not dimensioned in the source), Nike-Cajun UM (+17%) and Black Brant V (-11%; fin
+  section unknown).
 
 The current numbers and known gaps are listed in SUPERSONIC_MODELING.md under "Current status" and "Corpus
 results". Treat supersonic predictions from this build as research-grade, and check them against other tools
