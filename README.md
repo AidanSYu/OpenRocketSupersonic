@@ -42,7 +42,7 @@ full run (2026-10-15):
 - On the 24-flight benchmark the mean absolute apogee error is 5.46% (RASAero II: 5.55% on the same
   flights); 87.5% of flights are within 10% and 50% within 5%. Each flight is flown in the launch-site
   atmosphere its RASAero file defines, and the 16 barometric records are compared as the reading of a
-  standard-atmosphere altimeter, not as a geometric height. Earlier figures ([earlier figure], [earlier figure]) were measured in
+  standard-atmosphere altimeter, not as a geometric height. Earlier, lower figures were measured in
   a test atmosphere 8-14% too dense and are not comparable.
 - A Monte Carlo over launch inputs (motor impulse, mass, wind, rod angle) puts the input-noise spread at 1.3-7%
   of apogee per flight. Several subsonic flights are 4-6 spreads low and A-601 Kinsel is about 3 spreads high,
