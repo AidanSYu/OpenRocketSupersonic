@@ -149,6 +149,11 @@ public final class FinThicknessWaveDrag {
 	private final double[] wTrail;
 	private final double[] cLead;
 	private final double[] cTrail;
+	/**
+	 * Running maximum, from beta = 0 up to each grid point, of the lift the edge-sonic averaging gives
+	 * the leading share over linear theory (see {@link #leadingAveragingLiftPlanformCD}).
+	 */
+	private final double[] liftLead;
 
 	private FinThicknessWaveDrag(List<Region> regions, double panelArea, double sectionCorrection) {
 		this.regions = regions;
@@ -238,6 +243,14 @@ public final class FinThicknessWaveDrag {
 		}
 		cLead = cumulative(wLead);
 		cTrail = cumulative(wTrail);
+
+		liftLead = new double[n];
+		double run = 0;
+		for (int j = 0; j < n; j++) {
+			double beta = j * BETA_STEP;
+			run = Math.max(run, share(wLead, cLead, beta) - linear(wLead, beta));
+			liftLead[j] = run;
+		}
 	}
 
 	private static void addEdge(List<double[]> edges, double x0, double x1, double y0, double slope, double turn) {
@@ -632,6 +645,23 @@ public final class FinThicknessWaveDrag {
 	/** Thickness wave drag of the panel, on its planform area. */
 	public double planformCD(double beta) {
 		return leadingPlanformCD(beta) + trailingPlanformCD(beta);
+	}
+
+	/** Linear-theory drag of the leading-edge regions' share, without the edge-sonic averaging, on the planform area. */
+	public double linearLeadingPlanformCD(double beta) {
+		return linear(wLead, beta) / (2 * panelArea);
+	}
+
+	/**
+	 * The largest lift, at this or any lower supersonic Mach number, that the edge-sonic averaging
+	 * has given the leading share over linear theory, on the planform area: the nonlinear edge drag
+	 * the averaged share already carries on the way to the sonic leading edge. Continuous and, to the
+	 * beta grid's resolution, non-decreasing in beta.
+	 */
+	public double leadingAveragingLiftPlanformCD(double beta) {
+		int j = (int) Math.min(Math.max(Math.floor(beta / BETA_STEP), 0), liftLead.length - 1);
+		double lift = Math.max(liftLead[j], share(wLead, cLead, beta) - linear(wLead, beta));
+		return Math.max(lift, 0.0) / (2 * panelArea);
 	}
 
 	/** Linear-theory thickness wave drag, without the edge-sonic averaging, on the planform area. */
