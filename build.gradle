@@ -49,9 +49,10 @@ def baseManifestAttributes = [
         'Description'          : 'Model-rocketry aerodynamics and trajectory simulation software',
         'SplashScreen-Image'   : 'pix/splashscreen.png',
         'Implementation-Version': buildProperties['build.version'],
-        'Implementation-Vendor': 'OpenRocket',
+        'Implementation-Title' : 'OpenRocket Plus',
+        'Implementation-Vendor': 'OpenRocket Plus (based on OpenRocket)',
         'Implementation-Vendor-Id': 'info.openrocket',
-        'Implementation-URL'   : 'https://openrocket.info/',
+        'Implementation-URL'   : 'https://github.com/AidanSYu/openrocketsupersonic',
         'Main-Class'           : application.mainClass.get(),
 ]
 
@@ -282,7 +283,7 @@ tasks.named('check') {
 
 // JAR config
 jar {
-    archiveBaseName = 'OpenRocket'
+    archiveBaseName = 'OpenRocketPlus'
 
     manifest {
         attributes(baseManifestAttributes)
@@ -297,7 +298,7 @@ dependencies {
 
 tasks.named('shadowJar', ShadowJar) {
     dependsOn(':core:processResources')
-    archiveBaseName = 'OpenRocket'
+    archiveBaseName = 'OpenRocketPlus'
     archiveVersion = '' + version
     archiveClassifier = ''
     dependsOn(distTar, distZip)

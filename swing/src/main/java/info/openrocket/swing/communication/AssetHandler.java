@@ -1,8 +1,8 @@
 package info.openrocket.swing.communication;
 
-import info.openrocket.core.communication.UpdateInfoRetriever;
 import info.openrocket.swing.gui.util.SwingPreferences;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.ProductInfo;
 
 import java.util.HashMap;
 import java.util.List;
@@ -15,7 +15,6 @@ import java.util.Map;
  */
 public class AssetHandler {
     private static final Map<String, UpdatePlatform[]> mapExtensionToPlatform = new HashMap<>(); // Map file extensions to operating platform
-    private static final Map<UpdatePlatform[], String> mapPlatformToURL= new HashMap<>();        // Map operating platform to a URL to download the release for that OS
     private static final Map<UpdatePlatform, String> mapPlatformToName = new HashMap<>();        // Map operating platform to a name
 
     public enum UpdatePlatform {
@@ -32,12 +31,6 @@ public class AssetHandler {
         mapExtensionToPlatform.put(".AppImage", new UpdatePlatform[] {UpdatePlatform.LINUX, UpdatePlatform.UNIX});
         mapExtensionToPlatform.put(".sh", new UpdatePlatform[] {UpdatePlatform.LINUX, UpdatePlatform.UNIX});
         mapExtensionToPlatform.put(".jar", new UpdatePlatform[] {UpdatePlatform.JAR});
-
-        String baseURL = "https://openrocket.info/downloads.html?vers=%s#content-";
-        mapPlatformToURL.put(new UpdatePlatform[] {UpdatePlatform.MAC_OS}, baseURL + "macOS");
-        mapPlatformToURL.put(new UpdatePlatform[] {UpdatePlatform.WINDOWS}, baseURL + "Windows");
-        mapPlatformToURL.put(new UpdatePlatform[] {UpdatePlatform.LINUX, UpdatePlatform.UNIX}, baseURL + "Linux");
-        mapPlatformToURL.put(new UpdatePlatform[] {UpdatePlatform.JAR}, baseURL + "JAR");
 
         mapPlatformToName.put(UpdatePlatform.MAC_OS, "macOS");
         mapPlatformToName.put(UpdatePlatform.WINDOWS, "Windows");
@@ -69,41 +62,14 @@ public class AssetHandler {
 
     /**
      * Returns the URL to download the installer for the given platform.
+     * OpenRocket Plus is distributed only through the GitHub releases of its own repository, so every platform
+     * (and every official or pre-release version) is sent to that release page; never to upstream OpenRocket.
      * @param platform platform to get the installer URL for
      * @param version version of the installer to download
      * @return URL to download the installer for the given platform
      */
     public static String getInstallerURLForPlatform(UpdatePlatform platform, String version) {
-        // If it is not an official release, use the GitHub download link
-        if (UpdateInfoRetriever.UpdateInfoFetcher.isOfficialRelease(version)) {
-            return getWebsiteDownloadURL(platform, version);
-        } else {
-            return getGitHubDownloadURL(version);
-        }
-
-
-    }
-
-    /**
-     * Returns the URL to download the installer for the given version from the OpenRocket website.
-     * @param platform platform to get the installer URL for; or null to get to the general download page
-     * @param version version of the installer to download
-     * @return URL to download the installer for the given version
-     */
-    private static String getWebsiteDownloadURL(UpdatePlatform platform, String version) {
-        // If the platform is null, return the general download URL
-        if (platform == null) {
-            return String.format("https://openrocket.info/downloads.html?vers=%s", version);
-        }
-
-        for (Map.Entry<UpdatePlatform[], String> entry : mapPlatformToURL.entrySet()) {
-            for (UpdatePlatform p : entry.getKey()) {
-                if (p == platform) {
-                    return String.format(entry.getValue(), version);
-                }
-            }
-        }
-        return null;
+        return getGitHubDownloadURL(version);
     }
 
     /**
@@ -112,7 +78,7 @@ public class AssetHandler {
      * @return URL to download the installer for the given version
      */
     private static String getGitHubDownloadURL(String version) {
-        return String.format("https://github.com/openrocket/openrocket/releases/tag/release-%s", version);
+        return String.format("%s/releases/tag/%s-%s", ProductInfo.PROJECT_URL, ProductInfo.RELEASE_PRE_TAG, version);
     }
 
     /**

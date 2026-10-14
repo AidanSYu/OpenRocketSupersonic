@@ -53,6 +53,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.unit.UnitGroup;
 import info.openrocket.core.util.BugException;
 import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 
 import info.openrocket.swing.communication.AssetHandler.UpdatePlatform;
 
@@ -107,7 +108,7 @@ public class SwingPreferences extends ApplicationPreferences {
 	/**
 	 * The node name to use in the Java preferences storage.
 	 */
-	private static final String NODENAME = (DEBUG ? "OpenRocket-debug" : "OpenRocket");
+	private static final String NODENAME = (DEBUG ? ProductInfo.PREFERENCES_NODE + "-debug" : ProductInfo.PREFERENCES_NODE);
 	
 	private Preferences PREFNODE;
 	

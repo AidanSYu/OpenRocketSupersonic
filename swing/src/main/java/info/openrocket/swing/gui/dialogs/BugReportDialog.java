@@ -28,6 +28,7 @@ import com.jogamp.opengl.JoglVersion;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 import info.openrocket.core.util.JarUtil;
 
 import net.miginfocom.swing.MigLayout;
@@ -43,8 +44,8 @@ import info.openrocket.swing.logging.LoggingSystemSetup;
 @SuppressWarnings("serial")
 public class BugReportDialog extends JDialog {
 	
-	private static final String NEW_ISSUES_URL = "https://github.com/openrocket/openrocket/issues/new";
-	private static final String REPORT_EMAIL = "openrocket-bugs@lists.sourceforge.net";
+	private static final String NEW_ISSUES_URL = ProductInfo.NEW_ISSUE_URL;
+	private static final String REPORT_EMAIL = ProductInfo.CONTACT_EMAIL;
 	private static final String REPORT_EMAIL_URL = "mailto:" + REPORT_EMAIL;
 	
 	private static final Translator trans = Application.getTranslator();
@@ -225,9 +226,9 @@ public class BugReportDialog extends JDialog {
 	
 	private static void addSystemInformation(StringBuilder sb) {
 		StringBuilder sbTemp = new StringBuilder();
-		sbTemp.append("OpenRocket version: " + BuildProperties.getVersion() + "\n");
-		sbTemp.append("OpenRocket source: " + BuildProperties.getBuildSource() + "\n");
-		sbTemp.append("OpenRocket location: " + JarUtil.getCurrentJarFile() + "\n");
+		sbTemp.append(ProductInfo.PRODUCT_NAME + " version: " + BuildProperties.getVersion() + "\n");
+		sbTemp.append(ProductInfo.PRODUCT_NAME + " source: " + BuildProperties.getBuildSource() + "\n");
+		sbTemp.append(ProductInfo.PRODUCT_NAME + " location: " + JarUtil.getCurrentJarFile() + "\n");
 		sbTemp.append("User-defined thrust curves location: " + preferences.getUserThrustCurveFilesAsString() + "\n");
 		sbTemp.append("User-defined component presets location: " + preferences.getUserComponentPresetFilesAsString() + "\n");
 		sbTemp.append("LAF: " + UIManager.getLookAndFeel().getClass().getName() + "\n");

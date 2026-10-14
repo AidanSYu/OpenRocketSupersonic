@@ -4,6 +4,7 @@ import info.openrocket.core.communication.ConnectionSource;
 import info.openrocket.core.communication.DefaultConnectionSource;
 import info.openrocket.core.database.motor.ThrustCurveMotorSQLiteDatabase;
 import info.openrocket.core.util.FileUtils;
+import info.openrocket.core.util.ProductInfo;
 import info.openrocket.core.util.TextUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -250,7 +251,7 @@ public class MotorDatabaseRemoteUpdater {
 			connection.setInstanceFollowRedirects(false);
 			connection.setConnectTimeout(CONNECT_TIMEOUT_MS);
 			connection.setReadTimeout(READ_TIMEOUT_MS);
-			connection.setRequestProperty("User-Agent", "OpenRocket");
+			connection.setRequestProperty("User-Agent", ProductInfo.SHORT_NAME);
 			connection.setRequestProperty("Accept", "application/json, */*");
 			connection.setRequestProperty("Accept-Encoding", "identity");
 			connection.connect();

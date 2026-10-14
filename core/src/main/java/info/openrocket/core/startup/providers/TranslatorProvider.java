@@ -8,6 +8,7 @@ import info.openrocket.core.l10n.DebugTranslator;
 import info.openrocket.core.l10n.L10N;
 import info.openrocket.core.l10n.ResourceBundleTranslator;
 import info.openrocket.core.l10n.Translator;
+import info.openrocket.core.util.ProductInfo;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -80,7 +81,7 @@ public class TranslatorProvider implements Provider<Translator> {
 			return null;
 		}
 		
-		return L10N.toLocale(Preferences.userRoot().node("OpenRocket").get("locale", null));
+		return L10N.toLocale(Preferences.userRoot().node(ProductInfo.PREFERENCES_NODE).get("locale", null));
 	}
 	
 	

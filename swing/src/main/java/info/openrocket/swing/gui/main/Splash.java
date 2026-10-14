@@ -9,6 +9,7 @@ import java.awt.font.GlyphVector;
 import java.awt.geom.Rectangle2D;
 
 import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 
 /**
  * Helper methods for manipulating the Java runtime splash screen.
@@ -23,11 +24,16 @@ import info.openrocket.core.util.BuildProperties;
  */
 public class Splash {
 	
-	// The right edge of the text base line for the version string
-	private static final int VERSION_POSITION_X = 617;
-	private static final int VERSION_POSITION_Y = 150;
+	// The right edge of the text base lines; the "OpenRocket" logo of the bitmap ends just above
+	private static final int TEXT_POSITION_X = 617;
+	private static final int PRODUCT_SUFFIX_POSITION_Y = 160;
+	private static final int VERSION_POSITION_Y = 182;
+	private static final int CREDIT_POSITION_Y = 200;
+	private static final Font PRODUCT_SUFFIX_FONT = new Font(Font.SANS_SERIF, Font.BOLD | Font.ITALIC, 26);
 	private static final Font VERSION_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 14);
+	private static final Font CREDIT_FONT = new Font(Font.SANS_SERIF, Font.PLAIN, 11);
 	private static final Color VERSION_COLOR = Color.WHITE;
+	private static final String PRODUCT_SUFFIX = "Plus";
 	
 	
 	/**
@@ -51,8 +57,8 @@ public class Splash {
 		g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
 				RenderingHints.VALUE_ANTIALIAS_ON);
 		
-		// Draw the version number
-		drawVersionNumber(g2);
+		// Draw the product name suffix, version number and upstream credit
+		drawProductInfo(g2);
 		
 		// Update the splash screen
 		s.update();
@@ -61,16 +67,17 @@ public class Splash {
 	
 	
 	
-	private static void drawVersionNumber(Graphics2D g2) {
-		String text = "Version " + BuildProperties.getVersion();
-		GlyphVector gv = VERSION_FONT.createGlyphVector(g2.getFontRenderContext(), text);
-		
-		Rectangle2D rect = gv.getVisualBounds();
-		double width = rect.getWidth();
-		
+	private static void drawProductInfo(Graphics2D g2) {
 		g2.setColor(VERSION_COLOR);
-		g2.drawGlyphVector(gv, (float) (VERSION_POSITION_X - width), VERSION_POSITION_Y);
-		
+		drawRightAligned(g2, PRODUCT_SUFFIX_FONT, PRODUCT_SUFFIX, PRODUCT_SUFFIX_POSITION_Y);
+		drawRightAligned(g2, VERSION_FONT, "Version " + BuildProperties.getVersion(), VERSION_POSITION_Y);
+		drawRightAligned(g2, CREDIT_FONT, ProductInfo.UPSTREAM_CREDIT, CREDIT_POSITION_Y);
+	}
+
+	private static void drawRightAligned(Graphics2D g2, Font font, String text, int baseline) {
+		GlyphVector gv = font.createGlyphVector(g2.getFontRenderContext(), text);
+		Rectangle2D rect = gv.getVisualBounds();
+		g2.drawGlyphVector(gv, (float) (TEXT_POSITION_X - rect.getWidth()), baseline);
 	}
 	
 	

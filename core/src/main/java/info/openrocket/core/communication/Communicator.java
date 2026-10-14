@@ -4,6 +4,8 @@ import java.net.HttpURLConnection;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
+import info.openrocket.core.util.ProductInfo;
+
 public abstract class Communicator {
 
 	protected static final String BUG_REPORT_URL;
@@ -20,8 +22,9 @@ public abstract class Communicator {
 
 		url = System.getProperty("openrocket.debug.updateurl");
 		if (url == null) {
-			url = "https://api.github.com/repos/openrocket/openrocket/releases";
-			UPDATE_URL_LATEST = "https://api.github.com/repos/openrocket/openrocket/releases/latest";
+			// Releases of this distribution only; upstream OpenRocket releases are never queried.
+			url = "https://api.github.com/repos/" + ProductInfo.GITHUB_REPOSITORY + "/releases";
+			UPDATE_URL_LATEST = url + "/latest";
 		} else {
 			UPDATE_URL_LATEST = null;
 		}

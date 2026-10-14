@@ -7,6 +7,7 @@ import info.openrocket.core.material.Material;
 import info.openrocket.core.preferences.ApplicationPreferences;
 import info.openrocket.core.preset.ComponentPreset;
 import info.openrocket.core.preset.ComponentPreset.Type;
+import info.openrocket.core.util.ProductInfo;
 
 import com.google.inject.Provider;
 import com.google.inject.Singleton;
@@ -28,7 +29,7 @@ public class CoreApplicationPreferencesProvider implements Provider<ApplicationP
 	@Singleton
 	public static class CoreApplicationPreferences extends ApplicationPreferences {
 		
-		private final String NODENAME = "OpenRocket-core";
+		private final String NODENAME = ProductInfo.PREFERENCES_NODE + "-core";
 		private final java.util.prefs.Preferences NODE;
 		
 		public CoreApplicationPreferences() {

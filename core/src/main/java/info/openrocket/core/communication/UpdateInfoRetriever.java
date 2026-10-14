@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -116,8 +117,9 @@ public class UpdateInfoRetriever {
 	public static class UpdateInfoFetcher extends Thread {
 		private static final Logger log = LoggerFactory.getLogger(UpdateInfoFetcher.class);
 
-		private final String preTag = null; // Change e.g. to 'android' for Android release
-		private final String[] filterTags = null; // Change to e.g. ["beta"] to only retrieve beta releases
+		// Only OpenRocket Plus releases (tagged 'plus-<version>') are considered, never upstream OpenRocket releases
+		private static final String PRE_TAG = ProductInfo.RELEASE_PRE_TAG;
+		private static final String[] FILTER_TAGS = null; // Change to e.g. ["beta"] to only retrieve beta releases
 
 		private volatile UpdateInfo info;
 
@@ -140,9 +142,7 @@ public class UpdateInfoRetriever {
 
 			// Get the latest release name from the GitHub release page
 			JsonArray jsonArr = retrieveAllReleaseObjects();
-			JsonObject latestObj = getLatestReleaseJSON(jsonArr, preTag, filterTags,
-					!Application.getPreferences().getCheckBetaUpdates());
-			ReleaseInfo release = new ReleaseInfo(latestObj);
+			ReleaseInfo release = selectLatestRelease(jsonArr, !Application.getPreferences().getCheckBetaUpdates());
 			String latestName = release.getReleaseName();
 
 			ReleaseStatus status = compareLatest(buildVersion, latestName);
@@ -162,7 +162,24 @@ public class UpdateInfoRetriever {
 		}
 
 		/**
-		 * Retrieve all the GitHub release JSON objects from OpenRocket's repository
+		 * Select the latest release of this distribution from the GitHub release objects. Releases whose tag does not
+		 * carry the OpenRocket Plus pre-tag (e.g. upstream OpenRocket's 'release-24.12') are never selected.
+		 * @param jsonArr JSON array containing JSON GitHub release objects
+		 * @param onlyOfficial bool to check whether to only include official (non-test) releases
+		 * @return the latest OpenRocket Plus release
+		 * @throws UpdateCheckerException if no OpenRocket Plus release is present
+		 */
+		public static ReleaseInfo selectLatestRelease(JsonArray jsonArr, boolean onlyOfficial)
+				throws UpdateCheckerException {
+			JsonObject latestObj = getLatestReleaseJSON(jsonArr, PRE_TAG, FILTER_TAGS, onlyOfficial);
+			if (latestObj == null) {
+				throw new UpdateCheckerException("No " + ProductInfo.PRODUCT_NAME + " release has been published yet");
+			}
+			return new ReleaseInfo(latestObj);
+		}
+
+		/**
+		 * Retrieve all the GitHub release JSON objects from the repository of this distribution
 		 *
 		 * We need to both check the '/releases' and '/releases/latest' URL, because the '/releases/latest' JSON object
 		 * is not included in the '/releases' page.
@@ -312,7 +329,8 @@ public class UpdateInfoRetriever {
 		 * E.g. from a JSON array where JSON objects have release tags {"14.01", "15.03", "11.01"} return the JSON object
 		 * with release tag "15.03"?
 		 * @param jsonArr JSON array containing JSON GitHub release objects
-		 * @param preTag pre-tag to filter the names on. If null, no special preTag filtering is applied
+		 * @param preTag pre-tag that the raw release tag must start with (e.g. 'plus' for 'plus-1.0.0'). If null, no
+		 *               special preTag filtering is applied and only names starting with a number are kept
 		 * @param tags tags to filter the names on. If null, no tag filtering is applied
 		 * @param onlyOfficial bool to check whether to only include official (non-test) releases
 		 * @return latest JSON GitHub release object
@@ -331,8 +349,10 @@ public class UpdateInfoRetriever {
 				ReleaseInfo release = new ReleaseInfo(obj);
 				String releaseName = release.getReleaseName();
 
-				// Filter the release name
-				List<String> temp = new ArrayList<>(List.of(releaseName));
+				// Filter the release name; the pre-tag is matched against the raw tag so that releases without it
+				// (e.g. 'release-24.12' from upstream OpenRocket) are always rejected
+				String candidate = preTag != null ? release.getTagName() : releaseName;
+				List<String> temp = new ArrayList<>(List.of(candidate));
 				temp = filterReleasePreTag(temp, preTag);
 				temp = filterReleaseTags(temp, tags);
 				if (onlyOfficial) {

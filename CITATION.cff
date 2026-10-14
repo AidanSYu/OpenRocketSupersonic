@@ -1,9 +1,25 @@
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
+message: "If you use this software, please cite it as below. OpenRocket Plus is based on OpenRocket; please also cite OpenRocket."
+title: "OpenRocket Plus"
+abstract: "A fork of the OpenRocket model-rocket simulator with physics-based supersonic and hypersonic aerodynamic models."
 authors:
-- family-names: "Niskanen"
-  given-names: "Sampo"
-title: "OpenRocket"
-version: 15.03
-date-released: 2015-03-28
-url: "https://github.com/openrocket/openrocket"
+- family-names: "Yu"
+  given-names: "Aidan"
+  email: "asy22@duke.edu"
+  affiliation: "Duke University, Department of Mechanical Engineering and Materials Science"
+version: "1.0.0-beta.1"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/AidanSYu/openrocketsupersonic"
+url: "https://github.com/AidanSYu/openrocketsupersonic"
+references:
+- type: software
+  title: "OpenRocket"
+  authors:
+  - family-names: "Niskanen"
+    given-names: "Sampo"
+  - name: "The OpenRocket contributors"
+  version: "15.03"
+  date-released: 2015-03-28
+  url: "https://openrocket.info/"
+  repository-code: "https://github.com/openrocket/openrocket"
+  license: GPL-3.0-or-later

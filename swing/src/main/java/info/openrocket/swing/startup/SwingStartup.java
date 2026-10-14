@@ -40,6 +40,7 @@ import info.openrocket.swing.logging.LoggingSystemSetup;
 import info.openrocket.swing.logging.PrintStreamToSLF4J;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,7 +73,7 @@ public class SwingStartup {
 		
 		// Initialize logging first so we can use it
 		initializeLogging();
-		log.info("Starting up OpenRocket version {}", BuildProperties.getVersion());
+		log.info("Starting up {} version {}", ProductInfo.PRODUCT_NAME, BuildProperties.getVersion());
 
 		// Check JRE version
 		boolean ignoreJRE = System.getProperty("openrocket.ignore-jre") != null;
@@ -273,7 +274,7 @@ public class SwingStartup {
 		if (GraphicsEnvironment.isHeadless()) {
 			log.error("Application is headless.");
 			System.err.println();
-			System.err.println("OpenRocket cannot currently be run without the graphical " +
+			System.err.println(ProductInfo.PRODUCT_NAME + " cannot currently be run without the graphical " +
 					"user interface.");
 			System.err.println();
 			System.exit(1);

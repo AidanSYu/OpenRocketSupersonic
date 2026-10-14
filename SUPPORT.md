@@ -1,15 +1,15 @@
-# OpenRocket support
+# OpenRocket Plus support
 
-OpenRocket's documentation is available in the following places:':
-* [GitHub Documentation](https://openrocket.readthedocs.io/en/latest/)
-* [OpenRocket website](https://openrocket.info/index.html)
+OpenRocket Plus is a fork of OpenRocket with supersonic and hypersonic aerodynamics.
 
-Also check out our tutorials to get you going on OpenRocket:
-* [OpenRocket tutorials](https://openrocket.info/tutorials/)
+* Report bugs and ask questions about OpenRocket Plus in the
+  [issue tracker](https://github.com/AidanSYu/openrocketsupersonic/issues). Please do not report
+  OpenRocket Plus problems to the upstream OpenRocket project.
+* The supersonic and hypersonic models, their references and their validation status are described
+  in [SUPERSONIC_MODELING.md](SUPERSONIC_MODELING.md).
 
-Our main communication channel are:
-* [Discord](https://discord.gg/qD2G5v2FAw) = **primary communication channel**
-* [OpenRocket forum](https://www.rocketryforum.com/forums/rocketry-electronics-software.36/)
-* [OpenRocket-devel mailing list](https://sourceforge.net/projects/openrocket/lists/openrocket-devel) for discussion related to OpenRocket development, documentation and upcoming features
-* [OpenRocket-announce mailing list](https://sourceforge.net/projects/openrocket/lists/openrocket-announce) for announcements of new OpenRocket versions and developments
-* [OpenRocket-website](https://lists.sourceforge.net/lists/listinfo/openrocket-website) for discussions around our website ([openrocket.info](openrocket.info))
+For the features OpenRocket Plus inherits from upstream (the design editor, motors, simulations in
+general), the upstream OpenRocket documentation applies:
+
+* [OpenRocket documentation](https://openrocket.readthedocs.io/en/latest/)
+* [OpenRocket website and tutorials](https://openrocket.info/)
