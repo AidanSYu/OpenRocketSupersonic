@@ -269,7 +269,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		int n = 400;
 		double sum = 0;
 		for (int i = 0; i <= n; i++) {
-			double r = shape.getRadius(length * i / n, radius, length, param) / radius;
+			// (double) i / n is exactly 1 at i == n, so x never rounds past length
+			double r = shape.getRadius(length * ((double) i / n), radius, length, param) / radius;
 			double w = (i == 0 || i == n) ? 1 : (i % 2 == 1 ? 4 : 2);
 			sum += w * r * r;
 		}

@@ -26,6 +26,7 @@ public final class AeroProbe {
 		public double cd, cn, cna, xcp, cm, cmq, cside, croll;
 		public boolean clamped;
 		public boolean threw;
+		public Throwable cause;
 		public String error;
 
 		public boolean finite() {
@@ -96,6 +97,7 @@ public final class AeroProbe {
 			s.clamped = w.contains(Warning.FORCE_COEFFICIENT_CLAMPED);
 		} catch (Throwable t) {
 			s.threw = true;
+			s.cause = t;
 			s.error = t.getClass().getSimpleName() + ": " + t.getMessage();
 			s.cd = s.cn = s.cna = s.xcp = s.cm = s.cmq = s.cside = s.croll = Double.NaN;
 		}

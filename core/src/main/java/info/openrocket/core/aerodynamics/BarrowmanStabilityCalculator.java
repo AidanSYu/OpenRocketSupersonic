@@ -552,7 +552,9 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	}
 
 	private void buildCalcMap(FlightConfiguration configuration) {
-		calcMap = new HashMap<>();
+		// Built into a local map and published only when complete: a component calculator that
+		// throws while constructing must not leave a partial map behind for the next call.
+		Map<RocketComponent, RocketComponentCalc> map = new HashMap<>();
 
 		for (RocketComponent comp : configuration.getAllComponents()) {
 			if (!comp.isAerodynamic() && !(comp instanceof ComponentAssembly)) {
@@ -565,7 +567,8 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 					BARROWMAN_SUFFIX,
 					comp);
 
-			calcMap.put(comp, calcObj);
+			map.put(comp, calcObj);
 		}
+		calcMap = map;
 	}
 }
