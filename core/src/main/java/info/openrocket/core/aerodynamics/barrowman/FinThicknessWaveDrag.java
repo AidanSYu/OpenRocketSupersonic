@@ -6,6 +6,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import info.openrocket.core.aerodynamics.AblationConfig;
+import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
+
 /**
  * Zero-lift thickness wave drag of a fin panel at supersonic speed by linear theory, for the
  * actual planform (sweep, taper, tip) and section, with the edge-sonic kinks of linear theory
@@ -51,7 +54,11 @@ import java.util.Map;
  * half-width is half the band at the sonic condition and fades to zero (C1) two half-widths away.
  * Against the NACA RM L55D13 delta wings (Henderson 1955; 7 planforms and ridge positions, M 1.62,
  * 1.93 and 2.41) this gives the measured wave drag within 10 % on average, where the unsmoothed
- * theory is 20 % off and the former simple-sweep estimate 23 %.
+ * theory is 20 % off and the former simple-sweep estimate 23 %. A leading edge's band extends to the
+ * Mach number at which its normal-plane wedge carries an attached shock
+ * ({@link AblationConfig#finWaveDragAttachmentBand}, {@link #averagingHalfWidth}); with it E.S. Love's
+ * thick delta wings (NACA Report 1238), on which the transonic band alone was 25-34 % high near the
+ * sonic edge, are within 6 % on average, and the RM L55D13 wings stay within 6 %.
  * <p>
  * The drag is split into the shares of the leading- and trailing-edge regions (each region's own
  * drag plus half of the interaction), so that a caller can bound each part by its nonlinear limit.
@@ -85,9 +92,12 @@ public final class FinThicknessWaveDrag {
 	private static final class Region {
 		final double y0, y1, lo0, lo1, hi0, hi1, slope;
 		final boolean trailing;
+		/** True when the region's forward line is the fin's leading edge. */
+		final boolean atLeadingEdge;
 
 		Region(double y0, double y1, double lo0, double lo1, double hi0, double hi1, double slope,
-				boolean trailing) {
+				boolean trailing, boolean atLeadingEdge) {
+			this.atLeadingEdge = atLeadingEdge;
 			this.y0 = y0;
 			this.y1 = y1;
 			this.lo0 = lo0;
@@ -141,6 +151,14 @@ public final class FinThicknessWaveDrag {
 	/** Edge slopes |dx/dy| and the total-thickness slope jump across each edge. */
 	private final double[] edgeSlope;
 	private final double[] edgeTurn;
+	/**
+	 * Each edge's nonlinear band in beta, [bandLo, bandHi] ({@link #averagingHalfWidth}); bandHi is
+	 * infinite for a leading edge whose shock never attaches.
+	 */
+	private final double[] bandLo;
+	private final double[] bandHi;
+	/** {@link AblationConfig#finWaveDragAttachmentBand} at construction. */
+	private final boolean attachmentBand;
 	/** Section correction (exact section factor over that of its polygon). */
 	private final double sectionCorrection;
 
@@ -155,8 +173,10 @@ public final class FinThicknessWaveDrag {
 	 */
 	private final double[] liftLead;
 
-	private FinThicknessWaveDrag(List<Region> regions, double panelArea, double sectionCorrection) {
+	private FinThicknessWaveDrag(List<Region> regions, double panelArea, double sectionCorrection,
+			boolean attachmentBand) {
 		this.regions = regions;
+		this.attachmentBand = attachmentBand;
 		this.panelArea = panelArea;
 		this.sectionCorrection = sectionCorrection;
 
@@ -188,8 +208,8 @@ public final class FinThicknessWaveDrag {
 		for (Region r : regions) {
 			double dy = r.y1 - r.y0;
 			// The slope jumps by +slope entering the region and by -slope leaving it
-			addEdge(edges, r.lo0, r.lo1, r.y0, Math.abs(r.lo1 - r.lo0) / dy, r.slope);
-			addEdge(edges, r.hi0, r.hi1, r.y0, Math.abs(r.hi1 - r.hi0) / dy, -r.slope);
+			addEdge(edges, r.lo0, r.lo1, r.y0, Math.abs(r.lo1 - r.lo0) / dy, r.slope, r.atLeadingEdge);
+			addEdge(edges, r.hi0, r.hi1, r.y0, Math.abs(r.hi1 - r.hi0) / dy, -r.slope, false);
 		}
 		// One entry per distinct slope, with the largest turning (the edges of a strip repeat in the next)
 		edges.sort((a, b) -> Double.compare(a[3], b[3]));
@@ -199,18 +219,37 @@ public final class FinThicknessWaveDrag {
 			if (turn < 1e-12) {
 				continue;
 			}
+			double leTurn = e[5] > 0 ? turn : 0.0;
 			double[] last = merged.isEmpty() ? null : merged.get(merged.size() - 1);
 			if (last != null && Math.abs(last[0] - e[3]) <= SLOPE_MERGE * Math.max(1.0, e[3])) {
 				last[1] = Math.max(last[1], turn);
+				last[2] = Math.max(last[2], leTurn);
 			} else {
-				merged.add(new double[] { e[3], turn });
+				merged.add(new double[] { e[3], turn, leTurn });
 			}
 		}
 		edgeSlope = new double[merged.size()];
 		edgeTurn = new double[merged.size()];
+		bandLo = new double[merged.size()];
+		bandHi = new double[merged.size()];
 		for (int i = 0; i < merged.size(); i++) {
-			edgeSlope[i] = merged.get(i)[0];
+			double s = merged.get(i)[0];
+			edgeSlope[i] = s;
 			edgeTurn[i] = merged.get(i)[1];
+			// Transonic band |M_n^2 - 1| < ((gamma + 1) theta_n)^(2/3), in beta (M_n = M cos(Lambda),
+			// 1 / cos^2(Lambda) = 1 + s^2)
+			double cos = 1.0 / Math.sqrt(1 + s * s);
+			double thetaN = 0.5 * edgeTurn[i] / cos;
+			double band = Math.pow((GAMMA + 1) * thetaN, 2.0 / 3.0) * (1 + s * s);
+			bandLo[i] = Math.sqrt(Math.max(0.0, s * s - band));
+			bandHi[i] = Math.sqrt(s * s + band);
+			double leadingTurn = merged.get(i)[2];
+			if (attachmentBand && leadingTurn > 0) {
+				// A leading edge stays nonlinear until its normal-plane wedge can carry an attached shock
+				double attach = attachmentMach(Math.atan(0.5 * leadingTurn / cos));
+				bandHi[i] = Double.isInfinite(attach) ? attach
+						: Math.max(bandHi[i], Math.sqrt(Math.max(0.0, attach * attach * (1 + s * s) - 1)));
+			}
 		}
 
 		// D(k) on the clustered grid
@@ -253,14 +292,15 @@ public final class FinThicknessWaveDrag {
 		}
 	}
 
-	private static void addEdge(List<double[]> edges, double x0, double x1, double y0, double slope, double turn) {
+	private static void addEdge(List<double[]> edges, double x0, double x1, double y0, double slope, double turn,
+			boolean leadingEdge) {
 		for (double[] e : edges) {
 			if (Math.abs(e[0] - x0) < 1e-12 && Math.abs(e[1] - x1) < 1e-12 && Math.abs(e[2] - y0) < 1e-12) {
 				e[4] += turn;
 				return;
 			}
 		}
-		edges.add(new double[] { x0, x1, y0, slope, turn });
+		edges.add(new double[] { x0, x1, y0, slope, turn, leadingEdge ? 1 : 0 });
 	}
 
 	// ==================== Construction ====================
@@ -280,8 +320,9 @@ public final class FinThicknessWaveDrag {
 	 */
 	public static FinThicknessWaveDrag absoluteWedges(double[] y, double[] xLead, double[] xTrail,
 			double thickness, double x1, double x3) {
+		boolean attachmentBand = AblationConfig.finWaveDragAttachmentBand;
 		String key = "W" + Arrays.toString(y) + Arrays.toString(xLead) + Arrays.toString(xTrail)
-				+ thickness + "," + x1 + "," + x3;
+				+ thickness + "," + x1 + "," + x3 + "," + attachmentBand;
 		synchronized (CACHE) {
 			FinThicknessWaveDrag cached = CACHE.get(key);
 			if (cached != null) {
@@ -321,12 +362,12 @@ public final class FinThicknessWaveDrag {
 			area += 0.5 * (s0[2] - s0[1] + s1[2] - s1[1]) * (s1[0] - s0[0]);
 			double[] w0 = wedgeLines(s0[1], s0[2], a, b);
 			double[] w1 = wedgeLines(s1[1], s1[2], a, b);
-			regs.add(new Region(s0[0], s1[0], s0[1], s1[1], w0[0], w1[0], t / a, false));
+			regs.add(new Region(s0[0], s1[0], s0[1], s1[1], w0[0], w1[0], t / a, false, true));
 			if (b > 0) {
-				regs.add(new Region(s0[0], s1[0], w0[1], w1[1], s0[2], s1[2], -t / b, true));
+				regs.add(new Region(s0[0], s1[0], w0[1], w1[1], s0[2], s1[2], -t / b, true, false));
 			}
 		}
-		FinThicknessWaveDrag result = new FinThicknessWaveDrag(regs, area, 1.0);
+		FinThicknessWaveDrag result = new FinThicknessWaveDrag(regs, area, 1.0, attachmentBand);
 		synchronized (CACHE) {
 			CACHE.put(key, result);
 		}
@@ -363,8 +404,9 @@ public final class FinThicknessWaveDrag {
 	 */
 	public static FinThicknessWaveDrag scaledSection(double[] y, double[] xLead, double[] xTrail,
 			double tau, double[] fraction, double[] thickness, double sectionFactor) {
+		boolean attachmentBand = AblationConfig.finWaveDragAttachmentBand;
 		String key = "S" + Arrays.toString(y) + Arrays.toString(xLead) + Arrays.toString(xTrail) + tau
-				+ Arrays.toString(fraction) + Arrays.toString(thickness) + sectionFactor;
+				+ Arrays.toString(fraction) + Arrays.toString(thickness) + sectionFactor + "," + attachmentBand;
 		synchronized (CACHE) {
 			FinThicknessWaveDrag cached = CACHE.get(key);
 			if (cached != null) {
@@ -402,11 +444,12 @@ public final class FinThicknessWaveDrag {
 					continue;
 				}
 				regs.add(new Region(ys[i - 1], ys[i], le[i - 1] + fraction[j - 1] * c0, le[i] + fraction[j - 1] * c1,
-						le[i - 1] + fraction[j] * c0, le[i] + fraction[j] * c1, slope, j > ridge));
+						le[i - 1] + fraction[j] * c0, le[i] + fraction[j] * c1, slope, j > ridge,
+						fraction[j - 1] == 0));
 			}
 		}
 		double correction = Double.isNaN(sectionFactor) || kPolygon <= 0 ? 1.0 : sectionFactor / kPolygon;
-		FinThicknessWaveDrag result = new FinThicknessWaveDrag(regs, area, correction);
+		FinThicknessWaveDrag result = new FinThicknessWaveDrag(regs, area, correction, attachmentBand);
 		synchronized (CACHE) {
 			CACHE.put(key, result);
 		}
@@ -599,29 +642,85 @@ public final class FinThicknessWaveDrag {
 	}
 
 	/**
-	 * Half-width in beta of the averaging window: half of each edge's transonic band
-	 * |M_n^2 - 1| &lt; ((gamma + 1) theta_n)^(2/3) at its centre, fading to zero two half-widths
-	 * away, the largest over the edges; at most half of beta.
+	 * Half-width in beta of the averaging window: half of each edge's nonlinear band at its centre,
+	 * fading to zero two half-widths away, the largest over the edges; the window [beta - delta,
+	 * beta + delta] stays within the supersonic range (with {@link AblationConfig#finWaveDragAttachmentBand}
+	 * off, within half of beta).
+	 * <p>
+	 * The band is the transonic band |M_n^2 - 1| &lt; ((gamma + 1) theta_n)^(2/3) of the edge. With
+	 * {@link AblationConfig#finWaveDragAttachmentBand} a leading edge's band extends up to the Mach number
+	 * at which the wedge in its normal plane, half-angle theta_n, can carry an attached shock,
+	 * theta_max(M_n) = theta_n (NACA Report 1135): until the shock attaches the flow at the edge is
+	 * mixed, "physically similar to the flow over two-dimensional wings at high subsonic Mach numbers"
+	 * (E.S. Love, NACA Report 1238, p. 7), whatever linear theory says. For a thin edge the two coincide
+	 * to the order of the small-disturbance theory (Vincenti and Wagoner, NACA TN 2339: attachment at
+	 * (M^2 - 1) / ((gamma + 1) theta)^(2/3) = 1.19); for the 17-60 deg normal-plane wedges of thick delta
+	 * wings and plate-fin bevels the exact attachment Mach number is far above the small-disturbance
+	 * band (M_n 1.6 at 15 deg, 2.0 at 23 deg, never above 45.6 deg). The window averages an edge's own
+	 * kink, at its sonic condition beta = |dx/dy|; an edge whose kink lies beyond the window's reach does
+	 * not set the window (it fades out, C1, over one further window width). Without that, a short edge
+	 * nearly aligned with the flow (a tip fairing; sonic only at M 15 and more) would set the window of
+	 * the whole fin through its wide but irrelevant band.
 	 */
 	double averagingHalfWidth(double beta) {
-		double delta = 0;
-		for (int i = 0; i < edgeSlope.length; i++) {
-			double s = edgeSlope[i];
-			double cos = 1.0 / Math.sqrt(1 + s * s);
-			double thetaN = 0.5 * edgeTurn[i] / cos;
-			double band = Math.pow((GAMMA + 1) * thetaN, 2.0 / 3.0) * (1 + s * s);
-			double lo = Math.sqrt(Math.max(0.0, s * s - band));
-			double hi = Math.sqrt(s * s + band);
-			double half = 0.5 * (hi - lo);
-			if (half <= 0) {
-				continue;
+		if (!attachmentBand) {
+			double delta = 0;
+			for (int i = 0; i < bandLo.length; i++) {
+				delta = Math.max(delta, bandHalfWidth(i, beta));
 			}
-			double u = (beta - 0.5 * (hi + lo)) / (2 * half);
-			if (Math.abs(u) < 1) {
-				delta = Math.max(delta, half * (1 - u * u) * (1 - u * u));
+			return Math.min(delta, 0.5 * beta);
+		}
+		double delta = 0;
+		for (int i = 0; i < bandLo.length; i++) {
+			double d = Double.isInfinite(bandHi[i]) ? beta : Math.min(bandHalfWidth(i, beta), beta);
+			// The window smooths the edge's own kink, at its sonic condition beta = s: an edge whose kink lies
+			// beyond the window's reach does not set it (fading out, C1, over one more window width)
+			double reach = Math.abs(beta - edgeSlope[i]);
+			if (reach > d) {
+				double x = Math.min((reach - d) / Math.max(d, 1e-300), 1.0);
+				d *= 1 - x * x * (3 - 2 * x);
+			}
+			delta = Math.max(delta, d);
+		}
+		return delta;
+	}
+
+	/** Half-width of edge i's window at beta: half its band at the band's centre, zero two half-widths away. */
+	private double bandHalfWidth(int i, double beta) {
+		double lo = bandLo[i];
+		double hi = bandHi[i];
+		double half = 0.5 * (hi - lo);
+		if (half <= 0) {
+			return 0.0;
+		}
+		double u = (beta - 0.5 * (hi + lo)) / (2 * half);
+		return Math.abs(u) < 1 ? half * (1 - u * u) * (1 - u * u) : 0.0;
+	}
+
+	/**
+	 * Mach number above which an oblique shock can stay attached to a wedge of half-angle theta,
+	 * theta_max(M) = theta (NACA Report 1135, gamma 1.4); infinite above the limiting 45.6 deg.
+	 */
+	static double attachmentMach(double theta) {
+		double hi = 1e3;
+		if (ObliqueShockSolver.maxDeflectionAngle(hi) <= theta) {
+			return Double.POSITIVE_INFINITY;
+		}
+		double lo = 1.0;
+		for (int it = 0; it < 60; it++) {
+			double m = 0.5 * (lo + hi);
+			if (ObliqueShockSolver.maxDeflectionAngle(m) < theta) {
+				lo = m;
+			} else {
+				hi = m;
 			}
 		}
-		return Math.min(delta, 0.5 * beta);
+		return 0.5 * (lo + hi);
+	}
+
+	/** The {@link AblationConfig#finWaveDragAttachmentBand} state this drag was built with. */
+	boolean attachmentBand() {
+		return attachmentBand;
 	}
 
 	private double share(double[] w, double[] c, double beta) {

@@ -102,5 +102,39 @@ public class NacaTn3650FinWaveDragTest {
 				modelError, faceError, simpleSweepError);
 		assertTrue(faceError <= modelError, "face drag " + faceError + " vs " + modelError);
 		assertTrue(modelError < simpleSweepError, "model " + modelError + " vs simple sweep " + simpleSweepError);
+
+		// The edge-sonic band extended to shock attachment (AblationConfig.finWaveDragAttachmentBand, checked
+		// against NACA Report 1238 and RM L55D13 in EdgeSonicAttachmentBandTest) must not make these
+		// independent free-flight data worse than lane G's transonic band did
+		AblationConfig.finWaveDragAttachmentBand = false;
+		try {
+			double laneG = sixPercentFaceError();
+			TestLog.printf("TN 3650 6 %% wings with face drag: lane G band %.3f, attachment band %.3f%n", laneG, faceError);
+			assertTrue(faceError <= laneG, "attachment band " + faceError + " vs lane G band " + laneG);
+		} finally {
+			AblationConfig.reset();
+		}
+	}
+
+	/** Mean |error| of the 6 % wings' wave drag with the face drag, averaged over M 1.2-1.6 per wing. */
+	private static double sixPercentFaceError() {
+		double error = 0;
+		for (double[] row : DATA) {
+			if (row[1] < 0.05) {
+				continue;
+			}
+			FinThicknessWaveDrag wing = delta(row[0], row[1]);
+			double withFace = 0;
+			double measured = 0;
+			for (int i = 0; i < MACH.length; i++) {
+				double beta = Math.sqrt(MACH[i] * MACH[i] - 1);
+				withFace += (wing.planformCD(beta) + row[1] * FinSetCalc.subsonicEdgeWedgeFaceCD(MACH[i],
+						Math.cos(Math.toRadians(60)), row[1] / 2 / row[0], wing.leadingAveragingLiftPlanformCD(beta) / row[1]))
+						/ MACH.length;
+				measured += row[2 + i] / MACH.length;
+			}
+			error += Math.abs(withFace / measured - 1) / 3;
+		}
+		return error;
 	}
 }

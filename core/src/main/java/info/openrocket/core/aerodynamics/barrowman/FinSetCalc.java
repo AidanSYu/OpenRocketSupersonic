@@ -1896,11 +1896,11 @@ public class FinSetCalc extends RocketComponentCalc {
 	 */
 	private FinThicknessWaveDrag thicknessWaveDrag() {
 		FinThicknessWaveDrag t = thicknessWaveDrag;
-		if (t != null || planformStations == null) {
+		if ((t != null && t.attachmentBand() == AblationConfig.finWaveDragAttachmentBand) || planformStations == null) {
 			return t;
 		}
 		synchronized (this) {
-			if (thicknessWaveDrag == null) {
+			if (thicknessWaveDrag == null || thicknessWaveDrag.attachmentBand() != AblationConfig.finWaveDragAttachmentBand) {
 				double[] y = planformStations[0];
 				double[] lead = planformStations[1];
 				double[] trail = planformStations[2];
@@ -2052,8 +2052,54 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * value Cp_stag cos^2(Lambda_LE).
 	 */
 	private double hexagonalWedgeLeadingEdgeCD(double mach, double phi) {
-		return Math.min(thickness / hexagonalBevelLength() * phi,
-				BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
+		return Math.min(thickness / hexagonalBevelLength() * phi, leadingEdgeStagnationCapCD(mach));
+	}
+
+	/**
+	 * Upper bound of a HEXAGONAL fin's leading-edge wedge drag as a frontal (span x thickness)
+	 * coefficient: the square-edge stagnation value Cp_stag cos^2(Lambda_LE), the drag of a flat face
+	 * of the plate's thickness.
+	 * <p>
+	 * By the independence principle (R.T. Jones, NACA Report 863) a swept edge sees the normal
+	 * component of the flow alone, at the edge-normal Mach number M_n = M cos(Lambda_LE) and the
+	 * dynamic pressure q cos^2(Lambda_LE); for inviscid flow past an infinite swept edge this is exact,
+	 * a Galilean change of frame along the edge, and it is the basis of the yawed-cylinder analyses
+	 * (Reshotko and Beckwith, NACA Report 1379) and of the cross-flow drag of inclined bodies at the
+	 * cross-flow Mach number (Allen and Perkins, NACA Report 1048; Gowen and Perkins, NACA RM A52C20).
+	 * Hoerner (Fluid-Dynamic Drag, p. 18-16) finds the measured edge pressure of 60 and 70 deg swept
+	 * delta wings at M 5-7 within 10 % of the stagnation pressure times cos^2(Lambda). A face of a
+	 * swept edge can therefore not exceed Cp_stag(M_n) cos^2(Lambda_LE), the bound the leading-edge radius and
+	 * detached-shock terms of this class already use. Cp_stag is 0.85 Cp_max (Hoerner's flat-face
+	 * ratio, as in {@link BarrowmanDragCalculator#calculateStagnationCD}), here with the exact Cp_max
+	 * ({@link #stagnationPressureCoefficient}), continuous at M_n = 1 where the edge goes sonic in flight.
+	 * With {@link AblationConfig#finLeadingEdgeCapNormalMach} off, Cp_stag is taken at the freestream Mach
+	 * number, as formerly (19 % higher at M 2 on a 53.6 deg edge).
+	 */
+	private double leadingEdgeStagnationCapCD(double mach) {
+		if (!AblationConfig.finLeadingEdgeCapNormalMach) {
+			return BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead);
+		}
+		return 0.85 * stagnationPressureCoefficient(mach * cosGammaLead) * pow2(cosGammaLead);
+	}
+
+	/**
+	 * Stagnation pressure coefficient Cp_max = (p_0 - p) / q, gamma 1.4: isentropic below M = 1, the
+	 * Rayleigh pitot formula above (NACA Report 1135).
+	 */
+	static double stagnationPressureCoefficient(double mach) {
+		double g = 1.4;
+		double m2 = mach * mach;
+		if (!(m2 > 0)) {
+			return 1.0;
+		}
+		double ratio;
+		if (mach <= 1) {
+			ratio = Math.pow(1 + 0.5 * (g - 1) * m2, g / (g - 1));
+		} else {
+			ratio = Math.pow((g + 1) * (g + 1) * m2 / (4 * g * m2 - 2 * (g - 1)), g / (g - 1))
+					* (1 - g + 2 * g * m2) / (g + 1);
+		}
+		return (ratio - 1) / (0.5 * g * m2);
 	}
 
 	/**
@@ -2075,7 +2121,7 @@ public class FinSetCalc extends RocketComponentCalc {
 			if (AblationConfig.subsonicEdgeWedgeFaceDrag) {
 				leadingEdge += subsonicEdgeWedgeFaceCD(mach, areaRule.leadingAveragingLiftPlanformCD(beta) / tau);
 			}
-			return Math.min(leadingEdge, BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
+			return Math.min(leadingEdge, leadingEdgeStagnationCapCD(mach));
 		}
 		return hexagonalWedgeLeadingEdgeCD(mach, sweptWaveDragFactor(beta, Math.min(1.0, cosGammaLead)) / beta);
 	}
