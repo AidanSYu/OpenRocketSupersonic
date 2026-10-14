@@ -25,6 +25,7 @@ import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.simulation.listeners.SimulationListenerHelper;
 import info.openrocket.core.util.BugException;
 import info.openrocket.core.util.MathUtil;
+import info.openrocket.core.util.ModID;
 import info.openrocket.core.util.Quaternion;
 import info.openrocket.core.util.Rotation2D;
 import info.openrocket.core.util.MutableCoordinate;
@@ -236,7 +237,7 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 			return structureMass;
 		}
 
-		structureMass = MassCalculator.calculateStructure(status.getConfiguration());
+		structureMass = structureMassOf(status.getConfiguration());
 
 		// Call post-listener
 		structureMass = SimulationListenerHelper.firePostMassCalculation(status, structureMass);
@@ -247,6 +248,57 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 
 		return structureMass;
 	}
+
+	/**
+	 * {@link MassCalculator#calculateStructure} of the configuration, reused while nothing
+	 * it depends on has changed.
+	 * <p>
+	 * The structure mass (no motors) is a function of the component tree, every component's
+	 * properties and which stages are active, and of nothing that changes during a flight;
+	 * but the steppers ask for it at every stage of every step. It is recomputed whenever the
+	 * configuration object, the rocket's modification ID (changed by every component change)
+	 * or the set of active stages differs from the cached one. {@link RigidBody} is immutable,
+	 * so the same object can be returned again. Steppers belong to one simulation and run on
+	 * one thread, so no synchronisation is needed.
+	 */
+	private RigidBody structureMassOf(FlightConfiguration config) {
+		ModID rocketModID = config.getRocket().getModID();
+		long activeStages = activeStageMask(config);
+		if (config == structureMassConfig && rocketModID == structureMassRocketModID
+				&& activeStages == structureMassActiveStages && activeStages != UNCACHEABLE_STAGES) {
+			return structureMassCached;
+		}
+		RigidBody structureMass = MassCalculator.calculateStructure(config);
+		structureMassConfig = config;
+		structureMassRocketModID = rocketModID;
+		structureMassActiveStages = activeStages;
+		structureMassCached = structureMass;
+		return structureMass;
+	}
+
+	/** Marks a stage set that does not fit the mask; such configurations are never cached. */
+	private static final long UNCACHEABLE_STAGES = -1L;
+
+	/** Bit i set when stage i is active, as {@link FlightConfiguration#isStageActive} reports it. */
+	private static long activeStageMask(FlightConfiguration config) {
+		int stageCount = config.getRocket().getStageCount();
+		if (stageCount >= 63) {
+			return UNCACHEABLE_STAGES;
+		}
+		long mask = 0;
+		for (int i = 0; i < stageCount; i++) {
+			if (config.isStageActive(i)) {
+				mask |= 1L << i;
+			}
+		}
+		return mask;
+	}
+
+	// Key and value of the structure mass cache (see structureMassOf)
+	private FlightConfiguration structureMassConfig;
+	private ModID structureMassRocketModID;
+	private long structureMassActiveStages;
+	private RigidBody structureMassCached;
 
 	protected RigidBody calculateMotorMass(SimulationStatus status) throws SimulationException {
 		RigidBody motorMass;
