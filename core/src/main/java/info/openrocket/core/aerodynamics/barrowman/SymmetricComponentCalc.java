@@ -118,6 +118,18 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	private final double[] profileRadius;
 	private final double jorgensenEta;
 
+	/** Mach band over which the supersonic nose-cylinder lift is faded in (C1 at M 1). */
+	private static final double NOSE_CYLINDER_BLEND_LOW = 1.0;
+	private static final double NOSE_CYLINDER_BLEND_HIGH = 1.2;
+	/** Nose fineness l_N / d for the DATCOM nose-cylinder charts; NaN when this is not a nose. */
+	private final double noseFineness;
+	/** Afterbody-to-nose fineness ratio f_A / f_N, limited to the charted range. */
+	private final double noseAfterbodyRatio;
+	/** Nose plus charted afterbody length, the reference length of the chart CP. */
+	private final double noseCylinderLength;
+	/** Cone-cylinder chart (true) or ogive-cylinder chart (false). */
+	private final boolean coneNose;
+
 	public SymmetricComponentCalc(RocketComponent c) {
 		super(c);
 		if (!(c instanceof SymmetricComponent)) {
@@ -189,6 +201,33 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		}
 
 		jorgensenEta = jorgensenEtaInterpolator.getValue(computeBodyFineness(component));
+
+		// A pointed nose followed by a cylinder: DATCOM supersonic nose-cylinder lift
+		if (shape != null && foreRadius < 1e-9 && aftRadius > 1e-9 && length > 0) {
+			double d = 2 * aftRadius;
+			double afterbody = 0;
+			SymmetricComponent s = component.getNextSymmetricComponent();
+			for (int i = 0; s != null && i < 256; i++) {
+				boolean cylinder = s.getLength() > 0
+						&& Math.abs(s.getForeRadius() - aftRadius) <= 0.01 * aftRadius
+						&& Math.abs(s.getAftRadius() - aftRadius) <= 0.01 * aftRadius;
+				if (!cylinder) {
+					break;
+				}
+				afterbody += s.getLength();
+				s = s.getNextSymmetricComponent();
+			}
+			noseFineness = length / d;
+			noseAfterbodyRatio = Math.min(afterbody / length, NoseCylinderSupersonicLift.MAX_AFTERBODY_RATIO);
+			noseCylinderLength = length * (1 + noseAfterbodyRatio);
+			coneNose = shape == Transition.Shape.CONICAL
+					|| (shape == Transition.Shape.POWER && param >= 0.75);
+		} else {
+			noseFineness = Double.NaN;
+			noseAfterbodyRatio = 0;
+			noseCylinderLength = 0;
+			coneNose = false;
+		}
 	}
 
 	/**
@@ -227,7 +266,9 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * extension presented by Galejs for the effect of body lift. Following
 	 * Jorgensen (NASA TR R-474), the potential term acts at the Barrowman CP and
 	 * the viscous crossflow term at the planform centroid, and the component CP is
-	 * their normal-force-weighted mean at every Mach number.
+	 * their normal-force-weighted mean at every Mach number. Supersonically, the potential
+	 * term of a pointed nose includes the lift its flow field carries onto the cylinder
+	 * behind it ({@link NoseCylinderSupersonicLift}).
 	 */
 	@Override
 	public void calculateNonaxialForces(FlightConditions conditions, Transformation transform,
@@ -277,7 +318,21 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				effectiveCna = cnaCache * (1.0 - w); // fade destabilising CNa to zero
 			}
 
-			cp = new Coordinate(cpCache, 0, 0, effectiveCna * conditions.getSincAOA() /
+			double potentialCP = cpCache;
+			if (!Double.isNaN(noseFineness) && mach > NOSE_CYLINDER_BLEND_LOW) {
+				// Supersonic lift carried onto the cylinder behind the nose, DATCOM 4.2.1.1-21
+				// and 4.2.2.1-23, faded in above M 1 so CNa and CP stay C1 in Mach
+				double beta = Math.sqrt(mach * mach - 1);
+				double[] chart = NoseCylinderSupersonicLift.evaluate(beta, noseFineness,
+						noseAfterbodyRatio, coneNose, cpCache / noseCylinderLength);
+				double w = smoothstep((mach - NOSE_CYLINDER_BLEND_LOW)
+						/ (NOSE_CYLINDER_BLEND_HIGH - NOSE_CYLINDER_BLEND_LOW));
+				double ratio = 1 + w * (chart[0] / 2 - 1);
+				potentialCP = ((1 - w) * cpCache + w * chart[0] / 2 * chart[1] * noseCylinderLength) / ratio;
+				effectiveCna = cnaCache * ratio;
+			}
+
+			cp = new Coordinate(potentialCP, 0, 0, effectiveCna * conditions.getSincAOA() /
 					conditions.getRefArea()).average(getLiftCP(conditions, warnings));
 		}
 

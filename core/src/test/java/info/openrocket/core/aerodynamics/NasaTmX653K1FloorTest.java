@@ -15,27 +15,25 @@ import info.openrocket.core.ServicesForTesting;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.models.atmosphere.AtmosphericConditions;
 import info.openrocket.core.plugin.PluginModule;
+import info.openrocket.core.rocketcomponent.BodyTube;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 
 /**
- * Validates the Mach-dependent K1 floor fix for low-AR swept fins against
- * NASA TM X-653 (Jorgensen, Spahr &amp; Hill 1962) NSCFB wind-tunnel data.
+ * Low-aspect-ratio delta fins of NASA TM X-653 (Jorgensen, Spahr &amp; Hill 1962): 20 deg
+ * semi-apex cruciform fins, root chord 1.37 d, semispan 0.5 d, behind a 2 d cylinder.
+ * Tunnel: Ames 1x3-ft supersonic wind tunnel.
  * <p>
- * Configuration: sharp 16-degree cone nose + 2d cylinder + blunt cruciform
- * delta fins. Tunnel: Ames 1×3-ft supersonic wind tunnel, M 3.0–5.82.
+ * The fin contribution is checked against the report's own data: the sharp-finned model
+ * N_B C F_S (figure 11(a)) less its forebody N_B C (figure 3(a)), both with the same
+ * spherically blunted nose. The increment is compared with the model's finned rocket less
+ * the same rocket without the fin section, which removes the nose from the comparison.
  * <p>
- * Root cause of the pre-fix plateau: a constant K1=0.85 floor for AR &lt; 1.8
- * fins prevented CNa from declining with Mach above M ≈ 2.56 (where K1=2/β
- * drops below 0.85). This caused 13–18% CNa overprediction at M 4–5.8.
- * <p>
- * Fix: the floor decays exponentially once the leading-edge normal Mach
- * mLe = M·cos(Γ_LE) exceeds 1 (LE becomes supersonic):
- * <pre>
- *   k1_floor = min(0.85, 0.70 + 0.15·exp(−2.015·(mLe − 1)))
- * </pre>
- * NSCFB fins: AR = 1.46, cosΓ_LE ≈ 0.343 → LE critical Mach ≈ 2.92.
+ * The whole-vehicle values formerly used here (0.078 per deg at M 0.6 down to 0.046 at
+ * M 5.82, labelled "NSCFB, figure 5") do not appear in the report: figure 5 shows only the
+ * blunt-nosed finned models, at 0.10-0.12 per deg subsonically, and the sharp-nosed models
+ * were tested only at supersonic speeds.
  */
 public class NasaTmX653K1FloorTest {
 
@@ -52,7 +50,10 @@ public class NasaTmX653K1FloorTest {
 	// ─────────────────────────────────────────────────────────────────────────
 
 	private static double computeVehicleCNa(double mach) {
-		Rocket rocket = SupersonicTestRockets.makeNasaTmX653SharpConeCylinderBluntFins();
+		return vehicleCNa(SupersonicTestRockets.makeNasaTmX653SharpConeCylinderBluntFins(), mach);
+	}
+
+	private static double vehicleCNa(Rocket rocket, double mach) {
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 		BarrowmanCalculator calc = new BarrowmanCalculator();
 		AtmosphericConditions atm = new AtmosphericConditions(288.15, 101325.0);
@@ -65,30 +66,37 @@ public class NasaTmX653K1FloorTest {
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// 1. CNa accuracy vs NASA TM X-653 digitized values
+	// 1. Fin contribution vs NASA TM X-653
 	//
-	// Observed CNa (per degree) from TM X-653 Figs 5(a), NSCFB with trip rings:
-	//   M=3.0 → 0.050/deg, M=4.06 → 0.048/deg, M=5.11 → 0.047/deg, M=5.82 → 0.046/deg
-	//
-	// Converting to CNa per radian (×180/π): 2.865, 2.750, 2.692, 2.635
-	//
-	// Test tolerance ≤ 9 % (better than the pre-fix plateau which gave 13–18 %).
+	// Sharp-finned model N_B C F_S, figure 11(a): CNa = 0.0615 per deg at M 4.06 and
+	// 0.0481 per deg at M 5.82; forebody N_B C, figure 3(a): 0.0358 and 0.028 per deg.
+	// Fin increments 0.0257 and 0.0201 per deg = 1.47 and 1.15 per rad.
+	// The report gives +-0.0015 per deg on each CNa; with the reading of the scanned
+	// figures the increment is uncertain by about +-0.004 per deg (+-15-20 %).
+	// The model with half the panel lift slope (2/beta, one face) and no carry-over gave
+	// 0.66 and 0.46 per rad, 55-60 % low.
 	// ─────────────────────────────────────────────────────────────────────────
 
-	@ParameterizedTest(name = "CNa vs TM X-653 at M={0}: observed={1} /rad")
+	private static double computeFinIncrement(double mach) {
+		Rocket withFins = SupersonicTestRockets.makeNasaTmX653SharpConeCylinderBluntFins();
+		Rocket forebody = SupersonicTestRockets.makeNasaTmX653SharpConeCylinderBluntFins();
+		BodyTube tube = (BodyTube) forebody.getChild(0).getChild(1);
+		tube.removeChild(0);
+		tube.setLength(2.0 * (2 * tube.getOuterRadius())); // the 2 d cylinder of N_B C
+		return vehicleCNa(withFins, mach) - vehicleCNa(forebody, mach);
+	}
+
+	@ParameterizedTest(name = "Fin CNa increment vs TM X-653 at M={0}: observed={1} /rad")
 	@CsvSource({
-		// mach,  observed_cna_per_rad,  tolerance_pct
-		"3.00,    2.865,                 9.0",
-		"4.06,    2.750,                 9.0",
-		"5.11,    2.692,                 9.0",
-		"5.82,    2.635,                 8.0",
+		"4.06, 1.47",
+		"5.82, 1.15",
 	})
-	void testCNaVsTmX653(double mach, double observedCNaPerRad, double tolerancePct) {
-		double predicted = computeVehicleCNa(mach);
-		double errorPct = Math.abs(predicted - observedCNaPerRad) / observedCNaPerRad * 100.0;
-		assertTrue(errorPct < tolerancePct,
-				String.format("M=%.2f: CNa predicted=%.4f/rad, observed=%.4f/rad, error=%.1f%% > %.1f%%",
-						mach, predicted, observedCNaPerRad, errorPct, tolerancePct));
+	void testFinIncrementVsTmX653(double mach, double observedPerRad) {
+		double predicted = computeFinIncrement(mach);
+		double errorPct = Math.abs(predicted - observedPerRad) / observedPerRad * 100.0;
+		assertTrue(errorPct < 20.0,
+				String.format("M=%.2f: fin CNa increment predicted=%.3f/rad, observed=%.3f/rad, error=%.1f%%",
+						mach, predicted, observedPerRad, errorPct));
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
@@ -154,29 +162,5 @@ public class NasaTmX653K1FloorTest {
 					String.format("CNa jump too large at M=%.2f→%.2f: %.1f%% > 8%%",
 							mach, mach + 0.10, jumpPct));
 		}
-	}
-
-	// ─────────────────────────────────────────────────────────────────────────
-	// 5. MAPE improvement over the constant-floor plateau
-	//    Pre-fix MAPE across the 4 TM X-653 high-Mach points: ~14%.
-	//    Post-fix MAPE must be ≤ 8%.
-	// ─────────────────────────────────────────────────────────────────────────
-
-	@Test
-	void testMAPEImprovedVsConstantFloor() {
-		double[][] points = {
-			{3.00, 2.865},
-			{4.06, 2.750},
-			{5.11, 2.692},
-			{5.82, 2.635},
-		};
-		double sumPct = 0;
-		for (double[] pt : points) {
-			double predicted = computeVehicleCNa(pt[0]);
-			sumPct += Math.abs(predicted - pt[1]) / pt[1] * 100.0;
-		}
-		double mape = sumPct / points.length;
-		assertTrue(mape < 8.0,
-				String.format("MAPE=%.1f%% vs TM X-653 high-Mach CNa (limit 8%%)", mape));
 	}
 }

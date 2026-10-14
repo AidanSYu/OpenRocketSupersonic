@@ -150,20 +150,25 @@ public class BodyAeroRegressionTest {
 	}
 
 	@Test
-	public void noseCpIsNormalForceWeightedMeanOfBarrowmanAndCrossflowTerms() {
+	public void noseCpIsNormalForceWeightedMeanOfPotentialAndCrossflowTerms() {
 		Rocket rocket = makeOgiveRocket();
 		SymmetricComponent nose = child(rocket, 0);
 		double aoa = Math.toRadians(5);
 		FlightConditions c = conditions(rocket, 2.0, aoa);
 		AerodynamicForces f = nonaxial(nose, c);
 
+		// Supersonic potential term: DATCOM ogive-cylinder chart, f_N = 3, f_A / f_N = 2.33
+		// (charted up to 2), CP as a fraction of l_N + l_A = 3 l_N
 		double a1 = Math.PI * R * R;
 		double cpBarrowman = (nose.getLength() * a1 - nose.getFullVolume()) / a1;
-		double wPotential = 2 * a1 * c.getSincAOA() / c.getRefArea();
+		double chartLength = 3 * nose.getLength();
+		double[] chart = NoseCylinderSupersonicLift.evaluate(Math.sqrt(3), 3.0, 0.35 / 0.15, false,
+				cpBarrowman / chartLength);
+		double wPotential = chart[0] * a1 * c.getSincAOA() / c.getRefArea();
 		double wCrossflow = 0.68 * 1.2 * nose.getComponentPlanformArea() / c.getRefArea()
 				* c.getSinAOA() * c.getSincAOA();
-		double expected = (wPotential * cpBarrowman + wCrossflow * nose.getComponentPlanformCenter())
-				/ (wPotential + wCrossflow);
+		double expected = (wPotential * chart[1] * chartLength
+				+ wCrossflow * nose.getComponentPlanformCenter()) / (wPotential + wCrossflow);
 		assertEquals(expected, f.getCP().getX(), 1e-9);
 	}
 

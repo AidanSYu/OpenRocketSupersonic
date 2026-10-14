@@ -120,16 +120,17 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 	@Test
 	public void highlySweptFinNeverExceedsAckeretAtHighMach() {
 		// 70 deg delta fin, AR < 1.8. At M 5.82 its leading edge is supersonic
-		// (beta cot 70 = 2.1), so linear theory gives the Ackeret K1 = 2/beta. The fitted
-		// floor held K1 at 0.50, 44% above Ackeret.
+		// (beta cot 70 = 2.1), so linear theory gives the Ackeret panel lift slope
+		// 4/beta = 2 K1 (both faces, K1 = 2/beta each). The fitted floor held K1 at 0.50,
+		// 44% above Ackeret.
 		double span = 0.05;
 		TrapezoidFinSet fins = makeFins(4, 0.137, 0.0, span * Math.tan(Math.toRadians(70)), span,
 				0.002, FinSet.CrossSection.SQUARE);
 		FinSetCalc calc = new FinSetCalc(fins);
 		double mach = 5.82;
 		FlightConditions c = conditions(fins, mach);
-		double k1 = calc.calculateFinCNa1(c) * c.getRefArea() / calc.finArea;
-		assertEquals(2.0 / Math.sqrt(mach * mach - 1), k1, 1e-9);
+		double slope = calc.calculateFinCNa1(c) * c.getRefArea() / calc.finArea;
+		assertEquals(4.0 / Math.sqrt(mach * mach - 1), slope, 1e-9);
 	}
 
 	// ---- F2: no transonic-similarity override below M 0.9 ----
