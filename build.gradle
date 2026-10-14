@@ -1,4 +1,5 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import com.github.jengelman.gradle.plugins.shadow.transformers.ApacheNoticeResourceTransformer
 
 plugins {
     id 'com.gradleup.shadow' version '9.2.2'
@@ -311,15 +312,137 @@ dependencies {
     implementation(project(path: ":swing", configuration: "default"))
 }
 
+// Collects the license and notice files of every bundled dependency into a directory of its own.
+// Dependencies that use the standard META-INF names all end up at the same path in the shaded jar,
+// where only one file per name survives: 29 of the bundled jars ship a META-INF/LICENSE* and 18 a
+// META-INF/NOTICE*. (Same approach as upstream OpenRocket.)
+def thirdPartyLicenseDir = layout.buildDirectory.dir('third-party-licenses')
+
+def collectThirdPartyLicenses = tasks.register('collectThirdPartyLicenses') {
+    group = 'build'
+    description = 'Collects the license and notice files of every bundled dependency.'
+
+    def runtimeClasspath = configurations.runtimeClasspath
+    inputs.files(runtimeClasspath).withPropertyName('runtimeClasspath')
+    outputs.dir(thirdPartyLicenseDir).withPropertyName('thirdPartyLicenseDir')
+
+    doLast {
+        def target = thirdPartyLicenseDir.get().asFile
+        delete(target)
+
+        runtimeClasspath.resolvedConfiguration.resolvedArtifacts.each { artifact ->
+            def module = artifact.moduleVersion.id
+            copy {
+                from(zipTree(artifact.file)) {
+                    include 'META-INF/LICENSE*'
+                    include 'META-INF/NOTICE*'
+                    include 'META-INF/AL2.0'
+                    include 'META-INF/LGPL2.1'
+                    include 'META-INF/DEPENDENCIES'
+                    // Flatten, so the files do not land in a nested META-INF directory
+                    eachFile { details -> details.path = details.name }
+                    includeEmptyDirs = false
+                }
+                into new File(target, "${module.group}.${module.name}")
+            }
+        }
+
+        // Drop the directories of the dependencies that ship no license file at all
+        target.listFiles()?.each { file ->
+            if (file.directory && file.list().length == 0) {
+                file.delete()
+            }
+        }
+    }
+}
+
+// THIRD_PARTY_NOTICES.txt must list every library bundled in the shadow jar (as group:artifact:version), so a
+// dependency added or upgraded without updating the notices fails the build.
+def thirdPartyNoticesFile = rootProject.file('THIRD_PARTY_NOTICES.txt')
+
+def checkThirdPartyNotices = tasks.register('checkThirdPartyNotices') {
+    group = 'verification'
+    description = 'Checks that THIRD_PARTY_NOTICES.txt lists every bundled third-party library.'
+
+    def runtimeClasspath = configurations.runtimeClasspath
+    def noticesFile = thirdPartyNoticesFile
+    inputs.files(runtimeClasspath).withPropertyName('runtimeClasspath')
+    inputs.file(noticesFile).withPropertyName('notices')
+    def marker = layout.buildDirectory.file('tmp/checkThirdPartyNotices/ok')
+    outputs.file(marker)
+
+    doLast {
+        def notices = noticesFile.getText('UTF-8')
+        def missing = runtimeClasspath.resolvedConfiguration.resolvedArtifacts
+                .collect { it.moduleVersion.id }
+                .findAll { it.group != 'info.openrocket' }
+                .collect { "${it.group}:${it.name}:${it.version}".toString() }
+                .unique()
+                .findAll { !notices.contains(it) }
+        if (!missing.isEmpty()) {
+            throw new GradleException("THIRD_PARTY_NOTICES.txt does not list these bundled libraries " +
+                    "(add their version, license and copyright to it):\n  " + missing.sort().join('\n  '))
+        }
+        marker.get().asFile.text = 'ok\n'
+    }
+}
+
+tasks.named('check') {
+    dependsOn checkThirdPartyNotices
+}
+
 tasks.named('shadowJar', ShadowJar) {
-    dependsOn(':core:processResources')
+    dependsOn(':core:processResources', collectThirdPartyLicenses, checkThirdPartyNotices)
     archiveBaseName = 'OpenRocketPlus'
     archiveVersion = '' + version
     archiveClassifier = ''
     dependsOn(distTar, distZip)
 
-    // The GPL text (with the OpenRocket Plus modification notice) at the jar root; the license dialog links to it
+    // The GPL text (with the OpenRocket Plus modification notice) and the third-party notices at the jar root;
+    // the license dialog links to both
     from(rootProject.file('LICENSE.TXT'))
+    from(thirdPartyNoticesFile)
+
+    // Keep the license and notice files of every dependency, not just the one copied last
+    from(thirdPartyLicenseDir) {
+        into 'META-INF/third-party-licenses'
+    }
+    // The colliding copies at the top of META-INF would otherwise leave one arbitrary library's license there,
+    // as if it were the license of the whole jar; every one of them is kept in META-INF/third-party-licenses
+    exclude 'META-INF/LICENSE', 'META-INF/LICENSE.txt', 'META-INF/LICENSE.md', 'META-INF/AL2.0',
+            'META-INF/LGPL2.1', 'META-INF/DEPENDENCIES'
+
+    // Concatenate the NOTICE files into META-INF/NOTICE, as section 4(d) of the Apache License 2.0 requires,
+    // instead of letting one dependency's notice overwrite all the others
+    transform(ApacheNoticeResourceTransformer) {
+        projectName = 'OpenRocket Plus'
+        // Without this the header would read "OpenRocket Plus / Copyright 2006-<year> The Apache Software Foundation"
+        copyright = 'OpenRocket Plus: see LICENSE.TXT and THIRD_PARTY_NOTICES.txt at the root of this jar.\n'
+    }
+
+    // Concatenate the service files as well, so no service provider is lost: graal-js and its regex language
+    // both register a Truffle language provider, and without the regex one every JavaScript regular
+    // expression in a simulation script fails with "No language for id regex found".
+    mergeServiceFiles()
+
+    // The task drops duplicate paths before the transformers above ever see them, which would leave only one of
+    // the notices and one of the two Truffle providers. Let the merged files through in full, while classes
+    // keep the default strategy (both a modular and a non-modular JNA are on the class path).
+    filesMatching(['META-INF/NOTICE', 'META-INF/NOTICE.txt', 'META-INF/NOTICE.md', 'META-INF/services/*']) {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+
+    // core/libs/script-api-1.0.jar (Caucho's javax.script API, needed at compile time) duplicates the JDK's own
+    // java.scripting module. Its javax.script classes can never load from the class path, because that package
+    // belongs to a module in the boot layer, and nothing references its javax.script.http package.
+    exclude 'javax/script/**'
+
+    // Resources nothing loads (no reference in code, resources, translations or build files): source artwork,
+    // the old icon set, a translation helper script, and the installer-only icons, which install4j reads from
+    // swing/build/resources/main and not from this jar
+    exclude 'pix/icon/banner_v1.png', 'pix/icon/icon-high-res.png', 'pix/icon/icon-high-res-less-glow.png',
+            'pix/icon/macos-squircle-full.png', 'pix/icon/macOS-icon.txt', 'pix/icon/old/**',
+            'pix/icon/macos-squircle.icns', 'pix/icon/icon-windows.ico', 'l10n/rename.sh'
 
     manifest {
         attributes(baseManifestAttributes)
@@ -351,11 +474,12 @@ tasks.register('jacocoRootReport', JacocoReport) {
     classDirectories.setFrom(subprojects.sourceSets.main.output.classesDirs)
 }
 
-// The license and readme go next to bin/ and lib/ in the distZip/distTar archives.
+// The license, third-party notices and readme go next to bin/ and lib/ in the distZip/distTar archives.
 distributions {
     main {
         contents {
             from(rootProject.file('LICENSE.TXT'))
+            from(rootProject.file('THIRD_PARTY_NOTICES.txt'))
             from(rootProject.file('README.md'))
         }
     }
