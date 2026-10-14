@@ -1,5 +1,6 @@
 package info.openrocket.core.aerodynamics;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -9,9 +10,15 @@ import org.slf4j.LoggerFactory;
 import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.ComponentAssembly;
+import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
+import info.openrocket.core.rocketcomponent.InstanceContext;
 import info.openrocket.core.rocketcomponent.InstanceMap;
+import info.openrocket.core.rocketcomponent.LaunchLug;
+import info.openrocket.core.rocketcomponent.RailButton;
 import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.rocketcomponent.SymmetricComponent;
+import info.openrocket.core.rocketcomponent.TubeFinSet;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.MathUtil;
@@ -178,7 +185,7 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		// Sanitize aero coefficients: catch NaN, Infinity, and extreme values
 		// that would cause the RK4 stepper to diverge. These can arise from
 		// transonic singularities (e.g. division by beta near M=1).
-		sanitizeForces(total, conditions, actualWarnings);
+		sanitizeForces(total, conditions, sanitizerGeometry(configuration), actualWarnings);
 
 		stabilityCalculator.calculateDampingMoments(configuration, conditions, total);
 		// Both damping moments carry the sign of their rate. A positive pitch moment
@@ -255,11 +262,129 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 	private static final double MAX_CD_AOA_GAIN = 9.0;
 
 	/**
-	 * Maximum physically reasonable normal force coefficient.
-	 * CN = CN_alpha * alpha; for typical rockets CN_alpha ~ 2-20/rad.
-	 * At extreme AoA, CN can reach ~30-50. Values beyond 100 are unphysical.
+	 * Floor of the normal force ceiling (see {@link #MAX_SECTION_FORCE_COEFFICIENT} for the
+	 * geometric ceiling that replaces it on slender or large-finned rockets).
 	 */
 	private static final double MAX_REASONABLE_CN = 100.0;
+
+	/**
+	 * Geometric ceiling on the force coefficients, per unit of the rocket's side
+	 * (planform) area over its reference area.
+	 * <p>
+	 * A fixed CN ceiling of 100 is not a property of rockets: CN is referenced to the
+	 * small frontal area, and broadside a body presents its whole planform. Jorgensen's
+	 * crossflow term (NASA TR R-474) gives CN = eta Cd_c (A_plan / A_ref) at alpha = 90 deg,
+	 * with Cd_c = 1.2 subsonic (Hoerner) to 1.8 transonic, and A_plan / A_ref = 4 (L/D) / pi
+	 * for a cylinder: a fineness-64 airframe has CN of about 100 from the body alone, and
+	 * fins, pods and tube fins add their own planform (seed 1000143 of the fuzz campaign:
+	 * tube fins of six body radii, CN = 101 at 14 deg). The fixed ceiling clamped about a
+	 * quarter of the campaign's random rockets broadside -- under-predicting the tumbling
+	 * drag the ceiling was never meant to touch -- and raised a HIGH-priority "numerical
+	 * singularity" warning on them.
+	 * <p>
+	 * No section of a body or fin produces a force coefficient on its own planform beyond
+	 * about 2: a flat plate broadside has Cd 1.2-2.0 (Hoerner, "Fluid-Dynamic Drag" Ch. 3),
+	 * a circular cylinder at most 2.1 transonically (Gowen &amp; Perkins, NACA TN 2960),
+	 * the stagnation pressure coefficient never exceeds 1.84 supersonically, and the
+	 * attached lift of a fin at stall is below 2 pi sin(20 deg) = 2.1 per fin area. Fin-body
+	 * interference at most doubles a fin's lift (K_W(B) + K_B(W) &lt;= 2, NACA Report 1307),
+	 * so no physical value exceeds about 4.3 A_side / A_ref. The ceiling is twice that,
+	 * 8 A_side / A_ref, so that it only ever catches a numerical blow-up.
+	 */
+	private static final double MAX_SECTION_FORCE_COEFFICIENT = 8.0;
+
+	/**
+	 * Geometric ceiling on the zero-alpha drag, per unit of summed frontal area over the
+	 * reference area: the stagnation pressure (Cp_max &lt;= 1.84) on every frontal face plus
+	 * a vacuum base behind it (Cp &gt;= -2 / (gamma M^2), at most 1.43 above M 1, and about
+	 * 0.5 on a subsonic blunt base), again with a factor of two in hand.
+	 */
+	private static final double MAX_FRONTAL_DRAG_COEFFICIENT = 2.0 * (1.84 + 1.43);
+
+	/**
+	 * Ceiling on the skin-friction coefficient over the wetted area: a laminar plate has
+	 * Cf = 1.33 / sqrt(Re) (Blasius), 0.013 at Re = 10^4, and the flight simulations never
+	 * reach a lower length Reynolds number at the Mach numbers where coefficients are
+	 * reported; with the same factor of two.
+	 */
+	private static final double MAX_FRICTION_COEFFICIENT = 2.0 * 0.0133;
+
+	/** Geometry of the active configuration that sets the sanitizer ceilings. */
+	private static final class SanitizerGeometry {
+		final FlightConfiguration configuration;
+		final ModID configModID;
+		final ModID rocketModID;
+		final long stageMask;
+		/** Summed planform (side) area of every aerodynamic component instance over A_ref. */
+		final double sideAreaRatio;
+		/** Summed frontal area of every aerodynamic component instance over A_ref. */
+		final double frontalAreaRatio;
+		/** Aerodynamic length over the reference length. */
+		final double lengthRatio;
+
+		SanitizerGeometry(FlightConfiguration configuration, long stageMask) {
+			this.configuration = configuration;
+			this.configModID = configuration.getModID();
+			this.rocketModID = configuration.getRocket().getModID();
+			this.stageMask = stageMask;
+
+			double side = 0;
+			double frontal = 0;
+			for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> e : configuration.getActiveInstances().entrySet()) {
+				RocketComponent c = e.getKey();
+				if (!c.isAerodynamic()) {
+					continue;
+				}
+				int n = e.getValue().size();
+				if (c instanceof SymmetricComponent) {
+					SymmetricComponent s = (SymmetricComponent) c;
+					side += n * s.getComponentPlanformArea();
+					frontal += n * Math.PI * MathUtil.pow2(Math.max(s.getForeRadius(), s.getAftRadius()));
+				} else if (c instanceof FinSet) {
+					FinSet f = (FinSet) c;
+					// The instances of a fin set are its individual fins
+					side += n * f.getPlanformArea();
+					frontal += n * f.getThickness() * f.getSpan();
+				} else if (c instanceof TubeFinSet) {
+					TubeFinSet t = (TubeFinSet) c;
+					side += n * t.getLength() * 2 * t.getOuterRadius();
+					frontal += n * Math.PI * MathUtil.pow2(t.getOuterRadius());
+				} else if (c instanceof LaunchLug) {
+					LaunchLug l = (LaunchLug) c;
+					side += n * l.getLength() * 2 * l.getOuterRadius();
+					frontal += n * Math.PI * MathUtil.pow2(l.getOuterRadius());
+				} else if (c instanceof RailButton) {
+					RailButton b = (RailButton) c;
+					side += n * b.getTotalHeight() * b.getOuterDiameter();
+					frontal += n * b.getTotalHeight() * b.getOuterDiameter();
+				}
+			}
+			double refArea = configuration.getReferenceArea();
+			double refLength = configuration.getReferenceLength();
+			this.sideAreaRatio = refArea > 0 ? side / refArea : 0;
+			this.frontalAreaRatio = refArea > 0 ? frontal / refArea : 0;
+			this.lengthRatio = refLength > 0 ? configuration.getLengthAerodynamic() / refLength : 0;
+		}
+	}
+
+	private SanitizerGeometry sanitizerGeometry = null;
+
+	private SanitizerGeometry sanitizerGeometry(FlightConfiguration configuration) {
+		SanitizerGeometry g = sanitizerGeometry;
+		long stageMask = 0;
+		int stages = configuration.getRocket().getStageCount();
+		for (int i = 0; i < stages; i++) {
+			if (configuration.isStageActive(i)) {
+				stageMask |= 1L << (i & 63);
+			}
+		}
+		if (g == null || g.configuration != configuration || g.configModID != configuration.getModID()
+				|| g.rocketModID != configuration.getRocket().getModID() || g.stageMask != stageMask) {
+			g = new SanitizerGeometry(configuration, stageMask);
+			sanitizerGeometry = g;
+		}
+		return g;
+	}
 
 	/**
 	 * Maximum physically reasonable raw pitching moment coefficient Cm.
@@ -307,12 +432,22 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 	private static final double AERO_WARNING_MIN_MACH = 0.05;
 
 	private void sanitizeForces(AerodynamicForces forces, FlightConditions conditions,
-			WarningSet warnings) {
+			SanitizerGeometry geometry, WarningSet warnings) {
 		boolean clamped = false;
 
-		// Drag ceiling grows with angle of attack; see MAX_CD_AOA_GAIN.
+		// Geometric ceilings (MAX_SECTION_FORCE_COEFFICIENT and its neighbours), never below
+		// the fixed ones, which still apply to an ordinary rocket.
+		double maxCn = Math.max(MAX_REASONABLE_CN, MAX_SECTION_FORCE_COEFFICIENT * geometry.sideAreaRatio);
+		double maxCm = Math.max(MAX_REASONABLE_CM, maxCn * geometry.lengthRatio);
+
+		// Drag ceiling grows with angle of attack; see MAX_CD_AOA_GAIN. Broadside the
+		// drag is bounded by the same section force coefficient on the side area.
 		double sinAoa = Math.sin(conditions.getAOA());
-		double maxCd = MAX_REASONABLE_CD * (1.0 + MAX_CD_AOA_GAIN * sinAoa * sinAoa);
+		double sin2 = sinAoa * sinAoa;
+		double axialCd = MAX_FRONTAL_DRAG_COEFFICIENT * geometry.frontalAreaRatio
+				+ MAX_FRICTION_COEFFICIENT * Math.PI * geometry.sideAreaRatio;
+		double maxCd = Math.max(MAX_REASONABLE_CD * (1.0 + MAX_CD_AOA_GAIN * sin2),
+				(1.0 - sin2) * axialCd + sin2 * maxCn);
 
 		// Sanitize drag coefficients
 		double cd = forces.getCD();
@@ -330,8 +465,8 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 
 		// Sanitize normal force coefficient
 		double cn = forces.getCN();
-		if (!Double.isFinite(cn) || Math.abs(cn) > MAX_REASONABLE_CN) {
-			forces.setCN(Math.copySign(MAX_REASONABLE_CN, Double.isFinite(cn) ? cn : 0));
+		if (!Double.isFinite(cn) || Math.abs(cn) > maxCn) {
+			forces.setCN(Math.copySign(maxCn, Double.isFinite(cn) ? cn : 0));
 			clamped = true;
 		}
 
@@ -342,8 +477,8 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		if (!Double.isFinite(cm)) {
 			forces.setCm(0);
 			clamped = true;
-		} else if (Math.abs(cm) > MAX_REASONABLE_CM) {
-			forces.setCm(Math.copySign(MAX_REASONABLE_CM, cm));
+		} else if (Math.abs(cm) > maxCm) {
+			forces.setCm(Math.copySign(maxCm, cm));
 			clamped = true;
 		}
 
