@@ -131,10 +131,14 @@ public class ExampleFilesTest extends BaseTestCase {
 		// which matches current unstable (48f40ba99). The fork had logged it, as the upstream
 		// merge-base 1a6bdda98 does, while its pitch damping took the moment arms from the nose
 		// tip instead of the CG; with the CG arms the device deploys below the warning speed.
+		// Since the 2026-10 drag audit it logs it again (deployment at 20.5 m/s against the 20 m/s
+		// threshold): the rail buttons now feel the boundary-layer dynamic pressure of a 1/7-power
+		// profile instead of upstream's linear one, which lowers this model's apogee by 1.3% and
+		// moves the deployment point.
 		EXPECTATIONS.put("Chute release.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("Simulation 2", 0, 0, 0)
-				.simulationWarnings("Simulation 3", 0, 0, 0)
+				.simulationWarnings("Simulation 3", 0, 1, 0)
 				.build());
 
 		// Simulation 3: one of the two "deployment at high speed" warnings no longer fires,
