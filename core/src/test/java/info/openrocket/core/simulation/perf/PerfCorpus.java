@@ -227,6 +227,8 @@ public final class PerfCorpus {
 			sim.getOptions().setRandomSeed(CORPUS_SEED);
 			sim.getOptions().setLaunchRodAngle(Math.toRadians(angleDeg));
 			sim.getOptions().setLaunchAltitude(altitudeM);
+			// as SoundingRocketCorpusV2Test: standard atmosphere from the launch site up
+			sim.getOptions().setISAAtmosphere(true);
 			if (!Double.isNaN(nozzleExitDiameterM)) {
 				sim.getOptions().setNozzleExitDiameterForStage(0, nozzleExitDiameterM);
 			}
