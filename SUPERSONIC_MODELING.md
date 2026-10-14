@@ -219,7 +219,7 @@ F_finned = 1 + K * finFactor(N) * spanFactor * machFactor(M)
 - K = 0.55 (4-fin Basic Finner anchor, ADA636861); rounded fins use 1.00 (0.70 with an expanding fin-can sleeve), handed back to 0.55 by a smoothstep over M 1.2-1.4 (D4); 4+ fins on an expanding sleeve use 1.35
 - finFactor = (1 - exp(-N/1.4)) normalised to 1 at N = 4, capped at 1.25
 - spanFactor = clamp(span/R, 0.3, 1)
-- machFactor: 0 below M 0.2, linear to 0.30 at M 0.8, linear to 1 at M 1.3, 1 to M 3, then 3/M (larger subsonic ramps for rounded fins and for 4+ fins)
+- machFactor: 0 below M 0.2, linear to 0.30 at M 0.8, linear to 1 at M 1.3, 1 to M 3, then 3/M (a larger subsonic ramp for rounded fins; the 4+-fin ramp is off since the corpus-sized constants audit, Section 17)
 
 This term is active from M 0.2 and is the largest subsonic difference from upstream (see the subsonic table). Its constants are corpus-calibrated (see [Calibrated constants](#calibrated-constants)), and `machFactor` is piecewise linear, so CD is continuous but has slope kinks at M 0.8, 1.3 and 3.
 
@@ -572,6 +572,27 @@ Tested and not the cause: motor curves (the RASP curves are the TMT certificatio
 
 **Not changed.** Launch lugs (upstream tube model; RASAero is ~10x higher, with no measured data found to support it). Body friction and nose wave drag (within a few percent of RASAero). Viswanath boattail factor: RM-10 (TN 3320) and Peck's converging afterbody (TN 3372, negative base drag below M 1.07) show long gentle boattails remove more subsonic base drag than its 50% cap; not changed here.
 
+### 17. Corpus-sized constants audit (2026-10, lane C)
+
+Constants whose commit or comment justifies them by SimVReal residuals were sized while the corpus flew 8-14% too dense air with barometric records scored as geometric apogees (Section 16), so they absorbed a measurement artefact. Each is now behind an `AblationConfig` switch (ON keeps the constant); `CorpusSizedConstantAuditTest` (`-Pdiagnostics`) prints the corpus and the subsonic parity drag under each switch alone and combined, and `CorpusSizedConstantSourcesTest` reproduces the external sources. Origin class: (a) published value, (b) theory, (c) fitted to the corpus or chosen to improve its MAE.
+
+| Constant | Where | Origin | Source that determines it | Old | Default now | Corpus alone: MAE / w10 / w5 (holdout MAE, mean) |
+|---|---|---|---|---|---|---|
+| Baseline (57012808e) | | | | | | 6.25% / 83.3% / 41.7% (5.98%, -3.90%) |
+| Finned-base subsonic ramp, 0.30 at M 0.8, 1 at M 1.3 (`finnedBaseSubsonicAugmentation`) | `FinnedBaseGeometry.factor` | judgement citing "Hoerner Ch. 16: subsonic ~10-20%" | Hart, NACA RM L52E06 Figs. 7-8: four fins at the base LOWER the base drag from M 0.7 to 1.3 (C/A 0.77 subsonic, 0.88-0.90 at M 1.05-1.1); Hoerner 1965 p. 16-11 gives +-10%, either sign, for straight bodies. Spahr & Dickey (TN 2360): fins raise it at M 1.5-2 | ramp from M 0.2 | see below | 6.53% / 79.2% / 45.8% (4.04%, -0.67%); dev-lock 6.71% -> 10.68% |
+| `ROUNDED_FINNED_BASE_K` 1.00, 0.70 on a sleeve, fade M 1.2-1.4 (`finnedBaseRoundedFinScale`) | same | (c) 233a38d89 | Hart's fins are the rounded case (square section, rounded LE): model C/A 1.85-1.99 vs measured 0.77-0.90 | 1.00 | see below | 6.28% / 79.2% / 50.0% (5.38%, -3.30%) |
+| Rounded-fin ramp 0.95, low-subsonic boost 1.15 (`finnedBaseRoundedFinRamp`) | same | (c) 233a38d89 | none; contradicted by Hart | on | see below | 6.13% / 79.2% / 45.8% (4.72%, -2.50%) |
+| Four-fin ramp 0.38 at M 0.8 (`finnedBaseFourFinRamp`) | same | (c) 233a38d89 | none; contradicted by Hart (four fins) | on | **off** | 6.18% / 83.3% / 41.7% (5.85%, -3.77%) |
+| `FIN_CAN_SLEEVE_BASE_K` 1.35 (`finnedBaseSleeveScale`) | same | (c) 233a38d89, A-601 Kinsel closure | none found (Basic Finner +55%, RM-10 +44% per Hoerner p. 16-11; 1.35 gives +135%) | 1.35 | 1.35 (kept, flagged) | 6.75% / 83.3% / 41.7% (Kinsel +13.6% -> +25.5%) |
+| Fin-count saturation 1.4, cap 1.25 (`finnedBaseFinCountSaturation`) | same | (c) 233a38d89, "3-fin HPR airframes" | none for either form; off = the earlier N/4 cap 1.5 | on | on (kept, flagged) | 6.46% / 79.2% / 37.5% (5.60%, -3.46%) |
+| Laminar cap 0.05 and haircut `1 - 0.6 f_lam` (`laminarRunHaircut`) | `calculateFrictionCD` | (c) cap 27d5d74c5 ("SimVReal benchmark overshoot cluster"), 0.6 unsourced (0d9bbe22d) | Niskanen 2009 Sec. 3.4.1: protrusions above 0.05 mm at 60 m/s trip the layer, fully turbulent (upstream OpenRocket); reproduced exactly in `nonPerfectFinishFrictionIsFullyTurbulent` | on | see below | 6.29% / 83.3% / 41.7% (6.56%, -4.67%) |
+| RASAero "Smooth (Zero Roughness)" as Optimum paint 5 um (`rasaeroSmoothAsOptimumPaint`) | `RASAeroCommonConstants` | (c) 200d66c63 ("Going to tune it more") | RASAero II Users Manual p. 53 Table 1: 0.0 in; upstream maps it to MIRROR | 5 um | **0 um** | 6.19% / 83.3% / 41.7% (5.86%, -3.77%) |
+| `FINNED_BASE_K` 0.55 | same | (a) single benchmark | Basic Finner ADA636861, ~50% at M 2 | 0.55 | unchanged (supersonic) | |
+
+Combined: the two changed defaults (four-fin ramp off, Smooth at zero roughness) give 6.12% / 83.3% / 45.8% (holdout 5.73%, -3.63%). Adding the finned-base subsonic onset, the rounded-fin scale and ramp removal and the fully turbulent friction (the externally sourced set) gives **6.18% / 79.2% / 50.0%**, holdout **4.01% (mean -1.35%)**, dev-lock 9.79% (+9.79%): the prospective holdout improves and the 2026-05-01 development-lock flights, on which the rounded-fin constants were sized, get worse (Raven +8.3% -> +17.6%, EZI-65 +5.6% -> +12.2%, T&L +1.3% -> +6.0%). That is the signature of constants fitted to the development flights. Removing every listed constant (sleeve and saturation too) gives 6.78% / 79.2% / 41.7%.
+
+Subsonic total CD (alpha 0, M 0.3 / M 0.8) against the previous fork: the finned-base onset alone -0.3/-2.7% (two-stage HPR) to -10.5/-22.8% (Base drag hack), -6.0/-18.7% on the 3-rounded-fin programmatic rocket, which brings the small example rockets back to within about 2% of upstream; the fully turbulent friction +1.0 to +2.3% / +0.4 to +1.6%; the four-fin ramp -0.1/-0.9% on the 4-square-fin rocket. Subsonic stability is unchanged.
+
 ---
 
 ## Intentional subsonic differences from upstream
@@ -688,7 +709,7 @@ These constants were tuned to make the trajectory corpus (SimVReal, the sounding
 | `FINNED_BASE_K` | 0.55 | Finned-base augmentation | Basic Finner (ADA636861) ~50% base augmentation at M 2 |
 | `ROUNDED_FINNED_BASE_K` | 1.00 | Finned-base augmentation | SimVReal rounded-fin HPR flights (commit 233a38d89) |
 | Fin-can sleeve scales | 0.70 (rounded), 1.35 (4+ fins) | Finned-base augmentation | SimVReal fin-can flights (commit 233a38d89) |
-| Rounded / 4-fin subsonic Mach ramps | 0.95, 1.15 boost, 0.38 | Finned-base augmentation | SimVReal subsonic flights (commit 233a38d89) |
+| Rounded / 4-fin subsonic Mach ramps | 0.95, 1.15 boost, 0.38 (0.38 off since the Section 17 audit) | Finned-base augmentation | SimVReal subsonic flights (commit 233a38d89) |
 | Fin-count saturation | 1.4, cap 1.25 | Finned-base augmentation | Chosen to keep the 4-fin Basic Finner anchor while raising 3-fin HPR airframes |
 | Finned-base Mach factor | 0.30 at M 0.8, 1 at M 1.3, 3/M above M 3 | Finned-base augmentation | Hoerner Ch. 16 / ADA636861 magnitudes; breakpoints chosen |
 | `SLENDER_BODY_K`, L/D gate, cap | 0.0025, 15, 25 | Fix C slender-body pressure drag (off by default since 2026-10) | Raven, Rabia, A-601 Kinsel residuals. Turning it off: MAE 5.64% -> 5.15%, Proteus 6 -14.3% -> -10.8% |

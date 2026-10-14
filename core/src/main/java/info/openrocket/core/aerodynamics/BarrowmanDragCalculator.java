@@ -115,6 +115,14 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	private static final double ROUNDED_FIN_FADE_LOW = 1.2;
 	/** Mach where the rounded-fin base scale has fully handed back to FINNED_BASE_K. */
 	private static final double ROUNDED_FIN_FADE_HIGH = 1.4;
+	/**
+	 * Mach band in which the finned-base augmentation sets in when
+	 * {@link AblationConfig#finnedBaseSubsonicAugmentation} is off: none up to M 1.3, the top of
+	 * Hart's free flights (NACA RM L52E06), in which fins lowered the base drag; full from M 1.5,
+	 * where Spahr &amp; Dickey (NACA TN 2360) measured fins raising it.
+	 */
+	static final double FINNED_BASE_ONSET_LOW = 1.3;
+	static final double FINNED_BASE_ONSET_HIGH = 1.5;
 
 	// ==================== Boundary-layer thickness effect on base drag ====================
 	//
@@ -522,7 +530,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// branch, so the flag remains a no-op there and protects the SimVReal
 		// corpus from a spurious blanket drag increase.
 		double transitionFactor = 1.0;
-		if (!configuration.getRocket().isPerfectFinish()) {
+		if (!configuration.getRocket().isPerfectFinish() && AblationConfig.laminarRunHaircut) {
 			double velocity = conditions.getVelocity();
 			double kinematicViscosity = conditions.getAtmosphericConditions().getKinematicViscosity();
 			double fLam = laminarFraction(mach, totalLength, velocity, kinematicViscosity);
@@ -1563,7 +1571,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				machFactor = 3.0 / mach;
 			}
 			double baseScale = FINNED_BASE_K;
-			if (roundedFin && mach < ROUNDED_FIN_FADE_HIGH) {
+			if (roundedFin && mach < ROUNDED_FIN_FADE_HIGH && AblationConfig.finnedBaseRoundedFinRamp) {
 				double roundedMachFactor = mach < 0.8
 						? 0.95 * (mach - 0.2) / 0.6
 						: Math.min(1.0, 0.95 + 0.05 * (mach - 0.8) / 0.5);
@@ -1573,6 +1581,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 					roundedMachFactor = Math.max(roundedMachFactor, lowSubsonicBoost);
 				}
 				machFactor = Math.max(machFactor, roundedMachFactor);
+			}
+			if (roundedFin && mach < ROUNDED_FIN_FADE_HIGH && AblationConfig.finnedBaseRoundedFinScale) {
 				// The rounded-fin scale hands back to the generic one through a C1
 				// ramp instead of stepping from 1.0 (or 0.70) to 0.55 at M 1.3.
 				double roundedScale = expandingSleeve ? 0.70 : ROUNDED_FINNED_BASE_K;
@@ -1580,24 +1590,35 @@ public class BarrowmanDragCalculator implements DragCalculator {
 						/ (ROUNDED_FIN_FADE_HIGH - ROUNDED_FIN_FADE_LOW));
 				baseScale = Math.max(baseScale, FINNED_BASE_K + keep * (roundedScale - FINNED_BASE_K));
 			}
-			if (!roundedFin && finCount >= 4 && mach < 1.3) {
+			if (!roundedFin && finCount >= 4 && mach < 1.3 && AblationConfig.finnedBaseFourFinRamp) {
 				double fourFinMachFactor = mach < 0.8
 						? 0.38 * (mach - 0.2) / 0.6
 						: 0.38 + 0.62 * (mach - 0.8) / 0.5;
 				machFactor = Math.max(machFactor, fourFinMachFactor);
 			}
-			if (finCount >= 4 && expandingSleeve) {
+			if (finCount >= 4 && expandingSleeve && AblationConfig.finnedBaseSleeveScale) {
 				baseScale = Math.max(baseScale, FIN_CAN_SLEEVE_BASE_K);
 			}
+			if (!AblationConfig.finnedBaseSubsonicAugmentation) {
+				// Hart, NACA RM L52E06 Figs. 7-8: fins at the base lower the base drag
+				// from M 0.7 to 1.3; Spahr & Dickey, NACA TN 2360: they raise it at M 1.5.
+				machFactor *= smoothstep((mach - FINNED_BASE_ONSET_LOW)
+						/ (FINNED_BASE_ONSET_HIGH - FINNED_BASE_ONSET_LOW));
+			}
 
-			// Fin-count saturation: wake disruption is not linear in fin count.
-			// Three fins already divide the base shear layer into multiple corner-wake
-			// sectors, so they produce nearly the same base-pressure deficit as four
-			// fins. Normalize the saturating curve so the 4-fin Basic Finner anchor is
-			// unchanged, while 3-fin HPR airframes are not under-counted.
-			double fourFinAnchor = 1.0 - Math.exp(-4.0 / 1.4);
-			double finFactor = (1.0 - Math.exp(-finCount / 1.4)) / fourFinAnchor;
-			finFactor = MathUtil.clamp(finFactor, 0.0, 1.25);
+			double finFactor;
+			if (AblationConfig.finnedBaseFinCountSaturation) {
+				// Fin-count saturation: wake disruption is not linear in fin count.
+				// Three fins already divide the base shear layer into multiple corner-wake
+				// sectors, so they produce nearly the same base-pressure deficit as four
+				// fins. Normalize the saturating curve so the 4-fin Basic Finner anchor is
+				// unchanged, while 3-fin HPR airframes are not under-counted.
+				double fourFinAnchor = 1.0 - Math.exp(-4.0 / 1.4);
+				finFactor = (1.0 - Math.exp(-finCount / 1.4)) / fourFinAnchor;
+				finFactor = MathUtil.clamp(finFactor, 0.0, 1.25);
+			} else {
+				finFactor = Math.min(finCount / 4.0, 1.5);
+			}
 
 			// Span factor: fins that extend far from the body affect the base more.
 			// Normalize by body radius; cap at 1.0 for span/radius >= 1.0.

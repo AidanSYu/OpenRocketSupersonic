@@ -1,5 +1,6 @@
 package info.openrocket.core.file.rasaero;
 
+import info.openrocket.core.aerodynamics.AblationConfig;
 import info.openrocket.core.file.motor.AbstractMotorLoader;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.motor.Manufacturer;
@@ -389,12 +390,13 @@ public class RASAeroCommonConstants {
         // NOTE: the RASAero surface finishes are not really the same as the OpenRocket surface finishes. There are some
         // approximations here.
         if (FINISH_SMOOTH.equals(surfaceFinish)) {
-            // RASAero "Smooth (Zero Roughness)" means "use the baseline turbulent correlation
-            // as-is", which assumes a clean painted airframe — not a literal optical mirror.
-            // Mapping to MIRROR (0 μm roughness) caused a ~35% friction shortfall on every
-            // subsonic benchmark rocket imported from RASAero. OPTIMUM (5 μm, "Optimum paint")
-            // is the closest physical equivalent to RASAero's baseline friction assumption.
-            return ExternalComponent.Finish.OPTIMUM;
+            // RASAero II Users Manual p. 53, Table 1: "Smooth (Zero Roughness)" is an equivalent
+            // sand roughness of 0.0 in, i.e. the smooth-wall turbulent Cf (the rocket keeps
+            // perfectFinish = false, see SurfaceFinishHandler). Optimum paint (5 um) is the former
+            // mapping, sized against the SimVReal corpus, kept behind
+            // AblationConfig.rasaeroSmoothAsOptimumPaint.
+            return AblationConfig.rasaeroSmoothAsOptimumPaint
+                    ? ExternalComponent.Finish.OPTIMUM : ExternalComponent.Finish.MIRROR;
         } else if (FINISH_POLISHED.equals(surfaceFinish)) {
             return ExternalComponent.Finish.FINISHPOLISHED;
         } else if (FINISH_SHEET_METAL.equals(surfaceFinish)) {
