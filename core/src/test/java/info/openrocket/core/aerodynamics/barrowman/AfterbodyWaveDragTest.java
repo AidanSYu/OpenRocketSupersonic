@@ -98,7 +98,8 @@ public class AfterbodyWaveDragTest extends BaseTestCase {
 		for (double m = 0.85; m <= 1.2; m += 0.001) {
 			double f = AfterbodyWaveDrag.transonicFactor(m, md);
 			assertTrue(f >= prev - 1e-12, "monotone at M " + m);
-			assertTrue(f - prev < 0.0095, "no step at M " + m);
+			// the chart's own steepest slope, just above M 1, is about 10 per unit Mach
+			assertTrue(f - prev < 0.0105, "no step at M " + m);
 			prev = f;
 		}
 	}

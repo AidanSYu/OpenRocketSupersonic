@@ -134,9 +134,11 @@ public class SupersonicBaselineTest {
 			"0.3,  0.528638", // release-fix review re-capture (was 0.580737)
 			"0.5,  0.545167", // release-fix review re-capture (was 0.593828)
 			"0.9,  0.605786", // release-fix review re-capture (was 0.680260)
-			"1.1,  0.705785", // release-fix review re-capture (was 0.805694)
-			"1.5,  0.673388",
-			"2.0,  0.632823", // release-fix review re-capture (was 0.679300)
+			// Lane E (2026-10): the 6.7 deg conical boattail (fineness 4.3, attached flow) carries the
+			// wave drag of linearized theory (AfterbodyWaveDrag; DATCOM Fig. 4.2.3.1-28), 0.05-0.09.
+			"1.1,  0.837990", // lane E re-capture (was 0.705785)
+			"1.5,  0.802935", // lane E re-capture (was 0.673388)
+			"2.0,  0.724099", // lane E re-capture (was 0.632823)
 			"3.0,  0.553113", // release-fix review re-capture (was 0.540661)
 			"5.0,  0.471166", // release-fix review re-capture (was 0.478152)
 	})
