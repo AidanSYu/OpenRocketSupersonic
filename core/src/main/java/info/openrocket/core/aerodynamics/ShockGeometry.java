@@ -527,6 +527,35 @@ public class ShockGeometry {
 	}
 
 	/**
+	 * Whether two shock geometries describe the same flow, value for value: the same object,
+	 * or the same freestream Mach number and aft end over the same station list, or over the
+	 * same pair of cached Mach nodes at the same interpolation weight. A {@link Cache} returns
+	 * a new geometry for every request; two requests at the same Mach number give geometries
+	 * for which this holds.
+	 *
+	 * @param a a geometry, or null
+	 * @param b a geometry, or null
+	 * @return true if every query answers the same for both
+	 */
+	public static boolean sameFlow(ShockGeometry a, ShockGeometry b) {
+		if (a == b) {
+			return true;
+		}
+		if (a == null || b == null || a.isSupersonic != b.isSupersonic || !a.isSupersonic) {
+			return false;
+		}
+		if (Double.doubleToLongBits(a.freestreamMach) != Double.doubleToLongBits(b.freestreamMach)
+				|| Double.doubleToLongBits(a.bodyAftX) != Double.doubleToLongBits(b.bodyAftX)) {
+			return false;
+		}
+		if (a.stations != null || b.stations != null) {
+			return a.stations == b.stations;
+		}
+		return a.lo == b.lo && a.hi == b.hi && Double.doubleToLongBits(a.t) == Double.doubleToLongBits(b.t)
+				&& a.blending == b.blending && Double.doubleToLongBits(a.blend) == Double.doubleToLongBits(b.blend);
+	}
+
+	/**
 	 * @return true if this geometry was computed for supersonic conditions
 	 */
 	public boolean isSupersonic() {
