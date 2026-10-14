@@ -296,7 +296,14 @@ public class FinSetCalc extends RocketComponentCalc {
 		forces.setCrollDamp(calculateDampingMoment(conditions));
 		forces.setCroll(forces.getCrollForce() - forces.getCrollDamp());
 
-		forces.setCN(cna * MathUtil.min(conditions.getAOA(), STALL_ANGLE));
+		// Normal force at the effective incidence. In base-first flight (alpha near 180 deg)
+		// the stream meets the fins edge-on again from behind, at an incidence of
+		// pi - alpha, so the attached lift falls back to zero at alpha = 180 deg, exactly as
+		// it does at alpha = 0 (the panel is symmetric; its normal force keeps the sign of
+		// the crossflow, sin(alpha) &gt; 0, throughout). Holding the stall plateau
+		// cna * 20 deg all the way to 180 deg left a finite fin normal force in purely axial
+		// reversed flow, which the body crossflow (sin^2 alpha) cannot balance near 180 deg.
+		forces.setCN(cna * MathUtil.min(conditions.getAOA(), Math.PI - conditions.getAOA(), STALL_ANGLE));
 		forces.setCP(new Coordinate(x, 0, 0, cna));
 		forces.setCm(forces.getCN() * x / conditions.getRefLength());
 
@@ -1030,6 +1037,28 @@ public class FinSetCalc extends RocketComponentCalc {
 	}
 
 	/**
+	 * A beta (fin aspect ratio times sqrt(M^2 - 1)) at and below which the supersonic
+	 * fin CP is held at the quarter chord.
+	 * <p>
+	 * Barrowman's empirical supersonic CP, (A beta - 0.67) / (2 A beta - 1) of the MAC
+	 * (Barrowman 1967, eq. 3-35), is a fit for A beta of order one and above, where it runs
+	 * from 1/3 of the chord at A beta = 1 to the Ackeret mid-chord as A beta grows. Below
+	 * 0.84 it puts the CP ahead of the quarter chord, at the leading edge at 0.67, and at
+	 * +-infinity at 0.5, where it is singular. Low-aspect-ratio fins (strakes, long-chord
+	 * elliptical fins) reach that range at low supersonic Mach: fuzz campaign seeds
+	 * 1000060 and 1000764 put the whole rocket's CP 1 to 10 rocket lengths ahead of the nose
+	 * and Cmq at -3e7. The singularity also entered the transonic polynomial through f(2),
+	 * whose closed-form coefficients carry the factor 1 / (1 - 2 sqrt(3) A)^2.
+	 * <p>
+	 * As A beta goes to zero, supersonic linear theory reduces to slender-wing theory
+	 * (R.T. Jones, NACA Report 835), which does not depend on Mach number, so the CP must
+	 * tend to the low-speed value, the quarter chord used below M 0.5. The formula equals
+	 * 0.25 at A beta = 0.84, so holding 0.25 below it keeps the CP continuous in Mach and
+	 * aspect ratio and leaves every fin with A beta above 0.84 exactly as before.
+	 */
+	private static final double SLENDER_AR_BETA = 0.84;
+
+	/**
 	 * Return the relative position of the CP along the mean aerodynamic chord.
 	 * Below mach 0.5 it is at the quarter chord, above mach 2 calculated using an
 	 * empirical formula, between these two using an interpolation polynomial.
@@ -1045,11 +1074,10 @@ public class FinSetCalc extends RocketComponentCalc {
 		if (m >= 2) {
 			// At supersonic speeds use empirical formula
 			double beta = MathUtil.safeSqrt(m * m - 1);
-			double denom = 2 * ar * beta - 1;
-			if (Math.abs(denom) < 0.01) {
-				denom = Math.copySign(0.01, denom);
+			if (ar * beta <= SLENDER_AR_BETA) {
+				return 0.25;
 			}
-			return (ar * beta - 0.67) / denom;
+			return (ar * beta - 0.67) / (2 * ar * beta - 1);
 		}
 
 		// In between use interpolation polynomial
@@ -1081,13 +1109,14 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * are used as poly[0] + poly[1]*x + poly[2]*x^2 + ...
 	 */
 	private void calculatePoly() {
-		double denom = pow2(1 - 3.4641 * ar); // common denominator
-		// Guard: denom approaches zero when ar ≈ 1/(2*sqrt(3)) ≈ 0.2887.
-		// This is a mathematical singularity in the Barrowman polynomial
-		// derivation. Clamp to avoid infinite coefficients.
-		if (denom < 1e-4) {
-			denom = 1e-4;
+		if (ar * Math.sqrt(3) <= SLENDER_AR_BETA) {
+			// f(2) is the slender-wing quarter chord (see SLENDER_AR_BETA), and so is the
+			// polynomial: p(0.5) = p(2) = 0.25 with zero slopes.
+			java.util.Arrays.fill(poly, 0);
+			poly[0] = 0.25;
+			return;
 		}
+		double denom = pow2(1 - 3.4641 * ar); // common denominator
 
 		poly[5] = (-1.58025 * (-0.728769 + ar) * (-0.192105 + ar)) / denom;
 		poly[4] = (12.8395 * (-0.725688 + ar) * (-0.19292 + ar)) / denom;

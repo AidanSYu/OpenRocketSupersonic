@@ -54,12 +54,24 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	/**
 	 * Crossflow drag coefficient Cd_c as a function of crossflow Mach number,
 	 * based on Jorgensen (NASA TR R-474, 1977). At low crossflow Mach, Cd_c = 1.2
-	 * (circular cylinder). At supersonic crossflow Mach, Cd_c rises to ~2.0.
+	 * (circular cylinder, Hoerner "Fluid-Dynamic Drag" Ch. 3). It rises through the
+	 * transonic range to 1.8 at M_c 1.2 and then falls with the supersonic cylinder
+	 * data of Gowen &amp; Perkins (NACA TN 2960, 1953): 1.5 at M_c 1.6, 1.45 at 2.0 and
+	 * 1.33 from 2.8, the same values RailButtonCalc uses for its cylinder. Penland
+	 * (NACA RM L54A14) found the cylinder Cd essentially constant above M 4, and the
+	 * modified-Newtonian limit, (2/3) Cp_max + base = 1.23 + ~0.1, agrees.
+	 * <p>
+	 * The supersonic branch used to keep rising to 2.0 from M_c 3 on. That is the
+	 * absolute bound Cp_max + |Cp_vacuum| (the whole face at stagnation pressure and a
+	 * vacuum behind), 50 % above the cylinder data, and it over-predicted the
+	 * normal force of any body broadside to a supersonic stream by the same amount.
 	 */
 	private static final double SUBSONIC_CDC = 1.20;
+	private static final double HYPERSONIC_CDC = 1.33;
 	private static final LinearInterpolator crossflowCdcInterpolator = new LinearInterpolator(
-			new double[] { 0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0, 1.2, 1.5, 2.0, 3.0, 5.0 },
-			new double[] { 1.20, 1.20, 1.20, 1.25, 1.35, 1.50, 1.65, 1.80, 1.85, 1.95, 2.00, 2.00 });
+			new double[] { 0.0, 0.2, 0.4, 0.6, 0.8, 0.9, 1.0, 1.2, 1.6, 2.0, 2.8, 5.0 },
+			new double[] { 1.20, 1.20, 1.20, 1.25, 1.35, 1.50, 1.65, 1.80, 1.50, 1.45, HYPERSONIC_CDC,
+					HYPERSONIC_CDC });
 
 	/**
 	 * Crossflow-drag proportionality factor eta (finite-cylinder / infinite-cylinder
@@ -449,9 +461,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * given crossflow Mach number, based on Jorgensen (NASA TR R-474, 1977).
 	 * <p>
 	 * Crossflow Mach is defined as M_crossflow = M * sin(alpha), where alpha is
-	 * the angle of attack. At low M_crossflow, Cd_c = 1.2. At supersonic
-	 * crossflow Mach, Cd_c rises to 2.0 due to shock-induced pressure drag on
-	 * the cylindrical cross-section.
+	 * the angle of attack. At low M_crossflow, Cd_c = 1.2. It peaks transonically
+	 * and settles to 1.33 at supersonic crossflow Mach (see crossflowCdcInterpolator).
 	 *
 	 * @param crossflowMach the crossflow Mach number (M * sin(alpha))
 	 * @return the crossflow drag coefficient Cd_c
@@ -461,7 +472,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			return SUBSONIC_CDC;
 		}
 		if (crossflowMach >= 5.0) {
-			return 2.0;
+			return HYPERSONIC_CDC;
 		}
 		return crossflowCdcInterpolator.getValue(crossflowMach);
 	}
