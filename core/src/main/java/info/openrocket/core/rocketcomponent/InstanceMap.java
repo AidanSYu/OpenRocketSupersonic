@@ -32,6 +32,15 @@ public class InstanceMap extends AbstractMap<RocketComponent, ArrayList<Instance
 
 	private final Map<RocketComponent, ArrayList<InstanceContext>> map = new LinkedHashMap<>();
 
+	/**
+	 * The read-only {@link #entrySet()} / {@link #keySet()} snapshots of the current
+	 * mappings, built on first request and dropped by every put/remove/clear. The
+	 * aerodynamic calculators iterate the entries several times per evaluation, and the map
+	 * only changes when the configuration does.
+	 */
+	private Set<Map.Entry<RocketComponent, ArrayList<InstanceContext>>> entrySnapshot;
+	private Set<RocketComponent> keySnapshot;
+
 	// =========== Public Functions ========================
 
 	@Override
@@ -39,7 +48,13 @@ public class InstanceMap extends AbstractMap<RocketComponent, ArrayList<Instance
 		if (key == null || value == null) {
 			throw new NullPointerException();
 		}
+		invalidateSnapshots();
 		return map.put(key, value);
+	}
+
+	private void invalidateSnapshots() {
+		entrySnapshot = null;
+		keySnapshot = null;
 	}
 
 	@Override
@@ -54,11 +69,13 @@ public class InstanceMap extends AbstractMap<RocketComponent, ArrayList<Instance
 
 	@Override
 	public synchronized ArrayList<InstanceContext> remove(Object key) {
+		invalidateSnapshots();
 		return map.remove(key);
 	}
 
 	@Override
 	public synchronized void clear() {
+		invalidateSnapshots();
 		map.clear();
 	}
 
@@ -85,11 +102,14 @@ public class InstanceMap extends AbstractMap<RocketComponent, ArrayList<Instance
 	 */
 	@Override
 	public synchronized Set<Map.Entry<RocketComponent, ArrayList<InstanceContext>>> entrySet() {
-		Set<Map.Entry<RocketComponent, ArrayList<InstanceContext>>> entries = new LinkedHashSet<>();
-		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> e : map.entrySet()) {
-			entries.add(new AbstractMap.SimpleImmutableEntry<>(e.getKey(), e.getValue()));
+		if (entrySnapshot == null) {
+			Set<Map.Entry<RocketComponent, ArrayList<InstanceContext>>> entries = new LinkedHashSet<>();
+			for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> e : map.entrySet()) {
+				entries.add(new AbstractMap.SimpleImmutableEntry<>(e.getKey(), e.getValue()));
+			}
+			entrySnapshot = Collections.unmodifiableSet(entries);
 		}
-		return Collections.unmodifiableSet(entries);
+		return entrySnapshot;
 	}
 
 	/**
@@ -97,7 +117,10 @@ public class InstanceMap extends AbstractMap<RocketComponent, ArrayList<Instance
 	 */
 	@Override
 	public synchronized Set<RocketComponent> keySet() {
-		return Collections.unmodifiableSet(new LinkedHashSet<>(map.keySet()));
+		if (keySnapshot == null) {
+			keySnapshot = Collections.unmodifiableSet(new LinkedHashSet<>(map.keySet()));
+		}
+		return keySnapshot;
 	}
 
 	/**
