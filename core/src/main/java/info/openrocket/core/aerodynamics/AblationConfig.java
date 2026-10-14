@@ -307,6 +307,31 @@ public final class AblationConfig {
 	public static volatile boolean subsonicEdgeWedgeFaceDrag = DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG;
 
 	/**
+	 * Production default of {@link #finWaveDragAttachmentBand}: the area rule's edge-sonic averaging
+	 * ({@code barrowman.FinThicknessWaveDrag}) treats a leading edge as nonlinear from the transonic band
+	 * up to the Mach number at which its normal-plane wedge can carry an attached shock (NACA Report 1135),
+	 * as E.S. Love found for thick delta wings (NACA Report 1238, p. 7), and its averaging window may span
+	 * the whole band down to M = 1. OFF restores the transonic band alone and a window of at most half of
+	 * beta.
+	 */
+	public static final boolean DEFAULT_FIN_WAVE_DRAG_ATTACHMENT_BAND = true;
+	/** See {@link #DEFAULT_FIN_WAVE_DRAG_ATTACHMENT_BAND}. */
+	public static volatile boolean finWaveDragAttachmentBand = DEFAULT_FIN_WAVE_DRAG_ATTACHMENT_BAND;
+
+	/**
+	 * Production default of {@link #finLeadingEdgeCapNormalMach}: the bound on a HEXAGONAL fin's
+	 * leading-edge wedge drag, the square-edge stagnation value Cp_stag cos^2(Lambda_LE), takes Cp_stag at
+	 * the edge-normal Mach number M cos(Lambda_LE) (independence principle, R.T. Jones, NACA Report 863),
+	 * as the fin's other swept leading-edge terms do. OFF (Cp_stag at the freestream Mach number): the
+	 * independence principle is exact for inviscid flow past an infinite swept edge, but no measured
+	 * drag of thin swept bevel strips at M_n 0.8-1.4 confirms or contradicts the bound, and ON raises
+	 * SimVReal MAE 5.47% -> 5.57% (A-601 Kinsel +2 points). The owner decides; see lane J's report.
+	 */
+	public static final boolean DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH = false;
+	/** See {@link #DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH}. */
+	public static volatile boolean finLeadingEdgeCapNormalMach = DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH;
+
+	/**
 	 * Production default of {@link #afterbodyWaveDrag}: a contracting transition with attached
 	 * flow carries wave drag from linearized supersonic theory (DATCOM 4.2.3.1 Method 1), developed
 	 * through the transonic range by DATCOM Figs. 4.2.3.1-25 and -26
@@ -370,6 +395,8 @@ public final class AblationConfig {
 		afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
 		finWaveDragAreaRule = DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
 		subsonicEdgeWedgeFaceDrag = DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG;
+		finWaveDragAttachmentBand = DEFAULT_FIN_WAVE_DRAG_ATTACHMENT_BAND;
+		finLeadingEdgeCapNormalMach = DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -404,7 +431,9 @@ public final class AblationConfig {
 				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG
 				|| afterbodyWaveDrag != DEFAULT_AFTERBODY_WAVE_DRAG
 				|| finWaveDragAreaRule != DEFAULT_FIN_WAVE_DRAG_AREA_RULE
-				|| subsonicEdgeWedgeFaceDrag != DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG;
+				|| subsonicEdgeWedgeFaceDrag != DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG
+				|| finWaveDragAttachmentBand != DEFAULT_FIN_WAVE_DRAG_ATTACHMENT_BAND
+				|| finLeadingEdgeCapNormalMach != DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {

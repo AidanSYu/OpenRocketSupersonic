@@ -45,7 +45,7 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 	 * NACA Report 1238 wedge-leading-edge wings: semi-apex angle (deg), Reynolds number on the MAC
 	 * at M 1.62, 1.92, 2.40, and C_D,min at those Mach numbers.
 	 */
-	private static final double[][] LOVE = {
+	static final double[][] LOVE = {
 			{ 9.93, 1.39e6, 1.25e6, 1.00e6, 0.0133, 0.0125, 0.0127 },
 			{ 17.91, 1.39e6, 1.25e6, 1.00e6, 0.0184, 0.0186, 0.0179 },
 			{ 21.96, 1.38e6, 1.23e6, 0.99e6, 0.0220, 0.0219, 0.0211 },
@@ -58,8 +58,8 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 			{ 39.92, 0.74e6, 0.66e6, 0.53e6, 0.0388, 0.0355, 0.0325 },
 			{ 45.15, 0.64e6, 0.57e6, 0.46e6, 0.0433, 0.0396, 0.0350 },
 	};
-	private static final double[] LOVE_MACH = { 1.62, 1.92, 2.40 };
-	private static final double LOVE_RIDGE = 0.18;
+	static final double[] LOVE_MACH = { 1.62, 1.92, 2.40 };
+	static final double LOVE_RIDGE = 0.18;
 
 	/** Accumulated errors of one group of points: area rule alone and with the face drag. */
 	private static final class Stats {
@@ -132,6 +132,39 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 
 	@Test
 	public void deltaWingsOfReport1238AndRmL55D13() {
+		// The premise (the area rule alone low well inside the Mach cone) as the face drag was derived,
+		// with lane G's edge-sonic band. With the band extended to shock attachment
+		// (AblationConfig.finWaveDragAttachmentBand, EdgeSonicAttachmentBandTest) the averaging carries part
+		// of that drag and the area rule alone is about 10 % low there.
+		AblationConfig.finWaveDragAttachmentBand = false;
+		allPoints();
+		assertTrue(wellInside.bias() < -0.18, "premise: area rule alone low, " + wellInside.bias());
+		AblationConfig.reset();
+
+		for (Stats st : new Stats[] { love, henderson, subsonicEdge, wellInside, nearSonic }) {
+			st.sumAbs = st.sumAbsFace = st.sum = st.sumFace = 0;
+			st.n = 0;
+		}
+		allPoints();
+		love.print("NACA Report 1238 (33 points)");
+		henderson.print("NACA RM L55D13 (21 points)");
+		subsonicEdge.print("subsonic leading edge, M_n < 1");
+		wellInside.print("  M_n < 0.7");
+		nearSonic.print("  0.7 <= M_n < 1");
+
+		// The subsonic-edge points: the face drag removes most of the area rule's error there
+		assertTrue(subsonicEdge.maeFace() < 0.13, "subsonic-edge mean error " + subsonicEdge.maeFace());
+		assertTrue(subsonicEdge.maeFace() < 0.75 * subsonicEdge.mae(),
+				subsonicEdge.maeFace() + " vs area rule alone " + subsonicEdge.mae());
+		assertTrue(wellInside.maeFace() < 0.11, "M_n < 0.7 mean error " + wellInside.maeFace());
+		assertTrue(Math.abs(wellInside.biasFace()) < 0.11, "M_n < 0.7 bias " + wellInside.biasFace());
+		// Each data set improves
+		assertTrue(love.maeFace() < love.mae(), "Report 1238 " + love.maeFace() + " vs " + love.mae());
+		assertTrue(henderson.maeFace() < 0.08, "L55D13 mean error " + henderson.maeFace());
+		assertTrue(henderson.maeFace() < henderson.mae(), "L55D13 " + henderson.maeFace() + " vs " + henderson.mae());
+	}
+
+	private void allPoints() {
 		for (int i = 0; i < LOVE.length; i++) {
 			double[] w = LOVE[i];
 			double tau = i == 6 ? 0.078 : 0.08;
@@ -147,24 +180,6 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 				point(henderson, "L55D13", 90 - w[0], 1 - w[1], 0.06, mach, w[5 + j] - friction);
 			}
 		}
-		love.print("NACA Report 1238 (33 points)");
-		henderson.print("NACA RM L55D13 (21 points)");
-		subsonicEdge.print("subsonic leading edge, M_n < 1");
-		wellInside.print("  M_n < 0.7");
-		nearSonic.print("  0.7 <= M_n < 1");
-
-		// The subsonic-edge points: the face drag removes most of the area rule's error there
-		assertTrue(subsonicEdge.maeFace() < 0.13, "subsonic-edge mean error " + subsonicEdge.maeFace());
-		assertTrue(subsonicEdge.maeFace() < 0.75 * subsonicEdge.mae(),
-				subsonicEdge.maeFace() + " vs area rule alone " + subsonicEdge.mae());
-		// Well inside the Mach cone the area rule alone is 23 % low on average
-		assertTrue(wellInside.bias() < -0.18, "premise: area rule alone low, " + wellInside.bias());
-		assertTrue(wellInside.maeFace() < 0.11, "M_n < 0.7 mean error " + wellInside.maeFace());
-		assertTrue(Math.abs(wellInside.biasFace()) < 0.11, "M_n < 0.7 bias " + wellInside.biasFace());
-		// Each data set improves
-		assertTrue(love.maeFace() < love.mae(), "Report 1238 " + love.maeFace() + " vs " + love.mae());
-		assertTrue(henderson.maeFace() < 0.08, "L55D13 mean error " + henderson.maeFace());
-		assertTrue(henderson.maeFace() < henderson.mae(), "L55D13 " + henderson.maeFace() + " vs " + henderson.mae());
 	}
 
 	@AfterEach
@@ -205,13 +220,22 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 		assertEquals(53.6, Math.toDegrees(Math.acos(cosLE)), 0.1, "premise: leading-edge sweep");
 
 		// At M 1.3 (M_n 0.77) the 45 deg bevel (59 deg in the normal plane) carries nearly its full
-		// modified-Newtonian face drag Cp_max(M_n) sin^2(theta_n) cos^2(Lambda): the averaging has
-		// barely lifted the leading share yet
+		// modified-Newtonian face drag Cp_max(M_n) sin^2(theta_n) cos^2(Lambda): with lane G's edge-sonic
+		// band the averaging has barely lifted the leading share yet. (With the leading-edge bound at the
+		// edge-normal Mach number, AblationConfig.finLeadingEdgeCapNormalMach, that bound, 0.85 Cp_max(M_n)
+		// cos^2(Lambda), takes over before the full face drag is reached; it is off for this check.)
 		double mach = 1.3;
+		AblationConfig.finLeadingEdgeCapNormalMach = false;
+		AblationConfig.finWaveDragAttachmentBand = false;
 		AblationConfig.subsonicEdgeWedgeFaceDrag = false;
 		double off = calc.waveDragPlanformCD(mach);
 		AblationConfig.subsonicEdgeWedgeFaceDrag = true;
 		double on = calc.waveDragPlanformCD(mach);
+		// With the band extended to shock attachment (never, for a 59 deg wedge) the averaging carries that
+		// nonlinear edge drag itself, and the face term hands over to it
+		AblationConfig.finWaveDragAttachmentBand = true;
+		double band = calc.waveDragPlanformCD(mach);
+		AblationConfig.reset();
 		double tau = fins.getThickness() / calc.getMACLength();
 		double machNormal = mach * cosLE;
 		double tanNormal = 1.0 / cosLE;
@@ -221,6 +245,7 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 				tau * newtonian);
 		assertTrue(on - off > 0.85 * tau * newtonian && on - off <= tau * newtonian * (1 + 1e-9),
 				"face drag " + (on - off) + " vs Newtonian " + tau * newtonian);
+		assertTrue(band - off > 0.85 * tau * newtonian, "attachment band " + band + " vs " + off);
 
 		// Nothing changes at or above the sonic leading edge, or in the subsonic regime
 		for (double m : new double[] { 0.5, 0.8, sonicEdgeMach + 1e-3, 2.0, 3.0 }) {
