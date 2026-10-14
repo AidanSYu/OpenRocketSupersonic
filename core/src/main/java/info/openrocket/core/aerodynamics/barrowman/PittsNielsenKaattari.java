@@ -180,6 +180,60 @@ public class PittsNielsenKaattari {
 		if (!(beta > 0) || !(diameter > 0) || !(rootChord > 0)) {
 			return new double[] { 0, 0 };
 		}
+		return CARRY_OVER_CACHE.get().get(beta, tanLE, diameter, rootChord, afterbody);
+	}
+
+	/**
+	 * Recent carry-over results of this thread, keyed by the exact bits of all five inputs.
+	 * The quadrature costs 256-512 arc cosines and the same inputs recur: a simulation
+	 * evaluates each step's first RK4 stage again to store its data, and a sweep over angle
+	 * of attack or roll at one Mach number repeats them for every point. The result is a
+	 * pure function of the inputs, so reusing it cannot depend on evaluation order; the
+	 * cache is per thread, so concurrent simulations share nothing.
+	 */
+	private static final ThreadLocal<CarryOverCache> CARRY_OVER_CACHE = ThreadLocal.withInitial(CarryOverCache::new);
+
+	private static final class CarryOverCache {
+		private static final int SIZE = 8;
+		private final long[] keys = new long[5 * SIZE];
+		private final double[] lift = new double[SIZE];
+		private final double[] xcp = new double[SIZE];
+		private int count;
+		private int next;
+
+		double[] get(double beta, double tanLE, double diameter, double rootChord, double afterbody) {
+			long k0 = Double.doubleToRawLongBits(beta);
+			long k1 = Double.doubleToRawLongBits(tanLE);
+			long k2 = Double.doubleToRawLongBits(diameter);
+			long k3 = Double.doubleToRawLongBits(rootChord);
+			long k4 = Double.doubleToRawLongBits(afterbody);
+			for (int i = 0; i < count; i++) {
+				int o = 5 * i;
+				if (keys[o] == k0 && keys[o + 1] == k1 && keys[o + 2] == k2 && keys[o + 3] == k3
+						&& keys[o + 4] == k4) {
+					return new double[] { lift[i], xcp[i] };
+				}
+			}
+			double[] r = computeSupersonicCarryOver(beta, tanLE, diameter, rootChord, afterbody);
+			int o = 5 * next;
+			keys[o] = k0;
+			keys[o + 1] = k1;
+			keys[o + 2] = k2;
+			keys[o + 3] = k3;
+			keys[o + 4] = k4;
+			lift[next] = r[0];
+			xcp[next] = r[1];
+			next = (next + 1) % SIZE;
+			if (count < SIZE) {
+				count++;
+			}
+			return r;
+		}
+	}
+
+	/** Uncached {@link #supersonicCarryOver} for positive beta, diameter and root chord. */
+	private static double[] computeSupersonicCarryOver(double beta, double tanLE, double diameter,
+			double rootChord, double afterbody) {
 		double n = Math.max(tanLE, 0);
 		double after = Math.max(afterbody, -rootChord);
 		boolean subsonicEdge = n >= beta * (1 - SONIC_EDGE_BAND);
