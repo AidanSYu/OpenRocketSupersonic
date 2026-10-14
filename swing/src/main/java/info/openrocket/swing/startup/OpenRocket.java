@@ -10,6 +10,8 @@ import info.openrocket.core.startup.jij.ManifestClasspathProvider;
 import info.openrocket.core.startup.jij.PluginClasspathProvider;
 import info.openrocket.core.arch.SystemInfo;
 import info.openrocket.core.arch.SystemInfo.Platform;
+import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 
 /**
  * First step in the OpenRocket startup sequence, responsible for
@@ -30,6 +32,13 @@ public class OpenRocket {
 	private static final String STARTUP_CLASS = "info.openrocket.swing.startup.SwingStartup";
 	
 	public static void main(String[] args) {
+		// Print the version and exit without touching the GUI (usable headless, e.g. by packaging smoke tests)
+		if (args.length == 1 && "--version".equals(args[0])) {
+			System.out.println(ProductInfo.PRODUCT_NAME + " " + BuildProperties.getVersion());
+			System.out.println(ProductInfo.UPSTREAM_CREDIT);
+			return;
+		}
+
 		// Set OSX-specific properties
 		if (SystemInfo.getPlatform() == Platform.MAC_OS) {
 			OSXSetup.setupOSXProperties();
