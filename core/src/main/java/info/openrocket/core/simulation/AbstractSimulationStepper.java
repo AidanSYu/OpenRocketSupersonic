@@ -19,6 +19,7 @@ import info.openrocket.core.masscalc.MassCalculator;
 import info.openrocket.core.masscalc.RigidBody;
 import info.openrocket.core.models.atmosphere.AtmosphericConditions;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
+import info.openrocket.core.rocketcomponent.MotorMount;
 import info.openrocket.core.rocketcomponent.ParallelStage;
 import info.openrocket.core.rocketcomponent.PodSet;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -297,13 +298,19 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 	}
 
 	/**
-	 * {@link MassCalculator#calculateMotor(SimulationStatus)}, reused when called again with
-	 * identical inputs, as the second and third RK4 stages are (both at t + dt/2).
+	 * {@link MassCalculator#calculateMotor(SimulationStatus)}, reused while its inputs are
+	 * unchanged.
 	 * <p>
-	 * The motor mass is a function of the configuration (tree, properties, motor
-	 * configurations, active stages: the same key as the structure mass), the simulation
-	 * time, and, per active motor cluster in order, its motor and ignition time (which give
-	 * the motor time). All of those are compared exactly.
+	 * MassCalculation reads, apart from the configuration (tree, properties, motor
+	 * configurations, active stages: the same key as the structure mass), only the total mass
+	 * and CM of each active mount's motor at its motor time, which it takes from the first
+	 * active motor cluster state with that motor (or, for a mount without such a state, at
+	 * the simulation time itself). So the key holds, per active state in order, the state, its
+	 * motor and the exact {@link Motor#getTotalMass} and {@link Motor#getCMx} at
+	 * {@link MotorClusterState#getMotorTime}; and the exact simulation time only when some
+	 * active mount has no state. The motor mass therefore is computed once for the second
+	 * and third RK4 stages (both at t + dt/2), and once for the whole coast after burnout or
+	 * the wait before ignition, where the motor values no longer change.
 	 */
 	private RigidBody motorMassOf(SimulationStatus status) {
 		FlightConfiguration config = status.getConfiguration();
@@ -313,19 +320,48 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 		Collection<MotorClusterState> activeMotors = status.getActiveMotors();
 		int n = activeMotors.size();
 
-		boolean hit = config == motorMassConfig && rocketModID == motorMassRocketModID
+		boolean sameStructure = config == motorMassConfig && rocketModID == motorMassRocketModID
 				&& activeStages == motorMassActiveStages && activeStages != UNCACHEABLE_STAGES
-				&& Double.doubleToRawLongBits(time) == Double.doubleToRawLongBits(motorMassTime)
 				&& n == motorMassStates.length;
-		if (hit) {
+		if (sameStructure) {
 			int i = 0;
 			for (MotorClusterState state : activeMotors) {
-				if (state != motorMassStates[i] || state.getMotor() != motorMassMotors[i]
-						|| Double.doubleToRawLongBits(state.getIgnitionTime()) != motorMassIgnition[i]) {
-					hit = false;
+				if (state != motorMassStates[i] || state.getMotor() != motorMassMotors[i]) {
+					sameStructure = false;
 					break;
 				}
 				i++;
+			}
+		}
+		if (!sameStructure) {
+			motorMassConfig = config;
+			motorMassRocketModID = rocketModID;
+			motorMassActiveStages = activeStages;
+			motorMassStates = new MotorClusterState[n];
+			motorMassMotors = new Motor[n];
+			motorMassValues = new long[2 * n];
+			int i = 0;
+			for (MotorClusterState state : activeMotors) {
+				motorMassStates[i] = state;
+				motorMassMotors[i] = state.getMotor();
+				i++;
+			}
+			motorMassTimeDependent = !everyActiveMountHasState(config, motorMassMotors);
+			motorMassCached = null;
+		}
+
+		// Motor values at the motor times, compared with the cached ones as they are filled in
+		boolean hit = motorMassCached != null && (!motorMassTimeDependent
+				|| Double.doubleToRawLongBits(time) == Double.doubleToRawLongBits(motorMassTime));
+		for (int i = 0; i < n; i++) {
+			MotorClusterState state = motorMassStates[i];
+			double motorTime = state.getMotorTime(time);
+			long mass = Double.doubleToRawLongBits(state.getMotor().getTotalMass(motorTime));
+			long cmx = Double.doubleToRawLongBits(state.getMotor().getCMx(motorTime));
+			if (mass != motorMassValues[2 * i] || cmx != motorMassValues[2 * i + 1]) {
+				hit = false;
+				motorMassValues[2 * i] = mass;
+				motorMassValues[2 * i + 1] = cmx;
 			}
 		}
 		if (hit) {
@@ -333,32 +369,50 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 		}
 
 		RigidBody motorMass = MassCalculator.calculateMotor(status);
-		motorMassConfig = config;
-		motorMassRocketModID = rocketModID;
-		motorMassActiveStages = activeStages;
 		motorMassTime = time;
-		motorMassStates = new MotorClusterState[n];
-		motorMassMotors = new Motor[n];
-		motorMassIgnition = new long[n];
-		int i = 0;
-		for (MotorClusterState state : activeMotors) {
-			motorMassStates[i] = state;
-			motorMassMotors[i] = state.getMotor();
-			motorMassIgnition[i] = Double.doubleToRawLongBits(state.getIgnitionTime());
-			i++;
-		}
 		motorMassCached = motorMass;
 		return motorMass;
+	}
+
+	/**
+	 * Whether every motor mount MassCalculation takes motor data from (active, with a motor
+	 * in this configuration) finds an active motor cluster state of its motor; one that
+	 * does not is evaluated at the simulation time itself.
+	 */
+	private static boolean everyActiveMountHasState(FlightConfiguration config, Motor[] stateMotors) {
+		for (RocketComponent c : config.getRocket()) {
+			if (!c.isMotorMount() || !config.isComponentActive(c)) {
+				continue;
+			}
+			MotorConfiguration motorConfig = ((MotorMount) c).getMotorConfig(config.getId());
+			if (motorConfig.isEmpty()) {
+				continue;
+			}
+			Motor motor = motorConfig.getMotor();
+			boolean found = false;
+			for (Motor m : stateMotors) {
+				if (m == motor) {
+					found = true;
+					break;
+				}
+			}
+			if (!found) {
+				return false;
+			}
+		}
+		return true;
 	}
 
 	// Key and value of the motor mass cache (see motorMassOf)
 	private FlightConfiguration motorMassConfig;
 	private ModID motorMassRocketModID;
 	private long motorMassActiveStages;
-	private double motorMassTime;
 	private MotorClusterState[] motorMassStates = new MotorClusterState[0];
-	private Motor[] motorMassMotors;
-	private long[] motorMassIgnition;
+	private Motor[] motorMassMotors = new Motor[0];
+	/** Per state: raw bits of the motor's total mass and CM x at its motor time */
+	private long[] motorMassValues = new long[0];
+	private boolean motorMassTimeDependent;
+	private double motorMassTime;
 	private RigidBody motorMassCached;
 
 	// Key and value of the structure mass cache (see structureMassOf)
