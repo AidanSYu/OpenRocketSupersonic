@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -89,6 +90,13 @@ public class SimVRealOutlierDiagnosticTest extends BaseTestCase {
 					+ "report_md,trajectory_csv,component_cd_csv\n";
 
 	private static final String IGNORED_SETTING_PREFIX = "Ignoring unsupported RASAero setting ";
+
+	@AfterAll
+	static void clearRASAeroMotorCache() {
+		// The motor cache is JVM-global; leaving this class's motors in it keeps them
+		// alive for every later test class in the same fork.
+		RASAeroMotorsLoader.clearAllMotors();
+	}
 
 	@BeforeAll
 	static void setup() {

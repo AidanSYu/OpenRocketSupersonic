@@ -83,6 +83,7 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 	@AfterAll
 	static void tearDown() {
 		AblationConfig.reset();
+		RASAeroMotorsLoader.clearAllMotors();
 	}
 
 	private static void loadMotorsIntoRASAeroCache(File file, String displayName) {

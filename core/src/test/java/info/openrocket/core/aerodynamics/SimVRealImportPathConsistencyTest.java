@@ -9,6 +9,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
@@ -38,6 +39,13 @@ import info.openrocket.core.util.TestRepo;
 public class SimVRealImportPathConsistencyTest extends BaseTestCase {
 
 	private static final double FT_PER_M = 3.28084;
+
+	@AfterAll
+	static void clearRASAeroMotorCache() {
+		// The motor cache is JVM-global; leaving this class's motors in it keeps them
+		// alive for every later test class in the same fork.
+		RASAeroMotorsLoader.clearAllMotors();
+	}
 
 	@BeforeAll
 	static void loadMotors() {

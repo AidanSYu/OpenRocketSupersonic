@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,13 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
 
     private static final String SIMVREAL_DIR = "simvreal/RasAero Sims";
     private static final String RASP_ENG_PATH = "simvreal/rasp.eng";
+
+    @AfterAll
+    static void clearRASAeroMotorCache() {
+        // The motor cache is JVM-global; leaving this class's motors in it keeps them
+        // alive for every later test class in the same fork.
+        RASAeroMotorsLoader.clearAllMotors();
+    }
 
     @BeforeAll
     static void setup() {

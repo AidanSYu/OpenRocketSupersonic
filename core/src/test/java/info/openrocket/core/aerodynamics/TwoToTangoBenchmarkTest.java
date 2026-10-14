@@ -11,9 +11,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
+
+import com.google.inject.Injector;
 
 import info.openrocket.core.document.OpenRocketDocument;
 import info.openrocket.core.document.Simulation;
@@ -22,7 +25,9 @@ import info.openrocket.core.file.motor.RASPMotorLoader;
 import info.openrocket.core.file.rasaero.RASAeroMotorsLoader;
 import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.simulation.FlightData;
+import info.openrocket.core.startup.Application;
 import info.openrocket.core.startup.OpenRocketCore;
+import info.openrocket.core.startup.OpenRocketCoreTestSupport;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRepo;
 
@@ -63,8 +68,21 @@ public class TwoToTangoBenchmarkTest {
             "simvreal/TwoToTango/ttt_motors.eng",
     };
 
+    private static Injector previousInjector;
+
+    @AfterAll
+    static void releaseGlobalState() {
+        // The motor cache and the initialized core (with its loaded databases) are
+        // JVM-global; leaving them set keeps them alive for every later test class in
+        // the same fork.
+        RASAeroMotorsLoader.clearAllMotors();
+        OpenRocketCoreTestSupport.reset();
+        Application.setInjector(previousInjector);
+    }
+
     @BeforeAll
     static void setup() {
+        previousInjector = Application.getInjector();
         OpenRocketCore.initialize();
         // Clear the JVM-global RASAero motor cache so this class binds only its own
         // curves and does not leave its TwoToTango motors (J495AP proxy, etc.)

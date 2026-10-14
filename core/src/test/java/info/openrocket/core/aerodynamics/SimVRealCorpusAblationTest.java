@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -81,6 +82,13 @@ public class SimVRealCorpusAblationTest extends BaseTestCase {
 		FROZEN_ERROR_PCT.put("Full Metal Jacket BALLS 005", -1.9076);
 		FROZEN_ERROR_PCT.put("A-601 Kinsel", 8.7169);
 		FROZEN_ERROR_PCT.put("AeroPac 104K", -1.0097);
+	}
+
+	@AfterAll
+	static void clearRASAeroMotorCache() {
+		// The motor cache is JVM-global; leaving this class's motors in it keeps them
+		// alive for every later test class in the same fork.
+		RASAeroMotorsLoader.clearAllMotors();
 	}
 
 	@BeforeAll

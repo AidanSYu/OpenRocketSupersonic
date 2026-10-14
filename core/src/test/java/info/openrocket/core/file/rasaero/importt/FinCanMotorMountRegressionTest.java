@@ -11,6 +11,7 @@ import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +42,13 @@ import info.openrocket.core.util.BaseTestCase;
 public class FinCanMotorMountRegressionTest extends BaseTestCase {
 
     private static final double IN_TO_M = 0.0254;
+
+    @AfterAll
+    static void clearRASAeroMotorCache() {
+        // The motor cache is JVM-global; leaving this class's motors in it keeps them
+        // alive for every later test class in the same fork.
+        RASAeroMotorsLoader.clearAllMotors();
+    }
 
     @BeforeAll
     static void preloadMotors() {

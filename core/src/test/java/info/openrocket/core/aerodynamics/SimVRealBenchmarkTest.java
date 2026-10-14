@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -74,6 +75,13 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
     /** Path to the RASP motor file that ships with the SimVReal corpus, relative to repo root */
     private static final String RASP_ENG_PATH = "simvreal/rasp.eng";
     static final int BENCHMARK_RANDOM_SEED = 0x51A7EA;
+
+    @AfterAll
+    static void clearRASAeroMotorCache() {
+        // The motor cache is JVM-global; leaving this class's motors in it keeps them
+        // alive for every later test class in the same fork.
+        RASAeroMotorsLoader.clearAllMotors();
+    }
 
     @BeforeAll
     static void setup() {

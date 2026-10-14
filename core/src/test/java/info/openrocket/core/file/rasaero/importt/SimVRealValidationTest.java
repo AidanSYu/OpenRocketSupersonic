@@ -17,6 +17,7 @@ import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestLog;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,6 +46,13 @@ public class SimVRealValidationTest extends BaseTestCase {
     private static final double FOOT_TO_METER = 0.3048;
 
     private static final String CDX1_NOT_FOUND = "CDX1 file not found: ";
+
+    @AfterAll
+    static void clearRASAeroMotorCache() {
+        // The motor cache is JVM-global; leaving this class's motors in it keeps them
+        // alive for every later test class in the same fork.
+        RASAeroMotorsLoader.clearAllMotors();
+    }
 
     @BeforeAll
     static void loadRASPMotors() {
