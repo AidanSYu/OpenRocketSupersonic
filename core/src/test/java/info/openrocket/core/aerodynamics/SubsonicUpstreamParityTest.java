@@ -47,8 +47,8 @@ import info.openrocket.core.startup.Application;
  * fork's {@link BarrowmanCalculator}, keys rows by (rocket, Mach, alpha, component index), and checks:
  * <ol>
  * <li><b>STABILITY</b>: CN, CNa, CPx and Cm at alpha &le; 2 deg and M &le; 0.7 equal upstream to
- * {@value #REL_TOL} relative or {@value #ABS_TOL} absolute. {@link #STABILITY_ALLOWLIST} is empty: the fork
- * claims subsonic stability is unchanged.</li>
+ * {@value #REL_TOL} relative or {@value #ABS_TOL} absolute. {@link #STABILITY_ALLOWLIST} holds only fixes of
+ * upstream defects; otherwise the fork claims subsonic stability is unchanged.</li>
  * <li><b>TERM_SUM</b>: wherever upstream's CD is exactly CDfriction + CDpressure + CDbase (every row), the
  * fork's must be too, so drag that is added to a total without being booked to a term fails.</li>
  * <li><b>REGRESSION</b>: a component's friction / pressure / base term differs from upstream and
@@ -90,8 +90,17 @@ public class SubsonicUpstreamParityTest {
 		}
 	}
 
-	/** Stability changes that are intentional, keyed "compType|quantity". Deliberately empty. */
-	static final Map<String, Allowance> STABILITY_ALLOWLIST = Map.of();
+	/**
+	 * Stability changes that are intentional, keyed "compType|quantity". Only upstream defects belong
+	 * here; a fork model change is not a reason.
+	 */
+	static final Map<String, Allowance> STABILITY_ALLOWLIST = new LinkedHashMap<>();
+	static {
+		String tubeCP = "upstream TubeFinSetCalc never computes its CP interpolation polynomial, so from M 0.5 "
+				+ "the tube-fin CP sits at the leading edge (TubeFinSetCalc.cpFraction)";
+		STABILITY_ALLOWLIST.put("TubeFinSet|CPx", new Allowance(tubeCP, 0.5));
+		STABILITY_ALLOWLIST.put("TubeFinSet|Cm", new Allowance(tubeCP, 0.5));
+	}
 
 	/**
 	 * Component drag-term changes that are intentional fork models, keyed "compType|term". Each value
@@ -178,6 +187,9 @@ public class SubsonicUpstreamParityTest {
 
 		Report report = new Report();
 		Set<String> casesWithComponentFailures = new HashSet<>();
+		// "case|quantity" where a component carries an allow-listed stability change; the assemblies of
+		// that case inherit it, so their stability is checked after every component row is seen.
+		Set<String> allowedStabilityChanges = new HashSet<>();
 		List<SubsonicParityCases.Row> assemblies = new ArrayList<>();
 		for (SubsonicParityCases.Row up : golden) {
 			SubsonicParityCases.Row fk = fork.get(up.key());
@@ -187,16 +199,19 @@ public class SubsonicUpstreamParityTest {
 				continue;
 			}
 			int before = report.count();
-			checkStability(up, fk, report);
 			checkTermSum(up, fk, report);
 			if (ASSEMBLY_TYPES.contains(up.compType)) {
 				assemblies.add(up);
 			} else {
+				checkStability(up, fk, report, allowedStabilityChanges);
 				checkComponentTerms(up, fk, pinned.get(up.key()), report);
 			}
 			if (report.count() > before && !ASSEMBLY_TYPES.contains(up.compType)) {
 				casesWithComponentFailures.add(caseKey(up));
 			}
+		}
+		for (SubsonicParityCases.Row up : assemblies) {
+			checkStability(up, fork.get(up.key()), report, allowedStabilityChanges);
 		}
 		for (SubsonicParityCases.Row up : assemblies) {
 			if (!casesWithComponentFailures.contains(caseKey(up))) {
@@ -212,13 +227,22 @@ public class SubsonicUpstreamParityTest {
 		}
 	}
 
-	private static void checkStability(SubsonicParityCases.Row up, SubsonicParityCases.Row fk, Report report) {
+	private static void checkStability(SubsonicParityCases.Row up, SubsonicParityCases.Row fk, Report report,
+			Set<String> allowedChanges) {
 		if (up.alphaDeg > STABILITY_MAX_ALPHA_DEG || up.mach > STABILITY_MAX_MACH) {
 			return;
 		}
+		boolean assembly = ASSEMBLY_TYPES.contains(up.compType);
 		for (String q : STABILITY) {
-			if (!close(up.get(q), fk.get(q)) && !STABILITY_ALLOWLIST.containsKey(up.compType + "|" + q)) {
-				report.add("STABILITY", up, q, up.get(q), fk.get(q), "");
+			if (close(up.get(q), fk.get(q))) {
+				continue;
+			}
+			String inherited = caseKey(up) + "|" + q;
+			Allowance allowance = STABILITY_ALLOWLIST.get(up.compType + "|" + q);
+			if (assembly ? allowedChanges.contains(inherited) : allowance != null && up.mach >= allowance.minMach) {
+				allowedChanges.add(inherited);
+			} else {
+				report.add("STABILITY", up, q, up.get(q), fk.get(q), assembly ? "no allow-listed component change" : "");
 			}
 		}
 	}

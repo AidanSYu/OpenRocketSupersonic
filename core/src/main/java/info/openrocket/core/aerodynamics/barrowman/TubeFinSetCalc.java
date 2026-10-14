@@ -1,7 +1,5 @@
 package info.openrocket.core.aerodynamics.barrowman;
 
-import static info.openrocket.core.util.MathUtil.pow2;
-
 import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.aerodynamics.FlightConditions;
 import info.openrocket.core.logging.Warning;
@@ -23,7 +21,6 @@ public class TubeFinSetCalc extends TubeCalc {
 	private final static Logger log = LoggerFactory.getLogger(TubeFinSetCalc.class);
 
 	private static final double STALL_ANGLE = (20 * Math.PI / 180);
-	private final double[] poly = new double[6];
 
 	private final TubeFinSet tubes;
 
@@ -207,63 +204,33 @@ public class TubeFinSetCalc extends TubeCalc {
 	}
 
 	/**
-	 * Return the relative position of the CP along the mean aerodynamic chord.
-	 * Below mach 0.5 it is at the quarter chord, above mach 2 calculated using an
-	 * empirical formula, between these two using an interpolation polynomial.
-	 * 
-	 * @param cond Mach speed used
-	 * @return CP position along the MAC
+	 * Relative CP position along the tube chord: the quarter chord up to M 0.5 (thin-airfoil
+	 * result, which a ring wing shares), the half chord from M 2 (Ackeret flat-plate loading),
+	 * and a C2 smootherstep between, over the same window upstream uses for planar fins.
+	 * <p>
+	 * Upstream OpenRocket defined a planar-fin interpolation polynomial here but never computed
+	 * its coefficients, so between M 0.5 and 2 the CP sat at the leading edge and jumped back at
+	 * both ends. Its M >= 2 formula, (ar beta - 0.67) / (2 ar beta - 1), is the planar-fin
+	 * tip-loss fit; it is singular at ar beta = 0.5, inside the usual tube-fin range
+	 * (ar = inner diameter / chord), and a ring wing has no tips. The interior Mach-wave
+	 * reflections of a bore with ar beta below 1 are not modelled.
+	 *
+	 * @param cond flight conditions (Mach number used)
+	 * @return CP position as a fraction of the chord
 	 */
-	private double calculateCPPos(FlightConditions cond) {
-		double m = cond.getMach();
-		// log.debug("m = {} ", m);
+	static double calculateCPPos(FlightConditions cond) {
+		return cpFraction(cond.getMach());
+	}
+
+	static double cpFraction(double m) {
 		if (m <= 0.5) {
-			// At subsonic speeds CP at quarter chord
 			return 0.25;
 		}
 		if (m >= 2) {
-			// At supersonic speeds use empirical formula
-			double beta = cond.getBeta();
-			return (ar * beta - 0.67) / (2 * ar * beta - 1);
+			return 0.5;
 		}
-
-		// In between use interpolation polynomial
-		double x = 1.0;
-		double val = 0;
-
-		for (double v : poly) {
-			val += v * x;
-			x *= m;
-		}
-		// log.debug("val = {}", val);
-		return val;
-	}
-
-	/**
-	 * Calculate CP position interpolation polynomial coefficients from the
-	 * fin geometry. This is a fifth order polynomial that satisfies
-	 * 
-	 * p(0.5)=0.25
-	 * p'(0.5)=0
-	 * p(2) = f(2)
-	 * p'(2) = f'(2)
-	 * p''(2) = 0
-	 * p'''(2) = 0
-	 * 
-	 * where f(M) = (ar*sqrt(M^2-1) - 0.67) / (2*ar*sqrt(M^2-1) - 1).
-	 * 
-	 * The values were calculated analytically in Mathematica. The coefficients
-	 * are used as poly[0] + poly[1]*x + poly[2]*x^2 + ...
-	 */
-	private void calculatePoly() {
-		double denom = pow2(1 - 3.4641 * ar); // common denominator
-
-		poly[5] = (-1.58025 * (-0.728769 + ar) * (-0.192105 + ar)) / denom;
-		poly[4] = (12.8395 * (-0.725688 + ar) * (-0.19292 + ar)) / denom;
-		poly[3] = (-39.5062 * (-0.72074 + ar) * (-0.194245 + ar)) / denom;
-		poly[2] = (55.3086 * (-0.711482 + ar) * (-0.196772 + ar)) / denom;
-		poly[1] = (-31.6049 * (-0.705375 + ar) * (-0.198476 + ar)) / denom;
-		poly[0] = (9.16049 * (-0.588838 + ar) * (-0.20624 + ar)) / denom;
+		double t = (m - 0.5) / 1.5;
+		return 0.25 + 0.25 * t * t * t * (10 + t * (6 * t - 15));
 	}
 
 	@Override

@@ -36,4 +36,21 @@ public class CampaignFoundRegressionTest {
 			assertTrue(s.finite(), () -> "seed " + seed + " M " + mach + ": " + s);
 		}
 	}
+
+	/**
+	 * Fuzz round 1: tube-fin rockets' xCP and Cmq stepped at exactly M 0.5 and M 2. Upstream's
+	 * TubeFinSetCalc never computed its CP interpolation polynomial, so between those Mach numbers
+	 * the tube CP sat at the leading edge.
+	 */
+	@ParameterizedTest
+	@ValueSource(longs = { 1004814, 1001116 })
+	void tubeFinCPIsContinuousAcrossTheBlendWindow(long seed) {
+		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);
+		AeroProbe probe = new AeroProbe(b.rocket.getSelectedConfiguration());
+		for (double edge : new double[] { 0.5, 2.0 }) {
+			AeroProbe.Sample lo = probe.eval(edge - 0.002, 0, 0), hi = probe.eval(edge + 0.002, 0, 0);
+			double step = Math.abs(hi.xcp - lo.xcp) / b.length;
+			assertTrue(step < 0.003, () -> "seed " + seed + " xCP step " + step + " L across M " + edge);
+		}
+	}
 }
