@@ -160,6 +160,49 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 		return finalMap;
 	}
 
+	/**
+	 * {@link #getForceAnalysis} without the drag pass: the drag calculation only writes the
+	 * drag fields of the components (and the rocket's total CN/Cm, an assembly entry), so
+	 * the components' non-axial values, CPs included, are exactly those getForceAnalysis
+	 * returns. The simulation stores the per-component CPs every step, for which the drag
+	 * pass was the larger part of the cost.
+	 */
+	@Override
+	public Map<RocketComponent, AerodynamicForces> getNonAxialForceAnalysis(FlightConfiguration configuration,
+			FlightConditions conditions, WarningSet warnings) {
+		checkCache(configuration);
+
+		WarningSet actualWarnings = (warnings != null) ? warnings : ignoreWarningSet;
+		checkAblationConfig(actualWarnings);
+
+		prepareShockGeometry(configuration, conditions);
+
+		StabilityForceBreakdown breakdown = stabilityCalculator.getForceAnalysis(configuration, conditions,
+				actualWarnings);
+
+		Map<RocketComponent, AerodynamicForces> eachMap = breakdown.getComponentForces();
+		Map<RocketComponent, AerodynamicForces> assemblyMap = breakdown.getAssemblyForces();
+
+		// Same components, order and CP treatment as getForceAnalysis
+		InstanceMap instMap = configuration.getActiveInstances();
+		Map<RocketComponent, AerodynamicForces> finalMap = new LinkedHashMap<>();
+		for (RocketComponent comp : instMap.keysInOrder()) {
+			AerodynamicForces forces;
+			if (comp instanceof ComponentAssembly) {
+				forces = assemblyMap.get(comp);
+			} else if (comp.isAerodynamic()) {
+				forces = eachMap.get(comp);
+			} else {
+				continue;
+			}
+			if (forces.getCP().isNaN()) {
+				forces.setCP(Coordinate.ZERO);
+			}
+			finalMap.put(comp, forces);
+		}
+		return finalMap;
+	}
+
 	@Override
 	public AerodynamicForces getAerodynamicForces(FlightConfiguration configuration,
 			FlightConditions conditions, WarningSet warnings) {

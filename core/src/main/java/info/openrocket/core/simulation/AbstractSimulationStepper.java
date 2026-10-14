@@ -883,8 +883,9 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 			double aerodynamicPart = 0;
 			double cg = rocketMass.getCM().getX();
 			AerodynamicCalculator aerocalc = status.getSimulationConditions().getAerodynamicCalculator();
-			Map<RocketComponent, AerodynamicForces> forceAnalysis = aerocalc.getForceAnalysis(status.getConfiguration(),
-					flightConditions, null);
+			// Only the components' CNa and CP are used, so the drag pass is skipped
+			Map<RocketComponent, AerodynamicForces> forceAnalysis = aerocalc.getNonAxialForceAnalysis(
+					status.getConfiguration(), flightConditions, null);
 			for (Map.Entry<RocketComponent, AerodynamicForces> entry : forceAnalysis.entrySet()) {
 				RocketComponent comp = entry.getKey();
 				if (comp == null || !comp.isAerodynamic()) {

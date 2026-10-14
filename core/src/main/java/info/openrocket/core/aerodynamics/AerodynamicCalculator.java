@@ -63,6 +63,25 @@ public interface AerodynamicCalculator extends Monitorable {
 			FlightConditions conditions, WarningSet warnings);
 
 	/**
+	 * The component analysis of {@link #getForceAnalysis} for callers that only need the
+	 * non-axial (normal force, CP and moment) part of each component's forces: the map holds
+	 * the same components in the same order with the same non-axial values, and a NaN CP is
+	 * replaced by zero as there, but the drag fields need not be computed.
+	 * <p>
+	 * The default returns {@link #getForceAnalysis}.
+	 *
+	 * @param configuration the rocket configuration.
+	 * @param conditions    the flight conditions.
+	 * @param warnings      the set in which to place warnings, or <code>null</code>.
+	 * @return a map from the rocket components to their aerodynamic force portions, whose
+	 *         drag fields may be unset.
+	 */
+	default Map<RocketComponent, AerodynamicForces> getNonAxialForceAnalysis(FlightConfiguration configuration,
+			FlightConditions conditions, WarningSet warnings) {
+		return getForceAnalysis(configuration, conditions, warnings);
+	}
+
+	/**
 	 * Calculate the worst CP occurring for any lateral wind angle. The worst CP is
 	 * returned and the theta angle
 	 * that produces the worst CP is stored in the flight conditions.
