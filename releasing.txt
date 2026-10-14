@@ -1,3 +1,27 @@
+OpenRocket Plus release checklist
+=================================
+
+The version string is set in two places, which must agree:
+  - core/src/main/resources/build.properties   build.version (jar name, about dialog, splash,
+                                                 update checker, welcome dialog, snap version)
+  - install4j/plus-1.x/openrocket-plus.install4j  <application version="..."> (installer version)
+Also update CITATION.cff (version, date-released) and add a <div id="<version>"> section to
+ReleaseNotes.md (the welcome dialog shows it).
+
+Tag releases 'plus-<version>' (e.g. plus-1.0.0-beta.1) on the repository named by
+ProductInfo.GITHUB_REPOSITORY. The update checker ignores every other tag; a release tagged
+otherwise is never offered to users. Mark beta releases as GitHub pre-releases.
+
+Smoke test of the built jar without a GUI:
+  java -cp build/libs/OpenRocketPlus-<version>.jar info.openrocket.swing.startup.OpenRocket --version
+
+Use install4j/plus-1.x only; the other install4j directories are historical upstream projects.
+
+The upstream OpenRocket procedure below is kept for reference; its SourceForge and
+openrocket.info steps do not apply to OpenRocket Plus.
+
+------------------------------------------------------------------------
+
 Steps for making a release:
 
 Prerequisites:

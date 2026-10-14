@@ -58,6 +58,9 @@ import static info.openrocket.core.file.rasaero.export.BodyTubeDTOAdapter.trans;
  */
 public class SwingStartup {
 	private final static Logger log = LoggerFactory.getLogger(SwingStartup.class);
+
+	/** The process's standard error stream, before {@link #initializeLogging()} redirects System.err to the log. */
+	private static PrintStream ORIGINAL_STDERR = System.err;
 	
 	/**
 	 * OpenRocket startup main method.
@@ -175,6 +178,7 @@ public class SwingStartup {
 		//If debug info is not being output to the console then the data is both logged and written to
 		//stderr.
 		final PrintStream stdErr = System.err;
+		ORIGINAL_STDERR = stdErr;
 		System.setErr(PrintStreamToSLF4J.getPrintStream("STDERR", stdErr));
 	}
 	
@@ -274,10 +278,12 @@ public class SwingStartup {
 		
 		if (GraphicsEnvironment.isHeadless()) {
 			log.error("Application is headless.");
-			System.err.println();
-			System.err.println(ProductInfo.PRODUCT_NAME + " cannot currently be run without the graphical " +
+			// System.err has been redirected to the log by initializeLogging(), so write to the real stderr
+			ORIGINAL_STDERR.println();
+			ORIGINAL_STDERR.println(ProductInfo.PRODUCT_NAME + " cannot currently be run without the graphical " +
 					"user interface.");
-			System.err.println();
+			ORIGINAL_STDERR.println();
+			ORIGINAL_STDERR.flush();
 			System.exit(1);
 		}
 		

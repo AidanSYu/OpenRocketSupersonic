@@ -1,14 +1,14 @@
 Introduction
 
-<p>Cette première visite donne un aperçu rapide des écrans d'OpenRocket et
+<p>Cette première visite donne un aperçu rapide des écrans d'OpenRocket Plus et
 Caractéristiques.
 
 
 [01_logo_fr.png]
 
-<p><b>OpenRocket</b> est une application polyvalente pour concevoir,
+<p><b>OpenRocket Plus</b> est une application polyvalente pour concevoir,
 simulation et optimisation de fusées miniatures. Cette première tournée offre une
-aperçu des écrans et des fonctionnalités d'OpenRocket.
+aperçu des écrans et des fonctionnalités d'OpenRocket Plus.
 
 <p>Vous pouvez parcourir la visite en utilisant les boutons <b>Suivant</b> et
 Boutons <b>Précédent</b>, ou en utilisant les touches <em>gauche</em> et <em>droite
@@ -25,7 +25,7 @@ concevoir ou ouvrir des conceptions existantes.
 
 [03_main_window_simple.png]
 
-<p>Ceci est l'écran principal d'OpenRocket. Il est divisé horizontalement
+<p>Ceci est l'écran principal d'OpenRocket Plus. Il est divisé horizontalement
 en deux parties : la partie conception de fusée/simulation de vol et la partie
 vue de conception de fusée.
 
@@ -44,7 +44,7 @@ types de nouveaux composants pour la fusée.
 <p>La moitié inférieure de la fenêtre contient un diagramme de l'actuel
 conception de fusée.
 
-<p>OpenRocket vous permet de visualiser un dessin en 2D de côté et de dos.
+<p>OpenRocket Plus vous permet de visualiser un dessin en 2D de côté et de dos.
 Il existe également trois vues 3D, <em>Figure 3D</em>, <em>3D inachevé</em> et <em>3D fini</em>.
 
 # <p>Les différentes options de visualisation sont décrites en détail dans le

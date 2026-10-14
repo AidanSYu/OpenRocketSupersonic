@@ -1,11 +1,11 @@
 
 Introduzione
 
-<p>Questo primo tour fornisce una veloce panoramica sulle finestre e le caratteristiche di OpenRocket
+<p>Questo primo tour fornisce una veloce panoramica sulle finestre e le caratteristiche di OpenRocket Plus
 
 [01_logo.png]
 
-<p><b>OpenRocket</b> è un'applicazione versatile per la progettazione, la simulazione e l'ottimizzazione di modellini di razzi. Questo primo tour fornisce una panoramica delle schermate e delle funzioni di OpenRocket.
+<p><b>OpenRocket Plus</b> è un'applicazione versatile per la progettazione, la simulazione e l'ottimizzazione di modellini di razzi. Questo primo tour fornisce una panoramica delle schermate e delle funzioni di OpenRocket Plus.
 
 <p>You can browse through the tour using the Next and Previous buttons, or using the left and  right arrows on your keyboard.
 
@@ -17,7 +17,7 @@ Introduzione
 
 [03_main_window_simple.png]
 
-<p>Questa è la schermata principale di OpenRocket. È divisa orizzontalmente in due parti: la sezione di progettazione del razzo/simulazione di volo e la vista di progettazione del razzo.
+<p>Questa è la schermata principale di OpenRocket Plus. È divisa orizzontalmente in due parti: la sezione di progettazione del razzo/simulazione di volo e la vista di progettazione del razzo.
 
 [04_main_window_simple_top.png]
 
@@ -29,7 +29,7 @@ Introduzione
 
 <p>La metà inferiore della finestra contiene un diagramma del progetto del razzo corrente.
 
-<p>OpenRocket consente di visualizzare un progetto in 2D dal lato e dal retro.
+<p>OpenRocket Plus consente di visualizzare un progetto in 2D dal lato e dal retro.
 Sono disponibili anche tre viste 3D, <em>Figura 3D</em>, <em>Non finito 3D</em>e <em>Finito 3D</em>.
 
 # <p>The different viewing options are described in detail in the

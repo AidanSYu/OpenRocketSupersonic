@@ -1,12 +1,12 @@
 
 Introducción
 
-<p>Esta introducción proporciona una visión rápida sobre las pantallas de OpenRocket y sus características.
+<p>Esta introducción proporciona una visión rápida sobre las pantallas de OpenRocket Plus y sus características.
 
 
 [01_logo_es.png]
 
-<p><b>OpenRocket</b> es una aplicación versátil para el diseño, la simulación, y la optimización de modelos de cohete. En esta introducción le proporcionamos información sobre las pantallas de OpenRocket y sus características funcionales.
+<p><b>OpenRocket Plus</b> es una aplicación versátil para el diseño, la simulación, y la optimización de modelos de cohete. En esta introducción le proporcionamos información sobre las pantallas de OpenRocket Plus y sus características funcionales.
 
 <p>Puede navegar utilizando los botones <b>Siguiente</b> y <b>Anterior</b>, o utilizando las flechas de desplazamiento <b><em>izq.</em></b> y <b><em>der.</em></b> de su teclado.
 
@@ -20,7 +20,7 @@ Introducción
 
 [03_main_window_simple.png]
 
-<p>Esta es la pantalla principal de OpenRocket que está dividida horizontalmente en dos partes:  En la parte superior se muestra el diseño del cohete (pestaña <em>Diseño del cohete</em>), o Las simulaciones de vuelo (pestaña <em>Simulaciones de vuelo</em>). En la parte inferior siempre verá un dibujo del diseño del cohete.
+<p>Esta es la pantalla principal de OpenRocket Plus que está dividida horizontalmente en dos partes:  En la parte superior se muestra el diseño del cohete (pestaña <em>Diseño del cohete</em>), o Las simulaciones de vuelo (pestaña <em>Simulaciones de vuelo</em>). En la parte inferior siempre verá un dibujo del diseño del cohete.
 
 
 [04_main_window_simple_top.png]
@@ -34,7 +34,7 @@ Introducción
 
 <p>La mitad inferior de la ventana contiene un esquema del diseño actual del cohete.
 
-<p>OpenRocket le permite ver un diseño en 2D desde el lado y la espalda.
+<p>OpenRocket Plus le permite ver un diseño en 2D desde el lado y la espalda.
 También hay tres vistas en 3D, <em>3D Figure</em>, <em>3D Unfinished</em>, y <em>3D Finished</em>.
 
 # <p>Las diferentes opciones de visualización se describen detalladamente en el
