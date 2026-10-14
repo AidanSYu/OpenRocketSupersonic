@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.DoubleBinaryOperator;
 
 import info.openrocket.core.aerodynamics.barrowman.RocketComponentCalc;
 import info.openrocket.core.aerodynamics.barrowman.SymmetricComponentCalc;
@@ -790,7 +791,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * @param te   edge static temperature (K)
 	 * @return average compressible skin-friction coefficient
 	 */
-	static double vanDriestIICf(double mach, double reX, double te) {
+	public static double vanDriestIICf(double mach, double reX, double te) {
 		if (mach < 0.01 || reX < 1e3) {
 			// At very low Mach, VD-II degenerates; use incompressible directly
 			return incompressibleCf(reX, false);
@@ -923,7 +924,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 			int instanceCount = entry.getValue().size();
 
-			double cd = calcMap.get(c).calculatePressureCD(conditions, stagnation, base, warningSet);
+			RocketComponentCalc calc = calcMap.get(c);
+			Double run = geom.boundaryLayerRuns.get(c);
+			double cd = (calc instanceof SymmetricComponentCalc symmetric && run != null)
+					? symmetric.calculatePressureCD(conditions, stagnation, base, warningSet, run)
+					: calc.calculatePressureCD(conditions, stagnation, base, warningSet);
 
 			AerodynamicForces f = forceMap != null ? forceMap.get(c) : null;
 			if (f != null) {
@@ -932,9 +937,14 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 			total += cd * instanceCount;
 
-			Double stepArea = geom.stepAreas.get(c);
-			if (stepArea != null) {
-				double diskCd = stagnation * stepArea / conditions.getRefArea();
+			StepFace step = geom.steps.get(c);
+			if (step != null) {
+				// The step face sits in the boundary layer of the body ahead of it, so it
+				// sees the stagnation pressure of the boundary-layer flow over its height.
+				double faceCd = immersedFaceCD((m, t) -> calculateStagnationCD(m), step.innerRadius(),
+						step.outerRadius(), step.run(), conditions.getMach(),
+						conditions.getAtmosphericConditions().getTemperature(), conditions);
+				double diskCd = faceCd * step.area() / conditions.getRefArea();
 				total += instanceCount * diskCd;
 				if (f != null) {
 					f.setPressureCD(f.getPressureCD() + diskCd);
@@ -1099,6 +1109,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				// and Hoerner Ch.16 show 40-60% higher base drag for finned bodies.
 				correctedBase *= bg.finned.factor(mach);
 
+				// The base pressure cannot fall below vacuum (Hoerner, "Fluid-Dynamic Drag",
+				// 1965, p. 16-6): Devan-Ashwood's constant A, and the finned-body factor on
+				// top of it, would cross that bound from about M 4.
+				correctedBase = Math.min(correctedBase, vacuumBaseCD(mach));
+
 				if (bg.plumeBase) {
 					correctedBase *= powerOnMultiplier;
 				}
@@ -1112,7 +1127,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			} else if (c.isAerodynamic()) {
 				// Base drag for non-symmetric components (fins, etc.)
 				double cd = calcMap.get(c).calculateComponentBaseCD(conditions,
-						fLam * baseLam + (1.0 - fLam) * base, warningSet);
+						Math.min(fLam * baseLam + (1.0 - fLam) * base, vacuumBaseCD(mach)), warningSet);
 				if (cd > 0) {
 					total += cd * instanceCount;
 					AerodynamicForces f = forceMap != null ? forceMap.get(c) : null;
@@ -1124,6 +1139,17 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		}
 
 		return total;
+	}
+
+	/**
+	 * Largest possible base drag coefficient, on the base area: the base pressure at
+	 * vacuum, -Cp = 2 / (gamma M^2) (Hoerner, "Fluid-Dynamic Drag", 1965, p. 16-6, Eq. 10).
+	 */
+	static double vacuumBaseCD(double mach) {
+		if (mach <= 0) {
+			return Double.POSITIVE_INFINITY;
+		}
+		return 2.0 / (AtmosphericConditions.GAMMA * mach * mach);
 	}
 
 	/**
@@ -1625,8 +1651,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		final double referenceBodyRadius;
 		/** Fraction of the slender-body pressure drag booked to each core cylinder. */
 		final Map<RocketComponent, Double> slenderShares = new IdentityHashMap<>();
-		/** Forward-facing step area per component. */
-		final Map<RocketComponent, Double> stepAreas = new IdentityHashMap<>();
+		/** Forward-facing step at the fore face, per component. */
+		final Map<RocketComponent, StepFace> steps = new IdentityHashMap<>();
+		/** Boundary-layer run from the front of the body chain to the fore face, per component. */
+		final Map<RocketComponent, Double> boundaryLayerRuns = new IdentityHashMap<>();
 		/** Exposed base per component. */
 		final Map<RocketComponent, BaseGeometry> bases = new IdentityHashMap<>();
 		/** Sum over fins of planform * fin-interference efficiency (all instances). */
@@ -1706,8 +1734,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				if (prevComponent != null && configuration.isComponentActive(prevComponent)) {
 					prevRadius = prevComponent.getAftRadius();
 				}
+				double run = boundaryLayerRun(s, configuration);
+				boundaryLayerRuns.put(c, run);
 				if (prevRadius < stepForeRadius) {
-					stepAreas.put(c, Math.PI * (pow2(stepForeRadius) - pow2(prevRadius)));
+					steps.put(c, new StepFace(prevRadius, stepForeRadius, run));
 				}
 
 				BaseGeometry bg = baseGeometry(s, contexts, imap, configuration);
@@ -1741,6 +1771,165 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				}
 			}
 		}
+	}
+
+	/** Forward-facing step annulus between the radius ahead of a component and its fore radius. */
+	private record StepFace(double innerRadius, double outerRadius, double run) {
+		double area() {
+			return Math.PI * (pow2(outerRadius) - pow2(innerRadius));
+		}
+	}
+
+	/**
+	 * Boundary-layer run length to the fore face of {@code s}: the distance from the front
+	 * of the active chain of symmetric components it belongs to (the nose of the flying
+	 * stack, or of a pod).
+	 */
+	private static double boundaryLayerRun(SymmetricComponent s, FlightConfiguration configuration) {
+		SymmetricComponent first = s;
+		SymmetricComponent prev = s.getPreviousSymmetricComponent();
+		for (int i = 0; prev != null && configuration.isComponentActive(prev) && i < 256; i++) {
+			first = prev;
+			prev = prev.getPreviousSymmetricComponent();
+		}
+		return Math.max(0.0, s.getAxialOffset(AxialMethod.ABSOLUTE) - first.getAxialOffset(AxialMethod.ABSOLUTE));
+	}
+
+	/** Strips across the boundary layer in {@link #boundaryLayerImmersedCd}. */
+	private static final int IMMERSION_STRIPS = 24;
+	/**
+	 * Mach band over which the boundary-layer immersion of shoulders and steps is phased in.
+	 * Below it their drag is upstream OpenRocket's subsonic and transonic correlation (TR-R-100
+	 * nose data, stagnation pressure on steps), fitted to bodies that carried their own
+	 * boundary layers; above it the drag is inviscid theory (Taylor-Maccoll, Rayleigh pitot),
+	 * which has none. It is the band in which SymmetricComponentCalc hands its pressure-drag
+	 * curve over from the empirical data to theory.
+	 */
+	private static final double IMMERSION_BLEND_LOW = 1.3;
+	private static final double IMMERSION_BLEND_HIGH = 1.5;
+
+	/**
+	 * Drag coefficient of a forward-facing face (step, shoulder or flare annulus between
+	 * {@code innerRadius} and {@code outerRadius}) at the end of a boundary-layer run, on
+	 * the annulus area and the edge dynamic pressure: {@code cd} at the edge conditions,
+	 * with the inviscid supersonic value replaced by its boundary-layer immersed value
+	 * ({@link #boundaryLayerImmersedCd}) through {@link #IMMERSION_BLEND_LOW} to
+	 * {@link #IMMERSION_BLEND_HIGH}.
+	 *
+	 * @param cd               drag coefficient of the face versus (Mach, static temperature)
+	 * @param innerRadius      radius of the body ahead of the face (m)
+	 * @param outerRadius      outer radius of the face (m)
+	 * @param run              boundary-layer run from the front of the body to the face (m)
+	 * @param edgeMach         Mach number ahead of the face
+	 * @param edgeTemperature  static temperature ahead of the face (K)
+	 * @param conditions       flight conditions
+	 * @return drag coefficient on the annulus area, edge dynamic pressure
+	 */
+	public static double immersedFaceCD(DoubleBinaryOperator cd, double innerRadius, double outerRadius,
+			double run, double edgeMach, double edgeTemperature, FlightConditions conditions) {
+		double cdEdge = cd.applyAsDouble(edgeMach, edgeTemperature);
+		double w = smoothstep((edgeMach - IMMERSION_BLEND_LOW) / (IMMERSION_BLEND_HIGH - IMMERSION_BLEND_LOW));
+		if (w <= 0) {
+			return cdEdge;
+		}
+		double delta = turbulentBoundaryLayerThickness(run, edgeMach, edgeTemperature, conditions);
+		double immersed = boundaryLayerImmersedCd(cd, innerRadius, outerRadius, delta, edgeMach, edgeTemperature);
+		return cdEdge + w * (immersed - cdEdge);
+	}
+
+	/**
+	 * Thickness of the turbulent boundary layer at a run length x from the front of the
+	 * body: delta = theta / (theta/delta), with the flat-plate momentum thickness
+	 * theta = C_F x / 2 (von Karman momentum integral) from the Van Driest II average
+	 * C_F used for skin friction, and theta/delta of the profile of
+	 * {@link #boundaryLayerImmersedCd}.
+	 *
+	 * @param run              run length from the front of the body (m)
+	 * @param edgeMach         Mach number at the boundary-layer edge
+	 * @param edgeTemperature  static temperature at the edge (K)
+	 * @param conditions       flight conditions (free-stream velocity and viscosity)
+	 * @return boundary-layer thickness (m), 0 for a vanishing run
+	 */
+	public static double turbulentBoundaryLayerThickness(double run, double edgeMach, double edgeTemperature,
+			FlightConditions conditions) {
+		double nu = conditions.getAtmosphericConditions().getKinematicViscosity();
+		double velocity = conditions.getVelocity();
+		if (!(run > 0) || !(nu > 0) || !(velocity > 0)) {
+			return 0;
+		}
+		double reX = velocity * run / nu;
+		if (reX < 1.0e3) {
+			return 0;
+		}
+		double theta = 0.5 * vanDriestIICf(edgeMach, reX, edgeTemperature) * run;
+		return theta / momentumThicknessRatio(edgeMach);
+	}
+
+	/**
+	 * theta/delta of the 1/7-power turbulent profile u/u_e = (y/delta)^(1/7) with the
+	 * Crocco-Busemann adiabatic-wall temperature T/T_e = 1 + r (gamma-1)/2 M_e^2 (1 - (u/u_e)^2)
+	 * (White, "Viscous Fluid Flow", 3rd ed., Sec. 7-3); 7/72 at M_e = 0.
+	 */
+	static double momentumThicknessRatio(double edgeMach) {
+		double k = vd2Recovery() * (AtmosphericConditions.GAMMA - 1.0) / 2.0 * edgeMach * edgeMach;
+		int n = 4 * IMMERSION_STRIPS;
+		double sum = 0;
+		for (int i = 0; i < n; i++) {
+			double u = (i + 0.5) / n;
+			double rhoRatio = 1.0 / (1.0 + k * (1.0 - u * u));
+			sum += rhoRatio * u * (1.0 - u) * 7.0 * Math.pow(u, 6) / n;
+		}
+		return sum;
+	}
+
+	/**
+	 * Pressure-drag coefficient of an annulus (a forward-facing step face, shoulder or
+	 * flare between {@code innerRadius} and {@code outerRadius}) that rises into the
+	 * boundary layer of the body ahead of it, referenced to the annulus area and the
+	 * edge dynamic pressure.
+	 * <p>
+	 * A protuberance lower than the boundary layer feels the dynamic pressure of the
+	 * boundary-layer flow over its height, not that of the outer flow (Hoerner, "Fluid-Dynamic
+	 * Drag", 1965, p. 5-6, Eq. 9, and the supersonic step data of p. 20-14, Figs. 34-35).
+	 * Each strip at height y is charged {@code cd} at the local Mach number of the profile
+	 * (1/7-power velocity, Crocco-Busemann temperature, constant static pressure) times the
+	 * local-to-edge dynamic pressure ratio (M/M_e)^2; above the boundary layer the edge value
+	 * applies, so a face much taller than delta keeps its inviscid drag.
+	 *
+	 * @param cd               drag coefficient of the face versus (Mach, static temperature),
+	 *                         for uniform inflow
+	 * @param innerRadius      radius of the body ahead of the face (m)
+	 * @param outerRadius      outer radius of the face (m)
+	 * @param delta            boundary-layer thickness at the face (m)
+	 * @param edgeMach         Mach number at the boundary-layer edge
+	 * @param edgeTemperature  static temperature at the edge (K)
+	 * @return drag coefficient on the annulus area, edge dynamic pressure
+	 */
+	public static double boundaryLayerImmersedCd(DoubleBinaryOperator cd, double innerRadius, double outerRadius,
+			double delta, double edgeMach, double edgeTemperature) {
+		double cdEdge = cd.applyAsDouble(edgeMach, edgeTemperature);
+		double height = outerRadius - innerRadius;
+		double area = pow2(outerRadius) - pow2(innerRadius);
+		if (!(delta > 0) || height <= 0 || area <= 0) {
+			return cdEdge;
+		}
+		double k = vd2Recovery() * (AtmosphericConditions.GAMMA - 1.0) / 2.0 * edgeMach * edgeMach;
+		double uTop = Math.min(1.0, Math.pow(height / delta, 1.0 / 7.0));
+		double du = uTop / IMMERSION_STRIPS;
+		double sum = 0;
+		for (int i = 0; i < IMMERSION_STRIPS; i++) {
+			double u = (i + 0.5) * du;
+			double temperatureRatio = 1.0 + k * (1.0 - u * u);
+			double qRatio = u * u / temperatureRatio;
+			double mach = edgeMach * u / Math.sqrt(temperatureRatio);
+			double y = delta * Math.pow(u, 7);
+			double dy = 7.0 * delta * Math.pow(u, 6) * du;
+			sum += qRatio * cd.applyAsDouble(mach, edgeTemperature * temperatureRatio)
+					* 2.0 * (innerRadius + y) * dy;
+		}
+		double yTop = Math.min(height, delta);
+		sum += cdEdge * (pow2(outerRadius) - pow2(innerRadius + yTop));
+		return sum / area;
 	}
 
 	/** Axial tolerance (m) for components sharing the aft-most station. */

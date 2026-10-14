@@ -259,10 +259,7 @@ public class SoundingRocketCorpusV2Test {
     private static final double SOUNDING_MEAN_CEILING_PCT = 60.0;
 
     /** Known failures of the historical solids; see {@link #SOUNDING_KNOWN_FAILURES}. */
-    private static final Set<String> HISTORICAL_KNOWN_FAILURES = Set.of(
-            // Regressed from -1 % to about -35 % with the release fixes; under investigation.
-            "Nike-Deacon no.1 (Wallops 1955)",
-            "Nike-Deacon no.2 (Wallops 1955)");
+    private static final Set<String> HISTORICAL_KNOWN_FAILURES = Set.of();
     /** Per-vehicle |error| ceiling for the other historical solids (worst now about 33 %). */
     private static final double HISTORICAL_ROW_CEILING_PCT = 40.0;
     /** Mean |error| ceiling over the historical solids that flew (about 25 % now). */
