@@ -44,7 +44,7 @@ public class FinThicknessWaveDragTest {
 	}
 
 	/** Delta wing, leading edge swept lambdaLe, unswept trailing edge, ridge at fraction p. */
-	private static FinThicknessWaveDrag delta(double lambdaLe, double p, double tau) {
+	static FinThicknessWaveDrag delta(double lambdaLe, double p, double tau) {
 		double cr = 1.0;
 		double b = cr / Math.tan(Math.toRadians(lambdaLe));
 		return FinThicknessWaveDrag.scaledSection(new double[] { 0, b }, new double[] { 0, cr },
@@ -105,7 +105,7 @@ public class FinThicknessWaveDragTest {
 	 * trailing edge (Table I), Reynolds number on the MAC at M 1.62, 1.93, 2.41 (p. 5), and the
 	 * minimum drag coefficient read from Figs. 4-6 (each within about 0.0003).
 	 */
-	private static final double[][] L55D13 = {
+	static final double[][] L55D13 = {
 			{ 19 + 56 / 60.0, 0.80, 4.32e6, 4.51e6, 3.92e6, 0.0117, 0.0129, 0.0134 },
 			{ 16 + 57 / 60.0, 0.45, 4.45e6, 4.70e6, 4.04e6, 0.0125, 0.0117, 0.0100 },
 			{ 23 + 8 / 60.0, 0.80, 4.09e6, 4.29e6, 3.72e6, 0.0139, 0.0145, 0.0148 },
@@ -114,7 +114,7 @@ public class FinThicknessWaveDragTest {
 			{ 17.0, 0.90, 4.45e6, 4.70e6, 4.04e6, 0.0131, 0.0129, 0.0133 },
 			{ 42 + 18 / 60.0, 0.50, 2.61e6, 2.74e6, 2.36e6, 0.0174, 0.0142, 0.0107 },
 	};
-	private static final double[] L55D13_MACH = { 1.62, 1.93, 2.41 };
+	static final double[] L55D13_MACH = { 1.62, 1.93, 2.41 };
 
 	/**
 	 * Friction of a delta wing on its planform area, both surfaces, as Henderson took it (p. 6):
@@ -123,7 +123,7 @@ public class FinThicknessWaveDragTest {
 	 * the laminar run, reduced for compressibility by the Frankl-Voishel factor
 	 * (1 + 0.2 r M^2)^-0.467, r = 0.89.
 	 */
-	private static double deltaFriction(double ridge, double reMac, double mach) {
+	static double deltaFriction(double ridge, double reMac, double mach) {
 		int n = 400;
 		double comp = Math.pow(1 + 0.2 * 0.89 * mach * mach, -0.467);
 		double sum = 0;

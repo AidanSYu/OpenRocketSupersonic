@@ -1,47 +1,21 @@
 package info.openrocket.core.startup;
 
 import java.util.Set;
-import java.util.prefs.BackingStoreException;
 
 import com.google.inject.Singleton;
 import info.openrocket.core.material.Material;
 import info.openrocket.core.preferences.ApplicationPreferences;
 import info.openrocket.core.preset.ComponentPreset;
 import info.openrocket.core.preset.ComponentPreset.Type;
-import info.openrocket.core.util.BugException;
 
 @Singleton
 public class MockPreferences extends ApplicationPreferences {
 
-	private static final java.util.concurrent.atomic.AtomicInteger INSTANCES = new java.util.concurrent.atomic.AtomicInteger();
-
 	/**
-	 * Unique per instance and per JVM: a shared fixed node was removed by every new instance, so
-	 * concurrent test forks (and parallel campaign threads) clobbered each other's preferences
-	 * ("Node already removed") and results depended on test order.
+	 * In memory and per instance: a node in the user preference store was shared with every other
+	 * test JVM through the platform backing file, whose periodic syncs could drop it mid-test.
 	 */
-	private final String NODENAME = "OpenRocket-test-mock-" + ProcessHandle.current().pid() + "-"
-			+ INSTANCES.incrementAndGet();
-	private final java.util.prefs.Preferences NODE;
-
-	public MockPreferences() {
-		java.util.prefs.Preferences root = java.util.prefs.Preferences.userRoot();
-		try {
-			if (root.nodeExists(NODENAME)) {
-				root.node(NODENAME).removeNode();
-			}
-		} catch (BackingStoreException e) {
-			throw new BugException("Unable to clear preference node", e);
-		}
-		NODE = root.node(NODENAME);
-		Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-			try {
-				NODE.removeNode();
-			} catch (BackingStoreException | IllegalStateException e) {
-				// already gone; nothing to clean up
-			}
-		}));
-	}
+	private final java.util.prefs.Preferences NODE = new info.openrocket.core.util.InMemoryPreferences();
 
 	@Override
 	public boolean getBoolean(String key, boolean def) {

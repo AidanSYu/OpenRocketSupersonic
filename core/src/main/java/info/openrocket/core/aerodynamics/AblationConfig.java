@@ -296,6 +296,17 @@ public final class AblationConfig {
 	public static volatile boolean finWaveDragAreaRule = DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
 
 	/**
+	 * Production default of {@link #subsonicEdgeWedgeFaceDrag}: a HEXAGONAL fin's leading-edge wedge
+	 * behind a subsonic leading edge (M cos(Lambda_LE) &lt; 1) carries the modified-Newtonian pressure
+	 * drag of its face in the edge-normal plane, Cp_max(M_n) sin^2(theta_n) cos^2(Lambda_LE), less the
+	 * nonlinear edge drag the area rule's edge-sonic averaging already carries (NACA Report 1238,
+	 * NACA RM L55D13). OFF restores the area-rule leading-edge share alone.
+	 */
+	public static final boolean DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG = true;
+	/** See {@link #DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG}. */
+	public static volatile boolean subsonicEdgeWedgeFaceDrag = DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG;
+
+	/**
 	 * Production default of {@link #afterbodyWaveDrag}: a contracting transition with attached
 	 * flow carries wave drag from linearized supersonic theory (DATCOM 4.2.3.1 Method 1), developed
 	 * through the transonic range by DATCOM Figs. 4.2.3.1-25 and -26
@@ -358,6 +369,7 @@ public final class AblationConfig {
 		transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 		afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
 		finWaveDragAreaRule = DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
+		subsonicEdgeWedgeFaceDrag = DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -391,7 +403,8 @@ public final class AblationConfig {
 				|| secondOrderFinThicknessLift != DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT
 				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG
 				|| afterbodyWaveDrag != DEFAULT_AFTERBODY_WAVE_DRAG
-				|| finWaveDragAreaRule != DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
+				|| finWaveDragAreaRule != DEFAULT_FIN_WAVE_DRAG_AREA_RULE
+				|| subsonicEdgeWedgeFaceDrag != DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
