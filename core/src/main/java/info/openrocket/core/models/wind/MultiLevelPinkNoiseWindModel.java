@@ -31,7 +31,6 @@ import info.openrocket.core.util.TextLineReader;
 public class MultiLevelPinkNoiseWindModel implements WindModel {
 	private List<LevelWindModel> levels;
 	private static final Translator trans = Application.getTranslator();
-	private static final ApplicationPreferences prefs = Application.getPreferences();
 	/** Odd stride (golden-ratio constant) that spreads the per-level seeds apart. */
 	private static final int LEVEL_SEED_STRIDE = 0x9E3779B9;
 
@@ -69,6 +68,9 @@ public class MultiLevelPinkNoiseWindModel implements WindModel {
 	}
 
 	private void addInitialLevel() {
+		// read at construction, not captured in a static field at class load: tests install
+		// different preference services, and the static copy kept whichever loaded the class first
+		ApplicationPreferences prefs = Application.getPreferences();
 		addWindLevel(0, prefs.getAverageWindModel().getAverage(), prefs.getAverageWindModel().getDirection(),
 				prefs.getAverageWindModel().getStandardDeviation());
 	}
