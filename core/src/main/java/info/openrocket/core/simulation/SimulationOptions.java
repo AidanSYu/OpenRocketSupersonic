@@ -626,12 +626,9 @@ public class SimulationOptions implements ChangeSource, Cloneable, SimulationOpt
 			return;
 		}
 		this.randomSeed = randomSeed;
-		// NOTE: this deliberately does NOT push the seed into averageWindModel. The wind
-		// model keeps the seed it was constructed with, so this setter alone does not change
-		// the gust profile -- callers that need a reproducible flight must also call
-		// getAverageWindModel().setSeed(seed). Propagating it here would make the seed part
-		// of PinkNoiseWindModel.equals(), and hence a "condition" that copyConditionsFrom
-		// treats as a real change, which contradicts the intent recorded below.
+		// The stored wind models are left alone (their seed is part of equals(), which
+		// copyConditionsFrom treats as a real change); toSimulationConditions() seeds the
+		// copy the simulation flies with instead.
 		/*
 		 * This does not fire an event since we don't want to invalidate simulation
 		 * results
@@ -656,8 +653,12 @@ public class SimulationOptions implements ChangeSource, Cloneable, SimulationOpt
 			SimulationOptions copy = (SimulationOptions) super.clone();
 
 			// Deep clone the wind models
+			// A cloned wind model starts with no listeners: wire it to the copy, as the
+			// constructor does for the original.
 			copy.averageWindModel = this.averageWindModel.clone();
+			copy.averageWindModel.addChangeListener(e -> copy.fireChangeEvent());
 			copy.multiLevelPinkNoiseWindModel = this.multiLevelPinkNoiseWindModel.clone();
+			copy.multiLevelPinkNoiseWindModel.addChangeListener(e -> copy.fireChangeEvent());
 
 			copy.windModelType = this.windModelType;
 			copy.dragLookupCsvPath = this.dragLookupCsvPath;
@@ -905,6 +906,10 @@ public class SimulationOptions implements ChangeSource, Cloneable, SimulationOpt
 		conditions.setRandomSeed(randomSeed);
 
 		WindModel windModel = getWindModel().clone();
+		// Drive the gusts from the simulation seed. The stored model kept the seed drawn
+		// when these options were constructed, so a caller that pinned the seed still
+		// flew a different gust profile with every new SimulationOptions.
+		windModel.setSeed(randomSeed);
 		conditions.setWindModel(windModel);
 		conditions.setAtmosphericModel(getAtmosphericModel());
 

@@ -32,8 +32,10 @@ public class MultiLevelPinkNoiseWindModel implements WindModel {
 	private List<LevelWindModel> levels;
 	private static final Translator trans = Application.getTranslator();
 	private static final ApplicationPreferences prefs = Application.getPreferences();
+	/** Odd stride (golden-ratio constant) that spreads the per-level seeds apart. */
+	private static final int LEVEL_SEED_STRIDE = 0x9E3779B9;
 
-	private final List<StateChangeListener> listeners = new ArrayList<>();
+	private List<StateChangeListener> listeners = new ArrayList<>();
 	private AltitudeReference altitudeReference;
 
 	public MultiLevelPinkNoiseWindModel() {
@@ -179,10 +181,25 @@ public class MultiLevelPinkNoiseWindModel implements WindModel {
 		return ModID.ZERO; // You might want to create a specific ModID for this model
 	}
 
+	/**
+	 * Seed every level's turbulence from one simulation seed. Each level gets its own derived
+	 * seed so the levels' gusts stay uncorrelated.
+	 *
+	 * @param seed the simulation's random seed
+	 */
+	@Override
+	public void setSeed(int seed) {
+		for (int i = 0; i < levels.size(); i++) {
+			levels.get(i).model.setSeed(seed + LEVEL_SEED_STRIDE * i);
+		}
+	}
+
 	public void loadFrom(MultiLevelPinkNoiseWindModel source) {
 		this.levels.clear();
 		for (LevelWindModel level : source.levels) {
-			this.levels.add(level.clone());
+			LevelWindModel copy = level.clone();
+			copy.addChangeListener(e -> fireChangeEvent());
+			this.levels.add(copy);
 		}
 		this.altitudeReference = source.altitudeReference;
 	}
@@ -421,6 +438,8 @@ public class MultiLevelPinkNoiseWindModel implements WindModel {
 	public MultiLevelPinkNoiseWindModel clone() {
 		try {
 			MultiLevelPinkNoiseWindModel clone = (MultiLevelPinkNoiseWindModel) super.clone();
+			// Listeners belong to the original; a copy notifies only its own.
+			clone.listeners = new ArrayList<>();
 			clone.levels = new ArrayList<>(this.levels.size());
 			clone.loadFrom(this);
 			return clone;
@@ -457,7 +476,7 @@ public class MultiLevelPinkNoiseWindModel implements WindModel {
 		protected double altitude;
 		protected PinkNoiseWindModel model;
 
-		private final List<StateChangeListener> listeners = new ArrayList<>();
+		private List<StateChangeListener> listeners = new ArrayList<>();
 
 		LevelWindModel(double altitude, PinkNoiseWindModel model) {
 			this.altitude = altitude;
@@ -513,6 +532,7 @@ public class MultiLevelPinkNoiseWindModel implements WindModel {
 		public LevelWindModel clone() {
 			try {
 				LevelWindModel clone = (LevelWindModel) super.clone();
+				clone.listeners = new ArrayList<>();
 				clone.model = this.model.clone();
 				return clone;
 			} catch (CloneNotSupportedException e) {

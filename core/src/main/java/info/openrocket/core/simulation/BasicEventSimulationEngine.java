@@ -2,6 +2,7 @@ package info.openrocket.core.simulation;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 
 import info.openrocket.core.logging.SimulationAbort;
 import info.openrocket.core.masscalc.MassCalculator;
@@ -315,11 +316,20 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 					final double margin =
 						currentStatus.getSimulationConditions().getAerodynamicCalculator().getStallAngle() - aoa;
 
+					// A tumble is a divergence of the attitude from the flight path, so the
+					// AoA grows. Just off a short launcher in a crosswind the AoA is large only
+					// because the airspeed is still small (atan(wind / v)), and it falls every
+					// step as thrust builds speed; that transient is not a tumble.
+					final List<Double> aoaHistory = currentStatus.getFlightDataBranch().get(FlightDataType.TYPE_AOA);
+					final Double previousAoa = (aoaHistory != null && aoaHistory.size() >= 2)
+							? aoaHistory.get(aoaHistory.size() - 2) : null;
+					final boolean aoaDecreasing = previousAoa != null && previousAoa > aoa;
+
 					// large AOA -- stalling.
 					if (margin < 0) {
 						// If we're stable, put a warning about large AOA
 						// note -- if cp is NaN (which it is while on the rod) cg > cp is false
-						if (cg > cp) {
+						if (cg > cp && !aoaDecreasing) {
 							// Not stable, so transition to tumbling
 							currentStatus.addEvent(new FlightEvent(FlightEvent.Type.TUMBLE, currentStatus.getSimulationTime()));
 						} else {
