@@ -493,3 +493,40 @@ tasks.register('dist') {
         println "Completed the deployable jar in './build/libs"
     }
 }
+
+// Runs the released jar itself: the version flag and scripts/smoke/ShadowJarSmoke.java (JavaScript regex through
+// the simulation scripting engine, service providers, license files). Headless; no window is opened.
+tasks.register('smokeTestShadowJar') {
+    group = 'verification'
+    description = 'Runs the shaded release jar headless: --version and a scripting/service-loader smoke test.'
+    dependsOn shadowJar
+    def jar = shadowJar.archiveFile
+    def javaHome = providers.systemProperty('java.home')
+    def smokeSource = rootProject.file('scripts/smoke/ShadowJarSmoke.java')
+    inputs.file(jar)
+    inputs.file(smokeSource)
+    doLast {
+        def javaExe = new File(javaHome.get(), 'bin/java').absolutePath
+        def jarPath = jar.get().asFile.absolutePath
+        def run = { List<String> cmd ->
+            def result = project.providers.exec {
+                commandLine cmd
+                ignoreExitValue = true
+            }
+            def text = result.standardOutput.asText.get() + result.standardError.asText.get()
+            if (result.result.get().exitValue != 0) {
+                throw new GradleException("smoke test failed: ${cmd.join(' ')}\n${text}")
+            }
+            return text
+        }
+        def version = run([javaExe, '-Djava.awt.headless=true', '-cp', jarPath,
+                           'info.openrocket.swing.startup.OpenRocket', '--version'])
+        if (!version.contains('OpenRocket Plus')) {
+            throw new GradleException("unexpected --version output: ${version}")
+        }
+        def smoke = run([javaExe, '-Djava.awt.headless=true', '-cp', jarPath, smokeSource.absolutePath])
+        logger.lifecycle(version.trim())
+        logger.lifecycle(smoke.trim())
+    }
+}
+tasks.named('check') { dependsOn 'smokeTestShadowJar' }
