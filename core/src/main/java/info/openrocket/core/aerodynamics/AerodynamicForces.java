@@ -81,6 +81,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 	/** Phase 11a: Magnus yaw moment slope (per radian AoA, per unit non-dim roll rate). */
 	private double cnPa = Double.NaN;
 
+	/** Modification ID; null after a change until {@link #getModID()} draws a new one. */
 	private ModID modID = ModID.INVALID;
 
 	private boolean axisymmetric = true;
@@ -94,7 +95,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.axisymmetric = isSym;
-		modID = new ModID();
+		modID = null;
 	}
 
 	/**
@@ -108,7 +109,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.component = component;
-		modID = new ModID();
+		modID = null;
 	}
 
 	/**
@@ -134,7 +135,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.cpCNa = newCpCNa;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public CoordinateIF getCP() {
@@ -151,7 +152,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		CN = cN;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCN() {
@@ -163,7 +164,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		Cm = cm;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCm() {
@@ -175,7 +176,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		Cside = cside;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCside() {
@@ -187,7 +188,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		Cyaw = cyaw;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCyaw() {
@@ -199,7 +200,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		Croll = croll;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCroll() {
@@ -211,7 +212,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		CrollDamp = crollDamp;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCrollDamp() {
@@ -223,7 +224,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		CrollForce = crollForce;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCrollForce() {
@@ -235,7 +236,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		CDaxial = cdaxial;
-		modID= new ModID();
+		modID = null;
 	}
 
 	public double getCDaxial() {
@@ -247,7 +248,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		CD = cD;
-		modID = new ModID();
+		modID = null;
 	}
 
 	/**
@@ -274,7 +275,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.pressureCD = pressureCD;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getPressureCD() {
@@ -292,7 +293,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.baseCD = baseCD;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getBaseCD() {
@@ -310,7 +311,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.frictionCD = frictionCD;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getFrictionCD() {
@@ -328,7 +329,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.overrideCD = overrideCD;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getOverrideCD() {
@@ -346,7 +347,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		
 		this.pitchDampingMoment = pitchDampingMoment;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getPitchDampingMoment() {
@@ -358,7 +359,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 			return;
 		   
 		this.yawDampingMoment = yawDampingMoment;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getYawDampingMoment() {
@@ -368,7 +369,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 	public void setCmq(double cmq) {
 		if (this.cmq == cmq) return;
 		this.cmq = cmq;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCmq() { return cmq; }
@@ -376,7 +377,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 	public void setCmAlphaDot(double cmAlphaDot) {
 		if (this.cmAlphaDot == cmAlphaDot) return;
 		this.cmAlphaDot = cmAlphaDot;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCmAlphaDot() { return cmAlphaDot; }
@@ -401,7 +402,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 		if (this.forebodyCN == cn && this.forebodyX == x) return;
 		this.forebodyCN = cn;
 		this.forebodyX = x;
-		modID = new ModID();
+		modID = null;
 	}
 
 	/** @return the forebody normal force coefficient, or NaN if not computed. */
@@ -413,7 +414,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 	public void setCyPa(double cyPa) {
 		if (this.cyPa == cyPa) return;
 		this.cyPa = cyPa;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCyPa() { return cyPa; }
@@ -421,7 +422,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 	public void setCnPa(double cnPa) {
 		if (this.cnPa == cnPa) return;
 		this.cnPa = cnPa;
-		modID = new ModID();
+		modID = null;
 	}
 
 	public double getCnPa() { return cnPa; }
@@ -481,6 +482,8 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 
 	@Override
 	public AerodynamicForces clone() {
+		// A clone shares the original's modification ID, so draw a pending one first
+		getModID();
 		try {
 			return (AerodynamicForces) super.clone();
 		} catch (CloneNotSupportedException e) {
@@ -551,8 +554,16 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 		return text;
 	}
 
+	/**
+	 * The modification ID; a new one after every change. It is drawn lazily: the setters
+	 * only mark it stale, because the aerodynamic calculation sets each coefficient of many
+	 * force objects every evaluation and the IDs are rarely asked for.
+	 */
 	@Override
 	public ModID getModID() {
+		if (modID == null) {
+			modID = new ModID();
+		}
 		return modID;
 	}
 
@@ -566,7 +577,7 @@ public class AerodynamicForces implements Cloneable, Monitorable {
 		this.CrollDamp = CrollDamp + other.getCrollDamp();
 		this.CrollForce = CrollForce + other.getCrollForce();
 
-		modID = new ModID();
+		modID = null;
 
 		return this;
 	}
