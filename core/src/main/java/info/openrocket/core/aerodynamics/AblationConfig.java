@@ -207,6 +207,16 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT}. */
 	public static volatile boolean rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 
+	/**
+	 * Production default of {@link #twoDimensionalFinBaseDrag}: a blunt fin trailing edge is
+	 * charged as a two-dimensional base ({@link TwoDimensionalBaseDrag}: Hoerner 1965 Eq. 3-39
+	 * subsonically, Morrow &amp; Katz NACA TN 3548 transonically, Chapman NACA RM A51J25 and
+	 * Report 1109 supersonically) instead of with the axisymmetric body-base coefficient. ON.
+	 */
+	public static final boolean DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG = true;
+	/** See {@link #DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG}. */
+	public static volatile boolean twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -251,6 +261,7 @@ public final class AblationConfig {
 		finnedBaseFinCountSaturation = DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION;
 		laminarRunHaircut = DEFAULT_LAMINAR_RUN_HAIRCUT;
 		rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
+		twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -276,7 +287,8 @@ public final class AblationConfig {
 				|| finnedBaseSleeveScale != DEFAULT_FINNED_BASE_SLEEVE_SCALE
 				|| finnedBaseFinCountSaturation != DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION
 				|| laminarRunHaircut != DEFAULT_LAMINAR_RUN_HAIRCUT
-				|| rasaeroSmoothAsOptimumPaint != DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
+				|| rasaeroSmoothAsOptimumPaint != DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT
+				|| twoDimensionalFinBaseDrag != DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
@@ -345,5 +357,9 @@ public final class AblationConfig {
 
 	public static void setRasaeroLaunchSiteAtmosphere(boolean value) {
 		rasaeroLaunchSiteAtmosphere = value;
+	}
+
+	public static void setTwoDimensionalFinBaseDrag(boolean value) {
+		twoDimensionalFinBaseDrag = value;
 	}
 }
