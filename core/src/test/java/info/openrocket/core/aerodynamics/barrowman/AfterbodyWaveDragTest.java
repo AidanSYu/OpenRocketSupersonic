@@ -86,6 +86,36 @@ public class AfterbodyWaveDragTest extends BaseTestCase {
 		assertEquals(chart, v, 0.20 * chart);
 	}
 
+	/**
+	 * Steep conical boattails, where linear theory fails: DATCOM Method 2, Fig. 4.2.3.1-65
+	 * (supersonic pressure drag of conical boattails, Van Dyke's second-order theory and the data
+	 * of DATCOM ref. 41), C_D f_A^2 on the maximum frontal area against f_A / beta, f_A = l / d.
+	 * Read from the scanned page (PDF p. 543) by pixel columns at the cell centres f_A / beta =
+	 * 0.95-0.45, curves d_b/d = 0, 0.2, 0.4, 0.6 (the chart's VACUUM line, (2 / gamma)
+	 * (f_A / beta)^2, reads 0.602 at 0.65, the formula 0.604). Linear theory alone is 0-90 % above
+	 * the chart here (pointed body: 0.61 against 0.48 at f_A / beta 0.95, 0.40 against 0.21 at
+	 * 0.45); with the cell pressures bounded by the vacuum value it is within 30 %, mostly 10-25 %
+	 * below. Afterbodies of f_A = 2 (slope 0.25 for the pointed one) behind a cylinder, at
+	 * M 2.3-4.5.
+	 */
+	@ParameterizedTest(name = "conical boattail d_b/d={0} f_A/beta={1}: chart {2}")
+	@CsvSource({
+			"0.0, 0.95, 0.483", "0.0, 0.75, 0.384", "0.0, 0.55, 0.271", "0.0, 0.45, 0.207",
+			"0.2, 0.95, 0.380", "0.2, 0.75, 0.304", "0.2, 0.55, 0.218", "0.2, 0.45, 0.168",
+			"0.4, 0.95, 0.257", "0.4, 0.75, 0.210", "0.4, 0.55, 0.156", "0.4, 0.45, 0.125",
+			"0.6, 0.95, 0.138", "0.6, 0.75, 0.118", "0.6, 0.55, 0.088", "0.6, 0.45, 0.071",
+	})
+	void steepConicalBoattailNearFigure65(double db, double x, double chart) {
+		double fA = 2.0;
+		AfterbodyWaveDrag w = afterbody(1.0, Math.max(db, 1e-4), fA, Transition.Shape.CONICAL);
+		double beta = fA / x;
+		double bounded = w.boundedDragArea(beta) / (Math.PI / 4) * fA * fA;
+		double linear = w.linearTheoryDragArea(beta) / (Math.PI / 4) * fA * fA;
+		TestLog.printf("Fig. 4.2.3.1-65 cone d_b/d=%.1f f_A/beta=%.2f: chart %.3f, bounded %.3f, linear theory %.3f%n",
+				db, x, chart, bounded, linear);
+		assertEquals(chart, bounded, 0.32 * chart);
+	}
+
 	@Test
 	void transonicFactorRisesFromM091AndIsOneAtTheLinearTheoryMach() {
 		double md = 0.98;
