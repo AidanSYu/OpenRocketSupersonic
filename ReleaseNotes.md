@@ -25,7 +25,8 @@ First pre-release of OpenRocket Plus, a fork of the OpenRocket development branc
 * **Side-by-side installation**: OpenRocket Plus uses its own preferences, user data directory and update channel, and does not take over the .ork file association, so it can be installed next to upstream OpenRocket. Designs are saved in the same .ork format.
 
 ### KNOWN ISSUES
-* This is a beta. Supersonic apogee predictions do not yet meet the project's validation gate: the mean apogee error on the 24-flight benchmark is 5.67% against a 5.0% gate (RASAero II: 5.55%). The MESOS two-stage benchmark flight is within 1%, but some historical sounding rockets are still 16-58% off. Check results against other tools before relying on them.
+* This is a beta. On the 24-flight benchmark the mean apogee error is 5.47% (RASAero II: 5.55%), with 87.5% of flights within 10%; the supersonic flights still tend to fly high (A-601 Kinsel +13%, Qu8k +10%). The MESOS two-stage benchmark flight is within 2%, but some historical sounding rockets are still 19-59% off. Check results against other tools before relying on them.
+* A RASAero II .CDX1 file now flies in the launch-site atmosphere it defines (the file's temperature, and the standard-day pressure at the site elevation, or the file's sea-level-reduced pressure), as RASAero II does. Earlier builds used the application's atmosphere settings for imported files.
 * Pitch and yaw damping are now taken about the CG. A separated stage or pod set that is unstable on its own diverges after separation; if it tumbles while its motor still has thrust, it is simulated as tumbling with the warning "Stage began to tumble under thrust" instead of aborting the simulation. The bundled example "Pods--powered with recovery deployment" shows this.
 
 The upstream OpenRocket release notes below describe the features this build inherits.

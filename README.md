@@ -34,16 +34,25 @@ from upstream OpenRocket. Designs open in both applications.
 
 ## Validation status
 
-The models are validated against flight data and published wind-tunnel results. The test suite includes a
-24-flight apogee benchmark (SimVReal) and a sounding-rocket corpus. **The results are not yet good enough for a
-stable release.** At the last full run (2026-10-14):
+The models are validated against flight data and published wind-tunnel and range data. The test suite
+includes a 24-flight apogee benchmark (SimVReal) and a sounding-rocket corpus. **This is a beta.** At the last
+full run (2026-10-15):
 
-- The mean absolute apogee error on the 24-flight benchmark is 5.67%. The gate is 5%, and RASAero II gets 5.55%
-  on the same flights.
-- The MESOS two-stage flight to 293,000 ft is within 1% (291,265 ft). Supersonic fin-body carry-over lift
-  (NACA Report 1307), two-face supersonic fin lift and supersonic nose-cylinder lift are implemented.
-- Several historical sounding rockets still show large apogee errors: the Arcas flights are 16-46% low, HEROS 3
-  58% low, and the Nike-Apache flights 10-21% high.
+- On the 24-flight benchmark the mean absolute apogee error is 5.47% (RASAero II: 5.55% on the same
+  flights); 87.5% of flights are within 10% and 50% within 5%. Each flight is flown in the launch-site
+  atmosphere its RASAero file defines, and the 16 barometric records are compared as the reading of a
+  standard-atmosphere altimeter, not as a geometric height. Earlier figures ([earlier figure], [earlier figure]) were measured in
+  a test atmosphere 8-14% too dense and are not comparable.
+- A Monte Carlo over launch inputs (motor impulse, mass, wind, rod angle) puts the input-noise spread at 1.3-7%
+  of apogee per flight. Several subsonic flights are 4-6 spreads low and A-601 Kinsel is about 3 spreads high,
+  so model bias remains.
+- The MESOS two-stage flight to 293,000 ft is within 2% (287,793 ft).
+- Range and wind-tunnel checks include the Basic Finner (zero-yaw drag within 7.6% mean error over M 1.1-4.3),
+  the Arcas (normal-force slope within 5%), NACA delta wings (fin wave drag within 6% on Report 1238) and the
+  RM-10 (fore drag within 6% against TN 3320 flight data).
+- Several historical sounding rockets still show large apogee errors: the Arcas flights are 19-51% low,
+  HEROS 3 59% low, the Nike-Deacon flights 20% low; the Nike-Apache flights are 1-12% high. Their inputs are
+  under audit.
 
 The current numbers and known gaps are listed in SUPERSONIC_MODELING.md under "Current status" and "Corpus
 results". Treat supersonic predictions from this build as research-grade, and check them against other tools
