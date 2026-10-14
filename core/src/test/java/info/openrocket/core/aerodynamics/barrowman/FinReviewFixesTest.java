@@ -64,12 +64,27 @@ public class FinReviewFixesTest extends BaseTestCase {
 		assertTrue(thetaNormal > ObliqueShockSolver.maxDeflectionAngle(2.0 * cosLE), "shock detached at M2");
 
 		TrapezoidFinSet fins = hexFins();
+		// The detachment logic alone, on the simple-sweep wave drag (monotonic in Mach here)
+		info.openrocket.core.aerodynamics.AblationConfig.finWaveDragAreaRule = false;
+		try {
+			double prev = pressureCD(fins, 1.5);
+			for (double m = 1.51; m <= 2.6; m += 0.01) {
+				double cd = pressureCD(fins, m);
+				// Before the fix the drag fell to about a third at M2 (detached) and doubled again
+				// when the shock re-attached near M2.2.
+				assertTrue(cd <= prev * (1 + 1e-9), "fin pressure CD rises again at M" + m);
+				prev = cd;
+			}
+		} finally {
+			info.openrocket.core.aerodynamics.AblationConfig.reset();
+		}
+		// With the area-rule wave drag the drag has a genuine (averaged) peak where the leading edge
+		// turns supersonic (M 1.5 here), so it is not monotonic; it must still have no dip: no step of
+		// more than 2 % per 0.01 in Mach either way.
 		double prev = pressureCD(fins, 1.5);
 		for (double m = 1.51; m <= 2.6; m += 0.01) {
 			double cd = pressureCD(fins, m);
-			// Before the fix the drag fell to about a third at M2 (detached) and doubled again
-			// when the shock re-attached near M2.2.
-			assertTrue(cd <= prev * (1 + 1e-9), "fin pressure CD rises again at M" + m);
+			assertTrue(Math.abs(cd / prev - 1) < 0.02, "fin pressure CD step at M" + m + ": " + cd / prev);
 			prev = cd;
 		}
 	}

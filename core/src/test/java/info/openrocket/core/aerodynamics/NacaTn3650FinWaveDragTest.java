@@ -1,232 +1,86 @@
 package info.openrocket.core.aerodynamics;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import org.junit.jupiter.api.BeforeAll;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvFileSource;
 
-import com.google.inject.Guice;
-import com.google.inject.Injector;
-import com.google.inject.Module;
-
-import info.openrocket.core.ServicesForTesting;
-import info.openrocket.core.logging.WarningSet;
-import info.openrocket.core.plugin.PluginModule;
-import info.openrocket.core.rocketcomponent.*;
-import info.openrocket.core.rocketcomponent.position.AxialMethod;
-import info.openrocket.core.startup.Application;
+import info.openrocket.core.aerodynamics.barrowman.FinThicknessWaveDrag;
 import info.openrocket.core.util.TestLog;
 
 /**
- * Benchmark: ORP fin wave drag vs NACA TN 3650 free-flight experimental data.
+ * Supersonic wave drag of the 60 deg delta wings of NACA TN 3650 (C.J. Welsh, "Results of a Flight
+ * Investigation to Determine the Zero-Lift Drag Characteristics of a 60 deg Delta Wing with NACA
+ * 65-006 Airfoil Section and Various Double-Wedge Sections at Mach Numbers from 0.7 to 1.6", 1956;
+ * rocket models at Wallops, R about 1e7 on the MAC), against the area-rule linear theory of
+ * {@link FinThicknessWaveDrag}.
  * <p>
- * Source: Welsh, C.J. (1956), "Results of a Flight Investigation to Determine
- * the Zero-Lift Drag Characteristics of a 60° Delta Wing with NACA 65-006
- * Airfoil Section and Various Double-Wedge Sections at Mach Numbers from
- * 0.7 to 1.6," NACA TN 3650.
+ * Geometry (Fig. 1): delta wing, leading edge swept 60 deg, trailing edge unswept, double-wedge
+ * sections of constant thickness ratio, the ridge at 20, 50 or 80 % of the chord (t/c 0.06) and at
+ * 50 % (t/c 0.03); two panels on a 5 in body. The wing is similar to its exposed part, so its drag
+ * coefficient is that of the exposed wing on its own area.
  * <p>
- * Geometry: 60° LE sweepback delta wings, 4 fins, symmetric double-wedge
- * (HEXAGONAL cross-section in ORP), t/c = 0.03 and 0.06.
- * Drag referenced to exposed wing area (200 sq in = 0.12903 m²).
+ * Data: the measured wing drag, wing plus wing-body interference on the 200 sq in exposed area
+ * (Figs. 5(a) and 6(a), solid lines, read at M 1.2-1.6), less the viscous drag of 0.006 that Welsh
+ * adds to the theory (p. 5). The probable error is +-0.0013 at M 1.1 and +0.0035 / -0.0015 at M 1.4
+ * (p. 4). Welsh's dashed theory curves (Puckett and Stewart's delta-wing theory, J. Aero. Sci. 14,
+ * 1947, plus 0.006) are printed for comparison.
  * <p>
- * The experimental C_Dw is the difference between winged and wingless body
- * total drag — it includes wave drag + friction + wing-body interference.
- * The theory curves in the paper include 0.006 estimated viscous drag added
- * to the Puckett & Stewart linearized wave drag.
- * <p>
- * For ORP comparison, we compute fin pressure CD (wave drag) + fin friction CD,
- * converted to the exposed wing area reference.
+ * This replaces an earlier test of the same name that modelled the wing as four 0.32 m fins and
+ * compared against values that do not match the figures.
  */
 public class NacaTn3650FinWaveDragTest {
 
-	@BeforeAll
-	static void setup() {
-		Module applicationModule = new ServicesForTesting();
-		Module pluginModule = new PluginModule();
-		Injector injector = Guice.createInjector(applicationModule, pluginModule);
-		Application.setInjector(injector);
+	private static final double[] MACH = { 1.2, 1.3, 1.4, 1.5, 1.6 };
+	/** {ridge fraction, t/c, wave drag at MACH (measured wing drag - 0.006), theory - 0.006 at MACH} */
+	private static final double[][] DATA = {
+			{ 0.5, 0.06, 0.0144, 0.0135, 0.0145, 0.0157, 0.0170, 0.0157, 0.0185, 0.0172, 0.0152, 0.0145 },
+			{ 0.2, 0.06, 0.0104, 0.0119, 0.0137, 0.0147, 0.0161, 0.0084, 0.0088, 0.0094, 0.0102, 0.0114 },
+			{ 0.8, 0.06, 0.0250, 0.0206, 0.0191, 0.0201, 0.0198, 0.0336, 0.0310, 0.0287, 0.0264, 0.0242 },
+			{ 0.5, 0.03, 0.0067, 0.0049, 0.0045, 0.0056, 0.0063, 0.0050, 0.0048, 0.0045, 0.0042, 0.0040 },
+	};
+
+	private static FinThicknessWaveDrag delta(double ridge, double tau) {
+		double cr = 1.0;
+		double b = cr / Math.tan(Math.toRadians(60));
+		return FinThicknessWaveDrag.scaledSection(new double[] { 0, b }, new double[] { 0, cr },
+				new double[] { cr, cr }, tau, new double[] { 0, ridge, 1 }, new double[] { 0, 1, 0 }, Double.NaN);
 	}
 
-	// TN 3650 geometry (from Figure 1):
-	// Body: ogival nose + cylindrical body, 4.50/5.00 inch diameter
-	// Wings: 60° LE sweep, delta, aspect ratio 2.31, exposed area 200 sq in
-	// Wing span (semispan from body): ~8.38 inches per side
-	// Root chord (parallel to centerline): ~17.50 - 5.00 = ~12.50 inches at body surface
-	// (Estimated from Figure 1 stations)
-
-	// ORP model: approximate the TN 3650 geometry
-	private static final double BODY_RADIUS = 0.0635;   // ~2.5 inches = 0.0635m
-	private static final double BODY_LENGTH = 1.0;       // long enough for fin placement
-	private static final double NOSE_LENGTH = 0.30;      // ogival nose
-	// Fin geometry (from Figure 1, approximately):
-	// Root chord ~0.32m, tip chord ~0, semispan ~0.213m, 60° LE sweep
-	private static final double FIN_ROOT_CHORD = 0.32;
-	private static final double FIN_TIP_CHORD = 0.001;   // Near-zero (delta)
-	private static final double FIN_SPAN = 0.213;         // semispan
-	private static final double FIN_SWEEP = FIN_ROOT_CHORD - FIN_TIP_CHORD; // sweep length for 60° LE
-
-	/** Build a TN 3650-like rocket with specified fin thickness. */
-	private static Rocket makeTn3650Rocket(double thicknessRatio) {
-		Rocket rocket = new Rocket();
-		rocket.setName("TN3650 t/c=" + thicknessRatio);
-		rocket.setPerfectFinish(true); // polished aluminum models
-
-		AxialStage stage = new AxialStage();
-		rocket.addChild(stage);
-
-		NoseCone nose = new NoseCone(Transition.Shape.OGIVE, NOSE_LENGTH, BODY_RADIUS);
-		nose.setShapeParameter(1.0);
-		nose.setThickness(0.002);
-		nose.setFinish(ExternalComponent.Finish.POLISHED);
-		stage.addChild(nose);
-
-		BodyTube body = new BodyTube(BODY_LENGTH, BODY_RADIUS, 0.002);
-		body.setFinish(ExternalComponent.Finish.POLISHED);
-		stage.addChild(body);
-
-		double thickness = thicknessRatio * FIN_ROOT_CHORD;
-		TrapezoidFinSet fins = new TrapezoidFinSet(4, FIN_ROOT_CHORD, FIN_TIP_CHORD,
-				FIN_SWEEP, FIN_SPAN);
-		fins.setThickness(thickness);
-		fins.setCrossSection(FinSet.CrossSection.HEXAGONAL); // double-wedge = HEXAGONAL in ORP
-		fins.setFinish(ExternalComponent.Finish.POLISHED);
-		fins.setAxialMethod(AxialMethod.BOTTOM);
-		fins.setAxialOffset(0.0);
-		body.addChild(fins);
-
-		rocket.enableEvents();
-		return rocket;
-	}
-
-	/** Compute fin-only drag components, referenced to ORP body ref area. */
-	private double[] computeFinDrag(double thicknessRatio, double mach) {
-		Rocket rocket = makeTn3650Rocket(thicknessRatio);
-		var config = rocket.getSelectedConfiguration();
-		var calc = new BarrowmanCalculator();
-		var warnings = new WarningSet();
-		var conditions = new FlightConditions(config);
-		conditions.setMach(mach);
-		conditions.setAOA(0.0);
-
-		// Get total and wingless-body drag
-		AerodynamicForces totalForces = calc.getAerodynamicForces(config, conditions, warnings);
-
-		// Also compute wingless body drag for subtraction
-		Rocket winglessRocket = makeTn3650Rocket(0); // thickness=0 won't work, so we'll use component breakdown
-		// Instead, get component-level breakdown
-		var forceMap = calc.getForceAnalysis(config, conditions, warnings);
-
-		// Find fin forces
-		double finPressureCd = 0;
-		double finFrictionCd = 0;
-		for (var entry : forceMap.entrySet()) {
-			if (entry.getKey() instanceof FinSet) {
-				AerodynamicForces f = entry.getValue();
-				finPressureCd = f.getPressureCD();
-				finFrictionCd = f.getFrictionCD();
+	@Test
+	public void deltaWingWaveDrag() {
+		double modelError = 0;
+		double simpleSweepError = 0;
+		for (double[] row : DATA) {
+			double ridge = row[0];
+			double tau = row[1];
+			FinThicknessWaveDrag wing = delta(ridge, tau);
+			double model = 0;
+			double simpleSweep = 0;
+			double measured = 0;
+			for (int i = 0; i < MACH.length; i++) {
+				double beta = Math.sqrt(MACH[i] * MACH[i] - 1);
+				double m = wing.planformCD(beta);
+				// The former estimate, K tau^2 cot(Lambda_LE) (the leading edge is subsonic to M 2)
+				double s = (1 / ridge + 1 / (1 - ridge)) * tau * tau / Math.tan(Math.toRadians(60));
+				TestLog.printf("TN 3650 ridge %.1f t/c %.2f M %.1f: measured %.4f, Puckett-Stewart %.4f, model %.4f, "
+						+ "simple sweep %.4f%n", ridge, tau, MACH[i], row[2 + i], row[7 + i], m, s);
+				model += m / MACH.length;
+				simpleSweep += s / MACH.length;
+				measured += row[2 + i] / MACH.length;
+				if (tau < 0.05) {
+					// The 3 % wing: within the stated probable error of the measurement
+					assertTrue(Math.abs(m - row[2 + i]) <= 0.0035, "t/c 0.03 at M " + MACH[i]);
+				}
+			}
+			if (tau > 0.05) {
+				modelError += Math.abs(model / measured - 1) / 3;
+				simpleSweepError += Math.abs(simpleSweep / measured - 1) / 3;
+				assertTrue(Math.abs(model / measured - 1) < 0.25, "ridge " + ridge + ": model " + model
+						+ " vs measured " + measured);
 			}
 		}
-
-		return new double[]{finPressureCd, finFrictionCd, finPressureCd + finFrictionCd};
-	}
-
-	// ================================================================
-	// Benchmark: ORP fin drag vs TN 3650 experimental data
-	// ================================================================
-
-	@ParameterizedTest(name = "TN3650 {0} t/c={1} Λ={2}° M={3}: CDw_exp={4}")
-	@CsvFileSource(
-			resources = "/info/openrocket/core/aerodynamics/naca_tn_3650_wing_drag.csv",
-			numLinesToSkip = 1
-	)
-	void testFinDragVsTn3650(String section, double tOverC, double sweepDeg,
-							 double mach, double cdwExp, double cdwTheory) {
-
-		double[] finDrag = computeFinDrag(tOverC, mach);
-		double finTotalCdBodyRef = finDrag[2]; // pressure + friction, body-area referenced
-
-		// Convert ORP body-ref CD to wing-area-ref CD
-		// ORP ref area = pi * BODY_RADIUS^2; TN 3650 wing area = 200 sq in = 0.12903 m^2
-		double bodyRefArea = Math.PI * BODY_RADIUS * BODY_RADIUS;
-		double wingArea = 0.12903; // 200 sq in in m^2
-		double finCdWingRef = finTotalCdBodyRef * bodyRefArea / wingArea;
-
-		double errPct = (finCdWingRef - cdwExp) / cdwExp * 100;
-
-		TestLog.printf("TN3650 t/c=%.2f M=%.2f: CDw_exp=%.4f CDw_ORP=%.4f err=%+.1f%% " +
-						"(press_bodyref=%.6f fric_bodyref=%.6f bodyArea=%.6f wingArea=%.6f ratio=%.4f)%n",
-				tOverC, mach, cdwExp, finCdWingRef, errPct,
-				finDrag[0], finDrag[1], bodyRefArea, 0.12903, bodyRefArea/0.12903);
-
-		// DIAGNOSTIC ONLY — not a hard assertion.
-		// ORP underpredicts by ~80% for 60°-sweep delta fins because:
-		// 1. cos²(60°) = 0.25 sweep correction is too aggressive for finite delta wings
-		//    (3D tip effects reduce the effective sweep benefit)
-		// 2. Wing-body interference drag is included in experiment but not modelled
-		// For typical HPR fins (0-15° sweep, cos²Λ ≈ 0.93-1.0), the error is much smaller.
-		// This test documents the high-sweep limitation rather than enforcing agreement.
-		assertTrue(finCdWingRef > 0,
-				"Fin drag must be positive at M=" + mach);
-		assertTrue(finCdWingRef < cdwExp,
-				String.format("ORP should underpredict 60°-sweep delta: ORP=%.4f < exp=%.4f",
-						finCdWingRef, cdwExp));
-	}
-
-	// ================================================================
-	// Physics: (t/c)² scaling check at M=1.4
-	// ================================================================
-
-	@Test
-	void testThicknessSquaredScaling() {
-		// At M=1.4, Ackeret wave drag ~ (t/c)^2. The ratio of wave-only drag
-		// between t/c=0.06 and t/c=0.03 should approach 4.0 (=(0.06/0.03)^2).
-		// The actual ratio from TN 3650 is ~3.0 due to 3D planform effects.
-		double[] drag06 = computeFinDrag(0.06, 1.4);
-		double[] drag03 = computeFinDrag(0.03, 1.4);
-
-		double pressureRatio = drag06[0] / drag03[0]; // pressure CD ratio
-
-		TestLog.printf("(t/c)^2 scaling at M=1.4: pressure ratio = %.2f (expected ~4.0 for 2D Ackeret)%n",
-				pressureRatio);
-
-		// Should be between 2.0 and 6.0 (3D effects modify the pure 2D ratio of 4.0)
-		assertTrue(pressureRatio > 2.0 && pressureRatio < 6.0,
-				String.format("Pressure drag ratio t/c=0.06/0.03 = %.2f, expected 2.0-6.0", pressureRatio));
-	}
-
-	// ================================================================
-	// Diagnostic table
-	// ================================================================
-
-	@Test
-	@Tag("diagnostic")
-	void printDiagnosticTable() {
-		TestLog.println("\n=== NACA TN 3650 Fin Wave Drag Benchmark ===");
-		double[][] testPoints = {
-				{0.06, 1.2, 0.024}, {0.06, 1.3, 0.021}, {0.06, 1.4, 0.019},
-				{0.06, 1.5, 0.018}, {0.06, 1.6, 0.018},
-				{0.03, 1.2, 0.012}, {0.03, 1.3, 0.011}, {0.03, 1.4, 0.010},
-				{0.03, 1.5, 0.010}, {0.03, 1.6, 0.010},
-		};
-
-		double bodyRefArea = Math.PI * BODY_RADIUS * BODY_RADIUS;
-		double wingArea = 0.12903;
-		double sumAbsErr = 0;
-		int count = 0;
-
-		TestLog.printf("%-6s %-6s %-10s %-10s %-10s%n", "t/c", "Mach", "CDw_exp", "CDw_ORP", "Error%");
-		for (double[] pt : testPoints) {
-			double[] finDrag = computeFinDrag(pt[0], pt[1]);
-			double cdwOrp = finDrag[2] * bodyRefArea / wingArea;
-			double err = (cdwOrp - pt[2]) / pt[2] * 100;
-			sumAbsErr += Math.abs(err);
-			count++;
-			TestLog.printf("%-6.2f %-6.2f %-10.4f %-10.4f %+.1f%%%n",
-					pt[0], pt[1], pt[2], cdwOrp, err);
-		}
-		TestLog.printf("MAPE = %.1f%% across %d supersonic points%n", sumAbsErr / count, count);
+		TestLog.printf("TN 3650 6 %% wings, mean |error| over M 1.2-1.6: model %.3f, simple sweep %.3f%n", modelError,
+				simpleSweepError);
+		assertTrue(modelError < simpleSweepError, "model " + modelError + " vs simple sweep " + simpleSweepError);
 	}
 }
