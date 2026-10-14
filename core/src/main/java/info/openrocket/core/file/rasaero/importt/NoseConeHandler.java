@@ -58,11 +58,15 @@ public class NoseConeHandler extends BaseHandler<NoseCone> {
         try {
             if (RASAeroCommonConstants.POWER_LAW.equals(element)) {
                 this.noseCone.setShapeParameter(Double.parseDouble(content));
+            } else if (RASAeroCommonConstants.BLUNT_RADIUS.equals(element)) {
+                // Spherical nose-tip radius (inches); 0 is RASAero's sharp tip. Stored as a
+                // descriptive attribute: the nose profile itself is left pointed.
+                this.noseCone.setBluntTipRadius(
+                        Double.parseDouble(content) / RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
             }
         } catch (NumberFormatException nfe) {
             warnings.add("Could not convert " + element + " value of " + content + ".  It is expected to be a number.");
         }
-        // TODO: bluntradius (but we don't support it yet)
     }
 
     @Override

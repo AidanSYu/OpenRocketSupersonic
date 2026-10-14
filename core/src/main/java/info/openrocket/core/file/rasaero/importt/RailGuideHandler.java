@@ -19,17 +19,15 @@ import info.openrocket.core.rocketcomponent.position.AxialMethod;
  * @author Sibo Van Gool <sibo.vangool@hotmail.com>
  */
 public abstract class RailGuideHandler {
-    /** Rail guides flatter than this height/diameter ratio are imported without drag. */
-    static final double LOW_PROFILE_HEIGHT_TO_DIAMETER = 0.55;
-
     /**
      * Add two rail guides to the body tube.
      * 
      * @param parent   the body tube to add the rail guides to
      * @param diameter outer diameter of the rail guide
      * @param height   total height of the rail guide, plus the screw height
+     * @return the rail button (two instances) that was added
      */
-    public static void addRailGuide(BodyTube parent, double diameter, double height) {
+    public static RailButton addRailGuide(BodyTube parent, double diameter, double height) {
         diameter = diameter / RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH;
         height = height / RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH;
 
@@ -54,7 +52,7 @@ public abstract class RailGuideHandler {
             rot = 0;
         }
         button.setAngleOffset(rot);
-
+        return button;
     }
 
     /**
@@ -84,14 +82,15 @@ public abstract class RailGuideHandler {
         button.setFlangeHeight(height / 2);
         button.setScrewHeight(0);
 
-        // Low-profile guides (height/diameter < 0.55) in RASAero files are launch-hardware
-        // placement envelopes; the source files give the rail guides no drag area. Keep the
-        // component for its mass and position, but state explicitly that it adds no drag
-        // instead of relying on the drag model to ignore such buttons.
-        if (diameter > 0 && height / diameter < LOW_PROFILE_HEIGHT_TO_DIAMETER) {
-            button.setCDOverridden(true);
-            button.setOverrideCD(0);
-        }
+        // No drag override, whatever the height/diameter ratio. An earlier version gave guides
+        // with h/d < 0.55 a zero CD override on the claim that RASAero treats such
+        // "low-profile" guides as dragless. Nothing supported that claim: the RASAero II manual
+        // (pp.4, 19-20) describes one rail guide model, based on the diameter and the height to
+        // the top of the screw head, and calls it "particularly accurate". In the SimVReal
+        // corpus the only guide below the threshold is Proteus 6 (1.5 in x 0.7 in). The
+        // RASAero black-box probe (case F1 in the RASAero deconstruction study: d = 0.375 in,
+        // h = 0.17 in, read the Protuberance column) will settle what RASAero does; until
+        // then the guide gets OpenRocket's rail-button drag like any other.
 
         // Add the second rail guide instance
         button.setInstanceCount(2);

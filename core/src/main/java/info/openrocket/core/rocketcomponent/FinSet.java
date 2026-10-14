@@ -116,7 +116,13 @@ public abstract class FinSet extends ExternalComponent
 
 	/** Trailing-edge thickness (m); NaN = unknown. See {@link #getTrailingEdgeThickness()}. */
 	private double trailingEdgeThickness = Double.NaN;
-	
+
+	/** Trailing-edge bevel length (m); NaN = unknown. See {@link #getTrailingEdgeBevelLength()}. */
+	private double trailingEdgeBevelLength = Double.NaN;
+
+	/** Leading-edge radius (m); NaN = unknown. See {@link #getLeadingEdgeRadius()}. */
+	private double leadingEdgeRadius = Double.NaN;
+
 	
 	/*
 	 * Fin tab properties.
@@ -351,6 +357,83 @@ public abstract class FinSet extends ExternalComponent
 		if (Double.compare(trailingEdgeThickness, sanitized) == 0)
 			return;
 		trailingEdgeThickness = sanitized;
+		fireComponentChangeEvent(ComponentChangeEvent.AERODYNAMIC_CHANGE);
+	}
+
+	/**
+	 * Chordwise length of the trailing-edge bevel, in metres; {@link Double#NaN} when unknown.
+	 * <p>
+	 * The trailing-edge counterpart of {@link #getLeadingEdgeBevelLength()}: the distance,
+	 * measured parallel to the body at half span, over which a {@link CrossSection#HEXAGONAL}
+	 * section tapers from full thickness to its trailing edge. With the leading-edge bevel
+	 * x1, this trailing-edge bevel x3 and the chord c, the linear-theory section factor is
+	 * {@code K = c (1/x1 + 1/x3)}. A double wedge is a hexagonal section with no flat, so
+	 * {@code x1 + x3 = c}; a section with a blunt base has {@code x3 = 0} and a
+	 * {@link #getTrailingEdgeThickness() trailing-edge thickness} equal to the fin thickness.
+	 * <p>
+	 * RASAero stores this as the fin's {@code FX3} element (DATCOM's x3), in inches. Zero is
+	 * a stated value (no trailing-edge bevel), distinct from NaN (not specified).
+	 * <p>
+	 * Populated by the RASAero CDX1 importer, and saved to .ork as
+	 * {@code <trailingedgebevellength>} only when it is known, so files for fins that never
+	 * specified one are unchanged.
+	 *
+	 * @return trailing-edge bevel length in metres, or NaN if unspecified
+	 */
+	public double getTrailingEdgeBevelLength() {
+		return trailingEdgeBevelLength;
+	}
+
+	/**
+	 * @param length trailing-edge bevel length in metres; NaN or negative marks it unknown
+	 */
+	public void setTrailingEdgeBevelLength(double length) {
+		for (RocketComponent listener : configListeners) {
+			if (listener instanceof FinSet) {
+				((FinSet) listener).setTrailingEdgeBevelLength(length);
+			}
+		}
+
+		double sanitized = (Double.isNaN(length) || length < 0) ? Double.NaN : length;
+		if (Double.compare(trailingEdgeBevelLength, sanitized) == 0)
+			return;
+		trailingEdgeBevelLength = sanitized;
+		fireComponentChangeEvent(ComponentChangeEvent.AERODYNAMIC_CHANGE);
+	}
+
+	/**
+	 * Radius of a cylindrical leading edge added to a sharp section, in metres;
+	 * {@link Double#NaN} when unknown.
+	 * <p>
+	 * RASAero's "Fin LE Radius" ({@code LERadius}, inches): a cylinder added to the leading
+	 * edge of a section that would otherwise be sharp (hexagonal, double wedge, biconvex,
+	 * hexagonal blunt-base, single wedge). RASAero has no such input for NACA, rounded or
+	 * square sections, so the importer leaves it unspecified for those. Zero is a stated
+	 * sharp edge, distinct from NaN (not specified).
+	 * <p>
+	 * Saved to .ork as {@code <leadingedgeradius>} only when it is known, so files for fins
+	 * that never specified one are unchanged.
+	 *
+	 * @return leading-edge radius in metres, or NaN if unspecified
+	 */
+	public double getLeadingEdgeRadius() {
+		return leadingEdgeRadius;
+	}
+
+	/**
+	 * @param radius leading-edge radius in metres; NaN or negative marks it unknown
+	 */
+	public void setLeadingEdgeRadius(double radius) {
+		for (RocketComponent listener : configListeners) {
+			if (listener instanceof FinSet) {
+				((FinSet) listener).setLeadingEdgeRadius(radius);
+			}
+		}
+
+		double sanitized = (Double.isNaN(radius) || radius < 0) ? Double.NaN : radius;
+		if (Double.compare(leadingEdgeRadius, sanitized) == 0)
+			return;
+		leadingEdgeRadius = sanitized;
 		fireComponentChangeEvent(ComponentChangeEvent.AERODYNAMIC_CHANGE);
 	}
 	
@@ -1676,6 +1759,8 @@ public abstract class FinSet extends ExternalComponent
 		this.crossSection = src.crossSection;
 		this.leadingEdgeBevelLength = src.leadingEdgeBevelLength;
 		this.trailingEdgeThickness = src.trailingEdgeThickness;
+		this.trailingEdgeBevelLength = src.trailingEdgeBevelLength;
+		this.leadingEdgeRadius = src.leadingEdgeRadius;
 		this.tabHeight = src.tabHeight;
 		this.tabLength = src.tabLength;
 		this.tabOffsetMethod = src.tabOffsetMethod;

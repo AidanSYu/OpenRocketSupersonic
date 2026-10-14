@@ -39,5 +39,11 @@ public class NoseConeSaver extends TransitionSaver {
 				+ "</aftshouldercapped>");
 
 		elements.add("<isflipped>" + noseCone.isFlipped() + "</isflipped>");
+
+		// Written only when a blunt tip radius is stated (a RASAero import), so untouched
+		// files are unchanged and older readers see no new element.
+		if (!Double.isNaN(noseCone.getBluntTipRadius())) {
+			elements.add("<blunttipradius>" + noseCone.getBluntTipRadius() + "</blunttipradius>");
+		}
 	}
 }

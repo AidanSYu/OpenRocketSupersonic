@@ -21,6 +21,8 @@ public class NoseCone extends Transition implements InsideColorComponent {
 
 	private InsideColorComponentHandler insideColorComponentHandler = new InsideColorComponentHandler(this);
 	private boolean isFlipped; // If true, the nose cone is converted to a tail cone
+	/** Spherical tip radius (m); NaN = unknown. See {@link #getBluntTipRadius()}. */
+	private double bluntTipRadius = Double.NaN;
 
 	/********* Constructors **********/
 	public NoseCone() {
@@ -211,6 +213,42 @@ public class NoseCone extends Transition implements InsideColorComponent {
 	 * Return true if the nose cone is flipped, i.e. converted to a tail cone, false
 	 * if it is a regular nose cone.
 	 */
+	/**
+	 * Radius of a spherical (blunt) nose tip, in metres; {@link Double#NaN} when unknown.
+	 * <p>
+	 * RASAero's nose cone {@code BluntRadius} input (inches): "a blunt (spherical) nose tip
+	 * can be added by entering a nose tip radius" (RASAero II Users Manual, p.10). RASAero
+	 * includes nose bluntness in its transonic, supersonic and hypersonic predictions.
+	 * Zero is a stated sharp tip, distinct from NaN (not specified).
+	 * <p>
+	 * This is a descriptive attribute only: the profile returned by
+	 * {@link #getRadius(double)} is not changed, so mass, volume and the 3D figure are as
+	 * before. Saved to .ork as {@code <blunttipradius>} only when it is known, so files for
+	 * nose cones that never specified one are unchanged.
+	 *
+	 * @return blunt tip radius in metres, or NaN if unspecified
+	 */
+	public double getBluntTipRadius() {
+		return bluntTipRadius;
+	}
+
+	/**
+	 * @param radius blunt tip radius in metres; NaN or negative marks it unknown
+	 */
+	public void setBluntTipRadius(double radius) {
+		for (RocketComponent listener : configListeners) {
+			if (listener instanceof NoseCone) {
+				((NoseCone) listener).setBluntTipRadius(radius);
+			}
+		}
+
+		double sanitized = (Double.isNaN(radius) || radius < 0) ? Double.NaN : radius;
+		if (Double.compare(bluntTipRadius, sanitized) == 0)
+			return;
+		bluntTipRadius = sanitized;
+		fireComponentChangeEvent(ComponentChangeEvent.AERODYNAMIC_CHANGE);
+	}
+
 	public boolean isFlipped() {
 		return isFlipped;
 	}

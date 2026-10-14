@@ -1,6 +1,8 @@
 package info.openrocket.core.file.rasaero.export;
 
 import info.openrocket.core.file.rasaero.RASAeroCommonConstants;
+import info.openrocket.core.file.rasaero.importt.LaunchShoeHandler;
+import info.openrocket.core.file.rasaero.importt.ProtuberanceHandler;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.logging.ErrorSet;
 import info.openrocket.core.logging.WarningSet;
@@ -57,6 +59,22 @@ public interface BodyTubeDTOAdapter {
                     setLaunchLugLength(lug.getLength() * lug.getInstanceCount() / 2
                             * RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
                 }
+            } else if (child instanceof RailButton && isProtuberance((RailButton) child)) {
+                addProtuberance((RailButton) child, warnings);
+            } else if (child instanceof RailButton
+                    && RASAeroCommonConstants.LAUNCH_SHOE_COMPONENT_NAME.equals(child.getName())) {
+                // The rail-button pair the importer creates for RASAero launch shoes.
+                if (!MathUtil.equals(getLaunchLugDiameter(), 0) || !MathUtil.equals(getRailGuideDiameter(), 0)) {
+                    warnings.add(String.format("Already added a launch lug or rail button, ignoring launch shoe '%s'.",
+                            child.getName()));
+                    continue;
+                }
+                RailButton shoe = (RailButton) child;
+                setLaunchShoeArea(LaunchShoeHandler.frontalAreaInch2(shoe));
+                if (shoe.getInstanceCount() != 2) {
+                    warnings.add(String.format(trans.get("RASAeroExport.warning8"), shoe.getName(),
+                            shoe.getInstanceCount()));
+                }
             } else if (child instanceof RailButton) {
                 if (!MathUtil.equals(getLaunchLugDiameter(), 0) || !MathUtil.equals(getLaunchLugLength(), 0)) { // only
                                                                                                                 // one
@@ -95,6 +113,43 @@ public interface BodyTubeDTOAdapter {
             }
         }
     }
+
+    /**
+     * Whether a rail button is one the RASAero importer created for a protuberance group
+     * (recognised by its component name).
+     */
+    static boolean isProtuberance(RailButton button) {
+        String name = button.getName();
+        return RASAeroCommonConstants.PROTUBERANCE_NO_BASE_COMPONENT_NAME.equals(name)
+                || RASAeroCommonConstants.PROTUBERANCE_WITH_BASE_COMPONENT_NAME.equals(name)
+                || !Double.isNaN(ProtuberanceHandler.plateAngle(name));
+    }
+
+    /**
+     * Add a protuberance rail button's frontal area (height x diameter, times its instance
+     * count) to this tube's RASAero protuberance totals.
+     */
+    private void addProtuberance(RailButton button, WarningSet warnings) {
+        double area = LaunchShoeHandler.frontalAreaInch2(button) * button.getInstanceCount();
+        ProtuberanceDTO dto = getProtuberance();
+        if (dto == null) {
+            dto = new ProtuberanceDTO();
+            setProtuberance(dto);
+        }
+        String name = button.getName();
+        if (RASAeroCommonConstants.PROTUBERANCE_NO_BASE_COMPONENT_NAME.equals(name)) {
+            dto.addStreamlinedNoBaseDrag(area);
+        } else if (RASAeroCommonConstants.PROTUBERANCE_WITH_BASE_COMPONENT_NAME.equals(name)) {
+            dto.addStreamlinedWithBaseDrag(area);
+        } else if (!dto.addInclinedPlate(ProtuberanceHandler.plateAngle(name), area)) {
+            warnings.add(String.format("RASAero takes inclined plates at two angles per tube at most, ignoring '%s'.",
+                    name));
+        }
+    }
+
+    ProtuberanceDTO getProtuberance();
+
+    void setProtuberance(ProtuberanceDTO protuberance);
 
     Double getLaunchLugDiameter();
 

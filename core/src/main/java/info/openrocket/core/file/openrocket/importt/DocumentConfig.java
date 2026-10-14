@@ -258,6 +258,8 @@ class DocumentConfig {
 
 		setters.put("NoseCone:isflipped", new BooleanSetter(
 				Reflection.findMethod(NoseCone.class, "setFlipped", boolean.class, boolean.class), false));
+		setters.put("NoseCone:blunttipradius", new DoubleSetter(
+				Reflection.findMethod(NoseCone.class, "setBluntTipRadius", double.class)));
 		// NoseCone - disable disallowed elements
 		setters.put("NoseCone:foreradius", null);
 		setters.put("NoseCone:foreshoulderradius", null);
@@ -285,6 +287,10 @@ class DocumentConfig {
 				Reflection.findMethod(FinSet.class, "setLeadingEdgeBevelLength", double.class)));
 		setters.put("FinSet:trailingedgethickness", new DoubleSetter(
 				Reflection.findMethod(FinSet.class, "setTrailingEdgeThickness", double.class)));
+		setters.put("FinSet:trailingedgebevellength", new DoubleSetter(
+				Reflection.findMethod(FinSet.class, "setTrailingEdgeBevelLength", double.class)));
+		setters.put("FinSet:leadingedgeradius", new DoubleSetter(
+				Reflection.findMethod(FinSet.class, "setLeadingEdgeRadius", double.class)));
 		setters.put("FinSet:tabheight", new DoubleSetter(
 				Reflection.findMethod(FinSet.class, "setTabHeight", double.class)));
 		setters.put("FinSet:tablength", new DoubleSetter(

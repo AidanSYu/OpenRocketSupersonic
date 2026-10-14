@@ -91,6 +91,37 @@ public class RASAeroCommonConstants {
     public static final String CROSS_SECTION_ROUNDED = "Rounded";
     public static final String CROSS_SECTION_SUBSONIC_NACA = "Subsonic NACA";
     public static final String CROSS_SECTION_HEXAGONAL = "Hexagonal";
+    // The remaining RASAero II sections (Users Manual pp.14-17, Figures 14a-c and 15). All are
+    // stored in OpenRocket as HEXAGONAL or AIRFOIL plus the FinSet edge-geometry fields; see
+    // FinHandler and FinDTO for the exact mapping.
+    public static final String CROSS_SECTION_DOUBLE_WEDGE = "Double Wedge";
+    public static final String CROSS_SECTION_BICONVEX = "Biconvex";
+    public static final String CROSS_SECTION_HEXAGONAL_BLUNT_BASE = "Hexagonal Blunt-Base";
+    public static final String CROSS_SECTION_SINGLE_WEDGE = "Single Wedge";
+
+    // Protuberance settings (one <Protuberance> block per body tube / fin can; frontal areas in
+    // square inches, totalled per type; plate angles in degrees from the body surface).
+    public static final String PROTUBERANCE = "Protuberance";
+    public static final String PROTUBERANCE_STREAMLINED_NO_BASE_DRAG = "StreamlinedNoBaseDrag";
+    public static final String PROTUBERANCE_STREAMLINED_WITH_BASE_DRAG = "StreamlinedWithBaseDrag";
+    public static final String PROTUBERANCE_INCLINED_PLATE1_ANGLE = "InclinedPlate1Angle";
+    public static final String PROTUBERANCE_INCLINED_PLATE1_AREA = "InclinedPlate1FrontalArea";
+    public static final String PROTUBERANCE_INCLINED_PLATE2_ANGLE = "InclinedPlate2Angle";
+    public static final String PROTUBERANCE_INCLINED_PLATE2_AREA = "InclinedPlate2FrontalArea";
+
+    /*
+     * OpenRocket has no launch-shoe or generic-protuberance component, so the importer models
+     * them as rail buttons (see LaunchShoeHandler / ProtuberanceHandler) and marks them with
+     * these component names. The exporter recognises the names to write the RASAero inputs back.
+     */
+    /** Name of the rail-button pair standing in for RASAero launch shoes. */
+    public static final String LAUNCH_SHOE_COMPONENT_NAME = "Launch Shoe";
+    /** Name of the rail button standing in for streamlined protuberances without base drag. */
+    public static final String PROTUBERANCE_NO_BASE_COMPONENT_NAME = "Protuberance: Streamlined, No Base Drag";
+    /** Name of the rail button standing in for streamlined protuberances with base drag. */
+    public static final String PROTUBERANCE_WITH_BASE_COMPONENT_NAME = "Protuberance: Streamlined, With Base Drag";
+    /** Name prefix of the rail button standing in for inclined flat plates; followed by the angle. */
+    public static final String PROTUBERANCE_PLATE_COMPONENT_NAME_PREFIX = "Protuberance: Inclined Plate ";
 
     // Launch lug settings
     public static final String LAUNCH_LUG_DIAMETER = "LaunchLugDiameter";
@@ -319,6 +350,16 @@ public class RASAeroCommonConstants {
             // and correct Ackeret thickness wave drag (not the blunt normal-shock
             // stagnation that SQUARE would apply — worth ~0.15 Cd error at M 3).
             return FinSet.CrossSection.HEXAGONAL;
+        } else if (CROSS_SECTION_DOUBLE_WEDGE.equals(crossSection)
+                || CROSS_SECTION_HEXAGONAL_BLUNT_BASE.equals(crossSection)
+                || CROSS_SECTION_SINGLE_WEDGE.equals(crossSection)) {
+            // Flat-faced sections with straight wedges: hexagonal sections with a zero-length
+            // flat (double wedge), a blunt base (hexagonal blunt-base) or both (single wedge).
+            // The edge lengths and base thickness that tell them apart are set by FinHandler.
+            return FinSet.CrossSection.HEXAGONAL;
+        } else if (CROSS_SECTION_BICONVEX.equals(crossSection)) {
+            // OpenRocket's AIRFOIL wave drag is the biconvex section factor K = 16/3.
+            return FinSet.CrossSection.AIRFOIL;
         } else {
             String msg = "Unknown fin cross section: " + crossSection + ", defaulting to Airfoil.";
             warnings.add(msg);

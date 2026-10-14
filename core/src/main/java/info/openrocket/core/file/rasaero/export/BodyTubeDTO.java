@@ -37,7 +37,8 @@ import info.openrocket.core.util.MathUtil;
         "boattailRearDiameter",
         "boattailOffset",
         "overhang",
-        "fin"
+        "fin",
+        "protuberance"
 })
 public class BodyTubeDTO extends BasePartDTO implements BodyTubeDTOAdapter {
     @XmlElement(name = RASAeroCommonConstants.LAUNCH_LUG_DIAMETER)
@@ -71,6 +72,9 @@ public class BodyTubeDTO extends BasePartDTO implements BodyTubeDTOAdapter {
 
     @XmlElementRef(name = RASAeroCommonConstants.FIN, type = FinDTO.class)
     private FinDTO fin;
+
+    @XmlElement(name = RASAeroCommonConstants.PROTUBERANCE)
+    private ProtuberanceDTO protuberance;
 
     @XmlTransient
     private final WarningSet warnings;
@@ -187,5 +191,15 @@ public class BodyTubeDTO extends BasePartDTO implements BodyTubeDTOAdapter {
 
     public void setFin(FinDTO fin) {
         this.fin = fin;
+    }
+
+    @Override
+    public ProtuberanceDTO getProtuberance() {
+        return protuberance;
+    }
+
+    @Override
+    public void setProtuberance(ProtuberanceDTO protuberance) {
+        this.protuberance = protuberance;
     }
 }

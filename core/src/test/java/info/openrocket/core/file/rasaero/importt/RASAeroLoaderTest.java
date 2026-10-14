@@ -194,7 +194,8 @@ public class RASAeroLoaderTest extends BaseTestCase {
         } catch (RocketLoadException | IOException e) {
             throw new RuntimeException(e);
         }
-        assertEquals(5, loader.getWarnings().size());
+        // 4, not 5: the Single Wedge fin is now mapped, so it no longer warns "Unknown fin cross section".
+        assertEquals(4, loader.getWarnings().size());
     }
 
     /**
@@ -223,7 +224,9 @@ public class RASAeroLoaderTest extends BaseTestCase {
         // TODO: this also includes all motor warnings, so change motor db in setUp() to
         // include OR motors so the total
         // warning size decreases
-        assertEquals(4, loader.getWarnings().size());
+        // 5, not 4: the body tube's protuberances are now imported, with a drag-model caveat warning.
+        assertEquals(5, loader.getWarnings().size());
+        assertTrue(loader.getWarnings().toString().contains("protuberances"), loader.getWarnings().toString());
     }
 
     @Test

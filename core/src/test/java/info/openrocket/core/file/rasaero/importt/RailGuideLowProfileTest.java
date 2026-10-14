@@ -2,7 +2,6 @@ package info.openrocket.core.file.rasaero.importt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -14,9 +13,11 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.util.BaseTestCase;
 
 /**
- * Low-profile RASAero rail guides carry no drag in the source file. The importer states that
- * explicitly with a zero CD override, so the imported drag does not depend on the rail button
- * drag model ignoring such buttons.
+ * Low-profile RASAero rail guides (height/diameter below about 0.55) used to be imported with a
+ * zero CD override, on an untested claim that RASAero gives them no drag. The RASAero manual
+ * describes a single rail-guide drag model, so the override was removed: every imported guide
+ * uses OpenRocket's rail-button drag model. The RASAero black-box probe (case F1) will show
+ * whether RASAero itself treats low guides differently.
  */
 public class RailGuideLowProfileTest extends BaseTestCase {
 
@@ -31,12 +32,17 @@ public class RailGuideLowProfileTest extends BaseTestCase {
 	}
 
 	@Test
-	public void lowProfileGuideHasZeroDrag() {
+	public void lowProfileGuideUsesTheDragModel() {
 		RailButton button = importGuide(0.5, 0.2);
 		assertEquals(0.2 / RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH, button.getTotalHeight(), 1e-12,
-				"the guide keeps its geometry for mass and placement");
-		assertTrue(button.isCDOverridden());
-		assertEquals(0.0, button.getOverrideCD(), 0.0);
+				"the guide keeps its geometry");
+		assertFalse(button.isCDOverridden(), "no zero-drag override for low-profile guides");
+	}
+
+	@Test
+	public void proteus6SizedGuideUsesTheDragModel() {
+		// The only SimVReal guide below the old 0.55 threshold: Proteus 6, 1.5 in x 0.7 in.
+		assertFalse(importGuide(1.5, 0.7).isCDOverridden());
 	}
 
 	@Test
