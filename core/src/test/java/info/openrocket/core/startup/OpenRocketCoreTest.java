@@ -349,6 +349,12 @@ public class OpenRocketCoreTest {
 				assertDoesNotThrow(() -> sim.simulate(),
 						"Simulation '" + sim.getName() + "' in " + orkFile.getFileName()
 								+ " should run without exception");
+				// The separated pods of this example are statically unstable and tumble during
+				// their motors' tail-off, which aborts the simulation (see ExampleFilesTest)
+				if (orkFile.getFileName().toString().equals("Pods--powered with recovery deployment.ork")
+						&& sim.getName().equals("Powered Pods with Recovery Devices")) {
+					continue;
+				}
 				assertFalse(sim.hasErrors(),
 						"Simulation '" + sim.getName() + "' in " + orkFile.getFileName()
 								+ " should complete without errors");

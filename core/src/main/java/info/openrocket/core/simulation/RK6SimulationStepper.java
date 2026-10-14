@@ -165,13 +165,14 @@ public class RK6SimulationStepper extends AbstractSimulationStepper {
          *  dt[5]:  the maximum pitch change limit
          *  dt[6]:  1/10th of the launch rod length if still on the launch rod
          *  dt[7]:  1.50 times the previous time step
+         *  dt[8]:  the rotational dynamics limit (gyroscopic precession angle, damping decay)
          *
          * The limits #5 and #6 are required since near the steady-state roll rate the roll rate
          * may oscillate significantly even between the sub-steps of the RK6 integration.
          *
          * The step is still at least 1/20th of the user-selected time step.
          */
-        double[] dt = new double[8];
+        double[] dt = new double[9];
         Arrays.fill(dt, Double.MAX_VALUE);
 
 
@@ -189,6 +190,7 @@ public class RK6SimulationStepper extends AbstractSimulationStepper {
             dt[6] = status.getSimulationConditions().getLaunchRodLength() / k1.v.length() / 10;
         }
         dt[7] = 1.5 * store.timeStep;
+        dt[8] = rotationalTimeStepLimit(store, MAX_ROLL_STEP_ANGLE);
 
         store.timeStep = Double.MAX_VALUE;
         int limitingValue = -1;
@@ -202,7 +204,7 @@ public class RK6SimulationStepper extends AbstractSimulationStepper {
 
         // If our selected time step is too close to our next scheduled event,
         // (passed in as maxTimeStep) adjust
-        double minTimeStep = status.getSimulationConditions().getTimeStep() / 20;
+        double minTimeStep = minimumTimeStep(status);
 
         if (Math.abs(maxTimeStep - store.timeStep) < minTimeStep) {
             store.timeStep = maxTimeStep;
@@ -624,12 +626,14 @@ public class RK6SimulationStepper extends AbstractSimulationStepper {
         double dynP = (0.5 * store.flightConditions.getAtmosphericConditions().getDensity() *
                 MathUtil.pow2(store.flightConditions.getVelocity()));
         double refArea = store.flightConditions.getRefArea();
-        double refLength = store.flightConditions.getRefLength();
 
         // Linear forces in rocket coordinates
         store.dragForce = store.forces.getCDaxial() * dynP * refArea;
         double fN = store.forces.getCN() * dynP * refArea;
         double fSide = store.forces.getCside() * dynP * refArea;
+
+        // Magnus side force of the spinning rocket
+        fSide += magnusSideForce(store.forces, store.flightConditions, dynP);
 
         store.thrustForce = calculateThrust(status, store);
         double forceZ =  store.thrustForce - store.dragForce;
@@ -673,19 +677,7 @@ public class RK6SimulationStepper extends AbstractSimulationStepper {
 
         } else {
 
-            // Shift moments to CG
-            double Cm = store.forces.getCm() - store.forces.getCN() * store.rocketMass.getCM().getX() / refLength;
-            double Cyaw = store.forces.getCyaw() - store.forces.getCside() * store.rocketMass.getCM().getX() / refLength;
-
-            // Compute moments
-            double momX = -Cyaw * dynP * refArea * refLength;
-            double momY = Cm * dynP * refArea * refLength;
-            double momZ = store.forces.getCroll() * dynP * refArea * refLength;
-
-            // Compute angular acceleration in rocket coordinates
-            angularAcceleration = new MutableCoordinate(momX / store.rocketMass.getLongitudinalInertia(),
-                    momY / store.rocketMass.getLongitudinalInertia(),
-                    momZ / store.rocketMass.getRotationalInertia());
+            angularAcceleration = computeFlightAngularAcceleration(status, store, dynP);
 
             store.thetaRotation.rotateZInPlace(angularAcceleration);
 

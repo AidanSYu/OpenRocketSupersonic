@@ -1,6 +1,5 @@
 package info.openrocket.core.simulation;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -10,6 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.document.Simulation;
+import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.Parachute;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
@@ -22,9 +22,9 @@ import info.openrocket.core.util.TestRockets;
 
 /**
  * Without external moments the angular momentum of a spinning, coning rocket is conserved; the
- * gyroscopic term of Euler's equations is what keeps it so. The term used to be switched on
- * abruptly at a dynamic pressure of 500 Pa, a discontinuity inside the RK4 stages; it is now
- * faded in continuously.
+ * gyroscopic term of Euler's equations is what keeps it so. The term is applied at every dynamic
+ * pressure: it used to be faded out below 1000 Pa, so slow flight and descent did not conserve
+ * angular momentum.
  */
 public class GyroscopicCouplingTest extends BaseTestCase {
 
@@ -35,8 +35,13 @@ public class GyroscopicCouplingTest extends BaseTestCase {
 
 	/** Zeroes all aerodynamic forces and moments once the rocket has been spun up. */
 	private static class TorqueFreeSpin extends AbstractSimulationListener {
+		private final double speed;
 		private boolean spun = false;
 		private final List<CoordinateIF> angularMomentum = new ArrayList<>();
+
+		TorqueFreeSpin(double speed) {
+			this.speed = speed;
+		}
 
 		@Override
 		public boolean preStep(SimulationStatus status) {
@@ -44,8 +49,7 @@ public class GyroscopicCouplingTest extends BaseTestCase {
 				CoordinateIF axis = status.getRocketOrientationQuaternion().rotate(Coordinate.Z_UNIT);
 				CoordinateIF transverse = axis.cross(Coordinate.X_UNIT).normalize();
 				status.setRocketRotationVelocity(transverse.multiply(TRANSVERSE_RATE).add(axis.multiply(ROLL_RATE)));
-				// Fast enough that the gyroscopic term is fully applied throughout
-				status.setRocketVelocity(new Coordinate(0, 0, 150));
+				status.setRocketVelocity(new Coordinate(0, 0, speed));
 				spun = true;
 			}
 			return true;
@@ -73,6 +77,17 @@ public class GyroscopicCouplingTest extends BaseTestCase {
 
 	@Test
 	public void angularMomentumIsConservedWithoutMoments() throws SimulationException {
+		// Dynamic pressure about 13 kPa
+		assertAngularMomentumConserved(150);
+	}
+
+	@Test
+	public void angularMomentumIsConservedAtLowDynamicPressure() throws SimulationException {
+		// Dynamic pressure about 140 Pa, as in a slow descent
+		assertAngularMomentumConserved(15);
+	}
+
+	private static void assertAngularMomentumConserved(double speed) throws SimulationException {
 		Rocket rocket = TestRockets.makeEstesAlphaIII();
 		// Keep the simulation on the RK4 stepper: no recovery device deployment
 		for (RocketComponent c : rocket) {
@@ -88,7 +103,7 @@ public class GyroscopicCouplingTest extends BaseTestCase {
 		sim.getOptions().setTimeStep(0.05);
 		sim.getOptions().setMaxSimulationTime(END_TIME);
 
-		TorqueFreeSpin listener = new TorqueFreeSpin();
+		TorqueFreeSpin listener = new TorqueFreeSpin(speed);
 		sim.simulate(listener);
 
 		List<CoordinateIF> momentum = listener.angularMomentum;
@@ -101,19 +116,51 @@ public class GyroscopicCouplingTest extends BaseTestCase {
 		double relative = maxDeviation / initial.length();
 		// About 1e-3 remains from the step size of the orientation update; without the gyroscopic
 		// term the drift is of order 1.
-		assertTrue(relative < 1e-2, "angular momentum must be conserved without moments, relative drift " + relative);
+		assertTrue(relative < 1e-2, "angular momentum must be conserved without moments at " + speed
+				+ " m/s, relative drift " + relative);
 	}
 
 	@Test
-	public void gyroscopicTermIsContinuousInDynamicPressure() {
-		// Former switch point: the weight jumped from 0 to 1 at 500 Pa
-		assertEquals(RK4SimulationStepper.gyroscopicWeight(500 - 1e-6), RK4SimulationStepper.gyroscopicWeight(500 + 1e-6), 1e-9);
-		assertEquals(0.0, RK4SimulationStepper.gyroscopicWeight(400), 0.0);
-		assertEquals(0.5, RK4SimulationStepper.gyroscopicWeight(750), 1e-12);
-		assertEquals(1.0, RK4SimulationStepper.gyroscopicWeight(2000), 0.0);
-		// Continuous slope at both ends of the fade
-		double h = 1e-3;
-		assertEquals(0.0, (RK4SimulationStepper.gyroscopicWeight(500 + h) - RK4SimulationStepper.gyroscopicWeight(500)) / h, 1e-5);
-		assertEquals(0.0, (RK4SimulationStepper.gyroscopicWeight(1000) - RK4SimulationStepper.gyroscopicWeight(1000 - h)) / h, 1e-5);
+	public void spinningBallisticDescentStaysBounded() throws SimulationException {
+		// Canted fins spin the rocket up; without a parachute it coasts over and falls on the
+		// RK4 stepper to the ground, through low dynamic pressure at high angle of attack.
+		Rocket rocket = TestRockets.makeEstesAlphaIII();
+		for (RocketComponent c : rocket) {
+			if (c instanceof Parachute) {
+				c.getParent().removeChild(c);
+				break;
+			}
+		}
+		for (RocketComponent c : rocket) {
+			if (c instanceof FinSet) {
+				((FinSet) c).setCantAngle(Math.toRadians(3));
+			}
+		}
+		Simulation sim = new Simulation(rocket);
+		sim.setFlightConfigurationId(TestRockets.TEST_FCID_0);
+		sim.getOptions().setISAAtmosphere(true);
+		sim.getOptions().setTimeStep(0.05);
+		sim.getOptions().setWindSpeedAverage(3.0);
+		sim.getOptions().setRandomSeed(20261014);
+		sim.simulate();
+
+		FlightDataBranch b = sim.getSimulatedData().getBranch(0);
+		assertTrue(b.getLastEvent(FlightEvent.Type.GROUND_HIT) != null, "the rocket lands");
+		List<Double> roll = b.get(FlightDataType.TYPE_ROLL_RATE);
+		List<Double> pitch = b.get(FlightDataType.TYPE_PITCH_RATE);
+		List<Double> yaw = b.get(FlightDataType.TYPE_YAW_RATE);
+		double maxRoll = 0;
+		double maxLateral = 0;
+		for (int i = 0; i < roll.size(); i++) {
+			if (!Double.isNaN(roll.get(i))) {
+				maxRoll = Math.max(maxRoll, Math.abs(roll.get(i)));
+			}
+			if (!Double.isNaN(pitch.get(i)) && !Double.isNaN(yaw.get(i))) {
+				maxLateral = Math.max(maxLateral, Math.hypot(pitch.get(i), yaw.get(i)));
+			}
+		}
+		assertTrue(maxRoll > 10, "test premise: the rocket spins, max roll rate " + maxRoll);
+		// A flat spin driven without bound would reach hundreds of rad/s
+		assertTrue(maxLateral < 30, "pitch/yaw rates stay bounded through descent, max " + maxLateral);
 	}
 }

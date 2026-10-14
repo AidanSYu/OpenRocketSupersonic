@@ -6,7 +6,7 @@ OpenRocket Plus extends the classical Barrowman aerodynamic calculator with phys
 
 **Design philosophy:** Each supersonic model enters the existing calculator architecture through a blend (smoothstep or cubic Hermite in most places; the exceptions are listed under [Mach Regime Transitions](#mach-regime-transitions)), so that drag and normal-force coefficients have no steps in Mach that would upset the trajectory stepper.
 
-**Subsonic behaviour is not identical to upstream OpenRocket.** Subsonic *static stability* (CN, CNa, CP, Cm at M <= 0.7, alpha <= 2 deg) matches upstream exactly; this is enforced by `SubsonicUpstreamParityTest`, whose stability allow-list is empty. Subsonic *drag* differs on purpose in the component terms listed under [Intentional subsonic differences from upstream](#intentional-subsonic-differences-from-upstream), and several simulation-level models (power-on base drag, yaw damping, the gyroscopic term, the forebody vortex side force, the atmosphere-based Reynolds number) also act at subsonic speed. Every drag-term difference is pinned row by row in `core/src/test/resources/upstream-golden/subsonic_fork_deltas.csv`.
+**Subsonic behaviour is not identical to upstream OpenRocket.** Subsonic *static stability* (CN, CNa, CP, Cm at M <= 0.7, alpha <= 2 deg) matches upstream exactly; this is enforced by `SubsonicUpstreamParityTest`, whose stability allow-list is empty. Subsonic *drag* differs on purpose in the component terms listed under [Intentional subsonic differences from upstream](#intentional-subsonic-differences-from-upstream), and several simulation-level models (power-on base drag, linear pitch/yaw damping about the CG, the gyroscopic term, the forebody vortex side force, the atmosphere-based Reynolds number) also act at subsonic speed. Every drag-term difference is pinned row by row in `core/src/test/resources/upstream-golden/subsonic_fork_deltas.csv`.
 
 **Current status (2026-10-13):** Release fixes D1-D12 (drag), F1-F14 (fins), B1-B10 (body), S1-S12 (stability), G1-G16 (simulation/files) and T1-T6 (tests) are merged on `release-fixes`, followed by an integration pass and a review pass; see [Release fixes (2026-10-13)](#release-fixes-2026-10-13). Default test tier passes; the slow tier has two known failures (SimVReal mean apogee error 6.25% against its 5.0% gate, and the MESOS 293K flight, whose sustainer tumbles). Corpus headline numbers are under [Corpus results](#corpus-results).
 
@@ -26,8 +26,8 @@ BarrowmanCalculator (orchestrator)
   |     |-- SymmetricComponentCalc     [Galejs -> Jorgensen crossflow lift, separate potential/crossflow CPs]
   |     |-- FinSetCalc                 [closed-form Busemann K1/K2/K3, subsonic-LE lift ratio,
   |     |                               transonic similarity, local Mach at the fin, Barrowman 1 + tau]
-  |     +-- calculateDampingMoments    [upstream damping heuristic applied; Cmq + Cm_alpha-dot reported only;
-  |                                     Magnus heuristic; forebody vortex side force]
+  |     +-- calculateDampingMoments    [linear Cmq + Cm_alpha-dot damping about the CG (upstream heuristic
+  |                                     only where no derivative exists); Magnus heuristic; forebody vortex side force]
   |
   +-- BarrowmanDragCalculator          [drag]
         |-- Friction: Van Driest II average Cf (+ Eckert laminar part for perfect finish), Hoerner form factor
@@ -409,19 +409,50 @@ Below M 0.9 fin CNa is exactly Barrowman (F2).
 
 #### 10a. Pitch and Yaw Damping
 
-**Applied model: upstream OpenRocket's quadratic heuristic, including its factor of 3.** The damping moment is `3 * mul * (q/V)^2`, where `mul` is upstream's `0.275 d_mean (x_cg^4 + (L - x_cg)^4) + 0.6 sum(min(N,4) A_fin |x_fin - x_cg|^3)` over `A_ref d_ref`, limited to the static moment magnitude. The factor of 3 ("Higher damping yields much more realistic apogee turn") is upstream's, **not** a fork calibration. Two fork changes: yaw damping is limited by `hypot(Cm, Cyaw)` instead of the signed Cyaw (which made it identically zero for an axisymmetric rocket), and its sign in `BarrowmanCalculator` was corrected (S2).
-
-**Reported, not applied: strip-theory Cmq + Cm_alpha-dot.**
+**Applied model: linear strip-theory damping `Cm = (Cmq + Cm_alpha-dot) q d / (2V)`** about the CG, for pitch and yaw. For an axisymmetric body the yaw derivatives equal the pitch ones. The combined derivative is applied to the body angular rate, as in the 6-DOF projectile model of McCoy, *Modern Exterior Ballistics*, Ch. 9. The moment vanishes with the airspeed.
 ```
 Cmq = sum over components: -2.0 * CNa_comp * arm^2 / d_ref^2,     arm = xCP_comp - xCG
 Cmq *= k_transonic = 1.0 + 2.5 * exp(-((M-1.0)/0.15)^2)
 Cm_alpha-dot = 0.4 * Cmq
 ```
-Accumulated per instance in the normal-force pass (no second pass) and stored as `TYPE_PITCH_DAMPING_DERIVATIVE` (`Cmq+Cmα̇`, `AerodynamicForces.getPitchDampingDerivative()`); left unset under recovery and on the ground. A linear application `Cm = (Cmq + Cm_alpha-dot) q d/(2V)` exists behind `LINEAR_DAMPING = false`. It was evaluated before the lanes merged: corpus apogee was marginally better (SimVReal 4.38% vs 4.45%), but with the explicit RK4 stepper several stock simulations failed (light separated stages with large fins become stiff) and unstable boosters stopped aborting. It needs a stiffness-aware stepper first.
+The derivative is accumulated per instance in the normal-force pass, with no second pass. The arm is measured from the pitch centre, which the stepper now sets to the current CG. Before, the pitch centre was never set, so the derivative and upstream's heuristic both measured their arms from the **nose tip** (upstream does the same). With nose-tip arms the linear model was 2-5 times too strong. That is why light separated stages became stiff for the explicit stepper when the model was first tried before the lanes merged (SimVReal 4.38% vs 4.45%, but several stock simulations failed).
+
+**Fallback:** upstream OpenRocket's quadratic heuristic `3 * mul * (q/V)^2` is used only where no damping derivative is defined. That means no component has positive CNa away from the CG, or a listener supplied the forces.
+- `mul = 0.275 d_mean (x_cg^4 + (L - x_cg)^4) + 0.6 sum(min(N,4) A_fin |x_fin - x_cg|^3)`, divided by `A_ref d_ref`.
+- The moment is limited to the static moment magnitude.
+- The factor of 3 is upstream's.
+- Yaw damping is limited by `hypot(Cm, Cyaw)`, and its sign in `BarrowmanCalculator` is corrected (S2).
+
+**Stiffness:** the damping decays the lateral rates at `lambda = |Cmq + Cm_alpha-dot| q_dyn S d^2 / (2 V I_long)`.
+- The RK4 and RK6 steppers limit the step to `1 / lambda`.
+- The minimum step is 1/20 of the configured step. If it still exceeds `1 / lambda`, the applied damping is reduced to `lambda dt_min = 1`. The rate is then removed within a few steps instead of being overshot.
+- With CG arms, neither bound is reached on the SimVReal corpus, the sounding-rocket corpus or the example rockets. `RotaryDampingTest` exercises it with a derivative imposed by a listener.
+
+**Data:**
+- `TYPE_PITCH_DAMPING_MOMENT_COEFF` and `TYPE_YAW_DAMPING_MOMENT_COEFF` hold the moments as applied.
+- `TYPE_PITCH_DAMPING_DERIVATIVE` (`Cmq+Cmα̇`) holds the derivative where it was applied. It is NaN where the heuristic stood in, under recovery and on the ground.
+
+**Evaluation (release-fixes dd931ce32, seeded corpus):**
+
+| Model | SimVReal MAE | Holdout (15) | Dev-lock (9) | Within ±10% | MESOS (ft) | Sounding (7 / 20) | Examples vs stored |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Heuristic, nose arms (before) | 6.25% | 4.37% | 9.37% | 19/24 | 49,702 | 54.8% / 35.3% | +1.70% |
+| Linear, nose arms | 6.30% | 4.27% | 9.68% | 19/24 | 51,142 | 54.1% / 35.2% | +2.19% |
+| Heuristic, CG arms | 6.25% | 4.39% | 9.37% | 19/24 | 49,643 | 54.8% / 35.3% | +1.65% |
+| **Linear, CG arms (applied)** | **6.26%** | **4.35%** | **9.44%** | **19/24** | **50,139** | **54.7% / 35.3%** | **+1.83%** |
+
+The linear model with nose arms causes 5 example failures if the stiffness bounds are removed. "Examples vs stored" is the mean apogee deviation from the apogee stored in each example file.
+
+No constant was fitted.
+- **SimVReal:** only AeroPac 104K moves by more than 0.3 pp (+1.8% to +2.5%). The linear damping holds a trim angle of attack proportional to the gravity-turn rate. The rocket therefore lags its flight path slightly, which lofts the trajectory.
+- **Example rockets:** apogees move by -0.1% to +0.7% (mean +0.13 pp). The mean zenith angle at apogee goes from 52 deg to 56 deg, so the rocket turns over further.
+- **Example warnings:** three examples change their warning counts (`ExampleFilesTest`).
+- **Pods:** the pods of "Pods--powered with recovery deployment" are statically unstable on their own and now diverge after separation, as an unstable body must. The nose-referenced heuristic had held their attitude. In "Powered Pods with Recovery Devices" this happens during the motors' tail-off, so the simulation aborts with "tumble under thrust".
 
 **Validation:**
 - `DynamicStabilityBenchmarkTest`: Cmq accumulation < 0.5% vs independent strip-theory recomputation (6 Mach points M 0.3-4.0)
-- `TobakCmqBenchmarkTest`: 44% above Tobak & Wehrend (NACA TN 3788) at M 1.5, growing to 155% at M 5; strip theory overpredicts at higher Mach. This does not affect trajectories because the derivative is not applied.
+- `TobakCmqBenchmarkTest`: 44% above Tobak & Wehrend (NACA TN 3788) at M 1.5, growing to 155% at M 5; strip theory overpredicts at higher Mach. Because the derivative is now applied, this over-damps supersonic flight. On the corpus, switching between the two damping models moves the MAE by less than 0.1 pp.
+- `RotaryDampingTest`: flight damping is linear in the body rates and taken about the CG; the heuristic is used only without a derivative; stiff damping stays bounded.
 
 #### 10b. Roll Damping
 
@@ -448,9 +479,13 @@ Cy = 0.20 * CN_forebody * f(alpha) * f(spin) * sin(theta)
 
 **Validation:** Paul & Wedemeyer (1982) EOARD-TR-82-7: bare-body CY/CN = 0.52; Kv = 0.20 implies 62% fin suppression, within the 40-70% expected range.
 
-#### 10e. Gyroscopic Term (RK4 stepper)
+#### 10e. Gyroscopic Term (RK4 and RK6 steppers)
 
-The rigid-body gyroscopic term `omega x (I omega)` (Goldstein, *Classical Mechanics*, 3rd ed., Sec. 5.6) is faded in by a smoothstep between 500 and 1000 Pa dynamic pressure, with a precession step bound (G7). Always-on made 10 of 24 SimVReal flights diverge on descent (a flat spin driven by the high-AoA side-force moment with no rotational damping in the aero model).
+The rigid-body gyroscopic term `omega x (I omega)` (Goldstein, *Classical Mechanics*, 3rd ed., Sec. 5.6) is applied at every dynamic pressure, with a precession step bound.
+- **History:** it had been faded in over 500-1000 Pa (G7), because applying it at all dynamic pressures made 10 of 24 SimVReal flights diverge on descent.
+- **Current model:** with either damping model, applying it at all dynamic pressures changes no SimVReal or sounding-rocket apogee, and no example rocket apogee by more than 0.1 m. A spinning ballistic descent stays bounded (`GyroscopicCouplingTest`).
+- **Low dynamic pressure:** angular momentum is now conserved without moments at low dynamic pressure as well.
+- **RK6:** the RK6 stepper now shares the RK4 rotational dynamics (gyroscopic term, Magnus force and moment, damping step bound). It previously had none of them.
 
 ### 11. Shock-Boundary Layer Interaction (`FreeInteractionSBLI.java`, `FinSetCalc.java`)
 
@@ -516,7 +551,7 @@ Resulting total CD at alpha = 0 (all alpha give the same delta since D1 removed 
 
 The largest subsonic drag increases come from the finned-base augmentation on small model rockets with fins at the base, a corpus-calibrated term.
 
-**Simulation-level differences that also act subsonically** (not covered by the parity table, which compares aerodynamic coefficients): power-on base drag during burn (Section 5f), nonzero yaw damping (Section 10a), the gyroscopic term above 500 Pa (Section 10e), the forebody vortex side force above 20 deg alpha (Section 10d), and the Magnus heuristic. With D1, the Chute release example's sim 3 now deploys its reefed chute at 20 m/s and raises one warning, as upstream does.
+**Simulation-level differences that also act subsonically** (not covered by the parity table, which compares aerodynamic coefficients): power-on base drag during burn (Section 5f), linear pitch and yaw damping about the CG in place of upstream's nose-referenced heuristic (Section 10a), the gyroscopic term (Section 10e), the forebody vortex side force above 20 deg alpha (Section 10d), and the Magnus heuristic. With the CG-referenced damping, the Chute release example's sim 3 no longer raises the deployment-speed warning, which matches current upstream.
 
 ---
 
@@ -549,7 +584,6 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Newtonian theory | M 4.0-6.0 | Smoothstep from shock-expansion to Modified Newtonian |
 | Shock geometry | M 1.0-1.1 | **Linear** blend of station values toward freestream (continuous) |
 | Effective gamma | 300-600 K | Smoothstep phase-in, rounded floor at 1.3 |
-| Gyroscopic term | q 500-1000 Pa | Smoothstep |
 
 ---
 
@@ -576,7 +610,7 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Body crossflow (Jorgensen) | M > 1.2 | Moderate | TR R-474 eta and Cd_c tables |
 | Fin wave drag (g(m), bevel K) | M 1.2-5+ | Moderate-High | TN 3650 to M 1.6; symmetric bevel assumed |
 | Transonic similarity | M 0.9-1.7 (t/c dependent) | Low-Moderate | Hand universal curve |
-| Pitch damping | All Mach | Upstream heuristic | Strip-theory Cmq reported only |
+| Pitch damping | All Mach | Linear strip-theory Cmq + Cm_alpha-dot about the CG | Overpredicts Tobak-Wehrend supersonically |
 | Magnus, vortex side force | -- | Heuristic | Order of magnitude and sign |
 | Effective gamma | Stag. T 300-2500 K | Moderate | Used only in Newtonian Cp_max; no dissociation |
 | Aeroelastic, plume models | -- | Inactive | Not applied in production |
@@ -605,14 +639,14 @@ These constants were tuned to make the trajectory corpus (SimVReal, the sounding
 | `FULL_JET_THRUST_FRACTION` | 0.15 | Power-on thrust level | Judgement: jet present above 15% of max thrust |
 | Viswanath shape constants | 0.5, 8 deg, 0.5 cal, 1-2 cal | Boattail factor | Shape of the Viswanath (1996) trends; not fitted |
 | `HEX_LE_MACH_FULL`, detach blend | 1.15, 1.2 theta_max | Hexagonal LE bluntness | Stepper stability, not a result |
-| `TRANSONIC_CMQ_PEAK`, `SIGMA` | 2.5, 0.15 | Reported Cmq | Heuristic transonic peak (not applied to trajectories) |
-| `CM_ALPHA_DOT_OVER_CMQ` | 0.4 | Reported damping derivative | Heuristic (not applied) |
-| `DAMPING_MULTIPLIER` | 3.0 | Applied damping heuristic | Upstream OpenRocket's value, unchanged |
+| `TRANSONIC_CMQ_PEAK`, `SIGMA` | 2.5, 0.15 | Applied Cmq | Heuristic transonic peak. Corpus MAE 6.28% without it vs 6.30% with it (nose arms) |
+| `CM_ALPHA_DOT_OVER_CMQ` | 0.4 | Applied damping derivative | Heuristic; range data resolve only the sum |
+| `DAMPING_MULTIPLIER` | 3.0 | Fallback damping heuristic | Upstream OpenRocket's value, unchanged |
+| `DAMPING_STEP_LIMIT` | 1.0 | Damping step bound (lambda dt) | Numerical: RK4 amplification 0.375 vs exact exp(-1) |
 | `MAGNUS_BODY_CNA_FRACTION` | 0.3 | Magnus heuristic | Lower end of BRL 1193 range |
 | `VORTEX_KV`, alpha 20/40/60/80 deg, spin 0.005-0.02 | 0.20 | Vortex side force | Paul & Wedemeyer ratio; ramps chosen |
 | Transonic-similarity h(K) table | 0.70..1.00..0.62 | Fin CNa | Hand universal curve; decay end K = 8 chosen |
 | `LOCAL_MACH_WEIGHT_SCALE` | 0.10 | Fin local Mach | Judgement: ignore small shoulder expansions |
-| Gyroscopic fade | 500-1000 Pa | RK4 stepper | Chosen to stop descent divergence on the SimVReal corpus |
 | `CROSSFLOW_FIN_CD`, fin crossflow efficiency table | 1.42, by fin count | High-alpha crossflow drag | From upstream's tumble model (techdoc) |
 | Boattail CNa fade | M 0.8-1.3 | Body stability | Follows RASAero II practice |
 
@@ -638,10 +672,10 @@ These constants were tuned to make the trajectory corpus (SimVReal, the sounding
 | 12 | Fin wave drag | TN 3650 | 12 experimental points, gates pass |
 | 13 | ShockGeometry pre-pass | NACA 1135 + Taylor-Maccoll | exact cone surface Mach |
 | 14 | Static stability CNa/xCP | NASA TM X-653 | CNa MAPE < 8%, each point < 9% (< 8% at M 5.82) (gate); xCP MAPE 7.1% (pre-fix measurement) |
-| 15 | Cmq accumulation | Strip-theory recomputation | < 0.5% (Tobak TN 3788: +44% at M 1.5; not applied) |
+| 15 | Cmq accumulation | Strip-theory recomputation | < 0.5% (Tobak TN 3788: +44% at M 1.5) |
 | 16 | Crossflow body Cd | Jorgensen TR R-474 | exact match (1.20) |
 | 17 | Crossflow fin Cd | Hoerner Ch.3 + Jorgensen | 1.42 vs 1.43 |
-| 18 | Transonic Cmq augmentation | AEDC-TR-76-58 | transonic peak confirmed (not applied) |
+| 18 | Transonic Cmq augmentation | AEDC-TR-76-58 | transonic peak confirmed |
 | 19 | Magnus body fraction | BRL 1193 | 0.3 within 0.3-0.8 range |
 | 20 | Vortex sideforce | Paul & Wedemeyer EOARD-TR-82-7 | Kv=0.20 ratio |
 | 21 | Hypersonic cone drag | DTIC AD0487365 | MAPE 15.3%, M 6.5-17.2 (was 16.7%) |
@@ -653,7 +687,7 @@ Plus: Van Driest II skin friction (now checked against a hand-computed TN D-6945
 
 | Claim | Status |
 |-------|--------|
-| Pitch damping | Upstream's heuristic with upstream's factor of 3; strip-theory Cmq not applied |
+| Pitch damping | Linear strip-theory Cmq + Cm_alpha-dot about the CG; upstream's heuristic only without a derivative |
 | Magnus | Uncited heuristic, order of magnitude and sign only |
 | Hypersonic thin cones (theta <= 8 deg) | Friction/base dominated; turbulent model on laminar data |
 | Every entry in [Calibrated constants](#calibrated-constants) | Corpus-tuned or judgement |
@@ -743,7 +777,7 @@ The slow-tier gate (mean < 5.0%) fails.
 ## Known limitations
 
 - **Supersonic static margin.** With physically standard crossflow lift, vehicles whose linear margin is near zero at peak Mach (MESOS sustainer, Proteus 6, Arcas) tumble or lose apogee. The missing fin-body carry-over K_B(W) (Section 9c) is the leading candidate, since adding it would raise supersonic fin lift.
-- **Linear pitch damping** is not applied (stiffness with the explicit RK4 stepper).
+- **Roll forcing and roll damping are inconsistent with each other.** Both are continuous in Mach. However, the subsonic roll damping uses the 2-D lift slope `2 pi / beta`, while the cant forcing uses the finite-aspect-ratio fin CNa. As a result, the equilibrium tip helix angle of a canted fin set, `p (r + s) / V` per radian of cant, is 0.4-0.7 subsonic and 1.95 supersonic for a fin of aspect ratio 1.3 (`RollMachContinuityTest` geometry). It should be roughly independent of Mach.
 - **Trailing-edge bevel `FX3`** is not imported; F10 assumes a symmetric bevel.
 - **Shock-geometry recovery length** is capped at 2 diameters, which binds for most cases above about M 3.
 - **Analytical nose curves end at M 10** and are held constant above.
@@ -800,7 +834,7 @@ One line per item. Branch `release-fixes`; lane commits 7806c73 (tests), f2ee156
 
 **Stability**
 - S1: Shoulder pressure recovery (NACA TR 1328), total-pressure loss kept, sonic shoulder behind detached shocks.
-- S2: Linear damping implemented but left off; upstream heuristic applied; yaw damping limit and sign fixed.
+- S2: Linear damping implemented; yaw damping limit and sign fixed. In round 2 it is applied about the CG, with a stiffness bound in the steppers.
 - S3: Forebody, body-fixed, spin-suppressed vortex side force with yaw moment.
 - S4: getCP / getForceAnalysis / getWorstCP use the shock geometry of their own conditions.
 - S5: Detached compressions use a normal shock instead of being dropped; logging at debug level.
@@ -819,7 +853,7 @@ One line per item. Branch `release-fixes`; lane commits 7806c73 (tests), f2ee156
 - G4: Worst-case CP over roll angle computed in the background.
 - G5: RASP loader skips malformed motors whole (and accepts files without separators after review).
 - G6: Duplicate `thrustcurves.db` removed.
-- G7: Gyroscopic term faded in over 500-1000 Pa with a precession step bound.
+- G7: Gyroscopic term with a precession step bound. Round 2 removed the 500-1000 Pa fade.
 - G8: Never-populated flight data types removed; Cmq + Cm_alpha-dot and Cy_pa stored.
 - G9: Power-on thrust state wired (core motors only, level 1 while the jet is present, RK4 and RK6).
 - G10: Rocket panel executor and timers shut down on close.
@@ -840,7 +874,7 @@ One line per item. Branch `release-fixes`; lane commits 7806c73 (tests), f2ee156
 
 **Integration and review**
 - Barrowman 1 + tau kept at every Mach until K_B(W) is implemented (F7 slender-body K_W(B) alone reverted).
-- `TYPE_PITCH_DAMPING_DERIVATIVE` stores Cmq + Cm_alpha-dot; unset under recovery and on the ground.
+- `TYPE_PITCH_DAMPING_DERIVATIVE` stores the applied Cmq + Cm_alpha-dot. It is NaN where the heuristic stood in, under recovery and on the ground. `TYPE_YAW_DAMPING_MOMENT_COEFF` was never populated before; it now holds the applied yaw damping.
 - Fin body-surface q ratio no longer applied; hexagonal LE drag kept across shock detachment; smooth t/c fade for transonic similarity; Hermite slope includes alpha terms.
 - Clipped transition profiles in the curve key; ogive curve continuous in parameter; rail-button wave drag on the notched area; dead Dahlem-Buck and drag-divergence code deleted.
 - TR 1328 recovery length uses Omega_1/Omega_2.
@@ -854,8 +888,8 @@ One line per item. Branch `release-fixes`; lane commits 7806c73 (tests), f2ee156
 ### Fin-body carry-over K_B(W)
 Digitize the NACA Report 1307 supersonic afterbody charts (function of `beta A (1 + lambda)(1 + 1/m)`) and apply `K_W(B) + K_B(W)` in place of `1 + tau`. This is expected to raise supersonic fin lift 30-50% above Barrowman's baseline and is the leading candidate to restore the margin of MESOS, Proteus 6 and Arcas.
 
-### Stiffness-aware pitch damping
-Apply the linear `(Cmq + Cm_alpha-dot) q d / (2V)` damping with an implicit or step-limited stepper, then retire the quadratic heuristic.
+### Pitch damping derivative
+The strip-theory Cmq overpredicts Tobak & Wehrend by 44-155% supersonically, and the Cm_alpha-dot / Cmq ratio is fixed. Replace both with a method validated against range data (e.g. the DATCOM 7.4.1 body-plus-fin buildup), holding out a second free-flight dataset.
 
 ### Remaining integration
 - **Trailing-edge bevel:** import RASAero `FX3` into the trailing-edge wedge length (and the trailing-edge thickness field).
@@ -916,7 +950,7 @@ Root cause: `slenderBodyPressureCD` in `BarrowmanDragCalculator.java` multiplies
 |------|---------|
 | `BarrowmanCalculator.java` | Orchestrator: shock-geometry cache, stability + drag dispatch, vortex side force |
 | `BarrowmanDragCalculator.java` | Drag assembly: Van Driest II friction, form factor, base drag (Devan-Ashwood/Hart, Chapman laminar, BL factor, Viswanath, finned base, power-on), step drag, Fix C, geometry cache |
-| `BarrowmanStabilityCalculator.java` | Stability: damping heuristic, reported Cmq + Cm_alpha-dot, Magnus, forebody normal force |
+| `BarrowmanStabilityCalculator.java` | Stability: linear Cmq + Cm_alpha-dot damping (heuristic fallback), Magnus, forebody normal force |
 | `ShockGeometry.java` | Supersonic pre-pass: nose shock, surface marching, TR 1328 recovery, Mach-grid cache |
 | `ChapmanKorstBaseDrag.java` | Chapman laminar base drag; Chapman-Korst BL reduction and momentum thickness |
 | `FlightConditions.java` | Mach, beta (Hermite spline), AoA, thrust level, nozzle area ratio |

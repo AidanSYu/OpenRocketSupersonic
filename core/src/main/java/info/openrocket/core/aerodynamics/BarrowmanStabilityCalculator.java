@@ -44,8 +44,9 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 
 	/**
 	 * Multiplier on the quadratic pitch/yaw damping heuristic of
-	 * {@link #getDampingMultiplier}. Upstream OpenRocket applies the same factor of 3
-	 * ("Higher damping yields much more realistic apogee turn"); it is not a fork tuning.
+	 * {@link #getDampingMultiplier}, the fallback used only where no damping derivative is
+	 * defined. Upstream OpenRocket applies the same factor of 3 ("Higher damping yields much
+	 * more realistic apogee turn"); it is not a fork tuning.
 	 */
 	static final double DAMPING_MULTIPLIER = 3.0;
 
@@ -70,24 +71,6 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 	 * {@link #calculateDampingMoments}.
 	 */
 	private static final double MAGNUS_BODY_CNA_FRACTION = 0.3;
-
-	/**
-	 * Selects the applied pitch/yaw damping model: true for the linear strip-theory
-	 * model (Cmq + Cm_alpha-dot) * q d / (2V), false for upstream's quadratic
-	 * heuristic.
-	 * <p>
-	 * The heuristic stays the applied model. The linear model was evaluated: corpus
-	 * apogee accuracy was marginally better (SimVReal MAE 4.38 % vs 4.45 %,
-	 * sounding-rocket corpus 29.4 % vs 29.3 %), but with the explicit RK4 stepper it
-	 * made several stock simulations fail ("Simulation values exceeded limits" for
-	 * light separated stages with large fins, whose damping time constant falls below
-	 * the step size) and it delayed the divergence of unstable boosters. It needs a
-	 * stiffness-aware (implicit or step-limited) application in the stepper first.
-	 * The derivatives are still computed, at no extra cost, and exposed through
-	 * {@link AerodynamicForces#getCmq()}, {@link AerodynamicForces#getCmAlphaDot()} and
-	 * {@link AerodynamicForces#getPitchDampingDerivative()}.
-	 */
-	static final boolean LINEAR_DAMPING = false;
 
 	/** Body length behind the nose counted as forebody, in reference diameters. */
 	private static final double FOREBODY_BODY_CALIBERS = 2.0;
@@ -158,6 +141,14 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		setForebodyNormalForce(configuration, conditions, symmetricForces, assemblyForces);
 
 		return assemblyForces;
+	}
+
+	/**
+	 * @return whether a pitch damping derivative Cmq + Cm_alpha-dot can be applied: finite and
+	 * 	strictly damping (negative)
+	 */
+	public static boolean isLinearDampingDefined(double dampingDerivative) {
+		return Double.isFinite(dampingDerivative) && dampingDerivative < 0;
 	}
 
 	/**
@@ -249,22 +240,30 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		double velocity = conditions.getVelocity();
 		double refLen = conditions.getRefLength();
 
-		if (LINEAR_DAMPING) {
+		double damping = total.getPitchDampingDerivative();
+		if (isLinearDampingDefined(damping)) {
 			// Linear rotary damping Cm = (Cmq + Cm_alpha-dot) * q d / (2V) with the
 			// strip-theory derivatives of calculateNonAxialForces (NACA TN 3788,
-			// DATCOM 7.4.1); for an axisymmetric body the yaw derivatives equal the
-			// pitch ones. The derivatives are negative, so the moments oppose the rates.
-			double damping = total.getPitchDampingDerivative();
+			// DATCOM 7.4.1), applied to the body angular rate as in the 6-DOF
+			// projectile model of McCoy, "Modern Exterior Ballistics", ch. 9. For an
+			// axisymmetric body the yaw derivatives equal the pitch ones. The derivative
+			// is negative, so each moment carries the sign of its rate and
+			// BarrowmanCalculator applies it against the rate. The moment vanishes with
+			// the airspeed (q_dyn d / 2V is proportional to V), unlike the heuristic
+			// below, whose q^2 form keeps damping a body that has nearly stopped. A
+			// stiff decay (light stage, large fins) is handled by the stepper.
 			double pitchDamping = 0;
 			double yawDamping = 0;
-			if (velocity > MathUtil.EPSILON && Double.isFinite(damping)) {
+			if (velocity > MathUtil.EPSILON) {
 				pitchDamping = -damping * pitchRate * refLen / (2.0 * velocity);
 				yawDamping = -damping * yawRate * refLen / (2.0 * velocity);
 			}
 			total.setPitchDampingMoment(pitchDamping);
 			total.setYawDampingMoment(yawDamping);
 		} else {
-			// Upstream OpenRocket's quadratic heuristic, including its factor of 3.
+			// Fallback where no damping derivative is defined (no component with
+			// positive CNa away from the pitch centre, or forces supplied by a listener):
+			// upstream OpenRocket's quadratic heuristic, including its factor of 3.
 			double mul = getDampingMultiplier(configuration, conditions, conditions.getPitchCenter().getX());
 			mul *= DAMPING_MULTIPLIER;
 

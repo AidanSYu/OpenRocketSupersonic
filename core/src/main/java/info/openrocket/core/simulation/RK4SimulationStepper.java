@@ -136,7 +136,7 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		 *  dt[5]:  the maximum pitch change limit
 		 *  dt[6]:  1/10th of the launch rod length if still on the launch rod
 		 *  dt[7]:  1.50 times the previous time step
-		 *  dt[8]:  the maximum gyroscopic precession step angle limit
+		 *  dt[8]:  the rotational dynamics limit (gyroscopic precession angle, damping decay)
 		 * 
 		 * The limits #5 and #6 are required since near the steady-state roll rate the roll rate
 		 * may oscillate significantly even between the sub-steps of the RK4 integration.
@@ -181,8 +181,9 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		// The gyroscopic term rotates the pitch/yaw rates at (I_roll - I_long)/I_long * roll rate.
 		// For physical inertias (I_roll <= 2 I_long) this is at most the roll rate, so dt[3] already
 		// covers it; the explicit bound keeps the step resolved for overridden inertias as well.
-		// The rate change it causes per step is limited by dt[5].
-		dt[8] = MAX_ROLL_STEP_ANGLE / gyroscopicPrecessionRate(store);
+		// The step also resolves the decay of the linear pitch/yaw damping, which becomes stiff
+		// for a very light stage with large fins.
+		dt[8] = rotationalTimeStepLimit(store, MAX_ROLL_STEP_ANGLE);
 		
 		store.timeStep = Double.MAX_VALUE;
 		int limitingValue = -1;
@@ -197,7 +198,7 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 
 		// If our selected time step is too close to our next scheduled event,
 		// (passed in as maxTimeStep) adjust
-		double minTimeStep = status.getSimulationConditions().getTimeStep() / 20;
+		double minTimeStep = minimumTimeStep(status);
 
 		if (Math.abs(maxTimeStep - store.timeStep) < minTimeStep) {
 			store.timeStep = maxTimeStep;
@@ -505,21 +506,14 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 		double dynP = (0.5 * store.flightConditions.getAtmosphericConditions().getDensity() *
 					MathUtil.pow2(store.flightConditions.getVelocity()));
 		double refArea = store.flightConditions.getRefArea();
-		double refLength = store.flightConditions.getRefLength();
 		
 		// Linear forces in rocket coordinates
 		store.dragForce = store.forces.getCDaxial() * dynP * refArea;
 		double fN = store.forces.getCN() * dynP * refArea;
 		double fSide = store.forces.getCside() * dynP * refArea;
 
-		// Phase 9b/11a: Magnus side force — cyPa is the derivative dCy/d(pHat)/d(alpha)
-		// pHat = p * refLength / (2 * V) is the non-dimensional roll rate
-		double velocity = store.flightConditions.getVelocity();
-		double rollRate = store.flightConditions.getRollRate();
-		if (velocity > 0.01 && !Double.isNaN(store.forces.getCyPa())) {
-			double pHat = rollRate * refLength / (2.0 * velocity);
-			fSide += store.forces.getCyPa() * pHat * Math.sin(store.flightConditions.getAOA()) * dynP * refArea;
-		}
+		// Magnus side force of the spinning rocket
+		fSide += magnusSideForce(store.forces, store.flightConditions, dynP);
 
 		store.thrustForce = calculateThrust(status, store);
 		double forceZ =  store.thrustForce - store.dragForce;
@@ -563,55 +557,7 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			
 		} else {
 			
-			// Shift moments to CG
-			double Cm = store.forces.getCm() - store.forces.getCN() * store.rocketMass.getCM().getX() / refLength;
-			double Cyaw = store.forces.getCyaw() - store.forces.getCside() * store.rocketMass.getCM().getX() / refLength;
-
-			// Phase 9b: Magnus yaw moment — cnPa derivative applied with non-dimensional roll rate
-			if (velocity > 0.01 && !Double.isNaN(store.forces.getCnPa())) {
-				double pHat = rollRate * refLength / (2.0 * velocity);
-				Cyaw += store.forces.getCnPa() * pHat * Math.sin(store.flightConditions.getAOA());
-			}
-
-			// Compute moments
-			double momX = -Cyaw * dynP * refArea * refLength;
-			double momY = Cm * dynP * refArea * refLength;
-			double momZ = store.forces.getCroll() * dynP * refArea * refLength;
-
-			// Euler's equations for a body with I_x = I_y = I_long, I_z = I_roll: subtract the
-			// gyroscopic term omega x (I omega) (Goldstein, Classical Mechanics, 3rd ed., Sec. 5.6).
-			// It makes the pitch and yaw rates precess at (I_roll - I_long)/I_long * omega_z; the
-			// time step is bounded by that rate (dt[8]) so the explicit integration stays resolved.
-			//
-			// The term is faded in smoothly with dynamic pressure instead of being switched on at a
-			// threshold, which made the derivative discontinuous inside the RK4 stages. It is not
-			// applied at low dynamic pressure: there the aerodynamic model lacks the rotational
-			// damping of a body spinning broadside (flat spin), so a body-fixed spin kept by the
-			// gyroscopic term is driven without bound by the high-AoA side force moment, and
-			// descending flights diverge.
-			final double gyroWeight = gyroscopicWeight(dynP);
-			CoordinateIF rvWorld = status.getRocketRotationVelocity();
-			MutableCoordinate rotVelBody = new MutableCoordinate(rvWorld.getX(), rvWorld.getY(), rvWorld.getZ());
-			status.getRocketOrientationQuaternion().invRotateInPlace(rotVelBody);
-			store.thetaRotation.invRotateZInPlace(rotVelBody);
-
-			double Ilong = store.rocketMass.getLongitudinalInertia();
-			double Iroll = store.rocketMass.getRotationalInertia();
-			double wx = rotVelBody.getX();  // yaw rate (body)
-			double wy = rotVelBody.getY();  // pitch rate (body)
-			double wz = rotVelBody.getZ();  // roll rate (body)
-
-			// I·ω in body frame (diagonal tensor: Ix=Ilong, Iy=Ilong, Iz=Iroll)
-			double Iwx = Ilong * wx;
-			double Iwy = Ilong * wy;
-			double Iwz = Iroll * wz;
-
-			momX -= gyroWeight * (wy * Iwz - wz * Iwy);
-			momY -= gyroWeight * (wz * Iwx - wx * Iwz);
-			momZ -= gyroWeight * (wx * Iwy - wy * Iwx);
-
-			// Compute angular acceleration in rocket coordinates
-			angularAcceleration = new MutableCoordinate(momX / Ilong, momY / Ilong, momZ / Iroll);
+			angularAcceleration = computeFlightAngularAcceleration(status, store, dynP);
 
 			store.thetaRotation.rotateZInPlace(angularAcceleration);
 
@@ -665,36 +611,6 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 	}
 	
 	
-
-	/** Dynamic pressure from which the gyroscopic term is faded in, Pa. */
-	private static final double GYROSCOPIC_FADE_START = 500.0;
-	/** Dynamic pressure above which the gyroscopic term is fully applied, Pa. */
-	private static final double GYROSCOPIC_FADE_END = 1000.0;
-
-	/**
-	 * @return the weight of the gyroscopic term, rising smoothly (C1) from 0 to 1 between
-	 * 	{@link #GYROSCOPIC_FADE_START} and {@link #GYROSCOPIC_FADE_END}
-	 */
-	static double gyroscopicWeight(double dynP) {
-		double t = MathUtil.clamp((dynP - GYROSCOPIC_FADE_START) / (GYROSCOPIC_FADE_END - GYROSCOPIC_FADE_START), 0, 1);
-		return t * t * (3 - 2 * t);
-	}
-
-	/**
-	 * @return the rate at which the gyroscopic term rotates the pitch and yaw rates,
-	 * 	|(I_roll - I_long)/I_long * omega_z|, in rad/s
-	 */
-	private static double gyroscopicPrecessionRate(DataStore store) {
-		if (store.rocketMass == null || store.flightConditions == null) {
-			return 0;
-		}
-		double Ilong = store.rocketMass.getLongitudinalInertia();
-		if (!(Ilong > 0)) {
-			return 0;
-		}
-		double Iroll = store.rocketMass.getRotationalInertia();
-		return Math.abs((Iroll - Ilong) / Ilong * store.flightConditions.getRollRate());
-	}
 
 	private static class RK4Parameters {
 		/** Linear acceleration */
