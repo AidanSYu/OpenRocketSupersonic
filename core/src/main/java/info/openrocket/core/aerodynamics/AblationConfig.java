@@ -342,6 +342,53 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_AFTERBODY_WAVE_DRAG}. */
 	public static volatile boolean afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
 
+	/**
+	 * Production default of {@link #airfoilNoseRadius}: above M 0.8 a round-nosed AIRFOIL fin whose
+	 * leading-edge radius is not stated carries the modified-Newtonian drag of a nose of the NACA
+	 * four-digit radius 1.1019 (t/c)^2 c (Abbott and von Doenhoff, Sec. 6.4) instead of upstream's
+	 * cylinder of diameter t. Against NACA RM L9L16 (two-dimensional 65-009 pressure drag, M 1.62-2.40)
+	 * upstream's cylinder is 2.7-2.9 times the measured drag, this law -3 to +11 %
+	 * (FinSetCalc.airfoilLeadingEdgeCD, AirfoilRoundNoseDragTest). OFF keeps upstream's cylinder at
+	 * every Mach number.
+	 * <p>
+	 * Off in production because the sounding corpus fails with it: SimVReal has no AIRFOIL fins and
+	 * does not move, but the Nike booster, Apache, Cajun and Deacon fins of SoundingRocketCorpusV2 are
+	 * AIRFOIL only because no source gives their section, and they lose most of their leading-edge
+	 * drag (Nike-Apache 1965 flights +9 to +21 %, Nike-Apache 14.210 GI 8.3 -> 21.0 % against the 20 %
+	 * ceiling, Nike-Cajun UM 16.8 -> 48.0 %). Those fins are not subsonic airfoils: NACA RM L57D26
+	 * (pp. 4, 9-10) describes the Cajun's as blunt edges capped with Inconel against heating, and the
+	 * Apache's carry steel leading-edge cuffs (NASA X-721-66-568). The owner decides; see lane N's report.
+	 */
+	public static final boolean DEFAULT_AIRFOIL_NOSE_RADIUS = false;
+	/** See {@link #DEFAULT_AIRFOIL_NOSE_RADIUS}. */
+	public static volatile boolean airfoilNoseRadius = DEFAULT_AIRFOIL_NOSE_RADIUS;
+
+	/**
+	 * Production default of {@link #roundedFinPlateSection}: a ROUNDED fin is a plate with
+	 * half-round edges, so its only forward-facing surface is the round leading edge (upstream's
+	 * cylinder term) and it carries no thickness wave drag: flat faces parallel to the stream carry no
+	 * axial force. Holder and Chinneck's semicircular plate edge (Hoerner, Fluid-Dynamic Drag, p. 16-17
+	 * Fig. 22) has the drag of upstream's cylinder within 4 % at M 1.4 and 1.8 on its own. OFF also
+	 * charges it the biconvex-arc wave drag of an AIRFOIL of the same t/c. SimVReal MAE 5.47 -> 5.46 %
+	 * (Raven +7.4 -> +7.7, Rabia -5.7 -> -5.4, Torrent -6.4 -> -6.1).
+	 */
+	public static final boolean DEFAULT_ROUNDED_FIN_PLATE_SECTION = true;
+	/** See {@link #DEFAULT_ROUNDED_FIN_PLATE_SECTION}. */
+	public static volatile boolean roundedFinPlateSection = DEFAULT_ROUNDED_FIN_PLATE_SECTION;
+
+	/**
+	 * Production default of {@link #thrustCurveSeaLevelReference}: the pressure-thrust correction
+	 * (p_ref - p_amb) A_e takes a thrust curve as measured at sea-level standard pressure, 101325 Pa
+	 * (as RASAero II does: Users Manual, p. 93), not at the launch site's pressure. Off in production:
+	 * a curve holds the pressure thrust at its own test stand's pressure, which motor files do not
+	 * record, and on SimVReal ON raises MAE 5.47 -> 6.01 % (above the 5.75 % gate): every flight with
+	 * a stated nozzle exit flies higher, the supersonic ones from Black Rock most (AeroPac 104K +3.6 ->
+	 * +8.8, Qu8k +10.5 -> +15.5, Proteus 6 +3.3 -> +7.2, Kinsel +13.1 -> +15.6). The owner decides.
+	 */
+	public static final boolean DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE = false;
+	/** See {@link #DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE}. */
+	public static volatile boolean thrustCurveSeaLevelReference = DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -397,6 +444,9 @@ public final class AblationConfig {
 		subsonicEdgeWedgeFaceDrag = DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG;
 		finWaveDragAttachmentBand = DEFAULT_FIN_WAVE_DRAG_ATTACHMENT_BAND;
 		finLeadingEdgeCapNormalMach = DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH;
+		airfoilNoseRadius = DEFAULT_AIRFOIL_NOSE_RADIUS;
+		roundedFinPlateSection = DEFAULT_ROUNDED_FIN_PLATE_SECTION;
+		thrustCurveSeaLevelReference = DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -433,7 +483,10 @@ public final class AblationConfig {
 				|| finWaveDragAreaRule != DEFAULT_FIN_WAVE_DRAG_AREA_RULE
 				|| subsonicEdgeWedgeFaceDrag != DEFAULT_SUBSONIC_EDGE_WEDGE_FACE_DRAG
 				|| finWaveDragAttachmentBand != DEFAULT_FIN_WAVE_DRAG_ATTACHMENT_BAND
-				|| finLeadingEdgeCapNormalMach != DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH;
+				|| finLeadingEdgeCapNormalMach != DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH
+				|| airfoilNoseRadius != DEFAULT_AIRFOIL_NOSE_RADIUS
+				|| roundedFinPlateSection != DEFAULT_ROUNDED_FIN_PLATE_SECTION
+				|| thrustCurveSeaLevelReference != DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
