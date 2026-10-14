@@ -422,9 +422,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double mach = conditions.getMach();
 		double Re = calculateReynoldsNumber(configuration, conditions);
 		double T_e = conditions.getAtmosphericConditions().getTemperature();
-		double Cf = calculateFrictionCoefficient(configuration, mach, Re, T_e,
+		double T_w = conditions.getWallTemperature();
+		double Cf = calculateFrictionCoefficient(configuration, mach, Re, T_e, T_w,
 				conditions.isForceTurbulentBL());
-		double roughnessCorrection = calculateRoughnessCorrection(mach);
+		double roughnessCorrection = calculateRoughnessCorrection(mach, T_e, T_w);
 
 		ensureCalcMap(configuration);
 		GeometryCache geom = geometry(configuration);
@@ -463,7 +464,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				// restarts at its leading edge, so its Cf, and its roughness cut-off, belong to its
 				// own chord. Same transition and roughness logic as the body, at that length.
 				double ownRe = Re * ownLength / configuration.getLengthAerodynamic();
-				double ownCf = calculateFrictionCoefficient(configuration, mach, ownRe, T_e,
+				double ownCf = calculateFrictionCoefficient(configuration, mach, ownRe, T_e, T_w,
 						conditions.isForceTurbulentBL());
 				componentCf = configuration.getRocket().isPerfectFinish() ? ownCf
 						: Math.max(ownCf, 0.032 * Math.pow(finish.getRoughnessSize() / ownLength, 0.2)
@@ -577,6 +578,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * @param mach             freestream Mach number
 	 * @param Re               freestream Reynolds number
 	 * @param T_e              freestream static temperature (K)
+	 * @param T_w              outer-skin temperature (K), NaN for an adiabatic wall
 	 * @param forceTurbulentBL when {@code true} the boundary layer is forced to
 	 *                         fully-turbulent from x=0 regardless of surface
 	 *                         finish or transition Reynolds number. Mirrors the
@@ -584,9 +586,9 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * @return skin friction coefficient referenced to freestream dynamic pressure
 	 */
 	private double calculateFrictionCoefficient(FlightConfiguration configuration, double mach, double Re, double T_e,
-			boolean forceTurbulentBL) {
+			double T_w, boolean forceTurbulentBL) {
 		boolean perfectFinish = configuration.getRocket().isPerfectFinish() && !forceTurbulentBL;
-		return frictionCoefficient(perfectFinish, mach, Re, T_e);
+		return frictionCoefficient(perfectFinish, mach, Re, T_e, T_w);
 	}
 
 	/**
@@ -600,6 +602,22 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * @return average skin friction coefficient
 	 */
 	static double frictionCoefficient(boolean perfectFinish, double mach, double Re, double T_e) {
+		return frictionCoefficient(perfectFinish, mach, Re, T_e, Double.NaN);
+	}
+
+	/**
+	 * Length-averaged skin friction coefficient on a wall at temperature {@code T_w}; see
+	 * {@link #calculateFrictionCoefficient}. The wall temperature enters only the compressible
+	 * (supersonic) branch: the subsonic branch is upstream OpenRocket's empirical correlation.
+	 *
+	 * @param perfectFinish true for a smooth surface with natural transition
+	 * @param mach          freestream Mach number
+	 * @param Re            length Reynolds number
+	 * @param T_e           freestream static temperature (K)
+	 * @param T_w           wall temperature (K), NaN for an adiabatic wall
+	 * @return average skin friction coefficient
+	 */
+	static double frictionCoefficient(boolean perfectFinish, double mach, double Re, double T_e, double T_w) {
 		double reTransition = transitionReynoldsNumber(mach);
 		double CfBase = perfectFinish
 				? smoothFinishTransitionCf(Re, reTransition)
@@ -622,8 +640,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// Hopkins & Inouye (1971 AIAA J.) showed Van Driest II gives the best
 		// agreement with experimental data across M 1.5-9.
 		double CfSupersonic = perfectFinish
-				? compressibleTransitionCf(mach, Re, T_e, reTransition)
-				: vanDriestIICf(mach, Re, T_e);
+				? compressibleTransitionCf(mach, Re, T_e, T_w, reTransition)
+				: vanDriestIICf(mach, Re, T_e, T_w);
 
 		return CfSubsonic + w * (CfSupersonic - CfSubsonic);
 	}
@@ -648,12 +666,17 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * i.e. the Chapman-Rubesin factor (White, "Viscous Fluid Flow").
 	 */
 	static double compressibleTransitionCf(double mach, double Re, double T_e, double reTransition) {
+		return compressibleTransitionCf(mach, Re, T_e, Double.NaN, reTransition);
+	}
+
+	/** {@link #compressibleTransitionCf(double, double, double, double)} on a wall at {@code T_w} (NaN: adiabatic). */
+	static double compressibleTransitionCf(double mach, double Re, double T_e, double T_w, double reTransition) {
 		if (reTransition <= 1.0e4 || Re <= reTransition) {
-			return compressibleLaminarCf(mach, Re, T_e);
+			return compressibleLaminarCf(mach, Re, T_e, T_w);
 		}
-		double cfTurb = vanDriestIICf(mach, Re, T_e);
-		double cfTurbLam = vanDriestIICf(mach, reTransition, T_e);
-		double cfLam = compressibleLaminarCf(mach, reTransition, T_e);
+		double cfTurb = vanDriestIICf(mach, Re, T_e, T_w);
+		double cfTurbLam = vanDriestIICf(mach, reTransition, T_e, T_w);
+		double cfLam = compressibleLaminarCf(mach, reTransition, T_e, T_w);
 		double cf = cfTurb - (reTransition / Re) * (cfTurbLam - cfLam);
 		return Math.max(cf, 1.0e-6);
 	}
@@ -664,8 +687,19 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * (Eckert 1955; White, "Viscous Fluid Flow").
 	 */
 	static double compressibleLaminarCf(double mach, double Re, double T_e) {
+		return compressibleLaminarCf(mach, Re, T_e, Double.NaN);
+	}
+
+	/**
+	 * {@link #compressibleLaminarCf(double, double, double)} on a wall at {@code T_w}: Eckert's
+	 * reference temperature T* = T_e (1 + 0.032 M^2 + 0.58 (T_w/T_e - 1)) with the given wall
+	 * temperature in place of the laminar recovery temperature (NaN: adiabatic).
+	 */
+	static double compressibleLaminarCf(double mach, double Re, double T_e, double T_w) {
 		double re = Math.max(Re, 1.0e4);
-		double tStar = calculateReferenceTemperature(mach, T_e, LAMINAR_RECOVERY_FACTOR);
+		double tStar = Double.isNaN(T_w)
+				? calculateReferenceTemperature(mach, T_e, LAMINAR_RECOVERY_FACTOR)
+				: T_e * (1.0 + 0.032 * mach * mach + 0.58 * (T_w / T_e - 1.0));
 		double reStar = calculateEckertReynolds(re, T_e, tStar);
 		return 1.328 / Math.sqrt(reStar) * (T_e / tStar);
 	}
@@ -828,13 +862,35 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * @return average compressible skin-friction coefficient
 	 */
 	public static double vanDriestIICf(double mach, double reX, double te) {
+		return vanDriestIICf(mach, reX, te, Double.NaN);
+	}
+
+	/**
+	 * {@link #vanDriestIICf(double, double, double)} on a wall at temperature {@code tw}. Hopkins'
+	 * transformation (TN D-6945 Eqs. 8-17) carries the wall-to-edge temperature ratio F = T_w/T_e
+	 * explicitly; a wall colder than the recovery temperature has denser, less viscous air next
+	 * to it and so a higher skin friction. The free-flight measurements of Sommer &amp; Short
+	 * (NACA TN 3391, Table II: M 2.8-5.6, T_w/T_aw 0.3-0.45) and of Loposer &amp; Rumsey on the
+	 * NACA RM-10 (RM L54G14, M 1-3.7, skin heating and cooling) follow this prediction, not the
+	 * adiabatic-wall value.
+	 *
+	 * @param mach edge Mach number
+	 * @param reX  length Reynolds number
+	 * @param te   edge static temperature (K)
+	 * @param tw   wall temperature (K), NaN for the adiabatic wall
+	 * @return average compressible skin-friction coefficient
+	 */
+	public static double vanDriestIICf(double mach, double reX, double te, double tw) {
 		if (mach < 0.01 || reX < 1e3) {
 			// At very low Mach, VD-II degenerates; use incompressible directly
 			return incompressibleCf(reX, false);
 		}
 
-		// Adiabatic wall temperature: Tw = Te * (1 + r*(gamma-1)/2 * M^2)
-		double tw = te * (1.0 + vd2Recovery() * 0.2 * mach * mach);
+		// Adiabatic wall temperature: Tw = Te * (1 + r*(gamma-1)/2 * M^2), unless the wall
+		// temperature is given
+		if (Double.isNaN(tw) || !(tw > 0)) {
+			tw = te * (1.0 + vd2Recovery() * 0.2 * mach * mach);
+		}
 
 		// Transformation function Fc (Eqs. 8, 12-17)
 		double Fc = computeVD2Fc(mach, tw / te);
@@ -925,12 +981,27 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * smooth-wall Cf so rough and smooth finishes switch regime together.
 	 */
 	static double calculateRoughnessCorrection(double mach) {
+		return calculateRoughnessCorrection(mach, Double.NaN, Double.NaN);
+	}
+
+	/**
+	 * {@link #calculateRoughnessCorrection(double)} on a wall at temperature {@code T_w}: Goddard's
+	 * density ratio is T_e/T_w (NaN wall temperature: the adiabatic T_e/T_aw).
+	 *
+	 * @param mach freestream Mach number
+	 * @param T_e  freestream static temperature (K)
+	 * @param T_w  wall temperature (K), or NaN for the adiabatic wall
+	 * @return compressibility factor of the fully-rough skin friction
+	 */
+	static double calculateRoughnessCorrection(double mach, double T_e, double T_w) {
 		double subsonic = 1 - 0.1 * pow2(mach);
 		double w = compressibleBlendWeight(mach);
 		if (w <= 0.0) {
 			return subsonic;
 		}
-		double supersonic = 1.0 / (1.0 + vd2Recovery() * 0.2 * pow2(mach));
+		double supersonic = Double.isNaN(T_w) || !(T_w > 0) || !(T_e > 0)
+				? 1.0 / (1.0 + vd2Recovery() * 0.2 * pow2(mach))
+				: T_e / T_w;
 		return subsonic + w * (supersonic - subsonic);
 	}
 

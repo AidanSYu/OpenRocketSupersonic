@@ -106,6 +106,18 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE}. Read when a .CDX1 file is loaded. */
 	public static volatile boolean rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 
+	/**
+	 * Supersonic skin friction on the transient skin temperature rather than on an adiabatic wall.
+	 * The simulation integrates the airframe skin temperature under aerodynamic heating
+	 * ({@link info.openrocket.core.simulation.SkinTemperatureModel}) and the Van Driest II friction
+	 * and the rough-wall density ratio use it (Sommer &amp; Short, NACA TN 3391; Loposer &amp; Rumsey,
+	 * NACA RM L54G14). Off reproduces the adiabatic-wall friction. Aerodynamic queries outside a
+	 * simulation are adiabatic either way.
+	 */
+	public static final boolean DEFAULT_SKIN_TEMPERATURE_FRICTION = true;
+	/** See {@link #DEFAULT_SKIN_TEMPERATURE_FRICTION}. */
+	public static volatile boolean skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -141,6 +153,7 @@ public final class AblationConfig {
 		slenderBodyPressureDrag = DEFAULT_SLENDER_BODY_PRESSURE_DRAG;
 		railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 		rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
+		skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -157,7 +170,8 @@ public final class AblationConfig {
 				|| finFrictionAtMacReynolds != DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS
 				|| slenderBodyPressureDrag != DEFAULT_SLENDER_BODY_PRESSURE_DRAG
 				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION
-				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
+				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE
+				|| skinTemperatureFriction != DEFAULT_SKIN_TEMPERATURE_FRICTION;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
@@ -218,6 +232,10 @@ public final class AblationConfig {
 
 	public static void setRailButtonBoundaryLayerImmersion(boolean value) {
 		railButtonBoundaryLayerImmersion = value;
+	}
+
+	public static void setSkinTemperatureFriction(boolean value) {
+		skinTemperatureFriction = value;
 	}
 
 	public static void setRasaeroLaunchSiteAtmosphere(boolean value) {

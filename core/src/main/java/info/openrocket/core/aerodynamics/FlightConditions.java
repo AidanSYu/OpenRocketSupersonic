@@ -84,6 +84,14 @@ public class FlightConditions implements Cloneable, ChangeSource, Monitorable {
 	 */
 	private boolean forceTurbulentBL = false;
 
+	/**
+	 * Outer-skin temperature (K) seen by the boundary layer, or NaN for an adiabatic wall (the
+	 * wall at the recovery temperature). The simulation sets it from
+	 * {@link info.openrocket.core.simulation.SkinTemperatureModel}; it enters the supersonic skin
+	 * friction (Van Driest II and the rough-wall density ratio).
+	 */
+	private double wallTemperature = Double.NaN;
+
 	/** Current roll rate. */
 	private double rollRate = 0;
 
@@ -534,6 +542,27 @@ public class FlightConditions implements Cloneable, ChangeSource, Monitorable {
 		fireChangeEvent();
 	}
 
+	/**
+	 * @return the outer-skin temperature (K), or NaN for an adiabatic wall
+	 */
+	public double getWallTemperature() {
+		return wallTemperature;
+	}
+
+	/**
+	 * Set the outer-skin temperature seen by the boundary layer.
+	 *
+	 * @param wallTemperature skin temperature (K), or NaN for an adiabatic wall
+	 */
+	public void setWallTemperature(double wallTemperature) {
+		if (Double.isNaN(wallTemperature) && Double.isNaN(this.wallTemperature))
+			return;
+		if (MathUtil.equals(this.wallTemperature, wallTemperature))
+			return;
+		this.wallTemperature = wallTemperature;
+		fireChangeEvent();
+	}
+
 	// --- Plume-induced separation accessors (Phase 9e) ---
 
 	/** Whether plume-induced flow separation is active. */
@@ -637,6 +666,7 @@ public class FlightConditions implements Cloneable, ChangeSource, Monitorable {
 				MathUtil.equals(this.thrustLevel, other.thrustLevel) &&
 				equalsOrBothNaN(this.nozzleAreaRatio, other.nozzleAreaRatio) &&
 				this.forceTurbulentBL == other.forceTurbulentBL &&
+				equalsOrBothNaN(this.wallTemperature, other.wallTemperature) &&
 				this.plumeActive == other.plumeActive &&
 				MathUtil.equals(this.plumeDiameter, other.plumeDiameter) &&
 				MathUtil.equals(this.baseDiameter, other.baseDiameter) &&
