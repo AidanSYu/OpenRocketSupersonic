@@ -87,6 +87,14 @@ public class SimulationStatus implements Cloneable, Monitorable {
 	/** Set to true when the launch rod has been cleared. */
 	private boolean launchRodCleared = false;
 
+	/**
+	 * True from launch-rod clearance for as long as the AoA has fallen on every step since.
+	 * Just off the rail in a crosswind the AoA is atan(wind / v), large only because v is
+	 * still small, and it shrinks every step as thrust builds speed. The first step on which
+	 * it does not fall ends this kinematic transient for the rest of the flight.
+	 */
+	private boolean launchTransient = false;
+
 	/** Set to true when apogee has been detected. */
 	private boolean apogeeReached = false;
 
@@ -200,6 +208,7 @@ public class SimulationStatus implements Cloneable, Monitorable {
 		this.motorIgnited = orig.motorIgnited;
 		this.liftoff = orig.liftoff;
 		this.launchRodCleared = orig.launchRodCleared;
+		this.launchTransient = orig.launchTransient;
 		this.apogeeReached = orig.apogeeReached;
 		this.tumbling = orig.tumbling;
 		this.landed = orig.landed;
@@ -380,6 +389,7 @@ public class SimulationStatus implements Cloneable, Monitorable {
 
 	public void setLaunchRodCleared(boolean launchRod) {
 		this.launchRodCleared = launchRod;
+		this.launchTransient = launchRod;
 		if (launchRod) {
 			startWarningsTime = getSimulationTime() + WARNINGS_WAIT;
 		}
@@ -388,6 +398,34 @@ public class SimulationStatus implements Cloneable, Monitorable {
 
 	public boolean isLaunchRodCleared() {
 		return launchRodCleared;
+	}
+
+	/**
+	 * @return whether the rocket is still in the post-rail-exit kinematic AoA transient
+	 *         (see {@link #updateLaunchTransient(double, double)})
+	 */
+	public boolean isInLaunchTransient() {
+		return launchTransient;
+	}
+
+	/**
+	 * Advance the post-rail-exit transient by one recorded step. The transient begins at rod
+	 * clearance and ends, permanently, on the first step whose AoA is not below the previous
+	 * step's. A NaN previous AoA (still on the rod) leaves it unchanged.
+	 *
+	 * @param previousAoa the AoA recorded on the previous step (rad)
+	 * @param aoa         the AoA recorded on this step (rad)
+	 */
+	public void updateLaunchTransient(double previousAoa, double aoa) {
+		if (launchTransient && !Double.isNaN(previousAoa) && !(aoa < previousAoa)) {
+			endLaunchTransient();
+		}
+	}
+
+	/** End the post-rail-exit transient, e.g. for a stage that separates from the rocket. */
+	public void endLaunchTransient() {
+		launchTransient = false;
+		modID = new ModID();
 	}
 
 	public void setApogeeReached(boolean apogeeReached) {

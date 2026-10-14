@@ -59,6 +59,7 @@ import info.openrocket.core.util.TestRepo;
 public class SimulationDeterminismTest {
 
 	private static final int SEED = 0x51A7EA;
+	private static final int[] CROSSWIND_SEEDS = { SEED, 1, 7, 42, 0xBEEF, 2026 };
 	private static final String ORK_DIR = "paper/data/ork/sounding_rockets/";
 
 	/** The nine NASA X-721-67-103 flights and their launch angles from vertical (corpus values). */
@@ -183,18 +184,23 @@ public class SimulationDeterminismTest {
 		}
 	}
 
+	/**
+	 * Several seeds, so the launcher-exit gust spans the range that used to trip the check
+	 * (it fired whenever the gust exceeded about 2.0 m/s), not just one draw of it.
+	 */
 	@Test
 	void crosswindOffZeroLengthLauncherIsNotATumble() throws Exception {
-		for (int i = 0; i < NIKE_APACHE_1965.length; i++) {
-			File ork = TestRepo.require(ORK_DIR + "nike_apache_1965_" + NIKE_APACHE_1965[i] + ".ork");
-			FlightData data = simulate(ork, NIKE_APACHE_1965_ANGLE_DEG[i], 5);
-			FlightDataBranch sustainer = data.getBranch(0);
-			assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.LAUNCHROD), ork.getName());
-			assertEquals(null, sustainer.getFirstEvent(FlightEvent.Type.SIM_ABORT),
-					ork.getName() + " aborted off the launcher");
-			assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.STAGE_SEPARATION),
-					ork.getName() + " did not reach Nike burnout");
-			assertTrue(data.getMaxAltitude() > 1000, ork.getName() + " max altitude " + data.getMaxAltitude());
+		for (int seed : CROSSWIND_SEEDS) {
+			for (int i = 0; i < NIKE_APACHE_1965.length; i++) {
+				File ork = TestRepo.require(ORK_DIR + "nike_apache_1965_" + NIKE_APACHE_1965[i] + ".ork");
+				String label = ork.getName() + " seed " + seed;
+				FlightData data = simulate(ork, NIKE_APACHE_1965_ANGLE_DEG[i], 5, seed);
+				FlightDataBranch sustainer = data.getBranch(0);
+				assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.LAUNCHROD), label);
+				assertEquals(null, sustainer.getFirstEvent(FlightEvent.Type.SIM_ABORT), label + " aborted off the launcher");
+				assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.STAGE_SEPARATION), label + " did not reach Nike burnout");
+				assertTrue(data.getMaxAltitude() > 1000, label + " max altitude " + data.getMaxAltitude());
+			}
 		}
 	}
 
@@ -223,6 +229,10 @@ public class SimulationDeterminismTest {
 	}
 
 	private static FlightData simulate(File ork, double launchAngleDeg, double maxTime) throws Exception {
+		return simulate(ork, launchAngleDeg, maxTime, SEED);
+	}
+
+	private static FlightData simulate(File ork, double launchAngleDeg, double maxTime, int seed) throws Exception {
 		OpenRocketDocument doc = new GeneralRocketLoader(ork).load();
 		Rocket rocket = doc.getRocket();
 		for (FlightConfigurationId fcid : rocket.getIds()) {
@@ -237,7 +247,7 @@ public class SimulationDeterminismTest {
 		sim.getOptions().setTimeStep(0.05);
 		sim.getOptions().setMaximumStepAngle(Math.toRadians(5));
 		sim.getOptions().setMaxSimulationTime(maxTime);
-		sim.getOptions().setRandomSeed(SEED);
+		sim.getOptions().setRandomSeed(seed);
 		sim.getOptions().setLaunchRodAngle(Math.toRadians(launchAngleDeg));
 		sim.simulate();
 		return sim.getSimulatedData();

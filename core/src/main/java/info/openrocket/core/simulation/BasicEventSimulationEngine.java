@@ -319,17 +319,21 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 					// A tumble is a divergence of the attitude from the flight path, so the
 					// AoA grows. Just off a short launcher in a crosswind the AoA is large only
 					// because the airspeed is still small (atan(wind / v)), and it falls every
-					// step as thrust builds speed; that transient is not a tumble.
+					// step as thrust builds speed; that transient is not a tumble. The exemption
+					// covers only that window: it closes on the first step after rail exit whose
+					// AoA does not fall, and from then on an unstable rocket past the stall
+					// angle is a tumble whichever way its AoA is moving.
 					final List<Double> aoaHistory = currentStatus.getFlightDataBranch().get(FlightDataType.TYPE_AOA);
-					final Double previousAoa = (aoaHistory != null && aoaHistory.size() >= 2)
-							? aoaHistory.get(aoaHistory.size() - 2) : null;
-					final boolean aoaDecreasing = previousAoa != null && previousAoa > aoa;
+					if (aoaHistory != null && aoaHistory.size() >= 2) {
+						final Double previousAoa = aoaHistory.get(aoaHistory.size() - 2);
+						currentStatus.updateLaunchTransient(previousAoa == null ? Double.NaN : previousAoa, aoa);
+					}
 
 					// large AOA -- stalling.
 					if (margin < 0) {
 						// If we're stable, put a warning about large AOA
 						// note -- if cp is NaN (which it is while on the rod) cg > cp is false
-						if (cg > cp && !aoaDecreasing) {
+						if (cg > cp && !currentStatus.isInLaunchTransient()) {
 							// Not stable, so transition to tumbling
 							currentStatus.addEvent(new FlightEvent(FlightEvent.Type.TUMBLE, currentStatus.getSimulationTime()));
 						} else {
@@ -583,6 +587,8 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 
 					// Create a new simulation branch for the booster
 					SimulationStatus boosterStatus = new SimulationStatus(currentStatus);
+					// A separating stage is not leaving a rail, so it gets no launch-transient exemption
+					boosterStatus.endLaunchTransient();
 
 					// Prepare the new simulation branch
 					boosterStatus.setFlightDataBranch(new FlightDataBranch(boosterStage.getName(), boosterStage, currentStatus.getFlightDataBranch()));
