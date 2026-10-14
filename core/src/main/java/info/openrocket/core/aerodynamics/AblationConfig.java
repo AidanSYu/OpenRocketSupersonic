@@ -117,6 +117,95 @@ public final class AblationConfig {
 	public static final boolean DEFAULT_SKIN_TEMPERATURE_FRICTION = true;
 	/** See {@link #DEFAULT_SKIN_TEMPERATURE_FRICTION}. */
 	public static volatile boolean skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
+	// ---- Corpus-sized constants audit (lane C, 2026-10) ----------------------------------
+	// Each switch ON keeps a constant that commit 233a38d89 ("Better then RasAero") or 27d5d74c5
+	// sized against SimVReal residuals while the corpus flew 8-14% too dense air and compared
+	// barometric records as geometric apogees. OFF falls back to the underlying law.
+
+	/**
+	 * Production default of {@link #finnedBaseSubsonicAugmentation}: the finned-body base
+	 * augmentation below M 1.3 (the generic 0.30 ramp to M 0.8 and 1.0 at M 1.3, and the rounded-fin
+	 * and four-fin ramps on top). OFF: no augmentation up to M 1.3, smoothstep to the full factor at
+	 * M 1.5. Hart's sting-free free flights (NACA RM L52E06, Figs. 7-8) show four fins at the base
+	 * LOWERING the base drag from M 0.7 to 1.3 (23% subsonic, 10% at M 1.05-1.1); Hoerner (1965)
+	 * p. 16-11 puts fin interference on the base pressure of straight bodies at about +-10%, either
+	 * sign, and calls the fin pressure-field effect small for fins adjoining the base. Spahr &amp;
+	 * Dickey (NACA TN 2360, cited by Hart and Hoerner) measured fins raising base suction at M 1.5
+	 * and 2.0, where the augmentation is kept.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION = true;
+	/** See {@link #DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION}. */
+	public static volatile boolean finnedBaseSubsonicAugmentation = DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION;
+
+	/**
+	 * Production default of {@link #finnedBaseRoundedFinScale}: rounded fins scale the finned-base
+	 * augmentation by 1.00 (0.70 on an expanding fin-can sleeve) instead of 0.55, handed back to 0.55
+	 * over M 1.2-1.4. Sized on the SimVReal rounded-fin flights (233a38d89); Hart's fins (square
+	 * section, rounded leading edge, RM L52E06 p. 3) are the rounded-fin case and lower the base drag.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE = true;
+	/** See {@link #DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE}. */
+	public static volatile boolean finnedBaseRoundedFinScale = DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE;
+
+	/**
+	 * Production default of {@link #finnedBaseRoundedFinRamp}: the rounded-fin subsonic Mach ramp
+	 * (0.95 at M 0.8, and a 1.15 low-subsonic boost between M 0.2 and 0.8). Sized on the SimVReal
+	 * subsonic flights (233a38d89); no external source.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP = true;
+	/** See {@link #DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP}. */
+	public static volatile boolean finnedBaseRoundedFinRamp = DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP;
+
+	/**
+	 * Production default of {@link #finnedBaseFourFinRamp}: the four-fin subsonic Mach ramp (0.38 at
+	 * M 0.8 instead of 0.30). OFF: sized on the SimVReal subsonic flights (233a38d89), no external
+	 * source, and contradicted by Hart's four-fin free flights (see
+	 * {@link #DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION}). SimVReal MAE 6.25% -> 6.18% alone.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_FOUR_FIN_RAMP = false;
+	/** See {@link #DEFAULT_FINNED_BASE_FOUR_FIN_RAMP}. */
+	public static volatile boolean finnedBaseFourFinRamp = DEFAULT_FINNED_BASE_FOUR_FIN_RAMP;
+
+	/**
+	 * Production default of {@link #finnedBaseSleeveScale}: four or more fins on an expanding
+	 * fin-can sleeve scale the finned-base augmentation by 1.35 instead of 0.55, at every Mach. Sized
+	 * on A-601 Kinsel (233a38d89, paper/data/outlier_closure/kinsel_closure.md); no external source.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_SLEEVE_SCALE = true;
+	/** See {@link #DEFAULT_FINNED_BASE_SLEEVE_SCALE}. */
+	public static volatile boolean finnedBaseSleeveScale = DEFAULT_FINNED_BASE_SLEEVE_SCALE;
+
+	/**
+	 * Production default of {@link #finnedBaseFinCountSaturation}: fin-count factor
+	 * (1 - exp(-N/1.4)) normalised to 1 at N = 4, capped at 1.25, "while 3-fin HPR airframes are not
+	 * under-counted" (233a38d89). OFF: the earlier N/4, capped at 1.5. Neither is externally sourced.
+	 */
+	public static final boolean DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION = true;
+	/** See {@link #DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION}. */
+	public static volatile boolean finnedBaseFinCountSaturation = DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION;
+
+	/**
+	 * Production default of {@link #laminarRunHaircut}: friction of non-perfect-finish rockets times
+	 * 1 - 0.6 min(f_lam, 0.05), with f_lam the Michel laminar run (27d5d74c5, cap chosen against "the
+	 * SimVReal benchmark overshoot cluster"). OFF: fully turbulent, as upstream OpenRocket (Niskanen
+	 * 2009, Sec. 3.4.1: a nose joint or a paint flaw above the 0.05 mm critical protrusion height at
+	 * 60 m/s, Schlichting p. 348, trips the layer, "the boundary layer is assumed fully turbulent").
+	 */
+	public static final boolean DEFAULT_LAMINAR_RUN_HAIRCUT = true;
+	/** See {@link #DEFAULT_LAMINAR_RUN_HAIRCUT}. */
+	public static volatile boolean laminarRunHaircut = DEFAULT_LAMINAR_RUN_HAIRCUT;
+
+	/**
+	 * Production default of {@link #rasaeroSmoothAsOptimumPaint}: a RASAero "Smooth (Zero Roughness)"
+	 * finish imports as Optimum paint (5 um), as commit 200d66c63 ("Going to tune it more") set it
+	 * against a "friction shortfall on every subsonic benchmark rocket". OFF: as published, zero
+	 * roughness (RASAero II Users Manual p. 53, Table 1: equivalent sand roughness 0.0 in), i.e. the
+	 * smooth-wall turbulent Cf, which is also upstream OpenRocket's mapping (MIRROR). Read on import.
+	 * SimVReal MAE 6.25% -> 6.19% alone.
+	 */
+	public static final boolean DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT = false;
+	/** See {@link #DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT}. */
+	public static volatile boolean rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
@@ -154,6 +243,14 @@ public final class AblationConfig {
 		railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 		rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 		skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
+		finnedBaseSubsonicAugmentation = DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION;
+		finnedBaseRoundedFinScale = DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE;
+		finnedBaseRoundedFinRamp = DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP;
+		finnedBaseFourFinRamp = DEFAULT_FINNED_BASE_FOUR_FIN_RAMP;
+		finnedBaseSleeveScale = DEFAULT_FINNED_BASE_SLEEVE_SCALE;
+		finnedBaseFinCountSaturation = DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION;
+		laminarRunHaircut = DEFAULT_LAMINAR_RUN_HAIRCUT;
+		rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -171,7 +268,15 @@ public final class AblationConfig {
 				|| slenderBodyPressureDrag != DEFAULT_SLENDER_BODY_PRESSURE_DRAG
 				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION
 				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE
-				|| skinTemperatureFriction != DEFAULT_SKIN_TEMPERATURE_FRICTION;
+				|| skinTemperatureFriction != DEFAULT_SKIN_TEMPERATURE_FRICTION
+				|| finnedBaseSubsonicAugmentation != DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION
+				|| finnedBaseRoundedFinScale != DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE
+				|| finnedBaseRoundedFinRamp != DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP
+				|| finnedBaseFourFinRamp != DEFAULT_FINNED_BASE_FOUR_FIN_RAMP
+				|| finnedBaseSleeveScale != DEFAULT_FINNED_BASE_SLEEVE_SCALE
+				|| finnedBaseFinCountSaturation != DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION
+				|| laminarRunHaircut != DEFAULT_LAMINAR_RUN_HAIRCUT
+				|| rasaeroSmoothAsOptimumPaint != DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
