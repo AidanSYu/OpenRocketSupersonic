@@ -67,11 +67,12 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 	@Test
 	public void busemannCoefficientsAreClosedFormAboveTheOldTableEnd() {
 		// Hand-computed from K1 = 2/beta, K2 = ((g+1)M^4 - 4 beta^2) / (2 beta^4),
-		// K3 = ((g+1)M^8 + (2g^2 - 7g - 5)M^6 + 10(g+1)M^4 + 8) / (6 beta^7), g = 1.4, M = 8.
+		// K3 = C3 - D / 2, C3 = ((g+1)M^8 + (2g^2 - 7g - 5)M^6 + 10(g+1)M^4 - 12M^2 + 8) / (6 beta^7),
+		// D = (g+1)M^4 ((5 - 3g)M^4 + (4g - 12)M^2 + 8) / (48 beta^7), g = 1.4, M = 8.
 		// The old table stopped at M 4.9 and held K1 = 0.417 from there on.
 		assertEquals(0.2519763153394848, FinSetCalc.busemannK1(8.0), 1e-12);
 		assertEquals(1.2066515495086922, FinSetCalc.busemannK2(8.0), 1e-12);
-		assertEquals(3.150077945389574, FinSetCalc.busemannK3(8.0), 1e-9);
+		assertEquals(3.00166736522015, FinSetCalc.busemannK3(8.0), 1e-9);
 	}
 
 	@Test

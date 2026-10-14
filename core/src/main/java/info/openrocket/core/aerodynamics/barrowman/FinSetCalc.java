@@ -959,10 +959,24 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * value; in his panel normal force the K2 terms cancel, and here K2 enters only the
 	 * second-order thickness lift of supersonicCNa1.
 	 *
-	 * K3 is Barrowman's. It omits the -12 M^2 term of Busemann's isentropic third-order
-	 * coefficient and the entropy term of the shock side, so 2 K3 exceeds the exact cubic
-	 * normal-force coefficient (C3 shock + C3 isentropic) by 60 % at M 1.5, 13 % at M 2 and 3 %
-	 * at M 3; it only acts through alpha^2.
+	 * K3 is the mean of the third-order coefficients of the two faces of a plate at incidence,
+	 * K3 = (C3,shock + C3,isentropic) / 2, so that the cubic term of the panel normal force,
+	 * Cp(alpha) - Cp(-alpha), is 2 K3 alpha^3. The isentropic (Prandtl-Meyer) face has
+	 * Busemann's third-order coefficient
+	 * <pre>
+	 * C3 = ((g + 1) M^8 + (2 g^2 - 7 g - 5) M^6 + 10 (g + 1) M^4 - 12 M^2 + 8) / (6 beta^7)
+	 * </pre>
+	 * and the compression face, turned through the oblique shock, has C3 - D with the
+	 * third-order entropy term of the shock
+	 * <pre>
+	 * D = (g + 1) M^4 ((5 - 3 g) M^4 + (4 g - 12) M^2 + 8) / (48 beta^7).
+	 * </pre>
+	 * Both are the third-order Taylor coefficients of the exact oblique-shock and Prandtl-Meyer
+	 * pressures of NACA Report 1135, checked against those relations in
+	 * BusemannThicknessLiftTest. Barrowman's K3 was C3 without the -12 M^2 term and without D;
+	 * twice it exceeded the exact cubic coefficient C3 - D + C3 by 60 % at M 1.5, 13 % at M 2 and
+	 * 3 % at M 3. K3 acts only through alpha^2 in the fin normal force and through the cube of the
+	 * local inflow angle in the supersonic roll damping.
 	 */
 	static double busemannK1(double mach) {
 		return 2.0 / MathUtil.safeSqrt(mach * mach - 1);
@@ -974,9 +988,14 @@ public class FinSetCalc extends RocketComponentCalc {
 	}
 
 	static double busemannK3(double mach) {
-		double beta = MathUtil.safeSqrt(mach * mach - 1);
-		return ((GAMMA + 1) * pow(mach, 8) + (2 * pow2(GAMMA) - 7 * GAMMA - 5) * pow(mach, 6) +
-				10 * (GAMMA + 1) * pow(mach, 4) + 8) / (6 * pow(beta, 7));
+		double m2 = mach * mach;
+		double m4 = m2 * m2;
+		double beta7 = pow(MathUtil.safeSqrt(m2 - 1), 7);
+		double isentropic = ((GAMMA + 1) * m4 * m4 + (2 * pow2(GAMMA) - 7 * GAMMA - 5) * m4 * m2
+				+ 10 * (GAMMA + 1) * m4 - 12 * m2 + 8) / (6 * beta7);
+		double shockEntropy = (GAMMA + 1) * m4 * ((5 - 3 * GAMMA) * m4 + (4 * GAMMA - 12) * m2 + 8)
+				/ (48 * beta7);
+		return isentropic - shockEntropy / 2;
 	}
 
 	/**
@@ -1082,12 +1101,14 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * Supersonic single-fin CNa (per reference area) at the given Mach and angle of attack.
 	 * <p>
 	 * The normal force on a thin panel is the pressure difference between its two faces.
-	 * With Busemann's Cp = K1 eta + K2 eta^2 + K3 eta^3 on each face, the windward face turns
-	 * the flow by +alpha and the leeward face by -alpha, so
+	 * With Busemann's Cp = K1 eta + K2 eta^2 + C3 eta^3 on each face, the windward face turns
+	 * the flow by +alpha through the oblique shock and the leeward face by -alpha through the
+	 * expansion, so
 	 * <pre>
-	 * CN = Cp(alpha) - Cp(-alpha) = 2 K1 alpha + 2 K3 alpha^3
+	 * CN = Cp(alpha) - Cp(-alpha) = 2 K1 alpha + (C3,shock + C3,isentropic) alpha^3
+	 *    = 2 K1 alpha + 2 K3 alpha^3
 	 * </pre>
-	 * and the K2 terms cancel. The linear part is Ackeret's 4 / beta lift slope of a thin
+	 * and the K2 terms cancel (see {@link #busemannK3}). The linear part is Ackeret's 4 / beta lift slope of a thin
 	 * plate (Ackeret 1925; the C_N,alpha,W = 4 / beta of NACA Report 1307 and NASA TM X-653
 	 * eq. 8). Barrowman's form, K1 + K2 alpha + K3 alpha^2, is the windward face alone, half
 	 * the panel lift slope.

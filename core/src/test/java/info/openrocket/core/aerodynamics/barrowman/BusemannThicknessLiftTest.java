@@ -34,7 +34,11 @@ import info.openrocket.core.util.BaseTestCase;
  * deflection, and</li>
  * <li>the lift-curve slope of the Basic Finner's single-wedge fin section (faces at
  * theta = t / (2 c) = 0.04 rad to the chord, ADA636861) by shock-expansion theory against
- * the model's 4 / beta + 4 C2 theta, and that FinSetCalc applies exactly that ratio.</li>
+ * the model's 4 / beta + 4 C2 theta, and that FinSetCalc applies exactly that ratio,</li>
+ * <li>the third-order coefficients of the two faces (Busemann's isentropic C3 and the shock's
+ * C3 - D) against the exact pressures, the flat-plate normal force 2 K1 alpha + 2 K3 alpha^3
+ * against shock-expansion theory up to 10 deg incidence, and that FinSetCalc applies the
+ * cubic term.</li>
  * </ul>
  */
 public class BusemannThicknessLiftTest extends BaseTestCase {
@@ -181,6 +185,117 @@ public class BusemannThicknessLiftTest extends BaseTestCase {
 				double without = new FinSetCalc(fins).calculateFinCNa1(conditions);
 				double ratio = 1 + 2 * FinSetCalc.busemannK2(m) * theta / FinSetCalc.busemannK1(m);
 				assertEquals(ratio, with / without, 1e-9, "M " + m);
+			}
+		} finally {
+			AblationConfig.reset();
+		}
+	}
+
+	/** Busemann's third-order coefficient of an isentropic (Prandtl-Meyer) turn. */
+	private static double c3Isentropic(double m) {
+		double b = Math.sqrt(m * m - 1);
+		return ((GAMMA + 1) * Math.pow(m, 8) + (2 * GAMMA * GAMMA - 7 * GAMMA - 5) * Math.pow(m, 6)
+				+ 10 * (GAMMA + 1) * Math.pow(m, 4) - 12 * m * m + 8) / (6 * Math.pow(b, 7));
+	}
+
+	/** Third-order entropy term of the oblique shock: C3,shock = C3,isentropic - D. */
+	private static double shockEntropyTerm(double m) {
+		double b = Math.sqrt(m * m - 1);
+		return (GAMMA + 1) * Math.pow(m, 4) * ((5 - 3 * GAMMA) * Math.pow(m, 4) + (4 * GAMMA - 12) * m * m + 8)
+				/ (48 * Math.pow(b, 7));
+	}
+
+	/** Barrowman's K3 (1967), which lacks the -12 M^2 term and the shock term. */
+	private static double barrowmanK3(double m) {
+		double b = Math.sqrt(m * m - 1);
+		return ((GAMMA + 1) * Math.pow(m, 8) + (2 * GAMMA * GAMMA - 7 * GAMMA - 5) * Math.pow(m, 6)
+				+ 10 * (GAMMA + 1) * Math.pow(m, 4) + 8) / (6 * Math.pow(b, 7));
+	}
+
+	/**
+	 * Third-order coefficient of the exact surface pressure on one side,
+	 * (Cp - C1 d - C2 d^2) / d^3 at d and d / 2, Richardson-extrapolated so that the
+	 * fourth-order term drops out. A negative {@code sign} takes the expansion side.
+	 */
+	private static double exactThirdOrder(double m, int sign) {
+		double c1 = FinSetCalc.busemannK1(m);
+		double c2 = FinSetCalc.busemannK2(m);
+		double[] g = new double[2];
+		for (int i = 0; i < 2; i++) {
+			double d = sign * 0.004 / (1 << i);
+			g[i] = (exactCp(m, d) - c1 * d - c2 * d * d) / (d * d * d);
+		}
+		return 2 * g[1] - g[0];
+	}
+
+	/**
+	 * The third-order terms of the exact Report 1135 pressures: the expansion side has
+	 * Busemann's isentropic C3 (with its -12 M^2 term), the compression side C3 - D with the
+	 * shock's entropy term D, and FinSetCalc's K3 is their mean, so a plate at incidence has the
+	 * cubic normal-force coefficient 2 K3 = C3,shock + C3,isentropic. Barrowman's K3 was 60 %
+	 * too high at M 1.5.
+	 */
+	@Test
+	public void thirdOrderCoefficientsAreTheExpansionOfTheExactPressure() {
+		for (double m : new double[] { 1.3, 1.5, 2.0, 2.38, 3.0, 4.3, 6.0 }) {
+			double isentropic = exactThirdOrder(m, -1);
+			double shock = exactThirdOrder(m, 1);
+			assertEquals(c3Isentropic(m), isentropic, 3e-3 * isentropic, "C3 isentropic at M " + m);
+			assertEquals(shockEntropyTerm(m), isentropic - shock, 3e-3 * isentropic, "D at M " + m);
+			assertEquals(FinSetCalc.busemannK3(m), (shock + isentropic) / 2, 3e-3 * isentropic,
+					"K3 at M " + m);
+		}
+		assertTrue(barrowmanK3(1.5) / FinSetCalc.busemannK3(1.5) > 1.55);
+	}
+
+	/**
+	 * Large-incidence normal force of a flat plate, 2 K1 alpha + 2 K3 alpha^3, against exact
+	 * shock-expansion theory, c_n = Cp(alpha) - Cp(-alpha), wherever the leading-edge shock is
+	 * attached (alpha below the maximum deflection, 12.1 deg at M 1.5). At 5 deg the
+	 * third-order value is within 0.15 % for M 1.5-4 (Barrowman's K3: +0.7 % at M 1.5), at
+	 * 10 deg within 3 % (the linear term alone is 3-8 % low). Above about M alpha = 1 the series
+	 * loses accuracy (hypersonic similarity; +6 % at M 4 and 20 deg).
+	 */
+	@Test
+	public void flatPlateNormalForceMatchesShockExpansionTheoryAtLargeIncidence() {
+		for (double m : new double[] { 1.5, 2.0, 2.5, 3.0, 4.0 }) {
+			double k1 = FinSetCalc.busemannK1(m);
+			double k3 = FinSetCalc.busemannK3(m);
+			for (double deg : new double[] { 2, 5, 8, 10 }) {
+				double a = Math.toRadians(deg);
+				double exact = exactCp(m, a) - exactCp(m, -a);
+				double model = 2 * k1 * a + 2 * k3 * a * a * a;
+				double tolerance = deg <= 5 ? 1.5e-3 : 0.03;
+				assertEquals(exact, model, tolerance * exact, "M " + m + " alpha " + deg);
+			}
+		}
+	}
+
+	/** FinSetCalc's single-fin CNa carries exactly K3 alpha^2 over the plate's K1. */
+	@Test
+	public void finSetCalcAppliesTheCubicTerm() {
+		Rocket rocket = SupersonicTestRockets.makeBasicFinner();
+		FinSet fins = null;
+		for (RocketComponent c : rocket) {
+			if (c instanceof FinSet) {
+				fins = (FinSet) c;
+			}
+		}
+		fins.setCrossSection(FinSet.CrossSection.SQUARE);
+		double alpha = Math.toRadians(8);
+		try {
+			// Plain 2 / beta, so the ratio isolates the cubic term
+			AblationConfig.disableK1Floor = true;
+			for (double m : new double[] { 1.83, 2.38, 3.15, 4.3 }) {
+				FinSetCalc calc = new FinSetCalc(fins);
+				FlightConditions conditions = new FlightConditions(rocket.getSelectedConfiguration());
+				conditions.setMach(m);
+				conditions.setAOA(0);
+				double cna0 = calc.calculateFinCNa1(conditions);
+				conditions.setAOA(alpha);
+				double cna = calc.calculateFinCNa1(conditions);
+				double expected = FinSetCalc.busemannK3(m) * alpha * alpha / FinSetCalc.busemannK1(m);
+				assertEquals(expected, cna / cna0 - 1, 1e-9, "M " + m);
 			}
 		} finally {
 			AblationConfig.reset();
