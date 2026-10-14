@@ -190,8 +190,8 @@ public final class ObliqueShockSolver {
 		// same args. Read the reference once so the key and value cannot be torn.
 		BetaMaxCacheEntry cached = betaMaxCache;
 		if (cached != null
-				&& Math.abs(m1 - cached.m1) < 1e-12
-				&& Math.abs(gamma - cached.gamma) < 1e-12) {
+				&& Double.doubleToRawLongBits(m1) == Double.doubleToRawLongBits(cached.m1)
+				&& Double.doubleToRawLongBits(gamma) == Double.doubleToRawLongBits(cached.gamma)) {
 			return cached.result;
 		}
 
