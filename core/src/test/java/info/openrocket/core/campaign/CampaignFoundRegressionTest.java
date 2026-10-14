@@ -4,15 +4,23 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.Map;
+
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import info.openrocket.core.aerodynamics.AerodynamicForces;
+import info.openrocket.core.aerodynamics.BarrowmanCalculator;
+import info.openrocket.core.aerodynamics.FlightConditions;
+import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.masscalc.MassCalculator;
+import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
+import info.openrocket.core.rocketcomponent.Transition;
 
 /**
  * Defects found by the aero fuzz campaign ({@link AeroFuzzCampaignTest}), pinned on the random
@@ -161,6 +169,77 @@ public class CampaignFoundRegressionTest {
 	void slenderNoseConeTakesTheWeakShock() {
 		double[] w = worstSteps(9003043, 1.2, 1.8, 0.002);
 		assertTrue(w[0] < 0.02 && w[1] < 0.02, () -> "CNa step " + w[0] + " Cmq step " + w[1]);
+	}
+
+	/** Largest relative change of CD between adjacent points of a Mach sweep at alpha 0. */
+	private static double worstCDStep(long seed, double machA, double machB, double step) {
+		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);
+		AeroProbe probe = new AeroProbe(b.rocket.getSelectedConfiguration());
+		double worst = 0;
+		AeroProbe.Sample prev = probe.eval(machA, 0, 0);
+		int n = (int) Math.round((machB - machA) / step);
+		for (int i = 1; i <= n; i++) {
+			AeroProbe.Sample s = probe.eval(Math.round((machA + i * step) * 1e6) / 1e6, 0, 0);
+			worst = Math.max(worst, Math.abs(s.cd - prev.cd) / Math.max(Math.abs(s.cd), Math.abs(prev.cd)));
+			prev = s;
+		}
+		return worst;
+	}
+
+	/**
+	 * Fuzz round 5: the afterbody wave drag (AfterbodyWaveDrag, round 4) gave contracting
+	 * transitions with a near-vertical end (power, Haack, ellipsoid shapes of small parameter)
+	 * pressure drag coefficients of 1-50 and made the rocket's CD step by 3-9 % per 0.002 of Mach
+	 * (167 findings on 15 of 48,000 rockets, all Transition pressure). Linear theory had been
+	 * applied to slopes of order 10 and to the Mach waves of steep kinks ahead of the afterbody
+	 * (seed 12043402: CD 12.6 at M 1.218, 7.1 at M 1.232; seed 12015431: steps at M 2.67 and 3.84
+	 * as the Mach wave of a short steep shoulder swept the boattail; seed 12033035: CD 0.54 to
+	 * 1.26 over M 0.926-0.950). The sources and pressures are now those of the dividing
+	 * streamline (slope at most 1/2) and each cell's pressure is bounded by the vacuum and
+	 * stagnation values. Seeds 16001615 and 16007538 are from the 8,000-rocket check block
+	 * (CAMPAIGN_SEED 16000000) run before the fix; 16007538 (a blunt power-0.12 nose 2.6 calibers
+	 * ahead of a conical boattail) stepped by 11 % per 0.002 at M 5.7.
+	 */
+	@ParameterizedTest
+	@ValueSource(longs = { 12003416, 12005110, 12007651, 12009630, 12010870, 12015431, 12016636, 12024903,
+			12025624, 12033035, 12034638, 12039835, 12041577, 12043402, 12043823, 16001615, 16007538 })
+	void afterbodyWaveDragIsContinuousInMach(long seed) {
+		double transonic = worstCDStep(seed, 0.85, 1.35, 0.002);
+		assertTrue(transonic < 0.03, () -> "seed " + seed + " CD step " + transonic + " over M 0.85-1.35");
+		double[][] windows = seed == 12015431 ? new double[][] { { 2.60, 2.75 }, { 3.80, 3.90 } }
+				: seed == 16007538 ? new double[][] { { 5.60, 5.75 } } : new double[0][];
+		for (double[] w : windows) {
+			double step = worstCDStep(seed, w[0], w[1], 0.002);
+			assertTrue(step < 0.03, () -> "seed " + seed + " CD step " + step + " over M " + w[0] + "-" + w[1]);
+		}
+	}
+
+	/**
+	 * Fuzz round 5 (see above): the pressure drag of a contracting transition, the weighted sum
+	 * of the afterbody wave drag and the separated (base) charge, stays below the vacuum value
+	 * 2 / (gamma M^2) on its annulus (the pressure on it cannot fall below zero).
+	 */
+	@ParameterizedTest
+	@ValueSource(longs = { 12003416, 12015431, 12033035, 12039835, 12043402, 12043823 })
+	void contractingTransitionPressureDragIsBelowTheVacuumLimit(long seed) {
+		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);
+		FlightConfiguration config = b.rocket.getSelectedConfiguration();
+		AeroProbe probe = new AeroProbe(config);
+		for (double mach : new double[] { 1.0, 1.1, 1.218, 1.5, 2.0, 2.672, 3.844, 6.0 }) {
+			FlightConditions conditions = probe.conditions(mach, 0, 0);
+			Map<RocketComponent, AerodynamicForces> forces = new BarrowmanCalculator().getForceAnalysis(config,
+					conditions, new WarningSet());
+			for (Map.Entry<RocketComponent, AerodynamicForces> e : forces.entrySet()) {
+				if (!(e.getKey() instanceof Transition t) || !(t.getAftRadius() < t.getForeRadius())) {
+					continue;
+				}
+				double annulus = Math.PI * (t.getForeRadius() * t.getForeRadius() - t.getAftRadius() * t.getAftRadius());
+				double vacuum = 2 / (1.4 * mach * mach) * annulus / conditions.getRefArea();
+				double cd = e.getValue().getPressureCD();
+				assertTrue(cd <= vacuum * (1 + 1e-9),
+						() -> "seed " + seed + " " + t.getName() + " M " + mach + ": pressure CD " + cd + " > vacuum " + vacuum);
+			}
+		}
 	}
 
 	/**
