@@ -19,6 +19,7 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.MathUtil;
+import info.openrocket.core.util.ModID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,8 +104,25 @@ public class ShockGeometry {
 	private final double freestreamMach;
 	private final boolean isSupersonic;
 
-	/** Sorted list of local conditions along the body (nose to tail) */
+	/**
+	 * Sorted list of local conditions along the body (nose to tail), or null when the
+	 * stations are interpolated on demand between two cached Mach nodes ({@link #lo},
+	 * {@link #hi}).
+	 */
 	private final List<LocalConditions> stations;
+
+	/*
+	 * On-demand interpolation of a Cache result: station i is lo[i] and hi[i] interpolated
+	 * at t, then blended toward freestream when blending. The arithmetic is exactly that of
+	 * the former eager loop, so every station has the same value whether it is evaluated
+	 * on demand or all at once; the aerodynamic calculators read only a few stations per
+	 * evaluation.
+	 */
+	private final List<LocalConditions> lo;
+	private final List<LocalConditions> hi;
+	private final double t;
+	private final boolean blending;
+	private final double blend;
 
 	/** Aft end of the active body (m from the nose), NaN when not known. */
 	private final double bodyAftX;
@@ -115,6 +133,11 @@ public class ShockGeometry {
 		this.isSupersonic = false;
 		this.stations = Collections.emptyList();
 		this.bodyAftX = Double.NaN;
+		this.lo = null;
+		this.hi = null;
+		this.t = 0;
+		this.blending = false;
+		this.blend = 0;
 	}
 
 	private ShockGeometry(double freestreamMach, List<LocalConditions> stations, double bodyAftX) {
@@ -122,6 +145,31 @@ public class ShockGeometry {
 		this.isSupersonic = true;
 		this.stations = stations;
 		this.bodyAftX = bodyAftX;
+		this.lo = null;
+		this.hi = null;
+		this.t = 0;
+		this.blending = false;
+		this.blend = 0;
+	}
+
+	/** Stations interpolated on demand between the same-layout node lists lo and hi. */
+	private ShockGeometry(double freestreamMach, List<LocalConditions> lo, List<LocalConditions> hi, double t,
+			double bodyAftX) {
+		this.freestreamMach = freestreamMach;
+		this.isSupersonic = true;
+		this.stations = null;
+		this.bodyAftX = bodyAftX;
+		this.lo = lo;
+		this.hi = hi;
+		this.t = t;
+		if (freestreamMach < SHOCK_BLEND_MACH) {
+			double b = (freestreamMach - 1.0) / (SHOCK_BLEND_MACH - 1.0);
+			this.blend = Math.max(0, Math.min(1, b));
+			this.blending = true;
+		} else {
+			this.blend = 0;
+			this.blending = false;
+		}
 	}
 
 	/**
@@ -201,6 +249,24 @@ public class ShockGeometry {
 		private static final int MAX_NODES = 512;
 
 		private List<SymmetricComponent> chainKey = null;
+
+		/*
+		 * Body chain and aft end of the configuration they were built for. Both walk the
+		 * component tree (the aft end through toAbsolute of every active component), and both
+		 * depend only on the tree, the component geometry and the active stages, so they are
+		 * rebuilt only when the configuration, its modID, the rocket's modID or the active
+		 * stage mask changes (as for the sanitizer geometry of BarrowmanCalculator).
+		 */
+		private FlightConfiguration bodyConfig = null;
+		private ModID bodyConfigModID = null;
+		private ModID bodyRocketModID = null;
+		private long bodyStageMask = 0;
+		private List<SymmetricComponent> bodyChain = null;
+		/** Fore-end x of each chain component (computeStations' toAbsolute), built with the first node. */
+		private ChainPositions chainPositions = null;
+		private boolean bodyAftXValid = false;
+		private double bodyAftX = Double.NaN;
+
 		private final Map<Long, List<LocalConditions>> nodes =
 				new LinkedHashMap<>(64, 0.75f, true) {
 					@Override
@@ -221,11 +287,11 @@ public class ShockGeometry {
 			if (mach <= 1.0) {
 				return SUBSONIC;
 			}
-			List<SymmetricComponent> bodyChain = buildBodyChain(configuration);
+			List<SymmetricComponent> bodyChain = bodyChain(configuration);
 			if (bodyChain.isEmpty()) {
 				return SUBSONIC;
 			}
-			if (!sameComponents(bodyChain, chainKey)) {
+			if (bodyChain != chainKey && !sameComponents(bodyChain, chainKey)) {
 				// Staging or a different configuration changes the body chain
 				nodes.clear();
 				chainKey = bodyChain;
@@ -237,30 +303,53 @@ public class ShockGeometry {
 			List<LocalConditions> lo = node(index, bodyChain);
 			List<LocalConditions> hi = node(index + 1, bodyChain);
 
-			List<LocalConditions> stations;
-			if (sameLayout(lo, hi)) {
-				stations = new ArrayList<>(lo.size());
-				for (int i = 0; i < lo.size(); i++) {
-					LocalConditions a = lo.get(i);
-					LocalConditions b = hi.get(i);
-					double localMach = a.localMach + t * (b.localMach - a.localMach);
-					double p = a.pressureRatio + t * (b.pressureRatio - a.pressureRatio);
-					double temp = a.temperatureRatio + t * (b.temperatureRatio - a.temperatureRatio);
-					// q ratio is relative to the freestream Mach, so rebuild it at this Mach
-					stations.add(new LocalConditions(a.x, localMach, p, temp,
-							computeDynamicPressureRatio(localMach, mach, p)));
-				}
-			} else {
-				// The station layout is fixed by the geometry, so this is only a safety net.
-				stations = computeStations(mach, bodyChain);
+			if (!bodyAftXValid) {
+				bodyAftX = computeBodyAftX(configuration);
+				bodyAftXValid = true;
 			}
-			return blendNearSonic(mach, stations, computeBodyAftX(configuration));
+			if (sameLayout(lo, hi)) {
+				// Stations are interpolated (and blended near M 1) when read; see station(int)
+				return new ShockGeometry(mach, lo, hi, t, bodyAftX);
+			}
+			// The station layout is fixed by the geometry, so this is only a safety net.
+			return blendNearSonic(mach, computeStations(mach, bodyChain), bodyAftX);
 		}
 
 		/** Forget all cached nodes (call when the rocket geometry changes). */
 		public void clear() {
 			nodes.clear();
 			chainKey = null;
+			bodyConfig = null;
+			bodyChain = null;
+			chainPositions = null;
+			bodyAftXValid = false;
+		}
+
+		/**
+		 * The body chain of the configuration, rebuilt when the configuration or its active
+		 * stages changed since the last call (which also invalidates the aft end).
+		 */
+		private List<SymmetricComponent> bodyChain(FlightConfiguration configuration) {
+			long stageMask = 0;
+			int stages = configuration.getRocket().getStageCount();
+			for (int i = 0; i < stages; i++) {
+				if (configuration.isStageActive(i)) {
+					stageMask |= 1L << (i & 63);
+				}
+			}
+			ModID configModID = configuration.getModID();
+			ModID rocketModID = configuration.getRocket().getModID();
+			if (bodyChain == null || bodyConfig != configuration || bodyConfigModID != configModID
+					|| bodyRocketModID != rocketModID || bodyStageMask != stageMask) {
+				bodyChain = buildBodyChain(configuration);
+				bodyConfig = configuration;
+				bodyConfigModID = configModID;
+				bodyRocketModID = rocketModID;
+				bodyStageMask = stageMask;
+				chainPositions = null;
+				bodyAftXValid = false;
+			}
+			return bodyChain;
 		}
 
 		private List<LocalConditions> node(long index, List<SymmetricComponent> bodyChain) {
@@ -268,7 +357,10 @@ public class ShockGeometry {
 			if (stations == null) {
 				// Node 0 sits exactly on M = 1, where no shock can form; evaluate it just above.
 				double nodeMach = Math.max(1.0 + index * MACH_STEP, 1.0 + 1e-6);
-				stations = Collections.unmodifiableList(computeStations(nodeMach, bodyChain));
+				if (chainPositions == null || chainPositions.chain != bodyChain) {
+					chainPositions = new ChainPositions(bodyChain);
+				}
+				stations = Collections.unmodifiableList(computeStations(nodeMach, bodyChain, chainPositions));
 				nodes.put(index, stations);
 			}
 			return stations;
@@ -309,38 +401,39 @@ public class ShockGeometry {
 	 * @return local flow conditions at that position
 	 */
 	public LocalConditions getConditionsAt(double x) {
-		if (!isSupersonic || stations.isEmpty()) {
+		int n = getStationCount();
+		if (!isSupersonic || n == 0) {
 			return new LocalConditions(x, freestreamMach > 0 ? freestreamMach : 0.3,
 					1.0, 1.0, 1.0);
 		}
 
 		// Before first station: use first station values
-		if (x <= stations.get(0).x) {
-			LocalConditions first = stations.get(0);
+		if (x <= stationX(0)) {
+			LocalConditions first = station(0);
 			return new LocalConditions(x, first.localMach, first.pressureRatio,
 					first.temperatureRatio, first.dynamicPressureRatio);
 		}
 
 		// After last station: use last station values
-		if (x >= stations.get(stations.size() - 1).x) {
-			LocalConditions last = stations.get(stations.size() - 1);
+		if (x >= stationX(n - 1)) {
+			LocalConditions last = station(n - 1);
 			return new LocalConditions(x, last.localMach, last.pressureRatio,
 					last.temperatureRatio, last.dynamicPressureRatio);
 		}
 
 		// Binary search for the enclosing interval (stations sorted by x)
-		int lo = 0, hi = stations.size() - 1;
+		int lo = 0, hi = n - 1;
 		while (hi - lo > 1) {
 			int mid = (lo + hi) >>> 1;
-			if (stations.get(mid).x <= x) {
+			if (stationX(mid) <= x) {
 				lo = mid;
 			} else {
 				hi = mid;
 			}
 		}
 
-		LocalConditions s1 = stations.get(lo);
-		LocalConditions s2 = stations.get(hi);
+		LocalConditions s1 = station(lo);
+		LocalConditions s2 = station(hi);
 		double dx = s2.x - s1.x;
 
 		// Guard against division by zero when two stations share the same x
@@ -386,13 +479,52 @@ public class ShockGeometry {
 	 * @return the number of computed stations
 	 */
 	public int getStationCount() {
-		return stations.size();
+		return stations != null ? stations.size() : lo.size();
+	}
+
+	/** Axial position of station i (that of the lower node; both nodes share the layout). */
+	private double stationX(int i) {
+		return stations != null ? stations.get(i).x : lo.get(i).x;
+	}
+
+	/**
+	 * Station i. For an interpolated geometry this is the Mach interpolation between the
+	 * two cached nodes followed by the near-sonic blend of {@link #blendNearSonic}, with
+	 * the same operations in the same order.
+	 */
+	private LocalConditions station(int i) {
+		if (stations != null) {
+			return stations.get(i);
+		}
+		LocalConditions a = lo.get(i);
+		LocalConditions b = hi.get(i);
+		double mach = freestreamMach;
+		double localMach = a.localMach + t * (b.localMach - a.localMach);
+		double p = a.pressureRatio + t * (b.pressureRatio - a.pressureRatio);
+		double temp = a.temperatureRatio + t * (b.temperatureRatio - a.temperatureRatio);
+		// q ratio is relative to the freestream Mach, so rebuild it at this Mach
+		double q = computeDynamicPressureRatio(localMach, mach, p);
+		if (!blending) {
+			return new LocalConditions(a.x, localMach, p, temp, q);
+		}
+		double bMach = mach + blend * (localMach - mach);
+		double bP = 1.0 + blend * (p - 1.0);
+		double bT = 1.0 + blend * (temp - 1.0);
+		double bQ = 1.0 + blend * (q - 1.0);
+		return new LocalConditions(a.x, bMach, bP, bT, bQ);
 	}
 
 	/**
 	 * @return unmodifiable list of all computed stations
 	 */
 	public List<LocalConditions> getStations() {
+		if (stations == null) {
+			List<LocalConditions> all = new ArrayList<>(lo.size());
+			for (int i = 0; i < lo.size(); i++) {
+				all.add(station(i));
+			}
+			return Collections.unmodifiableList(all);
+		}
 		return Collections.unmodifiableList(stations);
 	}
 
@@ -467,12 +599,41 @@ public class ShockGeometry {
 		double pRatio = 1.0;
 		double tRatio = 1.0;
 		double p0Ratio = 1.0;
+		/** Expansion limit of {@link #turn} and its Prandtl-Meyer angle, set on first use. */
+		private boolean expansionLimitSet = false;
+		private double machLimit;
+		private double nuLimit;
 
 		FlowState(double freestreamMach) {
 			this.freestreamMach = freestreamMach;
 			this.mach = freestreamMach;
 			this.p0OverPInf = isentropicPressureRatio(freestreamMach);
 			this.t0OverTInf = 1.0 + 0.5 * (GAMMA - 1.0) * freestreamMach * freestreamMach;
+		}
+
+		/**
+		 * Mach number at which the expanding stream reaches MIN_EXPANSION_TEMPERATURE_RATIO of
+		 * the freestream static temperature (see {@link #turn}). It depends on the freestream
+		 * only, so it and its Prandtl-Meyer angle are evaluated once per march.
+		 */
+		double expansionMachLimit() {
+			setExpansionLimit();
+			return machLimit;
+		}
+
+		/** Prandtl-Meyer angle of {@link #expansionMachLimit()}. */
+		double expansionNuLimit() {
+			setExpansionLimit();
+			return nuLimit;
+		}
+
+		private void setExpansionLimit() {
+			if (!expansionLimitSet) {
+				machLimit = Math.sqrt(2.0 / (GAMMA - 1.0)
+						* (t0OverTInf / MIN_EXPANSION_TEMPERATURE_RATIO - 1.0));
+				nuLimit = PrandtlMeyerExpansion.nu(machLimit, GAMMA);
+				expansionLimitSet = true;
+			}
 		}
 
 		/** Isentropically set the static pressure, keeping p0 and T0. */
@@ -527,6 +688,36 @@ public class ShockGeometry {
 	 */
 	private static List<LocalConditions> computeStations(double mach,
 			List<SymmetricComponent> bodyChain) {
+		return computeStations(mach, bodyChain, new ChainPositions(bodyChain));
+	}
+
+	/**
+	 * Fore-end axial positions of the components of a body chain, as computeStations reads
+	 * them (the first absolute instance location). They depend on the geometry only, not on
+	 * the Mach number, so a {@link Cache} evaluates them once for all of its Mach nodes.
+	 */
+	private static final class ChainPositions {
+		final List<SymmetricComponent> chain;
+		/** Whether the component has an absolute location (computeStations skips it if not). */
+		final boolean[] located;
+		final double[] x;
+
+		ChainPositions(List<SymmetricComponent> chain) {
+			this.chain = chain;
+			this.located = new boolean[chain.size()];
+			this.x = new double[chain.size()];
+			for (int i = 0; i < chain.size(); i++) {
+				CoordinateIF[] absCoords = chain.get(i).toAbsolute(Coordinate.NUL);
+				if (absCoords != null && absCoords.length > 0) {
+					located[i] = true;
+					x[i] = absCoords[0].getX();
+				}
+			}
+		}
+	}
+
+	private static List<LocalConditions> computeStations(double mach,
+			List<SymmetricComponent> bodyChain, ChainPositions positions) {
 		List<LocalConditions> stations = new ArrayList<>();
 
 		FlowState flow = new FlowState(mach);
@@ -545,12 +736,12 @@ public class ShockGeometry {
 		double recoveryP = 1.0;
 		double recoveryLambda = 1.0;
 
-		for (SymmetricComponent comp : bodyChain) {
-			CoordinateIF[] absCoords = comp.toAbsolute(Coordinate.NUL);
-			if (absCoords == null || absCoords.length == 0) {
+		for (int chainIndex = 0; chainIndex < bodyChain.size(); chainIndex++) {
+			SymmetricComponent comp = bodyChain.get(chainIndex);
+			if (!positions.located[chainIndex]) {
 				continue;
 			}
-			double compX = absCoords[0].getX();
+			double compX = positions.x[chainIndex];
 			double compLength = comp.getLength();
 
 			if (compLength < 1e-6) {
@@ -743,15 +934,19 @@ public class ShockGeometry {
 				// the corner anyway. The fan is therefore cut where the static temperature falls
 				// to MIN_EXPANSION_TEMPERATURE_RATIO of freestream, which leaves every ordinary
 				// expansion (boattails, shoulders at moderate Mach) untouched.
-				double machLimit = Math.sqrt(2.0 / (GAMMA - 1.0)
-						* (flow.t0OverTInf / MIN_EXPANSION_TEMPERATURE_RATIO - 1.0));
-				if (flow.mach >= machLimit) {
+				if (flow.mach >= flow.expansionMachLimit()) {
 					return;
 				}
-				double nuLimit = PrandtlMeyerExpansion.nu(machLimit, GAMMA);
+				double nuLimit = flow.expansionNuLimit();
 				double nu1 = PrandtlMeyerExpansion.nu(flow.mach, GAMMA);
 				double effectiveTurn = Math.min(turnAngle, nuLimit - nu1);
-				double newMach = PrandtlMeyerExpansion.downstreamMach(flow.mach, effectiveTurn, GAMMA);
+				// = PrandtlMeyerExpansion.downstreamMach(flow.mach, effectiveTurn, GAMMA) (M >= 1
+				// here), reusing nu1 = nu(M) instead of evaluating it a second time
+				if (effectiveTurn < 0.0) {
+					throw new IllegalArgumentException("Expansion angle must be >= 0, got " + effectiveTurn);
+				}
+				double newMach = effectiveTurn == 0.0 ? flow.mach
+						: PrandtlMeyerExpansion.machFromNu(nu1 + effectiveTurn, GAMMA);
 				if (Double.isFinite(newMach) && newMach > 0) {
 					flow.setMach(newMach);
 				} else {

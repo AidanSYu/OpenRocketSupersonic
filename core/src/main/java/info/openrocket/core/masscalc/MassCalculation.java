@@ -2,6 +2,7 @@ package info.openrocket.core.masscalc;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 
 import info.openrocket.core.motor.Motor;
@@ -441,11 +442,28 @@ public class MassCalculation {
 		
 		// iterate over the aggregated instances for the whole tree.
 		MassCalculation children = this.copy(component, parentTransform );
+		final List<RocketComponent> componentChildren = 0 < instanceCount ? component.getChildren() : List.of();
+		final boolean[] motorless = new boolean[componentChildren.size()];
+		for (int i = 0; i < motorless.length; i++) {
+			motorless[i] = !hasMotorMount(componentChildren.get(i));
+		}
 		for( int instanceNumber = 0; instanceNumber < instanceCount; ++instanceNumber) {
-			CoordinateIF currentLocation = instanceLocations[instanceNumber];
-			Transformation currentTransform = parentTransform.applyTransformation( Transformation.getTranslationTransform( currentLocation ));
+			Transformation currentTransform = null;
 			
-			for (RocketComponent child : component.getChildren()) {
+			for (int childIndex = 0; childIndex < motorless.length; childIndex++) {
+				final RocketComponent child = componentChildren.get(childIndex);
+				if (motorless[childIndex]) {
+					// With no motor mount in the child's subtree its calculateMotors() merges
+					// nothing (the children's sum stays at zero mass, below MIN_MASS) and returns
+					// an empty calculation: CM Coordinate.ZERO, no bodies. Merging that result is
+					// exactly this addMass; the recursion and its instance transforms are skipped.
+					children.addMass(Coordinate.ZERO);
+					continue;
+				}
+				if (currentTransform == null) {
+					CoordinateIF currentLocation = instanceLocations[instanceNumber];
+					currentTransform = parentTransform.applyTransformation( Transformation.getTranslationTransform( currentLocation ));
+				}
 				// child data, relative to rocket reference frame
 				MassCalculation eachChild = copy( child, currentTransform);
 				
@@ -472,6 +490,22 @@ public class MassCalculation {
 		return this;
 	}
 	
+	/**
+	 * @return whether {@code component} or any component below it is a motor mount. Read from
+	 *         the live tree on every call (a few dozen flag reads), so it cannot go stale.
+	 */
+	private static boolean hasMotorMount(RocketComponent component) {
+		if (component.isMotorMount()) {
+			return true;
+		}
+		for (RocketComponent child : component.getChildren()) {
+			if (hasMotorMount(child)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/** 
 	 * MOI Calculation needs to be a two-step process:
 	 * (1) calculate overall Center-of-Mass (CM) first (down inline with data-gathering)
