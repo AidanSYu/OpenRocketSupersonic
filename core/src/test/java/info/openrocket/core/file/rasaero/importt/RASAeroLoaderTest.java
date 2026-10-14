@@ -101,7 +101,8 @@ public class RASAeroLoaderTest extends BaseTestCase {
 
             //// Sustainer
             NoseCone nose = (NoseCone) noseCone;
-            ExternalComponent.Finish expectedRasaeroSmoothFinish = ExternalComponent.Finish.OPTIMUM;
+            // RASAero II Users Manual p. 53, Table 1: "Smooth (Zero Roughness)" is 0.0 in sand roughness.
+            ExternalComponent.Finish expectedRasaeroSmoothFinish = ExternalComponent.Finish.MIRROR;
             assertEquals(Transition.Shape.OGIVE, nose.getShapeType());
             assertEquals(0.0125, nose.getBaseRadius(), EPSILON);
             assertEquals(0.1, nose.getLength(), EPSILON);
