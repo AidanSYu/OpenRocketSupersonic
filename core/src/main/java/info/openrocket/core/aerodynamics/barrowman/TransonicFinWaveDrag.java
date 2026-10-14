@@ -21,7 +21,7 @@ package info.openrocket.core.aerodynamics.barrowman;
  * <ul>
  * <li>{@link #riseFactor}: the subsonic flank normalised by its value at M = 1, i.e. how much of
  * the sonic wave drag a fin carries at a subsonic Mach number. It starts where the chart starts
- * (xi = -1.5, the onset of the drag rise, e.g. M 0.83 at t/c 0.05 and M 0.95 at t/c 0.02) and
+ * (xi = -1.5, the onset of the drag rise, e.g. M 0.83 at t/c 0.05 and M 0.91 at t/c 0.02) and
  * reaches 1 at M = 1.</li>
  * <li>{@link #sonicPlanformCD}: the wave drag at M = 1 of an unswept wing, (t/c)^(5/3) F(0, a).
  * Linear theory, whose value is used above M 1.2, is singular at M = 1 for an unswept edge; the
@@ -133,9 +133,38 @@ public final class TransonicFinWaveDrag {
 		if (!(f0 > 0)) {
 			return 0.0;
 		}
-		double r = similarityFunction(xi(mach, tau), a) / f0;
+		double xi = xi(mach, tau);
+		if (xi <= SONIC_FAIRING_XI) {
+			return Math.min(Math.max(similarityFunction(xi, a) / f0, 0.0), 1.0);
+		}
+		// Sonic fairing: a cubic in M from the chart at xi = SONIC_FAIRING_XI (value and slope) to
+		// 1 with zero slope at M = 1, the slope clipped to keep it monotone.
+		double cbrt = Math.cbrt(tau);
+		double mj = Math.sqrt(1.0 - Math.pow(SONIC_FAIRING_XI * cbrt, 2));
+		double h = 1.0 - mj;
+		double yj = similarityFunction(SONIC_FAIRING_XI, a) / f0;
+		double dxi = 1e-4;
+		double dFdXi = (similarityFunction(SONIC_FAIRING_XI + dxi, a) - similarityFunction(SONIC_FAIRING_XI - dxi, a))
+				/ (2 * dxi * f0);
+		// dxi/dM = -M / (xi (t/c)^(2/3)) on the subsonic side
+		double mSlope = dFdXi * (-mj / (SONIC_FAIRING_XI * cbrt * cbrt));
+		mSlope = Math.min(Math.max(mSlope, 0.0), 3.0 * (1.0 - yj) / h);
+		double t = (mach - mj) / h;
+		double t2 = t * t;
+		double t3 = t2 * t;
+		double r = (2 * t3 - 3 * t2 + 1) * yj + (t3 - 2 * t2 + t) * h * mSlope + (-2 * t3 + 3 * t2);
 		return Math.min(Math.max(r, 0.0), 1.0);
 	}
+
+	/**
+	 * Start, in xi, of the sonic fairing of {@link #riseFactor}. The chart is drawn against
+	 * sqrt|M^2 - 1|, and its low-aspect-ratio curves cross xi = 0 with a finite slope, which in Mach
+	 * is an infinite one at M = 1; transonic theory gives a finite dC_D/dM there (Hoerner 1965,
+	 * Eq. 16-26). Over the last half unit of xi (M 0.98 to 1 at t/c 0.05) the rise is therefore
+	 * faired in M, C1 at both ends. Welsh's 60 deg delta wings (NACA TN 3650, Fig. 6) rise this
+	 * smoothly, and more slowly than the chart, through M 0.975-1.0.
+	 */
+	static final double SONIC_FAIRING_XI = -0.5;
 
 	/**
 	 * Wave drag at M = 1 of an unswept wing of the chart's section family, referenced to the

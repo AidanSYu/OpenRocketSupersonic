@@ -242,6 +242,17 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_TRANSONIC_FIN_WAVE_DRAG}. */
 	public static volatile boolean transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 
+	/**
+	 * Production default of {@link #afterbodyWaveDrag}: a contracting transition with attached
+	 * flow carries wave drag from linearized supersonic theory (DATCOM 4.2.3.1 Method 1), developed
+	 * through the transonic range by DATCOM Figs. 4.2.3.1-25 and -26
+	 * ({@code barrowman.AfterbodyWaveDrag}). OFF restores upstream's zero pressure drag for
+	 * boattails of fineness 3 or more.
+	 */
+	public static final boolean DEFAULT_AFTERBODY_WAVE_DRAG = true;
+	/** See {@link #DEFAULT_AFTERBODY_WAVE_DRAG}. */
+	public static volatile boolean afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -289,6 +300,7 @@ public final class AblationConfig {
 		rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 		twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 		transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
+		afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -317,7 +329,8 @@ public final class AblationConfig {
 				|| laminarRunHaircut != DEFAULT_LAMINAR_RUN_HAIRCUT
 				|| rasaeroSmoothAsOptimumPaint != DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT
 				|| twoDimensionalFinBaseDrag != DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG
-				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
+				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG
+				|| afterbodyWaveDrag != DEFAULT_AFTERBODY_WAVE_DRAG;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
@@ -398,5 +411,9 @@ public final class AblationConfig {
 
 	public static void setTransonicFinWaveDrag(boolean value) {
 		transonicFinWaveDrag = value;
+	}
+
+	public static void setAfterbodyWaveDrag(boolean value) {
+		afterbodyWaveDrag = value;
 	}
 }

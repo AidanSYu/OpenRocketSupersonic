@@ -1537,6 +1537,9 @@ public class FinSetCalc extends RocketComponentCalc {
 
 	// ==================== Transonic thickness wave drag ====================
 
+	/** Highest Mach number of the subsonic regime kept as upstream OpenRocket's (no wave drag). */
+	private static final double SUBSONIC_PARITY_MACH = 0.8;
+
 	/** Mach number just above 1 at which linear theory's sonic limit is evaluated. */
 	private static final double WAVE_SONIC_LIMIT_MACH = 1.0 + 1e-3;
 
@@ -1553,7 +1556,9 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * similarity value applies.</li>
 	 * <li>Below M = 1 the drag is W1 times the subsonic flank of the transonic similarity
 	 * function, normalised at M = 1 ({@link TransonicFinWaveDrag#riseFactor}); zero below the
-	 * onset of the rise.</li>
+	 * onset of the rise, and zero at and below M 0.8, the subsonic regime this code keeps as
+	 * upstream's (only fins thicker than about 6 % of the chord start the rise below M 0.8; for
+	 * them the flank is taken up from its M 0.8 value).</li>
 	 * <li>From M = 1 to M 1.2 (the end of DATCOM's transonic range) a cubic Hermite joins W1,
 	 * with zero slope, to linear theory's value and slope at M 1.2.</li>
 	 * </ul>
@@ -1571,7 +1576,14 @@ public class FinSetCalc extends RocketComponentCalc {
 		double a = (ar > 0 ? ar : 0.0) * Math.cbrt(tau);
 		double sonic = sonicWaveDragPlanformCD(tau, a);
 		if (mach <= 1.0) {
-			return sonic * TransonicFinWaveDrag.riseFactor(mach, tau, a);
+			if (mach <= SUBSONIC_PARITY_MACH) {
+				return 0.0;
+			}
+			// Fins thicker than about 6 % start the rise below M 0.8, where this code keeps upstream
+			// OpenRocket's subsonic drag; the flank is taken up from its value at M 0.8.
+			double r0 = TransonicFinWaveDrag.riseFactor(SUBSONIC_PARITY_MACH, tau, a);
+			double r = TransonicFinWaveDrag.riseFactor(mach, tau, a);
+			return sonic * (r0 > 0 ? Math.max(0.0, (r - r0) / (1.0 - r0)) : r);
 		}
 		double fHigh = waveDragPlanformCD(WAVE_DRAG_HIGH);
 		double dfHigh = (waveDragPlanformCD(WAVE_DRAG_HIGH + 0.01) - fHigh) / 0.01;

@@ -137,6 +137,9 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 */
 	private final double[] profileRadius;
 	private final double jorgensenEta;
+	private final SymmetricComponent symmetricComponent;
+	/** Wave drag of this afterbody, built on first use ({@link #afterbodyWaveCD}). */
+	private volatile AfterbodyWaveDrag afterbodyWave;
 
 	/** Mach band over which the supersonic nose-cylinder lift is faded in (C1 at M 1). */
 	private static final double NOSE_CYLINDER_BLEND_LOW = 1.0;
@@ -160,6 +163,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			throw new IllegalArgumentException("Illegal component type " + c);
 		}
 		SymmetricComponent component = (SymmetricComponent) c;
+		symmetricComponent = component;
 
 		length = component.getLength();
 		if (length > 0) {
@@ -585,6 +589,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 					cd = cd * (3 - fineness) / 2;
 				}
 			}
+			cd += afterbodyWaveCD(conditions);
 		} else {
 			// Nose cones and expanding transitions (shoulders, flares). An expanding
 			// transition is a concave turn into the flow: it compresses the flow
@@ -596,6 +601,39 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		// Forward-facing steps onto this component are charged once, as stagnation
 		// pressure on the step annulus, by BarrowmanDragCalculator.calculatePressureCD.
 		return Double.isFinite(cd) ? cd : 0;
+	}
+
+	/**
+	 * Wave drag of a contracting transition whose flow stays attached, referenced to the
+	 * reference area ({@link AfterbodyWaveDrag}; {@link AblationConfig#afterbodyWaveDrag}).
+	 * <p>
+	 * The upstream boattail charge above takes the flow as attached (no pressure drag) at a
+	 * fineness length / (d_fore - d_aft) of 3 or more and as fully separated (the base drag on the
+	 * annulus) at 1 or less, linearly in between. With attached flow the contraction is an
+	 * expansion in supersonic flow and carries wave drag, which the subsonic attached-flow charge
+	 * of zero leaves out: the NACA RM-10's parabolic afterbody (fineness 12) has 0.020-0.023 of
+	 * pressure drag on the body frontal area at M 1.5-2 (Evans, NACA Report 1160, Fig. 6: forebody
+	 * pressure drag 0.042-0.045, half of it the nose's). The wave drag is weighted by the same
+	 * attached fraction, (fineness - 1) / 2 clamped to [0, 1], so the charge stays continuous in
+	 * the geometry; steep boattails (fineness 1 or less) are unchanged.
+	 */
+	private double afterbodyWaveCD(FlightConditions conditions) {
+		if (!AblationConfig.afterbodyWaveDrag || !(fineness > 1) || length < 0.001) {
+			return 0;
+		}
+		double mach = conditions.getMach();
+		if (mach < 0.8) {
+			return 0;
+		}
+		AfterbodyWaveDrag wave = afterbodyWave;
+		if (wave == null) {
+			wave = new AfterbodyWaveDrag(symmetricComponent);
+			afterbodyWave = wave;
+		}
+		double weight = Math.min((fineness - 1) / 2, 1.0);
+		double refArea = conditions.getRefArea();
+		double cd = weight * wave.dragArea(mach) / refArea;
+		return Double.isFinite(cd) && refArea > 1e-12 ? Math.max(cd, 0) : 0;
 	}
 
 	/**
