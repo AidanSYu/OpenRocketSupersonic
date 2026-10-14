@@ -201,8 +201,8 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.443436",
 			"1.0,  0.500060", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.476853)
-			"1.5,  0.505183", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.433068)
-			"2.0,  0.453116", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.378891)
+			"1.5,  0.494181", // finite-panel fin lift, lane I round 4 (was 0.505183)
+			"2.0,  0.445288", // finite-panel fin lift, lane I round 4 (was 0.453116)
 			"3.0,  0.385955", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.320292)
 			"5.0,  0.335552", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.263184)
 	})
