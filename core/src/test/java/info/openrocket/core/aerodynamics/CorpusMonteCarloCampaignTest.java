@@ -71,8 +71,8 @@ public class CorpusMonteCarloCampaignTest {
 	record Task(int flight, String mode, int run) {
 	}
 
-	/** Apogee in feet, or NaN if the flight failed. */
-	static double fly(PerfCorpus.FlightCase fc, Task t) {
+	/** Apogee in feet (as a baro altimeter would read it for a Baro record), or NaN if the flight failed. */
+	static double fly(PerfCorpus.FlightCase fc, Task t, boolean baro) {
 		try {
 			PerfCorpus.Prepared p = fc.prepare();
 			double thrust = 1, mass = 1;
@@ -98,7 +98,12 @@ public class CorpusMonteCarloCampaignTest {
 				}
 			}
 			p.simulation.simulate(new Dispersion(thrust, mass));
-			return p.simulation.getSimulatedData().getMaxAltitude() * 3.28084;
+			double apogee = p.simulation.getSimulatedData().getMaxAltitude();
+			// a barometric record is compared as the reading of a standard-atmosphere altimeter
+			if (baro) {
+				apogee = SimVRealBenchmarkTest.baroIndicatedApogee(p.simulation.getOptions(), apogee);
+			}
+			return apogee * 3.28084;
 		} catch (Throwable e) {
 			return Double.NaN;
 		}
@@ -127,7 +132,8 @@ public class CorpusMonteCarloCampaignTest {
 		}
 		long t0 = System.nanoTime();
 		List<Double> apogees = Campaign.parallel("montecarlo", tasks.size(),
-				i -> fly(flights.get(tasks.get(i).flight), tasks.get(i)));
+				i -> fly(flights.get(tasks.get(i).flight), tasks.get(i),
+						cases.get(tasks.get(i).flight).dataSource.equals("Baro")));
 		double wall = (System.nanoTime() - t0) * 1e-9;
 
 		Map<String, List<Double>> by = new HashMap<>();

@@ -192,8 +192,8 @@ public class FinSetCalc extends RocketComponentCalc {
 		double localMach = mach;
 		ShockGeometry.LocalConditions local = getLocalConditions(shockGeometry);
 		if (local != null) {
-			double w = localFlowWeight(local.localMach - mach);
-			localMach = mach + w * (local.localMach - mach);
+			double deltaMach = transonicLocalMachCorrection(mach, local.localMach);
+			localMach = mach + localFlowWeight(deltaMach) * deltaMach;
 		}
 
 		//////// Calculate CNa. /////////
@@ -511,6 +511,52 @@ public class FinSetCalc extends RocketComponentCalc {
 
 	public double getMidchordPos() {
 		return macLead + 0.5 * macLength;
+	}
+
+	/**
+	 * Freestream Mach number from which the local-Mach correction at the fin station has its
+	 * full shock-expansion value; see {@link #transonicLocalMachCorrection}.
+	 */
+	static final double LOCAL_MACH_TRANSONIC_FULL = 1.3;
+
+	/**
+	 * Local-minus-freestream Mach number at the fin station, faded in over the transonic band
+	 * M 1 to {@link #LOCAL_MACH_TRANSONIC_FULL} by a smoothstep.
+	 * <p>
+	 * {@link ShockGeometry} marches the surface flow by shock-expansion theory, which needs a
+	 * supersonic stream behind the nose shock. Just above M 1 the bow shock stands detached and
+	 * the march starts from sonic flow at the first convex turn, so the unblended station Mach
+	 * number behind a nose or a reducer is already that of a fully expanded supersonic stream
+	 * (up to 3.7 at M 1.001 on the fuzz campaign rockets) and changes little with freestream
+	 * Mach. ShockGeometry fades it in linearly over M 1.0-1.1, so the Mach number at the fins
+	 * rose by up to 25 per unit freestream Mach and the fin CNa changed by 3-12 % per 0.002 of
+	 * Mach (fuzz round 4, seeds 5024119, 9001031 and others), well inside the transonic band.
+	 * <p>
+	 * Measured transonic flows do the opposite: the local Mach number on a body surface is
+	 * stationary at M 1 and stays nearly constant somewhat below and above it, the "Mach number
+	 * freeze" (Bryson, NACA TN 2560 / Report 1094, interferometry on wedge and circular-arc
+	 * sections). The station correction is therefore applied with
+	 * zero slope at M 1 and reaches its full value only where the fin model also completes its
+	 * other transonic-to-supersonic changes ({@code CARRYOVER_MACH_FULL} and
+	 * {@code TS_MACH_FULL}, M 1.3; the slender-body methods of NACA Report 1307 and DATCOM
+	 * 4.3.1.2 are used below it). The near-sonic blend of ShockGeometry is divided out first,
+	 * so that from M 1.3 on the correction is exactly the one used before and below M 1 the
+	 * fin keeps freestream Mach.
+	 *
+	 * @param mach          freestream Mach number
+	 * @param stationMach   local Mach number of the fin station from ShockGeometry
+	 * @return local minus freestream Mach number to apply at the fin
+	 */
+	static double transonicLocalMachCorrection(double mach, double stationMach) {
+		if (mach >= LOCAL_MACH_TRANSONIC_FULL) {
+			return stationMach - mach;
+		}
+		double blend = ShockGeometry.nearSonicBlend(mach);
+		if (blend <= 0) {
+			return 0;
+		}
+		double unblended = (stationMach - mach) / blend;
+		return smoothstep((mach - 1.0) / (LOCAL_MACH_TRANSONIC_FULL - 1.0)) * unblended;
 	}
 
 	/**
