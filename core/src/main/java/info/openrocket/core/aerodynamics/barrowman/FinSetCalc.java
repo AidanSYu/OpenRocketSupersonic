@@ -296,7 +296,14 @@ public class FinSetCalc extends RocketComponentCalc {
 		forces.setCrollDamp(calculateDampingMoment(conditions));
 		forces.setCroll(forces.getCrollForce() - forces.getCrollDamp());
 
-		forces.setCN(cna * MathUtil.min(conditions.getAOA(), STALL_ANGLE));
+		// Normal force at the effective incidence. In base-first flight (alpha near 180 deg)
+		// the stream meets the fins edge-on again from behind, at an incidence of
+		// pi - alpha, so the attached lift falls back to zero at alpha = 180 deg, exactly as
+		// it does at alpha = 0 (the panel is symmetric; its normal force keeps the sign of
+		// the crossflow, sin(alpha) &gt; 0, throughout). Holding the stall plateau
+		// cna * 20 deg all the way to 180 deg left a finite fin normal force in purely axial
+		// reversed flow, which the body crossflow (sin^2 alpha) cannot balance near 180 deg.
+		forces.setCN(cna * MathUtil.min(conditions.getAOA(), Math.PI - conditions.getAOA(), STALL_ANGLE));
 		forces.setCP(new Coordinate(x, 0, 0, cna));
 		forces.setCm(forces.getCN() * x / conditions.getRefLength());
 
