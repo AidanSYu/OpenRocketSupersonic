@@ -18,6 +18,7 @@ import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.MathUtil;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,6 +49,13 @@ public class ShockGeometry {
 
 	/** Minimum angle change to trigger shock/expansion computation (radians) */
 	private static final double MIN_TURN_ANGLE = 1e-6;
+
+	/**
+	 * Lowest static temperature, as a fraction of freestream, to which a Prandtl-Meyer
+	 * expansion is followed (see {@link #turn}): about 20-30 K, the condensation point of
+	 * nitrogen, below which the perfect-gas expansion no longer describes air.
+	 */
+	private static final double MIN_EXPANSION_TEMPERATURE_RATIO = 0.1;
 
 	/** Upper Mach limit for smooth shock geometry activation blending.
 	 *  Below M=1.0: no shock geometry. Above this: full corrections.
@@ -523,7 +531,11 @@ public class ShockGeometry {
 
 		FlowState flow = new FlowState(mach);
 
+		// Direction of the surface stream (rad from the axis): the surface angle, except on a
+		// separated aft-facing surface, where it is the free-shear-layer angle.
 		double prevSurfaceAngle = 0;
+		// Mach number where the current aft-facing run began, NaN while not on one.
+		double aftStartMach = Double.NaN;
 		boolean hadInitialShock = false;
 
 		// Active pressure recovery along consecutive cylindrical segments: the
@@ -596,14 +608,39 @@ public class ShockGeometry {
 						surfAngle = Math.min(surfAngle, prevSurfaceAngle);
 					}
 
-					// Compute turning from previous station
-					double turnAngle = prevSurfaceAngle - surfAngle;
-					if (flow.mach >= 1.0) {
-						turn(flow, turnAngle);
+					// On an aft-facing surface the stream separates once it has turned by the
+					// Chapman-Korst angle and then runs along the free shear layer instead of
+					// the wall (separationTurnAngle); the flow direction, not the surface,
+					// sets the turning here and at the reattachment corner downstream.
+					double flowAngle = surfAngle;
+					if (surfAngle < 0) {
+						if (Double.isNaN(aftStartMach)) {
+							aftStartMach = Math.max(flow.mach, 1.0);
+						}
+						flowAngle = Math.max(surfAngle, -separationTurnAngle(aftStartMach));
+					} else {
+						aftStartMach = Double.NaN;
 					}
 
+					// Compute turning from previous station
+					double turnAngle = prevSurfaceAngle - flowAngle;
+					if (flow.mach < 1.0 && turnAngle > MIN_TURN_ANGLE) {
+						// Subsonic surface flow behind a detached (normal) shock accelerates to
+						// sonic speed where the surface first turns away from it and expands
+						// supersonically beyond, as on a blunt body (Anderson, "Modern
+						// Compressible Flow", sec. 4.16 / 12.6) -- the rule already applied at a
+						// corner onto a cylinder below. Without it a shaped nose (ogive, Haack,
+						// ellipsoid, power) behind a detached tip shock never re-expanded, while
+						// just above the detachment Mach, where the attached cone shock leaves
+						// the surface flow at about M 1, the same nose expanded by the full
+						// tip angle: the local Mach at the shoulder jumped (e.g. 1.0 -> 1.57
+						// for an L/D 2 ellipsoid at M 1.19) and with it the CNa of fins behind.
+						flow.setMach(1.0);
+					}
+					turn(flow, turnAngle);
+
 					stations.add(flow.at(xAbs));
-					prevSurfaceAngle = surfAngle;
+					prevSurfaceAngle = flowAngle;
 				}
 			} else {
 				// Cylindrical segment (body tube): surface angle 0
@@ -642,6 +679,7 @@ public class ShockGeometry {
 				stations.add(recoveredState(flow, compX + compLength, recoveryX, recoveryP, recoveryLambda));
 
 				prevSurfaceAngle = 0;
+				aftStartMach = Double.NaN;
 			}
 		}
 
@@ -690,7 +728,30 @@ public class ShockGeometry {
 		}
 		if (turnAngle > 0) {
 			try {
-				double newMach = PrandtlMeyerExpansion.downstreamMach(flow.mach, turnAngle, GAMMA);
+				// The Prandtl-Meyer fan is bounded: as nu -> nu_max (130.45 deg for gamma 1.4) the
+				// stream expands to vacuum, M -> infinity and p, T -> 0 (Anderson, "Modern
+				// Compressible Flow", sec. 4.14). A steep contraction -- the vertical end of an
+				// ellipsoid shoulder, say -- asks the march for more turning than a hypersonic
+				// stream has left, and the solver then returned M ~ 1e154 or Infinity, with
+				// p = T = 0 at the station. The pressure recovery that follows divided by that
+				// zero, and every station behind it was Infinity or NaN (or Mach 0 behind the
+				// normal shock the march then put on the infinite-Mach stream), so the fins aft
+				// of the shoulder took a NaN CNa (fuzz campaign seed 1001202, M 6.06-9.3).
+				// Long before that limit the perfect-gas expansion stops describing air: below
+				// about a tenth of ambient temperature (some 20-30 K) the expanded flow would be
+				// under the condensation point of nitrogen, and the real flow has separated from
+				// the corner anyway. The fan is therefore cut where the static temperature falls
+				// to MIN_EXPANSION_TEMPERATURE_RATIO of freestream, which leaves every ordinary
+				// expansion (boattails, shoulders at moderate Mach) untouched.
+				double machLimit = Math.sqrt(2.0 / (GAMMA - 1.0)
+						* (flow.t0OverTInf / MIN_EXPANSION_TEMPERATURE_RATIO - 1.0));
+				if (flow.mach >= machLimit) {
+					return;
+				}
+				double nuLimit = PrandtlMeyerExpansion.nu(machLimit, GAMMA);
+				double nu1 = PrandtlMeyerExpansion.nu(flow.mach, GAMMA);
+				double effectiveTurn = Math.min(turnAngle, nuLimit - nu1);
+				double newMach = PrandtlMeyerExpansion.downstreamMach(flow.mach, effectiveTurn, GAMMA);
 				if (Double.isFinite(newMach) && newMach > 0) {
 					flow.setMach(newMach);
 				} else {
@@ -703,15 +764,12 @@ public class ShockGeometry {
 		}
 
 		double compression = -turnAngle;
-		if (flow.mach <= 1.0 || compression > ObliqueShockSolver.maxDeflectionAngle(flow.mach, GAMMA)) {
-			log.debug("Detached compression of {} rad at M={}; using a normal shock",
-					compression, flow.mach);
+		if (flow.mach <= 1.0) {
 			normalShock(flow);
 			return;
 		}
 		try {
-			ObliqueShockSolver.ObliqueShockResult result =
-					ObliqueShockSolver.solve(flow.mach, compression, GAMMA, true);
+			ObliqueShockSolver.ObliqueShockResult result = compressionShock(flow.mach, compression);
 			if (Double.isFinite(result.m2) && result.m2 > 0
 					&& Double.isFinite(result.pressureRatio)
 					&& Double.isFinite(result.temperatureRatio)
@@ -726,6 +784,121 @@ public class ShockGeometry {
 		} catch (IllegalArgumentException e) {
 			log.debug("Oblique shock failed at M={}: {}; using a normal shock", flow.mach, e.getMessage());
 			normalShock(flow);
+		}
+	}
+
+	/**
+	 * State behind the shock that turns a supersonic stream at Mach {@code m1} into a concave
+	 * corner of {@code compression} rad, continuous through shock detachment.
+	 * <p>
+	 * Up to the maximum deflection theta_max(M) it is the weak oblique shock. Beyond it the
+	 * shock stands detached ahead of the corner and is curved; the streamline along the wall
+	 * crosses its strong part. The wall-streamline wave angle is taken to move linearly in
+	 * the excess turn from the wave angle at maximum deflection (incipient detachment, where
+	 * the detached shock collapses onto the attached one) to 90 deg (a forward-facing step,
+	 * whose bow shock is normal ahead of the face), and the state is the strong-branch
+	 * oblique shock at that angle. The wall pressure is thereby continuous through
+	 * detachment, as Vincenti &amp; Wagoner found for the wedge (NACA Report 1095, 1952), and
+	 * reaches the normal-shock value for a 90 deg step. Switching straight to a normal shock
+	 * at theta_max, as before, dropped the local Mach behind the corner from about 1 to the
+	 * normal-shock value (0.48 at M 2.9) in one Mach step, and with it the CNa of fins
+	 * behind a flare or reducer.
+	 *
+	 * @param m1          upstream Mach number (&gt; 1)
+	 * @param compression turning angle into the flow (rad, &gt; 0)
+	 * @return the post-shock state
+	 */
+	static ObliqueShockSolver.ObliqueShockResult compressionShock(double m1, double compression) {
+		double thetaMax = ObliqueShockSolver.maxDeflectionAngle(m1, GAMMA);
+		if (compression <= thetaMax) {
+			return ObliqueShockSolver.solve(m1, compression, GAMMA, true);
+		}
+		double betaAtMax = ObliqueShockSolver.betaFromTheta(m1, thetaMax, GAMMA, true);
+		double excess = Math.min(1.0, (compression - thetaMax) / (0.5 * Math.PI - thetaMax));
+		double beta = betaAtMax + excess * (0.5 * Math.PI - betaAtMax);
+		return ObliqueShockSolver.solveFromBeta(m1, Math.min(beta, 0.5 * Math.PI), GAMMA);
+	}
+
+	/**
+	 * Largest turn (rad) away from the axis that the flow follows on an aft-facing surface
+	 * (a boattail or reducer) reached at Mach {@code m1}: the free-shear-layer turning angle
+	 * of the Chapman-Korst model of separated flow behind a rearward-facing step.
+	 * <p>
+	 * A turbulent stream cannot follow a steep aft-facing surface down into a vacuum: it
+	 * separates, the separated region settles at a dead-air (base) pressure p_b, and the
+	 * outer stream turns only by the Prandtl-Meyer angle that expands it from M1 to the Mach
+	 * Mj at which p = p_b, then reattaches on the surface downstream through a shock turning
+	 * it back by the same angle. Korst's reattachment ("escape") criterion fixes p_b: the
+	 * dividing streamline of the constant-pressure mixing layer, with velocity ratio
+	 * phi_d = u_d/u_j = 0.587 (fully turbulent jet mixing, Korst, J. Appl. Mech. 23, 1956,
+	 * pp. 593-600; Korst, Page &amp; Childs, ME-TN-392-1, 1955), is brought to rest by the
+	 * reattachment pressure rise, so its stagnation pressure, isentropic from p_b at Crocco
+	 * number phi_d C_j, equals the static pressure behind the reattachment shock. The
+	 * zero-initial-boundary-layer solution is tabulated in M1 by {@link SeparationTable}: the
+	 * turn is 5.0 deg at M 1, peaks at 12.4 deg near M 2.5 and falls to 5.4 deg at M 10
+	 * (p_b/p_1 = 0.72, 0.40 and 0.23).
+	 * <p>
+	 * Following such a surface inviscidly instead expanded the stream past the maximum
+	 * Prandtl-Meyer angle at the vertical aft end of an ellipsoid, Haack or power reducer
+	 * (to M ~ 1e5, or a skipped turn one Mach step later) and then recompressed it through a
+	 * 90 deg normal shock onto the next tube, so the local Mach at fins behind such a reducer
+	 * jumped between 0 and about 3.
+	 *
+	 * @param m1 Mach number at the start of the aft-facing surface
+	 * @return the separation turning angle (rad)
+	 */
+	static double separationTurnAngle(double m1) {
+		return SeparationTable.get(m1);
+	}
+
+	/** Chapman-Korst separation turning angle, tabulated once on a Mach grid. */
+	static final class SeparationTable {
+		private static final double M_MIN = 1.0;
+		private static final double M_MAX = 30.0;
+		private static final double DM = 0.02;
+		/** Dividing-streamline velocity ratio of turbulent constant-pressure mixing (Korst). */
+		static final double PHI_D = 0.587;
+		private static final double[] TURN;
+
+		static {
+			int n = (int) Math.round((M_MAX - M_MIN) / DM) + 1;
+			TURN = new double[n];
+			for (int i = 0; i < n; i++) {
+				TURN[i] = solve(M_MIN + i * DM);
+			}
+		}
+
+		static double get(double m1) {
+			double pos = (MathUtil.clamp(m1, M_MIN, M_MAX) - M_MIN) / DM;
+			int i = Math.min((int) pos, TURN.length - 2);
+			double f = pos - i;
+			return TURN[i] + f * (TURN[i + 1] - TURN[i]);
+		}
+
+		/** Korst escape-criterion residual: p0 of the dividing streamline over p_b minus p_r / p_b. */
+		private static double residual(double m1, double mj) {
+			double turn = PrandtlMeyerExpansion.nu(mj, GAMMA) - PrandtlMeyerExpansion.nu(Math.max(m1, 1.0), GAMMA);
+			double half = 0.5 * (GAMMA - 1.0) * mj * mj;
+			double crocco2 = half / (1.0 + half);
+			double p0dOverPb = Math.pow(1.0 - PHI_D * PHI_D * crocco2, -GAMMA / (GAMMA - 1.0));
+			double prOverPb = turn > MIN_TURN_ANGLE ? compressionShock(mj, turn).pressureRatio : 1.0;
+			return p0dOverPb - prOverPb;
+		}
+
+		/** Turning angle for approach Mach m1: bisection on the jet Mach in (m1, 1000). */
+		private static double solve(double m1) {
+			double lo = Math.max(m1, 1.0) + 1e-9;
+			double hi = 1000.0;
+			for (int k = 0; k < 100 && hi - lo > 1e-10 * hi; k++) {
+				double mid = 0.5 * (lo + hi);
+				if (residual(m1, mid) > 0) {
+					lo = mid;
+				} else {
+					hi = mid;
+				}
+			}
+			double mj = 0.5 * (lo + hi);
+			return PrandtlMeyerExpansion.nu(mj, GAMMA) - PrandtlMeyerExpansion.nu(Math.max(m1, 1.0), GAMMA);
 		}
 	}
 
