@@ -91,9 +91,11 @@ public class ImportedEdgeGeometryDragTest extends BaseTestCase {
 		biconvex.setLeadingEdgeRadius(0);
 		double mach = 2.0;
 		double s = 4 * IN, t = 0.125 * IN, c = 6 * IN, beta = Math.sqrt(3);
-		// biconvex wave drag only: (16/3) (t/c)^2 / beta on the planform
+		// biconvex wave drag only: (16/3) (t/c)^2 / beta on the planform. The fin pair is a rectangular
+		// wing with A beta = 2.3 > 1, which has the two-dimensional drag (ARC C.P. 313, Section 3.13);
+		// the area-rule quadrature reproduces it within 0.5 %.
 		double expected = 16.0 / 3.0 * (t / c) * (t / c) / beta * s * c / refArea(naca);
-		assertEquals(expected, pressureCD(biconvex, mach), 1e-12);
+		assertEquals(expected, pressureCD(biconvex, mach), 5e-3 * expected);
 		// round-nosed airfoil keeps its leading-edge term
 		assertEquals(true, pressureCD(naca, mach) > 2 * expected);
 	}
