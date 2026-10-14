@@ -171,6 +171,42 @@ public class CampaignFoundRegressionTest {
 		assertTrue(w[0] < 0.02 && w[1] < 0.02, () -> "CNa step " + w[0] + " Cmq step " + w[1]);
 	}
 
+	/**
+	 * Fuzz round 6 (144,000 rockets): fin sets changed CNa by up to 7 % and pitch damping by up
+	 * to 9 % in one 0.002 step of Mach, at any Mach number from 1.3 to 9.6 (43 Cmq and 9 CNa
+	 * findings on 24 rockets; Cmq is the most sensitive where the fins sit near the centre of
+	 * gravity). FinSetCalc.planformStationMach sampled the body flow at 4 points per
+	 * chord, carried out along the Mach lines, and each time a sample crossed the Mach line of
+	 * the nose tip (where the surface Mach number jumps from freestream to the cone value) or
+	 * of a corner, the panel Mach number stepped by six to seven times its smooth change. The
+	 * chord average is now the exact integral of the piecewise-linear station values.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "18024957, 2.60, 2.85", "18044400, 1.45, 1.60", "13039119, 1.25, 1.42", "19021107, 1.90, 2.30",
+			"13047274, 1.95, 2.12", "18037170, 2.85, 3.42", "13036883, 3.54, 3.60", "19003145, 8.96, 9.04",
+			"18032324, 9.58, 9.62", "13042203, 7.35, 7.39", "19003534, 1.30, 1.36" })
+	void finPanelAverageIsContinuousAcrossBodyWaves(long seed, double machA, double machB) {
+		double[] w = worstSteps(seed, machA, machB, 0.002);
+		assertTrue(w[0] < 0.025 && w[1] < 0.025, () -> "seed " + seed + " CNa step " + w[0] + " Cmq step " + w[1]);
+	}
+
+	/**
+	 * Fuzz round 6: the fins behind a blunt-truncated nose (a 39 deg equivalent cone) stepped by
+	 * 1.3-3.2 % in CNa and up to 4.6 % in Cmq at the Mach number where the nose shock detaches (seeds 13029003 at M
+	 * 1.66, 19030287 at M 1.71; the same as lane D's open seeds 5022553, 5012090 and 5032844).
+	 * ShockGeometry put the surface stream through the full normal shock past detachment, so
+	 * the total pressure of the recovered stream along the body jumped there. It is now carried
+	 * continuously from the attached cone shock to the normal shock of a 90 deg face, with the
+	 * Modified Newtonian surface pressure that the nose drag already uses.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "13029003, 1.60, 1.72", "19030287, 1.65, 1.78", "5022553, 1.55, 1.80", "5012090, 1.55, 1.80",
+			"5032844, 1.55, 1.80" })
+	void finsBehindABluntNoseAreContinuousThroughShockDetachment(long seed, double machA, double machB) {
+		double[] w = worstSteps(seed, machA, machB, 0.002);
+		assertTrue(w[0] < 0.01 && w[1] < 0.01, () -> "seed " + seed + " CNa step " + w[0] + " Cmq step " + w[1]);
+	}
+
 	/** Largest relative change of CD between adjacent points of a Mach sweep at alpha 0. */
 	private static double worstCDStep(long seed, double machA, double machB, double step) {
 		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);
@@ -212,6 +248,20 @@ public class CampaignFoundRegressionTest {
 			double step = worstCDStep(seed, w[0], w[1], 0.002);
 			assertTrue(step < 0.03, () -> "seed " + seed + " CD step " + step + " over M " + w[0] + "-" + w[1]);
 		}
+	}
+
+	/**
+	 * Fuzz round 6: the CD of seed 13045112 (a 14 mm rocket with a blunt clipped-ellipsoid nose)
+	 * fell by 47 % over M 4.20-4.25 and rose again behind, 3.4 % per 0.002 of Mach. Transition
+	 * solves the clip length to 0.1 mm, so its profile missed the fore radius and the first
+	 * shock-expansion strip dipped; the march started from the undisturbed stream there and
+	 * followed the next strip's 68.6 deg compression isentropically as soon as the freestream
+	 * Prandtl-Meyer angle exceeded it. SymmetricComponentCalc re-clips the profile exactly.
+	 */
+	@Test
+	void clippedBluntNoseDragIsContinuousInMach() {
+		double step = worstCDStep(13045112, 4.10, 4.40, 0.002);
+		assertTrue(step < 0.01, () -> "CD step " + step);
 	}
 
 	/**

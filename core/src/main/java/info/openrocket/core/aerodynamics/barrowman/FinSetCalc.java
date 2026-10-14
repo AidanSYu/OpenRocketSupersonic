@@ -694,9 +694,8 @@ public class FinSetCalc extends RocketComponentCalc {
 		return smoothstep(Math.abs(deltaMach) / LOCAL_MACH_WEIGHT_SCALE);
 	}
 
-	/** Span bands and chord points of the planform average in {@link #planformStationMach}. */
+	/** Span bands of the planform average in {@link #planformStationMach}. */
 	private static final int STATION_SPAN_BANDS = 12;
-	private static final int STATION_CHORD_POINTS = 4;
 
 	/**
 	 * Body-flow Mach number seen by the fin panel: the ShockGeometry surface Mach number carried
@@ -716,10 +715,19 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * The perturbation of the surface Mach number at the fin point (x, y) is
 	 * therefore taken as that of the surface station at x - beta y, scaled by
 	 * sqrt(r_b / (r_b + y)), and it is zero where that station lies ahead of the nose tip.
-	 * The panel then sees the area average of these values, sampled at the midpoints of
-	 * {@link #STATION_SPAN_BANDS} span bands and {@link #STATION_CHORD_POINTS} chord points,
-	 * weighted by the local chord. An area weighting is the load distribution of the Ackeret
-	 * panel, whose lift per unit area is uniform.
+	 * The panel then sees the area average of these values over the midlines of
+	 * {@link #STATION_SPAN_BANDS} span bands, weighted by the local chord. An area weighting is
+	 * the load distribution of the Ackeret panel, whose lift per unit area is uniform.
+	 * <p>
+	 * Along each chord the average is the exact integral of the piecewise-linear station
+	 * values ({@link ShockGeometry#surfaceMachPerturbationIntegral}). The surface Mach number
+	 * jumps where the march puts a shock or a corner expansion at one station, and it jumps
+	 * from freestream at the nose tip, so the area of the panel behind such a wave changes
+	 * continuously with Mach number while the wave sweeps across it. Point samples (4 per chord
+	 * before) instead stepped each time one crossed the wave: the panel Mach number stepped by
+	 * six to seven times its smooth change per 0.002 of Mach, and the fin CNa and pitch damping of
+	 * rockets with fins near the centre of gravity by 3-9 % (fuzz round 6, seeds 18024957,
+	 * 18044400 and others).
 	 * <p>
 	 * Before, the station value at the root leading edge was applied over the whole panel. The
 	 * expanded layer behind a nose shoulder or a reducer is thin compared with the span of most
@@ -753,15 +761,8 @@ public class FinSetCalc extends RocketComponentCalc {
 			}
 			double y = i * span / (DIVISIONS - 1);
 			double decay = Math.sqrt(bodyRadius / (bodyRadius + y));
-			double bandSum = 0;
-			for (int k = 0; k < STATION_CHORD_POINTS; k++) {
-				double x = componentAbsoluteX + chordLead[i] + (k + 0.5) / STATION_CHORD_POINTS * chord;
-				double surfaceMach = shockGeometry.getSurfaceMachAt(x - beta * y);
-				if (!Double.isNaN(surfaceMach)) {
-					bandSum += (surfaceMach - mach) * decay;
-				}
-			}
-			sum += chord * bandSum / STATION_CHORD_POINTS;
+			double xLead = componentAbsoluteX + chordLead[i] - beta * y;
+			sum += decay * shockGeometry.surfaceMachPerturbationIntegral(xLead, xLead + chord, mach);
 			weight += chord;
 		}
 		if (!(weight > 0)) {

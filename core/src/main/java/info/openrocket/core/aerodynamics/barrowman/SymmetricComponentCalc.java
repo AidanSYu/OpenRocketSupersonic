@@ -213,16 +213,18 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 					component.getComponentName());
 		}
 
-		// The tip angle, strip march and Newtonian integral use the real profile from
-		// Transition.getRadius, which applies the clip of clipped ELLIPSOID/POWER/HAACK shapes.
+		// The tip angle, strip march and Newtonian integral use the real profile, including the
+		// clip of clipped ELLIPSOID/POWER/HAACK shapes (exactClipLength).
 		if (shape != null && foreRadius < aftRadius && length > 0.001) {
+			double clip = clipped && foreRadius > 0 ? exactClipLength(shape, param, foreRadius, aftRadius, length)
+					: Double.NaN;
 			double dx = length * 1e-4;
-			tipHalfAngle = Math.atan2(component.getRadius(dx) - foreRadius, dx);
+			tipHalfAngle = Math.atan2(profileRadiusAt(component, clip, dx) - foreRadius, dx);
 			profileRadius = new double[SHOCK_EXPANSION_STRIPS + 1];
 			profileRadius[0] = foreRadius;
 			for (int i = 1; i <= SHOCK_EXPANSION_STRIPS; i++) {
 				double t = (double) i / SHOCK_EXPANSION_STRIPS;
-				profileRadius[i] = component.getRadius(length * t * t);
+				profileRadius[i] = profileRadiusAt(component, clip, length * t * t);
 			}
 		} else {
 			tipHalfAngle = 0;
@@ -1058,6 +1060,57 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		}
 	}
 
+	/**
+	 * Radius of the expanding transition at x from its fore end: Transition.getRadius, or for a
+	 * clipped profile (clip not NaN) the shape formula shifted by the exact clip length, which
+	 * passes through the fore radius at x = 0 and the aft radius at x = length.
+	 */
+	private double profileRadiusAt(SymmetricComponent component, double clip, double x) {
+		if (Double.isNaN(clip) || x >= length) {
+			return component.getRadius(x);
+		}
+		return shape.getRadius(clip + x, aftRadius, clip + length, param);
+	}
+
+	/**
+	 * Clip length of a clipped transition, the length c of the full shape (tip radius 0) cut away
+	 * ahead of the fore end, so that radius(c) = foreRadius on a full shape of length c + length,
+	 * solved by bisection to the resolution of double precision.
+	 * <p>
+	 * Transition solves the same equation to an absolute 0.1 mm in c (CLIP_PRECISION), which
+	 * is ample for its geometry but leaves its profile off the fore radius by up to 0.1 mm times
+	 * the slope there, and the clipped ELLIPSOID, POWER and HAACK shapes start steeply. The strip
+	 * march samples the profile 1e-4 lengths behind the fore end, where such an error turned the
+	 * first strip into a spurious step or dip: on a blunt ellipsoid nose (fuzz round 6, seed
+	 * 13045112) the first strip angle came out 0 instead of 68 deg, the shock-expansion march
+	 * started there from the undisturbed stream and met a 68.6 deg compression at the next
+	 * strip, which it could follow isentropically only once the Prandtl-Meyer angle of the
+	 * freestream exceeded 68.6 deg (M 4.225). The shock-expansion drag of the nose fell from 0.197
+	 * to 0.036 in 0.01 of Mach there, and the rocket CD by 47 % over M 4.20-4.25.
+	 *
+	 * @return the clip length (m)
+	 */
+	static double exactClipLength(Transition.Shape shape, double param, double r1, double r2, double length) {
+		double lo = 0;
+		double hi = length;
+		for (int n = 0; n < 60 && shape.getRadius(hi, r2, hi + length, param) < r1; n++) {
+			lo = hi;
+			hi *= 2;
+		}
+		for (int n = 0; n < 200; n++) {
+			double mid = 0.5 * (lo + hi);
+			if (!(mid > lo && mid < hi)) {
+				break;
+			}
+			if (shape.getRadius(mid, r2, mid + length, param) > r1) {
+				hi = mid;
+			} else {
+				lo = mid;
+			}
+		}
+		return 0.5 * (lo + hi);
+	}
+
 	private void buildTangentOgiveCurve() {
 		addFinenessScaledReferenceCurve(lvHaackInterpolator);
 		extendWithShockExpansion();
@@ -1224,13 +1277,55 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * sin^2 law (Lees 1955) re-anchored at the cone detachment point.
 	 */
 	private static double calculateDetachedSurfaceCp(double mach, double angle) {
-		double thetaDet = ConeTable.detachmentAngle(mach);
 		double cpDet = ConeTable.detachmentCp(mach);
 		double cpMax = calculateCpMax(mach, GAMMA);
+		return cpDet + (cpMax - cpDet) * detachedFraction(mach, angle);
+	}
+
+	/**
+	 * Modified Newtonian fraction (sin^2 theta - sin^2 theta_det) / (1 - sin^2 theta_det) of the
+	 * way from the cone detachment state to the stagnation point, 0 to 1.
+	 */
+	private static double detachedFraction(double mach, double angle) {
+		double thetaDet = ConeTable.detachmentAngle(mach);
 		double s2 = pow2(Math.sin(Math.min(angle, Math.PI / 2)));
 		double s2d = pow2(Math.sin(thetaDet));
-		double frac = MathUtil.clamp((s2 - s2d) / Math.max(1 - s2d, 1e-9), 0, 1);
-		return cpDet + (cpMax - cpDet) * frac;
+		return MathUtil.clamp((s2 - s2d) / Math.max(1 - s2d, 1e-9), 0, 1);
+	}
+
+	/**
+	 * Surface state of a cone of the given half-angle behind its detached bow shock, for the
+	 * surface march of {@link ShockGeometry}: {p / p_inf, p0 / p0_inf}.
+	 * <p>
+	 * The static pressure is that of {@link #calculateDetachedSurfaceCp}, the Modified
+	 * Newtonian law re-anchored at the detachment point. The total pressure is carried between
+	 * the same two exact states with the same fraction: the cone shock at detachment (where the
+	 * attached Taylor-Maccoll solution ends) and the normal shock of the stagnation point (a 90
+	 * deg face), interpolating the entropy rise, ln(p0 / p0_inf). At 90 deg the pressure is the
+	 * Rayleigh pitot pressure and the surface Mach number zero, as at a stagnation point; at the
+	 * detachment angle the state is the attached cone's.
+	 * <p>
+	 * ShockGeometry put the surface stream behind a detached nose shock through the full normal
+	 * shock at every angle. At the detachment Mach number of the nose's equivalent cone the
+	 * total pressure of the surface stream then jumped between the normal-shock and the
+	 * cone-shock values, and with it the Mach number of the recovered stream along the body
+	 * (blunt-truncated noses of 35-40 deg: 1.57 to 1.61 at M 1.66) and the CNa of the fins
+	 * behind (fuzz round 6, seeds 13029003 and 19030287; round 4, 5022553 and 5037339). The
+	 * detached shock grows from the attached one continuously, and so does its entropy layer,
+	 * so the surface pressure is continuous through detachment (Vincenti &amp; Wagoner, NACA
+	 * Report 1095, 1952, for the wedge), as the drag of this class already has it.
+	 *
+	 * @param mach      freestream Mach number (&gt; 1)
+	 * @param halfAngle cone half-angle (rad), past detachment
+	 * @return {surface static pressure / freestream static, total pressure / freestream total}
+	 */
+	public static double[] detachedConeSurface(double mach, double halfAngle) {
+		double frac = detachedFraction(mach, halfAngle);
+		double cp = calculateDetachedSurfaceCp(mach, halfAngle);
+		double p0Det = ConeTable.detachmentTotalPressureRatio(mach);
+		double p0Normal = NormalShockRelations.totalPressureRatio(mach, GAMMA);
+		double p0 = Math.exp((1 - frac) * Math.log(p0Det) + frac * Math.log(p0Normal));
+		return new double[] { 1 + 0.5 * GAMMA * mach * mach * cp, p0 };
 	}
 
 	/**
@@ -1629,6 +1724,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		private static final double[] DETACHMENT_ANGLE;
 		private static final double[] SONIC_ANGLE;
 		private static final double[] DETACHMENT_CP;
+		/** Total-pressure ratio across the cone shock at detachment. */
+		private static final double[] DETACHMENT_P0;
 		private static final double[][] CP_OVER_SIN2;
 		private static final double[][] SURFACE_MACH;
 
@@ -1642,6 +1739,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			DETACHMENT_ANGLE = new double[n];
 			SONIC_ANGLE = new double[n];
 			DETACHMENT_CP = new double[n];
+			DETACHMENT_P0 = new double[n];
 			CP_OVER_SIN2 = new double[n][FRACTIONS + 1];
 			SURFACE_MACH = new double[n][FRACTIONS + 1];
 
@@ -1675,6 +1773,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				SONIC_ANGLE[k] = sonicLo;
 				ObliqueShockSolver.ObliqueShockResult det = solve(m, detLo);
 				DETACHMENT_CP[k] = (det != null) ? surfaceCp(m, det) : calculateCpMax(m, GAMMA) * pow2(Math.sin(detLo));
+				DETACHMENT_P0[k] = (det != null) ? det.totalPressureRatio : NormalShockRelations.totalPressureRatio(m, GAMMA);
 				for (int j = 1; j <= FRACTIONS; j++) {
 					double angle = detLo * j / FRACTIONS;
 					ObliqueShockSolver.ObliqueShockResult res = solve(m, angle);
@@ -1732,6 +1831,10 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 
 		static double detachmentCp(double mach) {
 			return lerp(DETACHMENT_CP, mach);
+		}
+
+		static double detachmentTotalPressureRatio(double mach) {
+			return lerp(DETACHMENT_P0, mach);
 		}
 
 		/** Surface Cp of a cone of the given half-angle (below detachment). */

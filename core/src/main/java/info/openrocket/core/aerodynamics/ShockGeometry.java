@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import info.openrocket.core.aerodynamics.barrowman.SymmetricComponentCalc;
 import info.openrocket.core.aerodynamics.shocks.NormalShockRelations;
 import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
 import info.openrocket.core.aerodynamics.shocks.PrandtlMeyerExpansion;
@@ -507,6 +508,52 @@ public class ShockGeometry {
 	}
 
 	/**
+	 * Exact integral over [a, b] of the surface Mach number minus a reference Mach number. The
+	 * surface Mach number is that of {@link #getSurfaceMachAt}, linear between stations and
+	 * constant behind the last one; ahead of the first station (the stream the body has not
+	 * reached) the integrand is zero. Two stations at the same x (a shock or a corner
+	 * expansion) are a jump of the integrand, which the integral passes through continuously, so
+	 * an average taken this way changes continuously as the interval slides across the jump.
+	 *
+	 * @param a       lower end (m from the nose)
+	 * @param b       upper end, at least a
+	 * @param refMach reference Mach number subtracted from the surface Mach number
+	 * @return integral of (M_surface - refMach) dx over [a, b], 0 for the subsonic passthrough
+	 */
+	public double surfaceMachPerturbationIntegral(double a, double b, double refMach) {
+		int n = getStationCount();
+		if (!isSupersonic || n == 0 || !(b > a)) {
+			return 0;
+		}
+		double sum = 0;
+		double x0 = stationX(0);
+		double xn = stationX(n - 1);
+		if (b > xn) {
+			double lo = Math.max(a, xn);
+			sum += (b - lo) * (stationMach(n - 1) - refMach);
+		}
+		double from = Math.max(a, x0);
+		double to = Math.min(b, xn);
+		if (to > from) {
+			int i = sortedStations ? bisect(from, 0, n - 1) : 0;
+			for (; i < n - 1 && (!sortedStations || stationX(i) < to); i++) {
+				double xa = stationX(i);
+				double xb = stationX(i + 1);
+				double lo = Math.max(xa, from);
+				double hi = Math.min(xb, to);
+				if (!(hi > lo)) {
+					continue;
+				}
+				double ma = stationMach(i);
+				double slope = (stationMach(i + 1) - ma) / (xb - xa);
+				double mid = 0.5 * (lo + hi);
+				sum += (hi - lo) * (ma + slope * (mid - xa) - refMach);
+			}
+		}
+		return sum;
+	}
+
+	/**
 	 * The interval of {@link #bisect} for stations sorted by x, found by walking from the
 	 * interval of the previous call: a caller samples positions close together (the chord
 	 * points of a fin), a few stations apart. On sorted stations the interval with
@@ -880,7 +927,7 @@ public class ShockGeometry {
 	 * <p>
 	 * Algorithm:
 	 * 1. At the nose tip, compute the initial shock (Taylor-Maccoll cone shock for the
-	 *    tip half-angle, or a normal shock when it is detached)
+	 *    tip half-angle, or the surface state behind its detached shock, detachedNoseShock)
 	 * 2. March downstream, tracking local surface angle changes
 	 * 3. Where the surface turns away from flow (convex): Prandtl-Meyer expansion
 	 * 4. Where the surface turns into flow (concave): oblique shock compression, or a
@@ -1129,10 +1176,28 @@ public class ShockGeometry {
 			if (wedgeAttached) {
 				return slenderConeShock(flow, tipAngle);
 			}
-			// Detached shock — the surface streamline crosses the normal part of the bow shock
-			log.debug("Detached nose shock at M={}, tipAngle={}: {}", mach, tipAngle, e.getMessage());
+			return detachedNoseShock(flow, tipAngle);
+		}
+	}
+
+	/**
+	 * Surface state on the equivalent cone of the nose behind its detached bow shock
+	 * ({@link SymmetricComponentCalc#detachedConeSurface}): the Modified Newtonian surface
+	 * pressure re-anchored at the cone detachment point, with the total pressure carried by the
+	 * same fraction from the cone shock at detachment to the normal shock of a 90 deg face, so
+	 * the surface stream is continuous through detachment. A normal shock is the fallback for a
+	 * non-finite state.
+	 *
+	 * @return true if a shock was applied
+	 */
+	private static boolean detachedNoseShock(FlowState flow, double tipAngle) {
+		double[] surface = SymmetricComponentCalc.detachedConeSurface(flow.freestreamMach, tipAngle);
+		if (!(Double.isFinite(surface[0]) && surface[0] > 0 && Double.isFinite(surface[1]) && surface[1] > 0)) {
 			return normalShock(flow);
 		}
+		flow.p0Ratio = surface[1];
+		flow.setStaticPressure(surface[0]);
+		return true;
 	}
 
 	/**
