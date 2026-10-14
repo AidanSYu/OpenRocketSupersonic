@@ -1,0 +1,79 @@
+#!/bin/bash
+# Run one Gradle :core:test invocation split across several remote build hosts at once.
+#
+#   ORP_SHARD_HOSTS="studio:1.0 m1:0.8" orp-shard <checkout-dir> [extra gradle args, e.g. -Pslow]
+#
+# ORP_SHARD_HOSTS lists ssh hosts, each optionally with a relative per-core speed (default
+# 1.0). Per-host fork counts and ssh options come from orp-remote's ORP_<HOST>_* variables
+# (ORP_<HOST>_FORKS is required here, as it weights the split).
+#
+# Test classes are assigned longest-first (LPT) to whichever host would finish earliest,
+# with capacity = forks x speed. Class durations come from the JUnit XML of earlier runs,
+# kept in $ORP_SHARD_TIMINGS (default: <checkout>/build/remote-results/timings) and
+# refreshed after every run, so the split converges on measured times; unknown classes count
+# 1 s. All shards run concurrently via orp-remote; exit status is non-zero if any fails.
+set -uo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+src=$(cd "$1" && pwd); shift
+hosts=${ORP_SHARD_HOSTS:?set ORP_SHARD_HOSTS, e.g. \"studio:1.0 m1:0.8\"}
+results=${ORP_SHARD_OUT:-$src/build/remote-results/shard}
+timings=${ORP_SHARD_TIMINGS:-$src/build/remote-results/timings}
+mkdir -p "$timings"
+plan=$(mktemp -d)
+spec=""
+for hs in $hosts; do
+	h=${hs%%:*}; speed=${hs#*:}; [ "$speed" = "$hs" ] && speed=1.0
+	key=$(printf '%s' "$h" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9\n' '_')
+	n="ORP_${key}_FORKS"; forks=${!n:?set $n}
+	spec="$spec $h:$forks:$speed"
+done
+python3 - "$src" "$timings" "$plan" $spec <<'EOF'
+import glob, os, re, sys, xml.etree.ElementTree as ET
+src, timings, plan = sys.argv[1:4]
+hosts = {}
+for s in sys.argv[4:]:
+	h, forks, speed = s.split(':')
+	hosts[h] = (int(forks), float(speed))
+t = {}
+for f in glob.glob(os.path.join(timings, '*.xml')):
+	r = ET.parse(f).getroot()
+	t[r.get('name')] = float(r.get('time') or 0)
+classes = []
+for root, _, files in os.walk(os.path.join(src, 'core/src/test/java')):
+	for fn in files:
+		if fn.endswith('Test.java'):
+			path = os.path.join(root, fn)
+			pkg = re.search(r'^package\s+([\w.]+);', open(path, encoding='utf-8', errors='ignore').read(), re.M)
+			if pkg:
+				classes.append(pkg.group(1) + '.' + fn[:-5])
+cap = {h: f * sp for h, (f, sp) in hosts.items()}
+load = {h: 0.0 for h in hosts}
+longest = {h: 0.0 for h in hosts}
+assign = {h: [] for h in hosts}
+for c in sorted(classes, key=lambda c: -t.get(c, 1.0)):
+	d = t.get(c, 1.0)
+	h = min(hosts, key=lambda h: (load[h] + d) / cap[h])
+	assign[h].append(c)
+	load[h] += d
+	longest[h] = max(longest[h], d / hosts[h][1])
+for h, cs in assign.items():
+	open(os.path.join(plan, h), 'w').write('\n'.join(cs))
+	print(f"{h}: {len(cs)} classes, {load[h]:.0f} test-s, est. wall {max(load[h]/cap[h], longest[h]):.0f} s", file=sys.stderr)
+EOF
+pids=(); names=()
+for hs in $spec; do
+	h=${hs%%:*}; rest=${hs#*:}; forks=${rest%%:*}
+	filters=()
+	while read -r c || [ -n "$c" ]; do [ -n "$c" ] && filters+=(--tests "$c"); done < "$plan/$h"
+	[ ${#filters[@]} -eq 0 ] && continue
+	ORP_REMOTE_OUT="$results/$h" \
+		"$here/orp-remote" "$h" "$src" :core:test --continue "-PtestForks=$forks" "$@" "${filters[@]}" \
+		> "$plan/$h.log" 2>&1 &
+	pids+=($!); names+=("$h")
+done
+status=0
+for p in "${pids[@]}"; do wait "$p" || status=1; done
+for h in "${names[@]}"; do cp "$results/$h"/core/build/test-results/test/*.xml "$timings"/ 2>/dev/null || true; done
+for h in "${names[@]}"; do echo "== $h"; grep -E "Executed|BUILD|FAILED" "$plan/$h.log" | grep -v '^> Task' | tail -15; done
+echo "logs: $plan"
+exit $status

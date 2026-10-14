@@ -1,0 +1,60 @@
+#!/bin/bash
+# Run a Gradle build/test of an OpenRocket Plus checkout on a remote (macOS/Linux) build host.
+#
+#   orp-remote <host> <checkout-dir> [gradle args...]
+#
+# <host> is an ssh destination (an alias from ~/.ssh/config works). Per-host settings come
+# from environment variables, with the host name upper-cased and non-alphanumerics turned
+# into '_' (e.g. host "studio" -> ORP_STUDIO_*):
+#   ORP_<HOST>_SSH      extra ssh options, e.g. "-J jumphost"     (default: none)
+#   ORP_<HOST>_FORKS    default -PtestForks                       (default: remote core count)
+#   ORP_<HOST>_HEAP     default -PtestHeap                        (default: 5g)
+#   ORP_<HOST>_JAVA     JAVA_HOME on the remote host              (default: remote $JAVA_HOME)
+#   ORP_<HOST>_OFFLINE  set to 1 to pass --offline (host without internet; copy ~/.gradle first)
+# ORP_REMOTE_DIR        remote parent directory                    (default: orp, under $HOME)
+# ORP_REMOTE_OUT        local directory for the copied-back results
+#                       (default: ./build/remote-results/<host>-<slot>)
+#
+# Syncs the working tree (uncommitted changes included; no .git, build dirs, agent worktrees
+# or PDFs) to <host>:$ORP_REMOTE_DIR/<slot>/, where <slot> is a hash of the local checkout
+# path, runs ./gradlew there headless, then copies the test reports and core/build/test-output
+# back. Exit status is Gradle's. Never starts a GUI: JAVA_TOOL_OPTIONS=-Djava.awt.headless=true.
+set -euo pipefail
+host=$1; src=$(cd "$2" && pwd); shift 2
+key=$(printf '%s' "$host" | tr '[:lower:]' '[:upper:]' | tr -c 'A-Z0-9\n' '_')
+var() { local n="ORP_${key}_$1"; printf '%s' "${!n:-}"; }
+ssh_opts=$(var SSH)
+# shellcheck disable=SC2206
+ssh_cmd=(ssh $ssh_opts "$host")
+rsh="ssh $ssh_opts"
+heap=$(var HEAP); heap=${heap:-5g}
+java_home=$(var JAVA)
+offline=""; [ "$(var OFFLINE)" = 1 ] && offline="--offline"
+forks=$(var FORKS)
+if [ -z "$forks" ]; then
+	forks=$("${ssh_cmd[@]}" 'sysctl -n hw.ncpu 2>/dev/null || nproc')
+fi
+slot=$(printf '%s' "$src" | shasum | cut -c1-10)
+remote="${ORP_REMOTE_DIR:-orp}/$slot"
+"${ssh_cmd[@]}" "mkdir -p $remote"
+rsync -a --delete -e "$rsh" \
+	--exclude .git --exclude '.claude/' --exclude '.gradle/' --exclude 'build/' \
+	--exclude 'paper/data/pdf/' --exclude 'paper/data/png/' --exclude '*.pdf' --exclude 'out/' \
+	"$src/" "$host:$remote/"
+extra=()
+args=$(printf '%q ' "$@")
+[[ " $* " == *" -PtestForks="* ]] || extra+=("-PtestForks=$forks")
+[[ " $* " == *" -PtestHeap="* ]] || extra+=("-PtestHeap=$heap")
+env="export JAVA_TOOL_OPTIONS=-Djava.awt.headless=true"
+[ -n "$java_home" ] && env="$env JAVA_HOME=$java_home PATH=$java_home/bin:\$PATH"
+set +e
+"${ssh_cmd[@]}" "cd $remote && $env && ./gradlew --console=plain $offline $args ${extra[*]:-}"
+status=$?
+set -e
+out=${ORP_REMOTE_OUT:-$src/build/remote-results/$host-$slot}
+mkdir -p "$out"
+for d in core/build/test-results core/build/reports core/build/test-output swing/build/test-results swing/build/reports; do
+	rsync -a -e "$rsh" "$host:$remote/$d/" "$out/$d/" 2>/dev/null || true
+done
+echo "remote results: $out" >&2
+exit $status
