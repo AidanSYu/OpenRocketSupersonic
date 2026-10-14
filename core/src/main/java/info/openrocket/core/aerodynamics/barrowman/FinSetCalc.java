@@ -2070,10 +2070,79 @@ public class FinSetCalc extends RocketComponentCalc {
 		double beta = Math.sqrt(mach * mach - 1.0);
 		FinThicknessWaveDrag areaRule = AblationConfig.finWaveDragAreaRule ? thicknessWaveDrag() : null;
 		if (areaRule != null) {
-			return Math.min(Math.max(areaRule.leadingPlanformCD(beta), 0.0) / (thickness / macLength),
-					BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
+			double tau = thickness / macLength;
+			double leadingEdge = Math.max(areaRule.leadingPlanformCD(beta), 0.0) / tau;
+			if (AblationConfig.subsonicEdgeWedgeFaceDrag) {
+				leadingEdge += subsonicEdgeWedgeFaceCD(mach, areaRule.leadingAveragingLiftPlanformCD(beta) / tau);
+			}
+			return Math.min(leadingEdge, BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
 		}
 		return hexagonalWedgeLeadingEdgeCD(mach, sweptWaveDragFactor(beta, Math.min(1.0, cosGammaLead)) / beta);
+	}
+
+	/**
+	 * Pressure drag of the face of a HEXAGONAL fin's leading-edge wedge behind a subsonic leading
+	 * edge, as a frontal (span x thickness) coefficient in the frame of
+	 * {@link #hexagonalWedgeLeadingEdgeCD(double)} ({@link AblationConfig#subsonicEdgeWedgeFaceDrag}).
+	 * <p>
+	 * Behind a subsonic leading edge, M_n = M cos(Lambda_LE) &lt; 1, linear theory gives a swept wedge
+	 * almost no drag: in the edge-normal plane the compression of the wedge face is returned by the
+	 * suction round the convex corner where the wedge meets the flat or the ridge, and an infinite
+	 * swept wing with subsonic edges has no wave drag at all. The flow cannot follow a corner that
+	 * turns it by theta_n = atan(tan(theta) / cos(Lambda_LE)) of 20-60 deg (a plate bevel in the
+	 * normal plane); it separates there, the face keeps its high pressure and the suction is lost.
+	 * By the independence principle (R.T. Jones, NACA Report 863) the face then carries the
+	 * modified-Newtonian pressure of the normal flow, Cp_max(M_n) sin^2(theta_n), on the normal
+	 * dynamic pressure q cos^2(Lambda_LE): a frontal coefficient Cp_max(M_n) sin^2(theta_n)
+	 * cos^2(Lambda_LE), with Cp_max the stagnation pressure coefficient (isentropic below M_n = 1;
+	 * Lees' modified Newtonian law, as in {@link #leadingEdgeRadiusCD} and, above M_n = 1, the
+	 * detached-shock branch {@link #hexagonalLeadingEdgeCD}).
+	 * <p>
+	 * Measured: NACA Report 1238 (Love 1955; eleven 8 % double-wedge delta wings, ridge at 18 % chord,
+	 * M 1.62-2.40) and NACA RM L55D13 (Henderson 1955; seven 6 % rhombic delta wings). Where M_n &lt; 0.7
+	 * the measured wave drag exceeds the averaged linear theory by about this face drag (wings with
+	 * theta_n of 30-52 deg are 25-45 % low without it); where M_n is 0.7-1 the averaged theory alone
+	 * already meets or exceeds the data. There the area rule's edge-sonic averaging carries the same
+	 * nonlinear edge drag as the edge approaches its sonic condition, so the face term is reduced by
+	 * the largest lift that averaging has given the leading share at this or any lower Mach number
+	 * ({@link FinThicknessWaveDrag#leadingAveragingLiftPlanformCD}) and vanishes once that lift reaches
+	 * it. A smoothstep over M_n from 2 - {@link #HEX_LE_MACH_FULL} to 1, the mirror of the
+	 * detached-shock branch's ramp, keeps the drag continuous at M_n = 1 should that hand-over not be
+	 * complete there; like that ramp it is a continuity device, not physics.
+	 *
+	 * @param mach          freestream Mach number
+	 * @param averagingLift the averaging's lift of the leading share, on the same frontal basis
+	 * @return frontal face-drag coefficient, before the caller's thickness-ratio scaling
+	 */
+	private double subsonicEdgeWedgeFaceCD(double mach, double averagingLift) {
+		if (!(thickness > 0)) {
+			return 0.0;
+		}
+		return subsonicEdgeWedgeFaceCD(mach, cosGammaLead, (thickness / 2.0) / hexagonalBevelLength(), averagingLift);
+	}
+
+	/**
+	 * The face drag of {@link #subsonicEdgeWedgeFaceCD(double, double)} for a leading-edge wedge of
+	 * streamwise half-angle atan(tanTheta) on an edge of sweep acos(cosLE).
+	 *
+	 * @param mach          freestream Mach number
+	 * @param cosLE         cosine of the leading-edge sweep
+	 * @param tanTheta      tangent of the wedge's streamwise half-angle, (t / 2) / x1
+	 * @param averagingLift the area-rule averaging's lift of the leading share, frontal basis
+	 * @return frontal (span x thickness) face-drag coefficient
+	 */
+	public static double subsonicEdgeWedgeFaceCD(double mach, double cosLE, double tanTheta, double averagingLift) {
+		double machNormal = mach * cosLE;
+		if (machNormal >= 1.0 || !(cosLE > 0) || !(tanTheta > 0)) {
+			return 0.0;
+		}
+		double onset = 2.0 - HEX_LE_MACH_FULL;
+		double fade = 1.0 - smoothstep((machNormal - onset) / (1.0 - onset));
+		double tanNormal = tanTheta / cosLE;
+		double sin2Normal = tanNormal * tanNormal / (1.0 + tanNormal * tanNormal);
+		// calculateStagnationCD is 0.85 Cp_max (a flat face's mean); the Newtonian face needs Cp_max
+		double cpMax = BarrowmanDragCalculator.calculateStagnationCD(machNormal) / 0.85;
+		return fade * Math.max(0.0, cpMax * sin2Normal * cosLE * cosLE - averagingLift);
 	}
 
 	/**

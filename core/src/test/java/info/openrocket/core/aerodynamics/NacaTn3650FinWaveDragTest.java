@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import info.openrocket.core.aerodynamics.barrowman.FinSetCalc;
 import info.openrocket.core.aerodynamics.barrowman.FinThicknessWaveDrag;
 import info.openrocket.core.util.TestLog;
 
@@ -24,6 +25,11 @@ import info.openrocket.core.util.TestLog;
  * adds to the theory (p. 5). The probable error is +-0.0013 at M 1.1 and +0.0035 / -0.0015 at M 1.4
  * (p. 4). Welsh's dashed theory curves (Puckett and Stewart's delta-wing theory, J. Aero. Sci. 14,
  * 1947, plus 0.006) are printed for comparison.
+ * <p>
+ * The leading edge is subsonic throughout (M_n = M cos 60 deg, 0.6-0.8). The face drag of the
+ * leading-edge wedge ({@link FinSetCalc#subsonicEdgeWedgeFaceCD}) matters only on the 20 % ridge wing
+ * (16.7 deg in the edge-normal plane) at M 1.2-1.3, and must bring it closer to these free-flight
+ * data, which are independent of the tunnel data it was checked against.
  * <p>
  * This replaces an earlier test of the same name that modelled the wing as four 0.32 m fins and
  * compared against values that do not match the figures.
@@ -49,22 +55,28 @@ public class NacaTn3650FinWaveDragTest {
 	@Test
 	public void deltaWingWaveDrag() {
 		double modelError = 0;
+		double faceError = 0;
 		double simpleSweepError = 0;
 		for (double[] row : DATA) {
 			double ridge = row[0];
 			double tau = row[1];
 			FinThicknessWaveDrag wing = delta(ridge, tau);
 			double model = 0;
+			double withFace = 0;
 			double simpleSweep = 0;
 			double measured = 0;
 			for (int i = 0; i < MACH.length; i++) {
 				double beta = Math.sqrt(MACH[i] * MACH[i] - 1);
 				double m = wing.planformCD(beta);
+				// With the face drag of the leading-edge wedge behind the subsonic edge (M_n 0.6-0.8 here)
+				double f = m + tau * FinSetCalc.subsonicEdgeWedgeFaceCD(MACH[i], Math.cos(Math.toRadians(60)), tau / 2 / ridge,
+						wing.leadingAveragingLiftPlanformCD(beta) / tau);
 				// The former estimate, K tau^2 cot(Lambda_LE) (the leading edge is subsonic to M 2)
 				double s = (1 / ridge + 1 / (1 - ridge)) * tau * tau / Math.tan(Math.toRadians(60));
 				TestLog.printf("TN 3650 ridge %.1f t/c %.2f M %.1f: measured %.4f, Puckett-Stewart %.4f, model %.4f, "
-						+ "simple sweep %.4f%n", ridge, tau, MACH[i], row[2 + i], row[7 + i], m, s);
+						+ "with face drag %.4f, simple sweep %.4f%n", ridge, tau, MACH[i], row[2 + i], row[7 + i], m, f, s);
 				model += m / MACH.length;
+				withFace += f / MACH.length;
 				simpleSweep += s / MACH.length;
 				measured += row[2 + i] / MACH.length;
 				if (tau < 0.05) {
@@ -74,13 +86,21 @@ public class NacaTn3650FinWaveDragTest {
 			}
 			if (tau > 0.05) {
 				modelError += Math.abs(model / measured - 1) / 3;
+				faceError += Math.abs(withFace / measured - 1) / 3;
+				if (ridge < 0.3) {
+					// The 20 % ridge: a 16.7 deg wedge in the edge-normal plane, the area rule alone about 20 %
+					// low at M 1.2-1.3 (M_n 0.6-0.65); its face drag closes part of that
+					assertTrue(Math.abs(withFace / measured - 1) < Math.abs(model / measured - 1),
+							"ridge 0.2 with face " + withFace + " vs " + model + ", measured " + measured);
+				}
 				simpleSweepError += Math.abs(simpleSweep / measured - 1) / 3;
 				assertTrue(Math.abs(model / measured - 1) < 0.25, "ridge " + ridge + ": model " + model
 						+ " vs measured " + measured);
 			}
 		}
-		TestLog.printf("TN 3650 6 %% wings, mean |error| over M 1.2-1.6: model %.3f, simple sweep %.3f%n", modelError,
-				simpleSweepError);
+		TestLog.printf("TN 3650 6 %% wings, mean |error| over M 1.2-1.6: model %.3f, with face drag %.3f, simple sweep %.3f%n",
+				modelError, faceError, simpleSweepError);
+		assertTrue(faceError <= modelError, "face drag " + faceError + " vs " + modelError);
 		assertTrue(modelError < simpleSweepError, "model " + modelError + " vs simple sweep " + simpleSweepError);
 	}
 }
