@@ -78,6 +78,16 @@ public class FinSetCalc extends RocketComponentCalc {
 	private final FinSet.CrossSection crossSection;
 	/** Trailing-edge thickness (m), NaN when the geometry does not specify it. */
 	private final double trailingEdgeThickness;
+	/**
+	 * Trailing-edge wedge length x3 (m), NaN when the geometry does not specify it; 0 means no
+	 * trailing wedge (a blunt-base or single-wedge section).
+	 */
+	private final double trailingEdgeBevelLength;
+	/**
+	 * Leading-edge radius (m), NaN when the geometry does not specify it. A stated radius, even
+	 * zero, on an AIRFOIL section marks a sharp biconvex rather than a round-nosed airfoil.
+	 */
+	private final double leadingEdgeRadius;
 	protected double rootChord = Double.NaN;
 
 	/**
@@ -117,6 +127,8 @@ public class FinSetCalc extends RocketComponentCalc {
 		this.finArea = component.getPlanformArea();
 		this.crossSection = component.getCrossSection();
 		this.trailingEdgeThickness = component.getTrailingEdgeThickness();
+		this.trailingEdgeBevelLength = component.getTrailingEdgeBevelLength();
+		this.leadingEdgeRadius = component.getLeadingEdgeRadius();
 
 		// Distance from nose to fin leading edge (absolute x)
 		double xFin = 0.0;
@@ -1185,21 +1197,43 @@ public class FinSetCalc extends RocketComponentCalc {
 		double sRef = conditions.getRefArea();
 		double cd = componentCf * (1 + 2 * thickness / macLength) * 2 * finArea / sRef;
 
-		// Fin-body junction (interference) drag — Hoerner "Fluid Dynamic Drag" Ch. 8
-		// The horseshoe vortex at each fin root creates additional drag proportional to
-		// the fin root thickness and root chord. The factor 0.28*(t/c)^0.33 is
-		// Hoerner's
-		// empirical junction form factor for turbulent boundary layers.
-		// Like the rest of this method the value is for a single fin; the caller
-		// multiplies by the number of fin instances.
-		if (rootChord > MathUtil.EPSILON && thickness > 0 && sRef > MathUtil.EPSILON) {
-			double tcRoot = thickness / rootChord;
-			double junctionFactor = 0.28 * Math.pow(tcRoot, 0.33);
-			double junctionArea = rootChord * thickness;
-			cd += componentCf * junctionFactor * junctionArea / sRef;
+		// Fin-body junction (interference) drag, per fin; the caller multiplies by the
+		// number of fin instances.
+		if (sRef > MathUtil.EPSILON) {
+			cd += junctionDragArea(thickness, rootChord) / sRef;
 		}
 
 		return cd;
+	}
+
+	/**
+	 * Interference drag area D/q of one wing-wall junction: Hoerner, "Fluid-Dynamic Drag" (1965),
+	 * p. 8-10, Eq. 12 (Fig. 23), on the thickness area t^2,
+	 * <pre>
+	 *   C_Dt = D / (q t^2) = 0.75 (t/c) - 0.0003 / (t/c)^2
+	 * </pre>
+	 * fitted to junction tests at boundary-layer thickness delta/c ~ 10%. It is negative below
+	 * t/c ~ 7.4%, which Hoerner attributes to the reduced dynamic pressure inside the wall boundary
+	 * layer; it is floored at zero here rather than credited as a drag reduction. This replaces an
+	 * earlier 0.28 (t/c)^0.33 c t Cf term that was attributed to Hoerner but is not in the book.
+	 *
+	 * @param thickness root thickness t (m)
+	 * @param rootChord root chord c (m)
+	 * @return junction drag area D/q (m^2), never negative
+	 */
+	static double junctionDragArea(double thickness, double rootChord) {
+		if (rootChord <= MathUtil.EPSILON || thickness <= 0) {
+			return 0.0;
+		}
+		double tc = thickness / rootChord;
+		double cdt = 0.75 * tc - 0.0003 / (tc * tc);
+		return Math.max(0.0, cdt) * thickness * thickness;
+	}
+
+	/** The fin boundary layer starts at the fin leading edge; the MAC is its characteristic length. */
+	@Override
+	public double getFrictionReferenceLength() {
+		return macLength;
 	}
 	/** Half-angle below which a double-wedge leading edge is treated as aerodynamically sharp. */
 	private static final double HEX_LE_SHARP_HALF_ANGLE = Math.toRadians(5.0);
@@ -1371,7 +1405,11 @@ public class FinSetCalc extends RocketComponentCalc {
 		// For HEXAGONAL: zero for a sharp or attached-shock wedge, whose drag is in the
 		// thickness wave drag below; a detached (blunt) bevel is handled by
 		// hexagonalLeadingEdgeCD.
-		if (crossSection == FinSet.CrossSection.AIRFOIL ||
+		if (isSharpBiconvex()) {
+			// Sharp biconvex: no round-nose term; its edge drag is in the K = 16/3 wave drag
+			// below, plus the stated edge radius, if any.
+			cd = 0;
+		} else if (crossSection == FinSet.CrossSection.AIRFOIL ||
 				crossSection == FinSet.CrossSection.ROUNDED) {
 
 			// Round leading edge
@@ -1390,6 +1428,7 @@ public class FinSetCalc extends RocketComponentCalc {
 		} else {
 			throw new UnsupportedOperationException("Unsupported fin profile: " + crossSection);
 		}
+		cd += leadingEdgeRadiusCD(mach);
 
 		// Slanted leading-edge sweep correction
 		cd *= pow2(cosGammaLead);
@@ -1497,10 +1536,13 @@ public class FinSetCalc extends RocketComponentCalc {
 				// Biconvex approximation: K = 16/3
 				return 16.0 / 3.0 * tau * tau * phi;
 			case HEXAGONAL: {
-				double x3 = hexagonalBevelLength();
+				double x3 = hexagonalTrailingBevelLength();
 				double leadingEdge = hexagonalWedgeLeadingEdgeCD(mach, phi);
-				double trailingEdge = Math.min(thickness / x3 * phi,
-						BarrowmanDragCalculator.calculateBaseCD(mach));
+				// x3 = 0: no trailing wedge (blunt-base or single-wedge section); the blunt
+				// trailing edge is charged as base drag (calculateComponentBaseCD).
+				double trailingEdge = x3 > MathUtil.EPSILON
+						? Math.min(thickness / x3 * phi, BarrowmanDragCalculator.calculateBaseCD(mach))
+						: 0.0;
 				return tau * (leadingEdge + trailingEdge);
 			}
 			default:
@@ -1508,11 +1550,71 @@ public class FinSetCalc extends RocketComponentCalc {
 		}
 	}
 
-	/** Bevel length of a HEXAGONAL section: the known bevel, else a double wedge (c/2). */
+	/**
+	 * Leading-edge wedge length x1 of a HEXAGONAL section: the known bevel, else a double wedge
+	 * (c/2). With an unknown trailing bevel the section is taken as symmetric, so x1 is at most
+	 * c/2; a stated trailing bevel lets x1 run up to the chord (asymmetric double wedges,
+	 * single wedges).
+	 */
 	private double hexagonalBevelLength() {
-		return (Double.isNaN(leadingEdgeBevelLength) || leadingEdgeBevelLength <= MathUtil.EPSILON)
-				? 0.5 * macLength
-				: Math.min(leadingEdgeBevelLength, 0.5 * macLength);
+		if (Double.isNaN(leadingEdgeBevelLength) || leadingEdgeBevelLength <= MathUtil.EPSILON) {
+			return 0.5 * macLength;
+		}
+		return Math.min(leadingEdgeBevelLength, Double.isNaN(trailingEdgeBevelLength) ? 0.5 * macLength : macLength);
+	}
+
+	/**
+	 * Trailing-edge wedge length x3 of a HEXAGONAL section: the stated trailing bevel (0 for no
+	 * trailing wedge), else symmetric with the leading edge. Linear theory (Ackeret; DATCOM
+	 * 4.1.5.1) charges each wedge (t/2)^2 / x per surface, so K = c (1/x1 + 1/x3).
+	 */
+	private double hexagonalTrailingBevelLength() {
+		if (Double.isNaN(trailingEdgeBevelLength)) {
+			return hexagonalBevelLength();
+		}
+		return Math.min(Math.max(trailingEdgeBevelLength, 0.0), macLength);
+	}
+
+	/** An AIRFOIL section with a stated leading-edge radius is a sharp-nosed biconvex. */
+	private boolean isSharpBiconvex() {
+		return crossSection == FinSet.CrossSection.AIRFOIL && !Double.isNaN(leadingEdgeRadius);
+	}
+
+	/** Leading-edge-normal Mach below which a faired round edge carries no pressure drag. */
+	private static final double LE_RADIUS_MACH_ONSET = 0.8;
+
+	/**
+	 * Pressure drag of a stated leading-edge radius on a HEXAGONAL or biconvex section, in the
+	 * frame of the other leading-edge terms (frontal span x thickness coefficient, before the
+	 * caller's cos^2(Lambda_LE) sweep factor).
+	 * <p>
+	 * The rounded edge is a half cylinder of radius r faired into the section. By the
+	 * independence principle for swept cylinders (R.T. Jones, NACA Report 863) it sees the
+	 * normal Mach number M_n = M cos(Lambda) and the normal dynamic pressure q cos^2(Lambda),
+	 * which gives D / q = C_d,n (2 r) s cos^2(Lambda). Modified Newtonian theory (Lees 1955;
+	 * Anderson, Hypersonic and High-Temperature Gas Dynamics, Sec. 3.3) gives the front half
+	 * cylinder C_d,n = (2/3) Cp_max(M_n), Cp_max being the Rayleigh pitot stagnation coefficient.
+	 * Below M_n = 1 a faired edge recovers its suction; the term is blended in with a
+	 * smoothstep from M_n = 0.8 (the transonic drag-rise window of the other fin wave-drag
+	 * blends) and is exactly zero below it, so subsonic flight is untouched.
+	 * <p>
+	 * Only the stated radius counts: an unknown radius (NaN) adds nothing, so rockets that do
+	 * not supply it are unchanged.
+	 */
+	private double leadingEdgeRadiusCD(double mach) {
+		if (Double.isNaN(leadingEdgeRadius) || leadingEdgeRadius <= 0 || thickness <= MathUtil.EPSILON
+				|| (crossSection != FinSet.CrossSection.HEXAGONAL && !isSharpBiconvex())) {
+			return 0.0;
+		}
+		double machNormal = mach * cosGammaLead;
+		if (machNormal <= LE_RADIUS_MACH_ONSET) {
+			return 0.0;
+		}
+		double ramp = smoothstep((machNormal - LE_RADIUS_MACH_ONSET) / (1.0 - LE_RADIUS_MACH_ONSET));
+		// calculateStagnationCD is 0.85 Cp_max (a flat face); the Newtonian cylinder needs Cp_max.
+		double cpMax = BarrowmanDragCalculator.calculateStagnationCD(Math.max(machNormal, 1.0)) / 0.85;
+		double radius = Math.min(leadingEdgeRadius, thickness / 2);
+		return ramp * (2.0 / 3.0) * cpMax * (2 * radius / thickness);
 	}
 
 	/**

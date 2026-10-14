@@ -410,8 +410,16 @@ public class BodyAeroRegressionTest {
 		Rocket rocket = makeOgiveRocket();
 		RailButtonCalc calc = new RailButtonCalc(addButton(rocket, 0.01, 0.008));
 		FlightConditions c = conditions(rocket, 0.3, 0);
-		double a = calc.calculatePressureCD(c, 0.9, 0.12, new WarningSet());
-		double b = calc.calculatePressureCD(c, 1.8, 0.12, new WarningSet());
+		// Upstream's linear-profile model scales with the stagnation coefficient passed in; the default
+		// boundary-layer-immersed model evaluates it at the local Mach number of each strip instead.
+		info.openrocket.core.aerodynamics.AblationConfig.railButtonBoundaryLayerImmersion = false;
+		double a, b;
+		try {
+			a = calc.calculatePressureCD(c, 0.9, 0.12, new WarningSet());
+			b = calc.calculatePressureCD(c, 1.8, 0.12, new WarningSet());
+		} finally {
+			info.openrocket.core.aerodynamics.AblationConfig.reset();
+		}
 		assertTrue(a > 0);
 		assertEquals(2 * a, b, 1e-15);
 	}

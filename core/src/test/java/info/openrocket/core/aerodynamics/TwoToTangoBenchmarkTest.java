@@ -134,8 +134,13 @@ public class TwoToTangoBenchmarkTest {
      */
     private static final double APOGEE_GATE_PCT = 20.0;
 
-    /** Peak-Mach gate vs RASAero's velocity / sea-level sound speed (measured within 17%). */
-    private static final double MACH_GATE_PCT = 25.0;
+    /**
+     * Peak-velocity gate vs RASAero's max velocity from the CDX1 SimulationList. It used to compare
+     * ORP's peak Mach with RASAero's velocity over sea-level sound speed, which mixed true Mach at
+     * altitude with a sea-level proxy (sound speed is 10-15% lower where these stacks peak), so a
+     * drag change moved it by the altitude of the velocity peak rather than by the speed itself.
+     */
+    private static final double VELOCITY_GATE_PCT = 25.0;
 
     static List<BenchmarkCase> getCases() {
         List<BenchmarkCase> cases = new ArrayList<>();
@@ -223,12 +228,14 @@ public class TwoToTangoBenchmarkTest {
             outcome.orpFt = orpFt;
             outcome.deltaPct = deltaPct;
 
-            // RASAero Mach estimate from max velocity at ~sea level speed of sound (1116 fps)
+            // RASAero Mach estimate from max velocity at ~sea level speed of sound (1116 fps), for
+            // the table only; the gate compares velocities
             double rasMach = bc.rasAeroMaxVelocityFps() / 1116.0;
-            double machDeltaPct = 100.0 * (maxMach - rasMach) / rasMach;
-            if (Math.abs(machDeltaPct) > MACH_GATE_PCT) {
-                outcome.problems.add(String.format("%s: peak Mach %.2f vs RASAero ~%.2f (%+.1f%%)",
-                        bc.name(), maxMach, rasMach, machDeltaPct));
+            double orpVelocityFps = data.getMaxVelocity() * 3.28084;
+            double velocityDeltaPct = 100.0 * (orpVelocityFps - bc.rasAeroMaxVelocityFps()) / bc.rasAeroMaxVelocityFps();
+            if (Math.abs(velocityDeltaPct) > VELOCITY_GATE_PCT) {
+                outcome.problems.add(String.format("%s: peak velocity %.0f ft/s vs RASAero %.0f ft/s (%+.1f%%)",
+                        bc.name(), orpVelocityFps, bc.rasAeroMaxVelocityFps(), velocityDeltaPct));
             }
             if (bc.apogeeGated() && Math.abs(deltaPct) > APOGEE_GATE_PCT) {
                 outcome.problems.add(String.format("%s: apogee %.0f ft vs RASAero %.0f ft (%+.1f%%)",

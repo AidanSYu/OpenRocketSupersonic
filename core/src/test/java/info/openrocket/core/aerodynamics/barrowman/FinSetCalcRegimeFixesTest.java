@@ -194,17 +194,31 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 	@Test
 	public void junctionDragIsPerInstance() {
 		double cf = 0.004;
-		double thickness = 0.004;
+		// t/c = 12% at the root: Hoerner's junction drag is positive there.
+		double thickness = 0.012;
 		for (int count : new int[] { 3, 6 }) {
 			TrapezoidFinSet fins = makeFins(count, 0.1, 0.05, 0.03, 0.08, thickness, FinSet.CrossSection.SQUARE);
 			FinSetCalc calc = new FinSetCalc(fins);
 			FlightConditions c = conditions(fins, 0.5);
 			double sRef = c.getRefArea();
 			double rootChord = calc.rootChord;
+			double tc = thickness / rootChord;
 			double expected = cf * (1 + 2 * thickness / calc.getMACLength()) * 2 * calc.finArea / sRef
-					+ cf * 0.28 * Math.pow(thickness / rootChord, 0.33) * rootChord * thickness / sRef;
+					+ (0.75 * tc - 0.0003 / (tc * tc)) * thickness * thickness / sRef;
 			assertEquals(expected, calc.calculateFrictionCD(c, cf, new WarningSet()), 1e-15, count + " fins");
 		}
+	}
+
+	/** Hoerner (1965) Eq. 8-12 junction drag: zero below t/c ~ 7.4% (floored), positive above. */
+	@Test
+	public void junctionDragFollowsHoernerEquation12() {
+		assertEquals(0.0, FinSetCalc.junctionDragArea(0.003, 0.15), 0.0); // t/c 2%: Eq. 12 negative, floored
+		double tcZero = Math.cbrt(0.0003 / 0.75);
+		assertEquals(0.0737, tcZero, 1e-4);
+		assertEquals(0.0, FinSetCalc.junctionDragArea(0.999 * tcZero, 1.0), 1e-12);
+		double t = 0.01, c = 0.1;
+		assertEquals((0.75 * 0.1 - 0.0003 / 0.01) * t * t, FinSetCalc.junctionDragArea(t, c), 1e-15);
+		assertEquals(0.0, FinSetCalc.junctionDragArea(0.0, c), 0.0);
 	}
 
 	// ---- F10: swept wave drag and bevel-dependent section factor ----

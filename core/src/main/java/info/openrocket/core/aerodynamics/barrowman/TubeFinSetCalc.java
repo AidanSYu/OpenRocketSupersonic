@@ -240,6 +240,12 @@ public class TubeFinSetCalc extends TubeCalc {
 		return 0.25 + 0.25 * t * t * t * (10 + t * (6 * t - 15));
 	}
 
+	/** The tube fins' boundary layer starts at their leading edge, so the tube length is their chord. */
+	@Override
+	public double getFrictionReferenceLength() {
+		return chord;
+	}
+
 	@Override
 	public double calculateFrictionCD(FlightConditions conditions, double componentCf, WarningSet warnings) {
 		final double frictionCD = componentCf * wettedArea / conditions.getRefArea();

@@ -72,6 +72,16 @@ public class Round2ReviewFixesTest {
 	 */
 	@Test
 	public void slenderShareBreakdownIsReproducibleAcrossBuilds() {
+		// The Fix C term is off by default since the 2026-10 drag audit; this checks its breakdown.
+		AblationConfig.slenderBodyPressureDrag = true;
+		try {
+			checkSlenderShareBreakdown();
+		} finally {
+			AblationConfig.reset();
+		}
+	}
+
+	private void checkSlenderShareBreakdown() {
 		List<Double> reference = null;
 		for (int build = 0; build < 25; build++) {
 			Rocket rocket = threeTubeRocket();

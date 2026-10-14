@@ -33,7 +33,7 @@ BarrowmanCalculator (orchestrator)
         |-- Friction: Van Driest II average Cf (+ Eckert laminar part for perfect finish), Hoerner form factor
         |-- Pressure: TR-R-100 tables -> Taylor-Maccoll / second-order shock-expansion -> Modified Newtonian
         |-- Pressure: linear-theory fin wave drag with sweep factor g(m), bevel-dependent section factor
-        |-- Pressure: forward-facing step stagnation drag (charged once), slender-body term (Fix C)
+        |-- Pressure: forward-facing step stagnation drag (charged once), slender-body term (Fix C; off by default since the 2026-10 drag audit)
         |-- Base: Devan-Ashwood / Hart polynomial, Chapman laminar, BL-thickness factor,
         |         Viswanath boattail, finned-base augmentation, power-on reduction on the plume base
         +-- GeometryCache (per calculator, keyed on configuration + modIDs + stage mask)
@@ -338,7 +338,7 @@ else  max(0, Cp_max(M_n) sin^2(theta_n) - wedge term) * weight
 #### 7d. Fin Base and Junction Drag
 
 - **Trailing-edge base drag** (F3, F4): per fin, `baseCD * span * t_te / Sref`, multiplied once by the fin count by the caller (the former N^2 term is gone). t_te = t for SQUARE, t/2 for ROUNDED (upstream's value), 0 for AIRFOIL/HEXAGONAL, or the explicit `FinSet.getTrailingEdgeThickness()` when set (saved in `.ork`; no importer or GUI sets it yet).
-- **Fin-body junction drag** (Hoerner Ch. 8): `Cf * 0.28 (t/c_root)^0.33 * c_root * t / Sref` **per fin** (F5; the former extra fin-count factor made it N^2).
+- **Fin-body junction drag** (Hoerner 1965 p. 8-10 Eq. 12, Fig. 23): `t^2 * max(0, 0.75 t/c - 0.0003/(t/c)^2) / Sref` **per fin** (`FinSetCalc.junctionDragArea`). Hoerner's fit is negative below t/c ~ 7.4% (every HPR fin); it is floored at zero rather than credited. It replaced `Cf * 0.28 (t/c_root)^0.33 * c_root * t`, which had been attributed to Hoerner but is not in the book (2026-10 drag audit). Corpus effect: none above 0.03%.
 
 ### 8. Shock Geometry Pre-Pass (`ShockGeometry.java`)
 
@@ -527,11 +527,32 @@ Limitation: because L_sep can exceed the chord, the model can remove up to 90% o
 ### 14. Tube Fins, Rail Buttons and Launch Lugs
 
 - **Tube fins** (B6): upstream's model at every Mach (interior Darcy-Weisbach friction, `0.7*(stag + base)` on the wall annulus, plus the interstice). The supersonic Ackeret outer term was dropped (a constant-thickness wall has no wedge drag), which removes the former 50% jump at M 1. `KantrowitzLimit` is reference-only; its function was corrected to `(A*/A)/(p02/p01)`.
-- **Rail buttons** (B7): upstream's subsonic model exactly (no h/d < 0.55 zeroing); the supersonic shock/expansion model blends in over M 0.8-1.1 and uses the pitot Cp on the detached front face. RASAero low-profile rail guides are imported with an explicit zero CD override (G16), as RASAero treats them.
+- **Rail buttons** (B7, revised 2026-10): the face coefficient in a uniform stream is upstream's Gowen & Perkins cylinder Cd times the stagnation factor below M 0.8 and the shock/expansion front-minus-rear Cp from M 1.1 (pitot Cp on a detached front face), smoothstepped between. Since the 2026-10 drag audit (`AblationConfig.railButtonBoundaryLayerImmersion`, default on) that coefficient is integrated over the 1/7-power turbulent boundary layer at the button station (Crocco-Busemann temperature, Van Driest II thickness, as for steps in `boundaryLayerImmersedCd`): a protuberance inside the layer feels the layer's dynamic pressure (Hoerner 1965 p. 5-6 Eq. 9, q_eff/q ~ 0.75 (h/delta)^(1/3)). This replaces upstream's mean Mach of a LINEAR profile, which gave a low-profile button q_eff/q ~ 0.01 instead of ~0.5 (subsonic drag up 5-10x), and the boundary-layer-free supersonic model (drag down ~40%). Check: Hoerner p. 20-14 free-flight forward steps at M ~1.5, CD 0.75 on the face vs 1.6 in uniform flow, matches the immersion estimate; the rivet heads on the same page (CD 2.0) do not, and Hoerner calls that value high. Corpus: MAE 5.64% -> 5.35% alone (Proteus 6 -14.3% -> -5.5%, Qu8k -5.4% -> +5.8%). The importer's former h/d < 0.55 zero override is gone.
 
 ### 15. Removed Utilities
 
 `TransonicAreaRule.java` and `RationalBlend.java` were never wired into the drag calculation and were deleted with their tests (D10). `DahlemBuckShapeFactors.java` was deleted (Section 4c).
+
+
+### 16. Drag build-up audit (2026-10): base drag, fin friction, protuberances
+
+Each term was checked against external measurements, not the flight corpus. Switches live in `AblationConfig` with a `DEFAULT_*` constant each; anything away from its default raises `ABLATION_ACTIVE`.
+
+| Change | Default | External evidence | SimVReal MAE alone (baseline 5.64%) |
+|---|---|---|---|
+| Junction drag = Hoerner Eq. 8-12, floored at 0 | on | Hoerner 1965 p. 8-10 | 5.63% |
+| Fix C slender-body term removed | on (term off) | none found for the term | 5.15% |
+| Rail-button boundary-layer immersion | on | Hoerner p. 5-6 Eq. 9, p. 20-14 steps | 5.35% |
+| Fin Cf at the fin MAC Reynolds number (`finFrictionAtMacReynolds`) | **off** | component build-up (Raymer 12.5.3, DATCOM 4.1.5.1); RM-10 total-drag MAPE 11.5% -> 10.1% | 6.38% |
+| Forebody-viscous base drag (`forebodyViscousBaseDrag`) | **off** | Hart RM L52E06 A/C base drag 2.9% / 8.5% MAPE (old model 13% / ~75%); Hart total drag of the finned body E +8-20% (old +30-49%) | 11.57% |
+
+**Forebody-viscous base drag.** Hoerner (1965) Ch. III Eqs. 33-34 and Ch. XVI Fig. 5: the base drag falls with the viscous forebody drag C_fB = D_viscous/(q S_B) (friction, roughness and protuberances; for a cylinder C_fB = 4 theta/R) as C_fB^(-1/2), subsonically and on the transonic plateau. The level is taken from Hart's sting-free free flights (configuration A, fineness 11, flat base: CD_B = 0.158 at M 0.68-0.88, 0.247 peak at M 1.05, 0.228 at M 1.15-1.28) and not from Hoerner's 0.029, which is fitted to support-mounted tunnel models: Hart measured 40% less base suction with a rear sting, and 0.6 x 0.158 = 0.095 is exactly Hoerner's 0.029/sqrt(C_fB) for that body. With the fins' skin friction in C_fB the law predicts Hart's finned configuration C (C/A = 0.82 vs 0.77 measured subsonic, 0.84 vs 0.88-0.90 transonic). The finned-body augmentation is faded out below M 1.3 (contradicted by Hart) and kept above M 1.5 (Spahr & Dickey, NACA TN 2360, fins raising base suction at M 1.5 and 2.0). The C_fB scaling only lowers base drag (as the supersonic Chapman-Korst factor), and hands over to it at M 1.3-1.5. `HART_REFERENCE_CFB` (0.0957) is this code's C_fB of Hart's body at its flight Reynolds number, re-derived by `BaseDragForebodyViscousTest.hartReferenceCfB`.
+
+Note: `paper/data/csv/naca_rm_l52e06_base_drag.csv` reads Hart's configuration A peak as 0.265; the faired curve of Fig. 8 is at 0.247 (one grid division is 0.04).
+
+**Why the two physical changes are off.** With the forebody-viscous law the corpus subsonic flights over-predict apogee by 10-25% (EZI +23%, T&L +24%, Raven +36%): the old base model carries 1.4-1.8x augmentation on exactly those rockets (the rounded-fin and 4-fin subsonic boosts were fitted to them), while Hart's free flights say a finned base is lower than a plain one. The corpus therefore needs drag that the external base and total-drag data do not support; the candidates are inputs (motor delivery, masses), surface condition of real HPR airframes, or drag sources not modelled. Fin friction at the MAC Reynolds number is unambiguous physics but adds drag on every flight while the base over-prediction remains; it should be enabled together with the base law once the corpus discrepancy is understood. The owner decides.
+
+**Not changed.** Launch lugs (upstream tube model; RASAero is ~10x higher, with no measured data found to support it). Body friction and nose wave drag (within a few percent of RASAero). Viswanath boattail factor: RM-10 (TN 3320) and Peck's converging afterbody (TN 3372, negative base drag below M 1.07) show long gentle boattails remove more subsonic base drag than its 50% cap; not changed here.
 
 ---
 
@@ -542,10 +563,10 @@ Limitation: because L_sep can exceed the chord, the model can remove up to 90% o
 | Component term | Reason (allow-list) | Active from | Range over the parity cases |
 |---|---|---|---|
 | NoseCone / BodyTube / Transition CDfriction | Hoerner Eq. 6-21 body form factor; laminar-run haircut `1 - 0.6 min(f_lam, 0.05)`; Sutherland / ideal-gas Reynolds number | M 0 | -2.7% to -1.2% typical; +93% on the L/d ~ 1 "Base drag hack" rocket |
-| Trapezoid / Freeform / Elliptical FinSet CDfriction | Hoerner Ch. 8 junction drag per fin; laminar haircut; Reynolds number | M 0 | -3.0% to -2.2% |
+| Trapezoid / Freeform / Elliptical FinSet CDfriction | Hoerner (1965) Eq. 8-12 junction drag per fin, floored at 0; laminar haircut; Reynolds number | M 0 | -3.2% to +11.5% (thick fins, t/c > 7.4%) |
 | TubeFinSet CDfriction | laminar haircut; Reynolds number | M 0 | -3.0% |
 | LaunchLug / TubeFinSet CDpressure | interior Darcy-Weisbach loss sees the new Reynolds number | M 0 | -0.14% to -0.01% |
-| RailButton CDpressure | BL thickness over the button sees the new Reynolds number | M 0 | +0.50% to +0.53% |
+| RailButton CDpressure | button face immersed in the 1/7-power boundary layer (Hoerner p. 5-6 Eq. 9) instead of upstream's linear-profile mean Mach; new Reynolds number | M 0 | x4.6 to x21.7 |
 | BodyTube CDbase | finned-base augmentation (Section 5e) | M 0.2 | +2% to +98% of the base term |
 | Transition CDbase | Viswanath boattail factor (Section 5d), times the finned-base augmentation above M 0.2 | M 0 | -33% to -23% |
 
@@ -626,9 +647,9 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Chapman laminar base drag | M 2.73-4.48 | High | TN 3393 laminar MAPE 4.4% |
 | BL base factor | M > 1.1 | Low-Moderate | ESDU 77021 trend relative to an estimated calibration BL |
 | Viswanath boattail factor | All Mach | Low-Moderate | Shape of the reviewed trends, not a fitted correlation |
-| Finned-base augmentation | M > 0.2 | Low (calibrated) | Basic Finner anchor plus corpus-calibrated variants |
+| Finned-base augmentation | M > 0.2 | Low (calibrated); contradicted below M 1.3 | Basic Finner anchor plus corpus-calibrated variants. Hart RM L52E06 (same body with/without fins, free flight): fins LOWER the base drag 23% subsonic, ~10% at M 1.05-1.1; the model raises it 35-70%. See Section 16 |
 | Power-on base drag | During burn | Low-Moderate | Default A_e/A_b = 0.3 when the nozzle is unknown |
-| Slender-body term (Fix C) | L/D > 15, M 1.05-5 | Low (calibrated) | Corpus-calibrated, see below |
+| Slender-body term (Fix C) | L/D > 15, M 1.05-5 | Off by default (2026-10) | Corpus-calibrated; no external support found |
 | Shock geometry pre-pass | M 1.1-10 | Moderate | Axisymmetric core chain; recovery length capped at 2 diameters (binding above about M 3) |
 | Body crossflow (Jorgensen) | M > 1.2 | Moderate | TR R-474 eta and Cd_c tables |
 | Fin wave drag (g(m), bevel K) | M 1.2-5+ | Moderate-High | TN 3650 to M 1.6; symmetric bevel assumed |
@@ -652,7 +673,7 @@ These constants were tuned to make the trajectory corpus (SimVReal, the sounding
 | Rounded / 4-fin subsonic Mach ramps | 0.95, 1.15 boost, 0.38 | Finned-base augmentation | SimVReal subsonic flights (commit 233a38d89) |
 | Fin-count saturation | 1.4, cap 1.25 | Finned-base augmentation | Chosen to keep the 4-fin Basic Finner anchor while raising 3-fin HPR airframes |
 | Finned-base Mach factor | 0.30 at M 0.8, 1 at M 1.3, 3/M above M 3 | Finned-base augmentation | Hoerner Ch. 16 / ADA636861 magnitudes; breakpoints chosen |
-| `SLENDER_BODY_K`, L/D gate, cap | 0.0025, 15, 25 | Fix C slender-body pressure drag | Raven, Rabia, A-601 Kinsel residuals; removing it worsens Proteus 6 and MESOS |
+| `SLENDER_BODY_K`, L/D gate, cap | 0.0025, 15, 25 | Fix C slender-body pressure drag (off by default since 2026-10) | Raven, Rabia, A-601 Kinsel residuals. Turning it off: MAE 5.64% -> 5.15%, Proteus 6 -14.3% -> -10.8% |
 | `SLENDER_BODY_MACH_*` | 1.05-1.3 up, 3-5 down | Fix C | Judgement (Mach cone shrinks the shock-radiating area) |
 | Laminar cap / haircut | f_lam <= 0.05, `1 - 0.6 f_lam` | Body/fin friction, non-perfect finish | SimVReal subsonic overshoot cluster |
 | Base drag transonic anchors | 0.25 at M 1.05, 0.230 at M 1.3, blend to M 1.5 | Base drag polynomial | Hart NACA RM L52E06 (external data; anchor set slightly below Hart for C1 continuity) |

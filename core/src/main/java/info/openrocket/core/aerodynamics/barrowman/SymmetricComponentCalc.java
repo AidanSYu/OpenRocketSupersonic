@@ -20,6 +20,7 @@ import info.openrocket.core.aerodynamics.shocks.PrandtlMeyerExpansion;
 import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.BodyTube;
+import info.openrocket.core.rocketcomponent.NoseCone;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.rocketcomponent.Transition;
@@ -115,6 +116,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 
 	private final double length;
 	private final double foreRadius, aftRadius;
+	/** Spherical tip radius of a nose cone (m), NaN when not stated or not a nose. */
+	private final double bluntTipRadius;
 	private final double fineness;
 	private final Transition.Shape shape;
 	private final double param;
@@ -165,6 +168,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			final double componentMaxR = Math.max(component.getForeRadius(), component.getAftRadius());
 			foreRadius = aftRadius = componentMaxR;
 		}
+		bluntTipRadius = (c instanceof NoseCone) ? ((NoseCone) c).getBluntTipRadius() : Double.NaN;
 
 		if (Math.abs(aftRadius - foreRadius) < 1e-9) {
 			// Cylindrical body tube or degenerate geometry — use standard L/D definition
@@ -646,7 +650,33 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		if (!Double.isFinite(interpCd)) {
 			return 0;
 		}
+		interpCd = bluntedNoseCD(interpCd, mach);
 		return interpCd * qRatio * frontalArea / refArea;
+	}
+
+	/**
+	 * Pressure drag of a nose with a stated spherical tip, on the nose base area: the sharp-nose
+	 * value on the area outside the cap plus a hemispherical cap on the cap's base area,
+	 * C_D = C_D,sharp (1 - b^2) + C_D,cap b^2 with b = r_n / R (the area-weighted blunt-nose
+	 * build-up of Fleeman, Tactical Missile Design, Ch. 2). The cap is modified Newtonian
+	 * (Lees 1955; Anderson, Hypersonic and High-Temperature Gas Dynamics, Sec. 3.3):
+	 * C_D,cap = Cp_max / 2 for a hemisphere, Cp_max the Rayleigh pitot stagnation coefficient.
+	 * Subsonically a faired cap recovers its suction, so the cap term is blended in by a
+	 * smoothstep over M 0.8-1.0 and is zero below. An unknown or zero radius returns the sharp
+	 * value unchanged.
+	 */
+	private double bluntedNoseCD(double sharpCd, double mach) {
+		if (Double.isNaN(bluntTipRadius) || bluntTipRadius <= 0 || foreRadius > 1e-6 || aftRadius <= 1e-9) {
+			return sharpCd;
+		}
+		double b2 = pow2(Math.min(bluntTipRadius / aftRadius, 1.0));
+		double cap = 0;
+		if (mach > 0.8) {
+			double x = Math.min((mach - 0.8) / 0.2, 1.0);
+			// calculateStagnationCD is 0.85 Cp_max (a flat face); the Newtonian cap needs Cp_max.
+			cap = x * x * (3 - 2 * x) * BarrowmanDragCalculator.calculateStagnationCD(Math.max(mach, 1.0)) / 0.85 / 2;
+		}
+		return sharpCd * (1 - b2) + cap * b2;
 	}
 
 	/*

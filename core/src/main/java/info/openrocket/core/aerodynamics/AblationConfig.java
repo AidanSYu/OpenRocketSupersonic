@@ -47,6 +47,48 @@ public final class AblationConfig {
 	/** Disable DATCOM 4.1.5.1 supersonic fin wave drag (returns 0). */
 	public static volatile boolean disableDatcomFinWaveDrag = false;
 
+	// ---- Drag build-up model choices (drag lane, 2026-10) --------------------------------
+	// Each is a physically motivated alternative whose production default is chosen by the
+	// DEFAULT_* constant beside it; anyActive() compares against that constant, so flipping a
+	// default is a one-line change and a knob away from it still raises ABLATION_ACTIVE.
+
+	/**
+	 * Production default of {@link #forebodyViscousBaseDrag}: body base drag below M 1.5 set by the
+	 * viscous forebody drag (Hoerner 1965 Eq. 3-34, fins included), anchored to Hart's sting-free
+	 * free flights (NACA RM L52E06), instead of the 0.12 + 0.13 M^2 curve times the finned-body
+	 * augmentation. OFF by default: it reproduces Hart's finless and finned bases to 3% and 9%
+	 * (the old model over-predicts the finned base by 60-110%), but it raises SimVReal MAE from
+	 * 5.6% to 11.6%, so the corpus flights carry drag the external data do not support. The owner
+	 * decides; see BaseDragForebodyViscousTest.
+	 */
+	public static final boolean DEFAULT_FOREBODY_VISCOUS_BASE_DRAG = false;
+	/** See {@link #DEFAULT_FOREBODY_VISCOUS_BASE_DRAG}. */
+	public static volatile boolean forebodyViscousBaseDrag = DEFAULT_FOREBODY_VISCOUS_BASE_DRAG;
+
+	/**
+	 * Production default of {@link #finFrictionAtMacReynolds}: fin skin friction at the fin's own
+	 * (MAC) Reynolds number and roughness cut-off, as in a component build-up (Raymer Sec. 12.5.3,
+	 * DATCOM 4.1.5.1). OFF by default: physically right, but it adds fin drag on every flight and
+	 * raises SimVReal MAE (alone 5.6% -> 6.4%; with the default changes 4.85% -> 5.27%).
+	 */
+	public static final boolean DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS = false;
+	/** See {@link #DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS}. */
+	public static volatile boolean finFrictionAtMacReynolds = DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS;
+
+	/**
+	 * Production default of {@link #slenderBodyPressureDrag}: the "Fix C" slender-body supersonic
+	 * pressure drag. OFF: it was sized to corpus residuals, and the source it cited (Hoerner 1965
+	 * Ch. XVII-XVIII) treats the drag of a cylindrical body portion as skin friction only.
+	 */
+	public static final boolean DEFAULT_SLENDER_BODY_PRESSURE_DRAG = false;
+	/** See {@link #DEFAULT_SLENDER_BODY_PRESSURE_DRAG}. */
+	public static volatile boolean slenderBodyPressureDrag = DEFAULT_SLENDER_BODY_PRESSURE_DRAG;
+
+	/** Production default of {@link #railButtonBoundaryLayerImmersion}: rail-button face drag integrated over the 1/7-power boundary layer at every Mach (Hoerner 1965 p. 5-6 Eq. 9). */
+	public static final boolean DEFAULT_RAIL_BUTTON_BL_IMMERSION = true;
+	/** See {@link #DEFAULT_RAIL_BUTTON_BL_IMMERSION}. */
+	public static volatile boolean railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -77,6 +119,10 @@ public final class AblationConfig {
 		baseDragAOverride = DEFAULT_BASE_DRAG_A;
 		slenderBodyDecayEndOverride = DEFAULT_SLENDER_BODY_DECAY_END;
 		atmosphericDensityScale = 1.0;
+		forebodyViscousBaseDrag = DEFAULT_FOREBODY_VISCOUS_BASE_DRAG;
+		finFrictionAtMacReynolds = DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS;
+		slenderBodyPressureDrag = DEFAULT_SLENDER_BODY_PRESSURE_DRAG;
+		railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -88,7 +134,11 @@ public final class AblationConfig {
 				|| cpMaxScale != 1.0
 				|| baseDragAOverride != DEFAULT_BASE_DRAG_A
 				|| slenderBodyDecayEndOverride != DEFAULT_SLENDER_BODY_DECAY_END
-				|| atmosphericDensityScale != 1.0;
+				|| atmosphericDensityScale != 1.0
+				|| forebodyViscousBaseDrag != DEFAULT_FOREBODY_VISCOUS_BASE_DRAG
+				|| finFrictionAtMacReynolds != DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS
+				|| slenderBodyPressureDrag != DEFAULT_SLENDER_BODY_PRESSURE_DRAG
+				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
@@ -133,5 +183,21 @@ public final class AblationConfig {
 
 	public static void setAtmosphericDensityScale(double value) {
 		atmosphericDensityScale = value;
+	}
+
+	public static void setForebodyViscousBaseDrag(boolean value) {
+		forebodyViscousBaseDrag = value;
+	}
+
+	public static void setFinFrictionAtMacReynolds(boolean value) {
+		finFrictionAtMacReynolds = value;
+	}
+
+	public static void setSlenderBodyPressureDrag(boolean value) {
+		slenderBodyPressureDrag = value;
+	}
+
+	public static void setRailButtonBoundaryLayerImmersion(boolean value) {
+		railButtonBoundaryLayerImmersion = value;
 	}
 }

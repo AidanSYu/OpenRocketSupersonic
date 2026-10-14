@@ -175,6 +175,9 @@ public class FlightEventsTest extends BaseTestCase {
 					new FlightEvent(FlightEvent.Type.STAGE_SEPARATION, 2.0, booster),
 					// Phase 9b: gyroscopic coupling changes separation dynamics; HIGH_AOA warning precedes tumble
 					new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA),
+					// Drag audit (2026-10, Hoerner Eq. 8-12 junction drag): the tumbling booster now
+					// passes 20 deg in the step before the tumble event, so HIGH_AOA_VORTEX precedes it.
+					new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA_VORTEX),
 					new FlightEvent(FlightEvent.Type.TUMBLE, 2.1, null),
 					new FlightEvent(FlightEvent.Type.APOGEE, 3.5, rocket),
 					new FlightEvent(FlightEvent.Type.GROUND_HIT, 1200, null),
@@ -251,8 +254,9 @@ public class FlightEventsTest extends BaseTestCase {
 						// the sustainer aborts on TUMBLE_UNDER_THRUST before it crosses the 20 deg vortex threshold.
 						// With the pitch damping taken about the CG instead of the nose tip the unstable sustainer
 						// diverges faster and passes 20 deg within the same step, so HIGH_AOA_VORTEX follows.
+						// Drag audit (2026-10, Hoerner Eq. 8-12 junction drag): the sustainer again aborts on
+						// TUMBLE_UNDER_THRUST in the step before the sampled AoA passes 20 deg, so only HIGH_AOA is raised.
 						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA),
-						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA_VORTEX),
 						new FlightEvent(FlightEvent.Type.SIM_ABORT, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, simAbort)
 				};
 
@@ -262,7 +266,9 @@ public class FlightEventsTest extends BaseTestCase {
 						new FlightEvent(FlightEvent.Type.BURNOUT, 2.11, centerBoosterBody),
 						new FlightEvent(FlightEvent.Type.EJECTION_CHARGE, 2.11, centerBooster),
 						new FlightEvent(FlightEvent.Type.STAGE_SEPARATION, 2.11, centerBooster),
-						new FlightEvent(FlightEvent.Type.TUMBLE, 2.38, null),
+						// Drag audit (2026-10): the separated booster passes 20 deg in the step of the tumble event.
+						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA_VORTEX),
+						new FlightEvent(FlightEvent.Type.TUMBLE, 2.26, null),
 						new FlightEvent(FlightEvent.Type.APOGEE, 3.89, rocket),
 						new FlightEvent(FlightEvent.Type.GROUND_HIT, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null),
 						new FlightEvent(FlightEvent.Type.SIMULATION_END, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null)
@@ -317,7 +323,7 @@ public class FlightEventsTest extends BaseTestCase {
 			}
 			
 			assertSame(expected.getType(), actual.getType(),
-					   "Branch " + branchNo + " FlightEvent " + i);
+					   "Branch " + branchNo + " FlightEvent " + i + "; actual events: " + java.util.Arrays.toString(actualEvents));
 
 			assertTrue(((expectedWarning == null) && (actualWarning == null)) ||
 					   ((expectedWarning != null) && expectedWarning.equals(actualWarning)) ||

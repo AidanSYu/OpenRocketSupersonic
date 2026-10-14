@@ -75,15 +75,38 @@ public class RailButtonCalcTest {
 
 		// Compute pressure CD from the rail button calculator
 		WarningSet warnings = new WarningSet();
-		double testcd = calcObj.calculatePressureCD(conditions,
-				barrowmanObj.calculateStagnationCD(conditions.getMach()), 0, warnings);
+		double stagnation = BarrowmanDragCalculator.calculateStagnationCD(conditions.getMach());
+		double testcd;
+		double legacy;
+		try {
+			AblationConfig.railButtonBoundaryLayerImmersion = false;
+			legacy = new RailButtonCalc(button).calculatePressureCD(conditions, stagnation, 0, warnings);
+		} finally {
+			AblationConfig.reset();
+		}
+		testcd = calcObj.calculatePressureCD(conditions, stagnation, 0, warnings);
 
-		// Rail button CD should be positive, finite, and small relative to the rocket
 		assertTrue(testcd > 0, "Rail button CD should be positive, got " + testcd);
-		assertTrue(testcd < 0.1, "Rail button CD should be small, got " + testcd);
 		assertFalse(Double.isNaN(testcd), "Rail button CD should not be NaN");
 
-		// Regression baseline: verify against current model output
-		assertEquals(0.01729, testcd, 0.001, "Rail button CD regression baseline");
+		// Upstream's linear-profile model (knob off) keeps its regression value.
+		assertEquals(0.01729, legacy, 0.001, "legacy rail button CD regression baseline");
+
+		// Default model: the face sits in the 1/7-power boundary layer. Cross-check against
+		// Hoerner (1965) p. 5-6 Eq. 9, q_eff/q = 0.75 (h/delta)^(1/3), with the face coefficient
+		// taken between its value at the free-stream Mach number (upper bound: the local Mach in
+		// the layer is lower) and at half of it.
+		double x = button.toAbsolute(button.getInstanceOffsets()[0])[0].getX();
+		double delta = BarrowmanDragCalculator.turbulentBoundaryLayerThickness(x, 0.8,
+				conditions.getAtmosphericConditions().getTemperature(), conditions);
+		double h = button.getTotalHeight();
+		double qEff = 0.75 * Math.cbrt(Math.min(h / delta, 1.0));
+		double area = (h * button.getOuterDiameter()
+				- (button.getOuterDiameter() - button.getInnerDiameter()) * button.getInnerHeight())
+				/ conditions.getRefArea();
+		double upper = qEff * 1.767 * stagnation * area; // Gowen & Perkins Cd at M 0.8
+		double lower = qEff * 1.3 * BarrowmanDragCalculator.calculateStagnationCD(0.4) * area;
+		assertTrue(testcd < 1.1 * upper && testcd > 0.9 * lower,
+				String.format("immersed CD %.4f outside Hoerner Eq. 9 bounds [%.4f, %.4f]", testcd, lower, upper));
 	}
 }
