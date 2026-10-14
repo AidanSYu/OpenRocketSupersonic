@@ -82,6 +82,19 @@ public abstract class RocketComponentCalc {
 			double stagnationCD, double baseCD, WarningSet warnings);
 
 	/**
+	 * Length over which this component's own boundary layer develops, for the skin-friction
+	 * Reynolds number of a component build-up (Raymer, "Aircraft Design: A Conceptual Approach",
+	 * Sec. 12.5.3; USAF DATCOM Sec. 4.1.5.1): the boundary layer of a fin restarts at its leading
+	 * edge, so its Cf belongs to the fin chord, not to the rocket length.
+	 *
+	 * @return the friction reference length (m), or NaN when the component is part of the body
+	 *         and takes the whole-rocket Reynolds number
+	 */
+	public double getFrictionReferenceLength() {
+		return Double.NaN;
+	}
+
+	/**
 	 * Calculates the base (trailing edge) drag of the component.
 	 * The default implementation returns 0; subclasses with meaningful
 	 * base drag (e.g. fins) should override.

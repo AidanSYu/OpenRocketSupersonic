@@ -121,8 +121,9 @@ public class SubsonicUpstreamParityTest {
 		DRAG_ALLOWLIST.put("NoseCone|CDfriction", new Allowance(bodyFriction, 0));
 		DRAG_ALLOWLIST.put("BodyTube|CDfriction", new Allowance(bodyFriction, 0));
 		DRAG_ALLOWLIST.put("Transition|CDfriction", new Allowance(bodyFriction, 0));
-		String finFriction = "Hoerner (1965) Ch. 8 fin-body junction drag 0.28 (t/c_root)^0.33 per fin "
-				+ "(FinSetCalc.calculateFrictionCD); " + transition + "; " + reynolds;
+		String finFriction = "fin-body junction drag D/q = t^2 max(0, 0.75 t/c - 0.0003/(t/c)^2) per fin, "
+				+ "Hoerner (1965) p. 8-10 Eq. 12 floored at zero (FinSetCalc.junctionDragArea); " + transition
+				+ "; " + reynolds;
 		DRAG_ALLOWLIST.put("TrapezoidFinSet|CDfriction", new Allowance(finFriction, 0));
 		DRAG_ALLOWLIST.put("FreeformFinSet|CDfriction", new Allowance(finFriction, 0));
 		DRAG_ALLOWLIST.put("EllipticalFinSet|CDfriction", new Allowance(finFriction, 0));
@@ -131,10 +132,13 @@ public class SubsonicUpstreamParityTest {
 		String tubeInterior = "tube interior Darcy-Weisbach loss sees the new " + reynolds;
 		DRAG_ALLOWLIST.put("LaunchLug|CDpressure", new Allowance(tubeInterior, 0));
 		DRAG_ALLOWLIST.put("TubeFinSet|CDpressure", new Allowance(tubeInterior, 0));
-		// RailButtonCalc keeps upstream's subsonic model; only the boundary-layer thickness 0.37 x / Re_x^0.2
-		// that sets the mean Mach over the button moves.
-		DRAG_ALLOWLIST.put("RailButton|CDpressure", new Allowance("boundary-layer thickness over the button "
-				+ "sees the new " + reynolds, 0));
+		// RailButtonCalc keeps upstream's face coefficients (Gowen & Perkins cylinder Cd times the stagnation
+		// factor) but integrates them over a 1/7-power turbulent boundary layer instead of taking the mean
+		// speed of a linear profile.
+		DRAG_ALLOWLIST.put("RailButton|CDpressure", new Allowance("button face immersed in the 1/7-power "
+				+ "turbulent boundary layer (Hoerner 1965 p. 5-6 Eq. 9 q_eff ~ 0.75 (h/delta)^(1/3); 1/7-power profile with Crocco-Busemann "
+				+ "temperature as in BarrowmanDragCalculator.boundaryLayerImmersedCd), Van Driest II boundary-layer thickness, replacing upstream's mean Mach of a "
+				+ "linear profile (RailButtonCalc.calculateImmersedPressureCD); " + reynolds, 0));
 		// Base drag coefficient itself is upstream's 0.12 + 0.13 M^2 below M 0.85; only these multiply it.
 		DRAG_ALLOWLIST.put("BodyTube|CDbase", new Allowance("finned-body base drag augmentation, Hoerner (1965) "
 				+ "Ch. 16 and ADA636861 Basic Finner, zero below M 0.2 (calculateFinnedBaseAugmentation)", 0.2));

@@ -22,6 +22,8 @@ import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.InstanceContext;
 import info.openrocket.core.rocketcomponent.InstanceMap;
+import info.openrocket.core.rocketcomponent.LaunchLug;
+import info.openrocket.core.rocketcomponent.RailButton;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.rocketcomponent.Transition;
@@ -167,6 +169,12 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	// on body L/D > 15 and M > 1.05 protect short-body and subsonic cases.
 	// Mach decay above M=3 reflects the shrinking Mach cone reducing the
 	// effective shock-radiator area.
+	//
+	// 2026-10 audit: OFF by default (AblationConfig.slenderBodyPressureDrag). The constant was
+	// sized to corpus residuals, and Hoerner (1965) Ch. XVII-XVIII contain no such term: they
+	// book the cylindrical portion of a supersonic body as skin friction only (Hoerner 1965,
+	// p. 18-6, fin-stabilized body at M 10, "turbulent flow along the cylindrical portion"). Basic Finner and RM-10
+	// (L/D < 15) never exercised it. Turning it off lowers SimVReal MAE 5.64% -> 5.15%.
 
 	private static final double SLENDER_BODY_K = 0.0025;
 	private static final double SLENDER_BODY_LD_THRESHOLD = 15.0;
@@ -399,8 +407,18 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		geometryCache = null;
 	}
 
+	/**
+	 * Friction drag coefficient of one instance of each component from the latest
+	 * {@link #calculateFrictionCD} (form factor and transition factor included), and the pressure
+	 * drag of one instance of each protuberance from {@link #calculatePressureCD}: the viscous
+	 * forebody drag that sets the base drag ({@link #forebodyViscousDragCoefficient}).
+	 */
+	private final Map<RocketComponent, Double> componentFriction = new IdentityHashMap<>();
+	private final Map<RocketComponent, Double> protuberancePressure = new IdentityHashMap<>();
+
 	private double calculateFrictionCD(FlightConfiguration configuration, FlightConditions conditions,
 			Map<RocketComponent, AerodynamicForces> forceMap, WarningSet warningSet) {
+		componentFriction.clear();
 		double mach = conditions.getMach();
 		double Re = calculateReynoldsNumber(configuration, conditions);
 		double T_e = conditions.getAtmosphericConditions().getTemperature();
@@ -436,8 +454,21 @@ public class BarrowmanDragCalculator implements DragCalculator {
 						* roughnessCorrection;
 			}
 
+			RocketComponentCalc calc = calcMap.get(c);
 			double componentCf;
-			if (configuration.getRocket().isPerfectFinish()) {
+			double ownLength = AblationConfig.finFrictionAtMacReynolds
+					? calc.getFrictionReferenceLength() : Double.NaN;
+			if (ownLength > MathUtil.EPSILON && Re > 0) {
+				// Component build-up (Raymer Sec. 12.5.3; DATCOM 4.1.5.1): a fin's boundary layer
+				// restarts at its leading edge, so its Cf, and its roughness cut-off, belong to its
+				// own chord. Same transition and roughness logic as the body, at that length.
+				double ownRe = Re * ownLength / configuration.getLengthAerodynamic();
+				double ownCf = calculateFrictionCoefficient(configuration, mach, ownRe, T_e,
+						conditions.isForceTurbulentBL());
+				componentCf = configuration.getRocket().isPerfectFinish() ? ownCf
+						: Math.max(ownCf, 0.032 * Math.pow(finish.getRoughnessSize() / ownLength, 0.2)
+								* roughnessCorrection);
+			} else if (configuration.getRocket().isPerfectFinish()) {
 				// "Perfect finish" is reserved for unusually smooth, carefully-prepared
 				// airframes that can sustain natural transition. In that regime the mixed
 				// laminar/turbulent smooth-plate Cf from calculateFrictionCoefficient()
@@ -449,7 +480,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				componentCf = Math.max(Cf, roughnessLimited[finish.ordinal()]);
 			}
 
-			double componentFrictionCD = calcMap.get(c).calculateFrictionCD(conditions, componentCf, warningSet);
+			double componentFrictionCD = calc.calculateFrictionCD(conditions, componentCf, warningSet);
 			int instanceCount = entry.getValue().size();
 
 			if (c instanceof SymmetricComponent) {
@@ -457,6 +488,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			} else {
 				otherFrictionCD += instanceCount * componentFrictionCD;
 			}
+			componentFriction.put(c, componentFrictionCD);
 
 			AerodynamicForces f = forceMap != null ? forceMap.get(c) : null;
 			if (f != null) {
@@ -512,6 +544,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 					entry.getValue().setFrictionCD(entry.getValue().getFrictionCD() * transitionFactor);
 				}
 			}
+		}
+		for (Map.Entry<RocketComponent, Double> entry : componentFriction.entrySet()) {
+			double factor = entry.getKey() instanceof SymmetricComponent ? correction * transitionFactor : transitionFactor;
+			entry.setValue(entry.getValue() * factor);
 		}
 
 		return (otherFrictionCD + correction * bodyFrictionCD) * transitionFactor;
@@ -902,6 +938,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			Map<RocketComponent, AerodynamicForces> forceMap, WarningSet warningSet) {
 		ensureCalcMap(configuration);
 		GeometryCache geom = geometry(configuration);
+		protuberancePressure.clear();
 
 		// Forward-facing step drag uses the stagnation pressure coefficient: the
 		// isentropic value subsonically and a fit to the Rayleigh pitot Cp_max
@@ -936,6 +973,9 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			if (f != null) {
 				f.setPressureCD(cd);
 			}
+			if (c instanceof RailButton || c instanceof LaunchLug) {
+				protuberancePressure.put(c, cd);
+			}
 
 			total += cd * instanceCount;
 
@@ -957,7 +997,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// Fix C: slender-body supersonic pressure drag. Classical smooth-cylinder
 		// Cdp=0 underestimates long-L/D bodies at M>1; add a body-scale
 		// pressure-drag contribution driven by BL-displacement + surface shocklets.
-		double slenderCdp = slenderBodyPressureCD(geom.coreBodyTubeLength, conditions);
+		double slenderCdp = AblationConfig.slenderBodyPressureDrag
+				? slenderBodyPressureCD(geom.coreBodyTubeLength, conditions) : 0.0;
 		if (slenderCdp > 0.0) {
 			total += slenderCdp;
 			// Per-component breakdown only: share over the core-stack cylinders by length.
@@ -1099,7 +1140,16 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				// part: Chapman's laminar correlation (NACA TN 2137) already carries its
 				// own Reynolds dependence.
 				double blFactor = boundaryLayerBaseFactor(bg.xBase, geom.referenceBodyRadius, conditions);
-				double correctedBase = fLam * baseLam + (1.0 - fLam) * base * blFactor;
+				double turbulentBase;
+				if (AblationConfig.forebodyViscousBaseDrag) {
+					// Base drag set by the viscous forebody drag, fins included (Hoerner Eq. 3-34);
+					// it replaces the finned-body augmentation (see forebodyViscousBaseCD).
+					double cfb = forebodyViscousDragCoefficient(bg, conditions.getRefArea());
+					turbulentBase = forebodyViscousBaseCD(mach, cfb, blFactor);
+				} else {
+					turbulentBase = base * blFactor;
+				}
+				double correctedBase = fLam * baseLam + (1.0 - fLam) * turbulentBase;
 
 				// Viswanath (1996) boattail factor, for a boattail that is this component
 				// or sits immediately upstream of it. Geometry-only, so precomputed
@@ -1109,7 +1159,15 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				// Finned-body base drag augmentation: fins at the base disrupt wake
 				// recompression, increasing base suction.  ADA636861 (Basic Finner)
 				// and Hoerner Ch.16 show 40-60% higher base drag for finned bodies.
-				correctedBase *= bg.finned.factor(mach);
+				// With the forebody-viscous law it is kept only above the transonic plateau: up to
+				// M 1.3 Hart's free flights (RM L52E06 Figs. 7-8) show fins at the base LOWERING the
+				// base drag, which the fins' friction in C_fB carries, while at M 1.5 and 2.0 Spahr &
+				// Dickey (NACA TN 2360, cited by Hart) measured tail surfaces raising it.
+				double finned = bg.finned.factor(mach);
+				if (AblationConfig.forebodyViscousBaseDrag) {
+					finned = 1.0 + viscousBaseHandover(mach) * (finned - 1.0);
+				}
+				correctedBase *= finned;
 
 				// The base pressure cannot fall below vacuum: Devan-Ashwood's constant A, and the
 				// finned-body factor on top of it, would cross that bound (see vacuumBaseCD).
@@ -1156,6 +1214,186 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			return Double.POSITIVE_INFINITY;
 		}
 		return 2.0 / (AtmosphericConditions.GAMMA * mach * mach);
+	}
+
+	// ==================== Forebody-viscous base drag (AblationConfig.forebodyViscousBaseDrag) ====================
+	//
+	// Hoerner, "Fluid-Dynamic Drag" (1965), Ch. III Sec. 8, Eqs. 33-34 and Fig. 37: the boundary
+	// layer arriving at the base "insulates" the dead-air region from the outer flow, so the base
+	// drag falls with the viscous forebody drag C_fB = D_viscous / (q S_B), as C_fB^(-1/2). C_fB
+	// "is meant to include any drag caused by roughness or protuberances". Ch. XVI Sec. 2 and
+	// Fig. 16-5: the "transonic" base drag (M 1 to about 1.5) correlates with the same parameter,
+	// in a function "very similar" to that of Fig. 3-37.
+	//
+	// The level is anchored to free flight rather than to Hoerner's coefficient 0.029, which comes
+	// from support-mounted tunnel models: Hart, NACA RM L52E06 (1952), measured CD_B = 0.158 at
+	// M 0.68-0.88 on the sting-free finless ogive-cylinder of fineness 11 (configuration A), and a
+	// 40% LOWER base suction subsonically when the same body carried a rear sting; 0.6 x 0.158 =
+	// 0.095 is Hoerner's 0.029 / sqrt(C_fB) for this body. The same free flights show that four
+	// rectangular fins at the base REDUCE the base drag (configuration C: 0.121, 23% lower), which
+	// the fins' own skin friction in C_fB reproduces (0.129) and the finned-body augmentation
+	// contradicts.
+	//
+	// Above the transonic plateau the supersonic correlation and its Chapman-Korst boundary-layer
+	// factor (boundaryLayerBaseFactor) take over between M 1.3 and 1.5.
+
+	/**
+	 * Base drag coefficient of Hart configuration A (NACA RM L52E06 Fig. 8, sting-free free flight,
+	 * fineness-11 ogive-cylinder, flat base, Re_L 1.5e7-4.5e7), read from the faired curve:
+	 * 0.158 from M 0.68 to 0.88, peak 0.247 at M 1.05, 0.228 from M 1.15 to 1.28.
+	 */
+	static final double HART_SUBSONIC_BASE_CD = 0.158;
+	static final double HART_PEAK_MACH = 1.05;
+	static final double HART_PEAK_BASE_CD = 0.247;
+	static final double HART_PLATEAU_MACH = 1.25;
+	static final double HART_PLATEAU_BASE_CD = 0.228;
+	/** Mach number up to which the Hart subsonic level holds (end of its flat part). */
+	static final double HART_FLAT_MACH = 0.88;
+	/**
+	 * Viscous forebody drag coefficient C_fB of Hart configuration A as this calculator computes
+	 * it (body friction with the form factor, on the base area) at M 0.8 and the flight Reynolds
+	 * number 2.1e7 (RM L52E06 Fig. 5); derived by BaseDragForebodyViscousTest#hartReferenceCfB.
+	 * Hart's own all-turbulent estimate in Fig. 12 is 0.10.
+	 */
+	static final double HART_REFERENCE_CFB = 0.0957;
+	/** Mach band over which the viscous (C_fB) scaling hands over to the supersonic correlation. */
+	static final double VISCOUS_BASE_HANDOVER_LOW = 1.3;
+	static final double VISCOUS_BASE_HANDOVER_HIGH = 1.5;
+
+	/** C1 polynomial for the free-flight reference curve between HART_FLAT_MACH and BASE_BLEND_HIGH. */
+	private static final double[] hartBasePoly;
+
+	static {
+		double supValue = BASE_DRAG_A + BASE_DRAG_B / (BASE_BLEND_HIGH * BASE_BLEND_HIGH);
+		double supDeriv = -2.0 * BASE_DRAG_B / (BASE_BLEND_HIGH * BASE_BLEND_HIGH * BASE_BLEND_HIGH);
+		PolyInterpolator interp = new PolyInterpolator(
+				new double[] { HART_FLAT_MACH, HART_PEAK_MACH, HART_PLATEAU_MACH, BASE_BLEND_HIGH },
+				new double[] { HART_FLAT_MACH, HART_PEAK_MACH, BASE_BLEND_HIGH });
+		hartBasePoly = interp.interpolator(HART_SUBSONIC_BASE_CD, HART_PEAK_BASE_CD, HART_PLATEAU_BASE_CD,
+				supValue, 0.0, 0.0, supDeriv);
+	}
+
+	/**
+	 * Free-flight reference base drag curve for the forebody-viscous law: the Hart configuration A
+	 * level up to M 1.5 (held at its M 0.68 value below, Hoerner Ch. XVI calling the subsonic rise
+	 * "comparatively modest"), the Devan-Ashwood correlation above.
+	 *
+	 * @param m Mach number
+	 * @return base drag coefficient on the base area, for C_fB = HART_REFERENCE_CFB
+	 */
+	static double hartReferenceBaseCD(double m) {
+		if (m <= HART_FLAT_MACH) {
+			return HART_SUBSONIC_BASE_CD;
+		}
+		if (m >= BASE_BLEND_HIGH) {
+			return calculateBaseCD(m);
+		}
+		return PolyInterpolator.eval(m, hartBasePoly);
+	}
+
+	/**
+	 * Turbulent base drag coefficient (on the base area) from the viscous forebody drag:
+	 * <pre>
+	 *   CD_B = CD_B,Hart(M) * [ (1 - s) min(1, sqrt(C_fB,Hart / C_fB)) + s * f_CK ]
+	 * </pre>
+	 * with s a smoothstep from M 1.3 to 1.5 and f_CK the supersonic Chapman-Korst factor. Like that
+	 * factor the C_fB scaling only lowers the base drag: for forebodies thinner than Hart's the data
+	 * of Hoerner Figs. 3-37 and 16-5 scatter widely and the free-flight level is kept.
+	 *
+	 * @param mach     Mach number
+	 * @param cfb      viscous forebody drag coefficient on the base disk area
+	 * @param ckFactor supersonic boundary-layer factor (boundaryLayerBaseFactor)
+	 * @return base drag coefficient on the base area
+	 */
+	static double forebodyViscousBaseCD(double mach, double cfb, double ckFactor) {
+		double viscous = cfb > HART_REFERENCE_CFB ? Math.sqrt(HART_REFERENCE_CFB / cfb) : 1.0;
+		double s = viscousBaseHandover(mach);
+		return hartReferenceBaseCD(mach) * ((1.0 - s) * viscous + s * ckFactor);
+	}
+
+	/** Weight of the supersonic base-drag treatment: smoothstep from M 1.3 to 1.5. */
+	static double viscousBaseHandover(double mach) {
+		return smoothstep((mach - VISCOUS_BASE_HANDOVER_LOW) / (VISCOUS_BASE_HANDOVER_HIGH - VISCOUS_BASE_HANDOVER_LOW));
+	}
+
+	/**
+	 * Viscous forebody drag coefficient C_fB of a base (Hoerner 1965 Eq. 3-33): the friction drag
+	 * of every component ahead of the base on its axis, fins included, plus the drag of rail
+	 * buttons and launch lugs on it, referred to the base disk area pi R_aft^2. For a cylinder
+	 * C_fB = 4 theta / R, so it measures the momentum thickness of the boundary layer at the rim,
+	 * which is why the disk and not the exposed annulus is the reference.
+	 */
+	private double forebodyViscousDragCoefficient(BaseGeometry bg, double refArea) {
+		if (bg.forebody == null || bg.diskArea <= MathUtil.EPSILON) {
+			return 0.0;
+		}
+		double sum = 0;
+		for (int i = 0; i < bg.forebody.length; i++) {
+			RocketComponent c = bg.forebody[i];
+			Double fr = componentFriction.get(c);
+			Double pr = protuberancePressure.get(c);
+			double cd = (fr != null ? fr : 0.0) + (pr != null ? pr : 0.0);
+			sum += bg.forebodyWeights[i] * cd;
+		}
+		return sum * refArea / bg.diskArea;
+	}
+
+	/**
+	 * Components ahead of the base of {@code s} on the same axis, with the number of their
+	 * instances per instance of {@code s}: body components whose instances are coaxial with the
+	 * first instance of {@code s}, and fins, rail buttons and launch lugs mounted on such bodies.
+	 */
+	private static void collectForebody(BaseGeometry bg, SymmetricComponent s, ArrayList<InstanceContext> sContexts,
+			InstanceMap imap) {
+		if (sContexts == null || sContexts.isEmpty()) {
+			return;
+		}
+		CoordinateIF sLoc = sContexts.get(0).getLocation();
+		double xBase = sLoc.getX() + s.getLength();
+		List<RocketComponent> comps = new ArrayList<>();
+		List<Double> weights = new ArrayList<>();
+		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> e : imap.entrySet()) {
+			RocketComponent c = e.getKey();
+			if (!c.isAerodynamic() || c.isCDOverridden() || c.isCDOverriddenByAncestor()) {
+				continue;
+			}
+			ArrayList<InstanceContext> contexts = e.getValue();
+			double weight;
+			if (c instanceof SymmetricComponent) {
+				weight = countCoaxialAhead(contexts, sLoc, xBase);
+			} else {
+				RocketComponent parent = c.getParent();
+				ArrayList<InstanceContext> parentContexts = parent != null ? imap.get(parent) : null;
+				if (!(parent instanceof SymmetricComponent) || parentContexts == null || parentContexts.isEmpty()
+						|| contexts.isEmpty() || contexts.get(0).getLocation().getX() >= xBase) {
+					continue;
+				}
+				weight = countCoaxialAhead(parentContexts, sLoc, xBase)
+						* (double) contexts.size() / parentContexts.size();
+			}
+			if (weight > 0) {
+				comps.add(c);
+				weights.add(weight);
+			}
+		}
+		bg.forebody = comps.toArray(new RocketComponent[0]);
+		bg.forebodyWeights = new double[weights.size()];
+		for (int i = 0; i < weights.size(); i++) {
+			bg.forebodyWeights[i] = weights.get(i);
+		}
+	}
+
+	/** Number of the given instances that lie on the axis of {@code axis} and start ahead of {@code xBase}. */
+	private static int countCoaxialAhead(ArrayList<InstanceContext> contexts, CoordinateIF axis, double xBase) {
+		int n = 0;
+		for (InstanceContext ctx : contexts) {
+			CoordinateIF loc = ctx.getLocation();
+			if (Math.abs(loc.getY() - axis.getY()) <= AXIS_TOL && Math.abs(loc.getZ() - axis.getZ()) <= AXIS_TOL
+					&& loc.getX() < xBase - AFT_MOST_TOL) {
+				n++;
+			}
+		}
+		return n;
 	}
 
 	/**
@@ -1648,6 +1886,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		double xBase;
 		/** Base of the aft-most on-axis body component: the base the motor plume fills. */
 		boolean plumeBase;
+		/** Base disk area pi R_aft^2, the reference of the viscous forebody drag C_fB. */
+		double diskArea;
+		/** Components ahead of the base on its axis, and their instances per base instance. */
+		RocketComponent[] forebody;
+		double[] forebodyWeights;
 	}
 
 	private static final class GeometryCache {
@@ -1995,6 +2238,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		bg.viswanathFactor = calculateViswanathBoattailFactor(s, 0.0);
 		bg.finned = finnedBaseGeometry(s, contexts, imap);
 		bg.xBase = computeBaseStationX(s, contexts);
+		bg.diskArea = Math.PI * pow2(aftRadius);
+		collectForebody(bg, s, contexts, imap);
 		return bg;
 	}
 

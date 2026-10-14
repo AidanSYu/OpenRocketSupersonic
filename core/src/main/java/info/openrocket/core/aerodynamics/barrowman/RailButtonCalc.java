@@ -8,6 +8,7 @@ import info.openrocket.core.util.CoordinateIF;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import info.openrocket.core.aerodynamics.AblationConfig;
 import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.aerodynamics.FlightConditions;
 import info.openrocket.core.logging.WarningSet;
@@ -70,6 +71,11 @@ public class RailButtonCalc extends RocketComponentCalc {
 
 		double mach = conditions.getMach();
 
+		if (AblationConfig.railButtonBoundaryLayerImmersion) {
+			double immersed = calculateImmersedPressureCD(conditions, refArea);
+			return Double.isFinite(immersed) ? immersed : 0;
+		}
+
 		// Upstream OpenRocket's model up to M 0.8, the supersonic shock/expansion
 		// model (with its wake interference) from M 1.1, and a smoothstep between.
 		double result;
@@ -100,6 +106,145 @@ public class RailButtonCalc extends RocketComponentCalc {
 			return 0;
 		}
 		return result;
+	}
+
+	// ==================== Boundary-layer immersion (AblationConfig.railButtonBoundaryLayerImmersion) ====================
+
+	/** Mach step and range of the uniform-inflow face coefficient table. */
+	private static final double UNIFORM_TABLE_DM = 0.01;
+	private static final double UNIFORM_TABLE_MAX_MACH = 12.0;
+	/** Strips across the immersed part of the button. */
+	private static final int IMMERSION_STRIPS = 24;
+
+	/** Face drag coefficient (on the button frontal area) in uniform inflow, versus Mach; built on first use. */
+	private double[] uniformFaceCd = null;
+
+	/**
+	 * Drag coefficient of the button face, on its frontal area, in a uniform stream at Mach
+	 * {@code m}: below M 0.8 the Gowen &amp; Perkins (NACA TN 2960) cylinder Cd times the stagnation
+	 * factor of upstream OpenRocket's model; from M 1.1 the shock-expansion front/rear pressure
+	 * difference of {@link #calculateSupersonicPressureCD}; a smoothstep in between.
+	 */
+	private double uniformFaceCdDirect(double m) {
+		double sub = MathUtil.interpolate(cdDomain, cdRange, m)
+				* info.openrocket.core.aerodynamics.BarrowmanDragCalculator.calculateStagnationCD(m);
+		if (m <= WAVE_DRAG_BLEND_LOW) {
+			return sub;
+		}
+		double sup = supersonicFaceCd(Math.max(m, WAVE_DRAG_BLEND_HIGH));
+		if (m >= WAVE_DRAG_BLEND_HIGH) {
+			return sup;
+		}
+		double t = (m - WAVE_DRAG_BLEND_LOW) / (WAVE_DRAG_BLEND_HIGH - WAVE_DRAG_BLEND_LOW);
+		double w = t * t * (3 - 2 * t);
+		return (1 - w) * sub + w * sup;
+	}
+
+	/** Front-minus-rear pressure coefficient of {@link #calculateSupersonicPressureCD}, without area scaling. */
+	private double supersonicFaceCd(double mach) {
+		final double thetaP = Math.atan2(button.getTotalHeight(), button.getOuterDiameter() / 2.0);
+		double cpFront;
+		double maxDeflection;
+		try {
+			maxDeflection = ObliqueShockSolver.maxDeflectionAngle(mach, GAMMA);
+		} catch (Exception e) {
+			maxDeflection = 0;
+		}
+		if (maxDeflection > thetaP && thetaP > 0) {
+			try {
+				ObliqueShockSolver.ObliqueShockResult r = ObliqueShockSolver.solve(mach, thetaP, GAMMA, true);
+				cpFront = 2.0 / (GAMMA * mach * mach) * (r.pressureRatio - 1.0);
+			} catch (IllegalArgumentException e) {
+				cpFront = calculateNormalShockCp(mach);
+			}
+		} else {
+			cpFront = calculateNormalShockCp(mach);
+		}
+		double cpRear;
+		try {
+			double m2 = PrandtlMeyerExpansion.downstreamMach(mach, thetaP, GAMMA);
+			cpRear = 2.0 / (GAMMA * mach * mach) * (PrandtlMeyerExpansion.pressureRatio(mach, m2, GAMMA) - 1.0);
+		} catch (IllegalArgumentException e) {
+			cpRear = -2.0 / (GAMMA * mach * mach);
+		}
+		return Math.max(0, cpFront - cpRear);
+	}
+
+	private double uniformFaceCd(double m) {
+		double[] table = uniformFaceCd;
+		if (table == null) {
+			int n = (int) Math.round(UNIFORM_TABLE_MAX_MACH / UNIFORM_TABLE_DM) + 1;
+			table = new double[n];
+			for (int i = 0; i < n; i++) {
+				table[i] = uniformFaceCdDirect(i * UNIFORM_TABLE_DM);
+			}
+			uniformFaceCd = table;
+		}
+		double pos = MathUtil.clamp(m, 0, UNIFORM_TABLE_MAX_MACH) / UNIFORM_TABLE_DM;
+		int i = Math.min((int) pos, table.length - 2);
+		double f = pos - i;
+		return table[i] + f * (table[i + 1] - table[i]);
+	}
+
+	/**
+	 * Rail-button drag with the face immersed in the body boundary layer, at every Mach number.
+	 * <p>
+	 * A protuberance lower than the boundary layer feels the dynamic pressure of the boundary-layer
+	 * flow over its height, not that of the outer flow (Hoerner, "Fluid-Dynamic Drag", 1965,
+	 * p. 5-6, Eq. 9, q_eff/q ~ 0.75 (h/delta)^(1/3); supersonic steps p. 20-14). Each strip of the
+	 * face at height y is charged the uniform-inflow face coefficient at the local Mach number of a
+	 * 1/7-power turbulent profile with Crocco-Busemann temperature, times the local-to-edge dynamic
+	 * pressure ratio; the part above the boundary layer keeps the free-stream value. This is the
+	 * planar form of {@link info.openrocket.core.aerodynamics.BarrowmanDragCalculator#boundaryLayerImmersedCd},
+	 * with the boundary-layer thickness of the same Van Driest II momentum-thickness estimate.
+	 * Upstream OpenRocket's subsonic model used the mean speed of a LINEAR profile, which puts the
+	 * lower half of the button in nearly still air (q_eff/q ~ 0.01 for a low-profile button where
+	 * the 1/7-power profile gives ~0.5); its supersonic successor ignored the boundary layer.
+	 */
+	private double calculateImmersedPressureCD(FlightConditions conditions, double refArea) {
+		final double mach = conditions.getMach();
+		final double sRef = conditions.getRefArea();
+		if (mach < MathUtil.EPSILON || sRef < 1e-12) {
+			return 0;
+		}
+		final double h = button.getTotalHeight();
+		final double tEdge = conditions.getAtmosphericConditions().getTemperature();
+		final double k = AblationConfig.vd2RecoveryOverride * (GAMMA - 1.0) / 2.0 * mach * mach;
+		final double cdEdge = uniformFaceCd(mach);
+		final CoordinateIF[] instanceOffsets = button.getInstanceOffsets();
+
+		double sum = 0;
+		int n = button.getInstanceCount();
+		for (int inst = 0; inst < n; inst++) {
+			double x = (button.toAbsolute(instanceOffsets[inst]))[0].getX();
+			double delta = info.openrocket.core.aerodynamics.BarrowmanDragCalculator
+					.turbulentBoundaryLayerThickness(x, mach, tEdge, conditions);
+			double cd;
+			if (!(delta > 0) || h <= 0) {
+				cd = cdEdge;
+			} else {
+				double uTop = Math.min(1.0, Math.pow(h / delta, 1.0 / 7.0));
+				double du = uTop / IMMERSION_STRIPS;
+				double acc = 0;
+				for (int i = 0; i < IMMERSION_STRIPS; i++) {
+					double u = (i + 0.5) * du;
+					double temperatureRatio = 1.0 + k * (1.0 - u * u);
+					double qRatio = u * u / temperatureRatio;
+					double localMach = mach * u / Math.sqrt(temperatureRatio);
+					double dy = 7.0 * delta * Math.pow(u, 6) * du;
+					acc += qRatio * uniformFaceCd(localMach) * dy;
+				}
+				acc += cdEdge * Math.max(0.0, h - Math.min(h, delta));
+				cd = acc / h;
+			}
+			sum += cd;
+		}
+		double faceCd = sum / n;
+
+		// Wake interference friction of the supersonic model, blended in as before.
+		double t = MathUtil.clamp((mach - WAVE_DRAG_BLEND_LOW) / (WAVE_DRAG_BLEND_HIGH - WAVE_DRAG_BLEND_LOW), 0, 1);
+		double w = t * t * (3 - 2 * t);
+		return faceCd * refArea / sRef + w * calculateInterferenceDrag(conditions);
 	}
 
 	/**

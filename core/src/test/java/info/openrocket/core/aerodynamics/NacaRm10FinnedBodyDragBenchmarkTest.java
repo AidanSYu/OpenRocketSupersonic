@@ -136,7 +136,7 @@ public class NacaRm10FinnedBodyDragBenchmarkTest {
 	 *       requires fins to attach to a BodyTube.</li>
 	 * </ul>
 	 */
-	private static Rocket makeNacaRm10FullScale() {
+	static Rocket makeNacaRm10FullScale() {
 		Rocket rocket = new Rocket();
 		rocket.setName("NACA RM-10 (NACA TN 3320, full-scale)");
 		// Highly-polished metal-skin flight model, not a painted airframe.

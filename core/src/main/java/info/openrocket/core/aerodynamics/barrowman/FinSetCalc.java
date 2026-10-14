@@ -1156,21 +1156,43 @@ public class FinSetCalc extends RocketComponentCalc {
 		double sRef = conditions.getRefArea();
 		double cd = componentCf * (1 + 2 * thickness / macLength) * 2 * finArea / sRef;
 
-		// Fin-body junction (interference) drag — Hoerner "Fluid Dynamic Drag" Ch. 8
-		// The horseshoe vortex at each fin root creates additional drag proportional to
-		// the fin root thickness and root chord. The factor 0.28*(t/c)^0.33 is
-		// Hoerner's
-		// empirical junction form factor for turbulent boundary layers.
-		// Like the rest of this method the value is for a single fin; the caller
-		// multiplies by the number of fin instances.
-		if (rootChord > MathUtil.EPSILON && thickness > 0 && sRef > MathUtil.EPSILON) {
-			double tcRoot = thickness / rootChord;
-			double junctionFactor = 0.28 * Math.pow(tcRoot, 0.33);
-			double junctionArea = rootChord * thickness;
-			cd += componentCf * junctionFactor * junctionArea / sRef;
+		// Fin-body junction (interference) drag, per fin; the caller multiplies by the
+		// number of fin instances.
+		if (sRef > MathUtil.EPSILON) {
+			cd += junctionDragArea(thickness, rootChord) / sRef;
 		}
 
 		return cd;
+	}
+
+	/**
+	 * Interference drag area D/q of one wing-wall junction: Hoerner, "Fluid-Dynamic Drag" (1965),
+	 * p. 8-10, Eq. 12 (Fig. 23), on the thickness area t^2,
+	 * <pre>
+	 *   C_Dt = D / (q t^2) = 0.75 (t/c) - 0.0003 / (t/c)^2
+	 * </pre>
+	 * fitted to junction tests at boundary-layer thickness delta/c ~ 10%. It is negative below
+	 * t/c ~ 7.4%, which Hoerner attributes to the reduced dynamic pressure inside the wall boundary
+	 * layer; it is floored at zero here rather than credited as a drag reduction. This replaces an
+	 * earlier 0.28 (t/c)^0.33 c t Cf term that was attributed to Hoerner but is not in the book.
+	 *
+	 * @param thickness root thickness t (m)
+	 * @param rootChord root chord c (m)
+	 * @return junction drag area D/q (m^2), never negative
+	 */
+	static double junctionDragArea(double thickness, double rootChord) {
+		if (rootChord <= MathUtil.EPSILON || thickness <= 0) {
+			return 0.0;
+		}
+		double tc = thickness / rootChord;
+		double cdt = 0.75 * tc - 0.0003 / (tc * tc);
+		return Math.max(0.0, cdt) * thickness * thickness;
+	}
+
+	/** The fin boundary layer starts at the fin leading edge; the MAC is its characteristic length. */
+	@Override
+	public double getFrictionReferenceLength() {
+		return macLength;
 	}
 	/** Half-angle below which a double-wedge leading edge is treated as aerodynamically sharp. */
 	private static final double HEX_LE_SHARP_HALF_ANGLE = Math.toRadians(5.0);
