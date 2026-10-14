@@ -87,4 +87,47 @@ public class FinPlanformStationMachTest {
 		FinSetCalc calc = new FinSetCalc(fins);
 		assertTrue(Double.isNaN(calc.planformStationMach(0.8)));
 	}
+	/**
+	 * Fins right behind a short conical nose: as Mach rises from 1.3 to 3 the Mach line from the
+	 * nose tip, where the surface Mach number jumps from freestream to the cone value, sweeps back
+	 * across the whole panel. The area of the panel ahead of it changes continuously, and so must
+	 * the panel Mach number: its change per 0.002 of Mach may differ from the previous change by
+	 * at most a quarter of the mean change over the sweep (a kink where a span band's chord meets
+	 * the tip wave, never a step; measured 0.11 of it). With the 4 point samples per chord used
+	 * before, the panel Mach number fell by up to 11 times the mean change in one step each time
+	 * a sample crossed the tip wave (fuzz round 6, seeds 18024957, 18044400).
+	 */
+	@Test
+	void panelMachIsContinuousWhileTheTipWaveSweepsThePanel() {
+		Rocket rocket = new Rocket();
+		AxialStage stage = new AxialStage();
+		rocket.addChild(stage);
+		stage.addChild(new NoseCone(Transition.Shape.CONICAL, 0.05, 0.02));
+		BodyTube body = new BodyTube(0.1, 0.02, 0.001);
+		stage.addChild(body);
+		TrapezoidFinSet fins = new TrapezoidFinSet(4, 0.08, 0.03, 0.03, 0.06);
+		fins.setThickness(0.002);
+		fins.setAxialMethod(info.openrocket.core.rocketcomponent.position.AxialMethod.TOP);
+		fins.setAxialOffset(0.0);
+		body.addChild(fins);
+		rocket.enableEvents();
+		FinSetCalc calc = new FinSetCalc(fins);
+		double[] panel = new double[851];
+		for (int i = 0; i < panel.length; i++) {
+			double mach = 1.3 + 0.002 * i;
+			FlightConditions conditions = new FlightConditions(rocket.getSelectedConfiguration());
+			conditions.setMach(mach);
+			calc.setShockGeometry(ShockGeometry.compute(rocket.getSelectedConfiguration(), conditions));
+			panel[i] = calc.planformStationMach(mach);
+		}
+		double meanStep = Math.abs(panel[panel.length - 1] - panel[0]) / (panel.length - 1);
+		double worst = 0;
+		for (int i = 2; i < panel.length; i++) {
+			double d1 = panel[i - 1] - panel[i - 2];
+			double d2 = panel[i] - panel[i - 1];
+			worst = Math.max(worst, Math.abs(d2 - d1));
+		}
+		assertTrue(worst < 0.25 * meanStep,
+				"largest change of the panel-Mach step between neighbours " + worst + ", mean step " + meanStep);
+	}
 }
