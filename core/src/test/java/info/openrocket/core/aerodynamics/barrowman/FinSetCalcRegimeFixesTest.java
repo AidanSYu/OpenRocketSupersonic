@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
+import info.openrocket.core.aerodynamics.AblationConfig;
 import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.aerodynamics.BarrowmanDragCalculator;
 import info.openrocket.core.aerodynamics.FlightConditions;
@@ -65,11 +66,11 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 
 	@Test
 	public void busemannCoefficientsAreClosedFormAboveTheOldTableEnd() {
-		// Hand-computed from K1 = 2/beta, K2 = ((g+1)M^4 - 4 beta^2) / (4 beta^4),
+		// Hand-computed from K1 = 2/beta, K2 = ((g+1)M^4 - 4 beta^2) / (2 beta^4),
 		// K3 = ((g+1)M^8 + (2g^2 - 7g - 5)M^6 + 10(g+1)M^4 + 8) / (6 beta^7), g = 1.4, M = 8.
 		// The old table stopped at M 4.9 and held K1 = 0.417 from there on.
 		assertEquals(0.2519763153394848, FinSetCalc.busemannK1(8.0), 1e-12);
-		assertEquals(0.6033257747543461, FinSetCalc.busemannK2(8.0), 1e-12);
+		assertEquals(1.2066515495086922, FinSetCalc.busemannK2(8.0), 1e-12);
 		assertEquals(3.150077945389574, FinSetCalc.busemannK3(8.0), 1e-9);
 	}
 
@@ -77,11 +78,23 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 	public void unsweptFinCNaKeepsFallingWithMachPastTheOldTable() {
 		// Rectangular unswept fin, alpha = 0: CNa = A K1 / Aref, so CNa(8)/CNa(6) = K1(8)/K1(6)
 		// = sqrt(35/63). The constant-extrapolated table gave exactly 1.
+		// With the finite-panel lift each slope also carries Bonney's tip relief of the rectangular
+		// panel pair (aspect ratio 2), 1 - 1 / (2 beta A).
 		TrapezoidFinSet fins = makeFins(4, 0.1, 0.1, 0.0, 0.1, 0.002, FinSet.CrossSection.SQUARE);
-		FinSetCalc calc = new FinSetCalc(fins);
-		double cna6 = calc.calculateFinCNa1(conditions(fins, 6.0));
-		double cna8 = calc.calculateFinCNa1(conditions(fins, 8.0));
-		assertEquals(Math.sqrt(35.0 / 63.0), cna8 / cna6, 1e-9);
+		try {
+			for (boolean finitePanel : new boolean[] { false, true }) {
+				AblationConfig.finitePanelSupersonicLift = finitePanel;
+				FinSetCalc calc = new FinSetCalc(fins);
+				double cna6 = calc.calculateFinCNa1(conditions(fins, 6.0));
+				double cna8 = calc.calculateFinCNa1(conditions(fins, 8.0));
+				double tip = finitePanel
+						? (1 - 1 / (4 * Math.sqrt(63.0))) / (1 - 1 / (4 * Math.sqrt(35.0)))
+						: 1;
+				assertEquals(Math.sqrt(35.0 / 63.0) * tip, cna8 / cna6, finitePanel ? 1e-4 : 1e-9);
+			}
+		} finally {
+			AblationConfig.reset();
+		}
 	}
 
 	// ---- F9: subsonic-leading-edge delta-wing theory replaces the fitted K1 floor ----
@@ -126,11 +139,22 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 		double span = 0.05;
 		TrapezoidFinSet fins = makeFins(4, 0.137, 0.0, span * Math.tan(Math.toRadians(70)), span,
 				0.002, FinSet.CrossSection.SQUARE);
-		FinSetCalc calc = new FinSetCalc(fins);
+		// A delta wing with supersonic leading edges has exactly the Ackeret slope in linear
+		// theory (Puckett &amp; Stewart), which the finite-panel table holds to its interpolation
+		// accuracy.
 		double mach = 5.82;
-		FlightConditions c = conditions(fins, mach);
-		double slope = calc.calculateFinCNa1(c) * c.getRefArea() / calc.finArea;
-		assertEquals(4.0 / Math.sqrt(mach * mach - 1), slope, 1e-9);
+		try {
+			for (boolean finitePanel : new boolean[] { false, true }) {
+				AblationConfig.finitePanelSupersonicLift = finitePanel;
+				FinSetCalc calc = new FinSetCalc(fins);
+				FlightConditions c = conditions(fins, mach);
+				double slope = calc.calculateFinCNa1(c) * c.getRefArea() / calc.finArea;
+				double ackeret = 4.0 / Math.sqrt(mach * mach - 1);
+				assertEquals(ackeret, slope, finitePanel ? 3e-3 * ackeret : 1e-9);
+			}
+		} finally {
+			AblationConfig.reset();
+		}
 	}
 
 	// ---- F2: no transonic-similarity override below M 0.9 ----

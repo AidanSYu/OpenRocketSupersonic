@@ -246,22 +246,28 @@ public final class AblationConfig {
 	 * slope is the linear-theory value of the finite trapezoidal panel pair
 	 * ({@code SupersonicFinLift}: tip Mach-cone relief, subsonic-leading-edge lift and the
 	 * slender-wing limit, as in DATCOM figures 4.1.3.2-56) instead of the two-dimensional
-	 * Ackeret 4 / beta reduced only for a subsonic leading edge. OFF, pending the owner's
-	 * decision: it brings the Arcas wind-tunnel CNa (NASA TN D-4014, M 1.5-4.63) from 18.7 % to
-	 * 7.8 % MAPE and its CP from 2.06 to 0.69 %L, but the Basic Finner range CNa (ADA636861)
-	 * from 11.2 % to 16.0 % (13.2 % with the second-order thickness lift), past that test's
-	 * 12 % gate. The Basic Finner's fins end at the base, where the model's supersonic body
-	 * carry-over (NACA Report 1307, cut at the body end) is 0.04-0.12 of the panel lift against
-	 * the slender-body 0.49; with the 2-D panel lift that deficit was compensated.
+	 * Ackeret 4 / beta reduced only for a subsonic leading edge, and the transonic bridge
+	 * (M 0.9-1.5) runs onto it without the universal-curve override
+	 * ({@code FinSetCalc.applyTransonicSimilarity}). ON. Against the 2-D slope with the override:
+	 * Arcas wind-tunnel CNa (NASA TN D-4014, M 1.8-4.63) 11.5 % to 5.0 % MAPE and CP 2.06 to
+	 * 0.69 %L; Basic Finner range CNa (ADA636861) 7.6 % MAPE either way (gate 12 %) and its
+	 * worst transonic single shot -21.2 % to -17.4 % (gate 25 %). The Basic Finner's fins end at
+	 * the base and its supersonic body carry-over is the NACA Report 1307 no-afterbody value,
+	 * 0.04-0.12 of the panel lift; Report 1307's own fins-at-the-base wind-tunnel combinations
+	 * (Table II) support that value over the slender-body one ({@code
+	 * NoAfterbodyCarryOverTest}).
 	 */
-	public static final boolean DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT = false;
+	public static final boolean DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT = true;
 	/** See {@link #DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT}. */
 	public static volatile boolean finitePanelSupersonicLift = DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT;
 
 	/**
 	 * Production default of {@link #secondOrderFinThicknessLift}: a fin section that opens from
 	 * a sharp leading edge to a blunt trailing edge gains the second-order (Busemann) supersonic
-	 * lift slope 4 K2 (t_TE - t_LE) / (2 c) ({@code FinSetCalc.supersonicCNa1}). ON.
+	 * lift slope 4 K2 (t_TE - t_LE) / (2 c) ({@code FinSetCalc.supersonicCNa1}). ON. K2 is
+	 * Busemann's ((gamma + 1) M^4 - 4 beta^2) / (2 beta^4); until round 4 it was Barrowman's
+	 * half value, which gave half the shock-expansion thickness lift of the Basic Finner's
+	 * wedge section ({@code BusemannThicknessLiftTest}).
 	 */
 	public static final boolean DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT = true;
 	/** See {@link #DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT}. */

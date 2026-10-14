@@ -252,7 +252,11 @@ public class PittsNielsenKaattariTest {
 				2.0, BODY_RADIUS, FIN_SEMISPAN, ROOT_CHORD);
 		assertTrue(directFwb * directFbw < 1.0,
 				"raw PNK curve still has a high-Mach correction");
-		assertTrue(cna135 >= 0.95 * cna130,
+		// Linear theory itself falls as 1/beta, 8.7 % from M 1.30 to 1.35; the 5 % bound was set
+		// when the universal-curve override held the transonic fin CNa flat there. A raw PNK
+		// reduction on top of that fall would take it past the bound.
+		double betaRatio = Math.sqrt(1.30 * 1.30 - 1) / Math.sqrt(1.35 * 1.35 - 1);
+		assertTrue(cna135 >= 0.95 * betaRatio * cna130,
 				"production path should not keep applying raw PNK reduction above M=1.3");
 	}
 

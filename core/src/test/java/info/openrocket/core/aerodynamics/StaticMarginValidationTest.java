@@ -85,10 +85,12 @@ public class StaticMarginValidationTest {
 	}
 
 	/**
-	 * Transonic residual: from M 1.05 to 1.3 the model's Basic Finner CNa is below the range
-	 * shots (the slender-body interference and the transonic fin bridge do not reach the
-	 * measured 18-19 per rad), and above them from about M 1.35. This tracks that residual so
-	 * a change in it is seen; it is not a validation of the transonic fin lift.
+	 * Transonic residual: from M 1.05 to 1.12 the model's Basic Finner CNa is 10-17 % below the
+	 * range shots (the cubic bridge from Diederich's M 0.9 value rises more slowly than the
+	 * measured 18-19 per rad; the shots are 0.90-1.02 times the finite-panel linear theory with
+	 * slender-body interference), close to them at M 1.25, and 8-9 % above them at M 1.33-1.38.
+	 * This tracks that residual so a change in it is seen; it is not a validation of the
+	 * transonic fin lift.
 	 */
 	@Test
 	void basicFinnerTransonicNormalForceSlopeResidual() {
