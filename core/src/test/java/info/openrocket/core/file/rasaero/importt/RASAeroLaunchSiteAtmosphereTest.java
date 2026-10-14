@@ -61,6 +61,7 @@ public class RASAeroLaunchSiteAtmosphereTest extends BaseTestCase {
 
 	@Test
 	void switchOffKeepsPreferenceAtmosphere() throws Exception {
+		AblationConfig.setRasaeroLaunchSiteAtmosphere(false);
 		SimulationOptions o = load("Raven.CDX1");
 		// The test preferences: ISA flag false and sea-level pressure, whatever the elevation.
 		assertEquals(ExtendedISAModel.STANDARD_PRESSURE, o.getLaunchPressure(), 1e-9);

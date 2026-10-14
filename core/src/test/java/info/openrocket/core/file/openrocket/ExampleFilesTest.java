@@ -83,9 +83,10 @@ public class ExampleFilesTest extends BaseTestCase {
 		// already inhibited while tumbling, under recovery, or landed. In Simulations 2 and 3
 		// that coast passes 20 deg, so normal=1 is Warning.HIGH_AOA_VORTEX; with the pitch damping
 		// taken about the CG rather than the nose tip the rocket is no longer over-damped there.
+		// With fin friction at the fin chord Reynolds number (2026-10) Simulation 1 passes 20 deg too.
 		EXPECTATIONS.put("Three stage low power rocket.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
-				.simulationWarnings("Simulation 1", 1, 0, 0)
+				.simulationWarnings("Simulation 1", 1, 1, 0)
 				.simulationWarnings("Simulation 2", 1, 1, 0)
 				.simulationWarnings("Simulation 3", 1, 1, 0)
 				.build());
@@ -190,11 +191,13 @@ public class ExampleFilesTest extends BaseTestCase {
 		// motor still has thrust (critical=1 is Warning.TUMBLE_UNDER_THRUST). A separated stage
 		// tumbling under thrust no longer aborts the simulation; only the rocket itself does.
 		// The quadratic damping heuristic about the nose tip had held the pod's attitude. The
-		// unpowered pods pass 15 deg the same way before they tumble (informative=1).
+		// unpowered pods pass 15 deg the same way before they tumble (informative=1). With fin
+		// friction at the fin chord Reynolds number (2026-10) the powered pods pass 20 deg before
+		// the tumble (normal=1, Warning.HIGH_AOA_VORTEX).
 		EXPECTATIONS.put("Pods--powered with recovery deployment.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("BoosterOnly [Turn off Sustainer]", 0, 0, 0)
-				.simulationWarnings("Powered Pods with Recovery Devices", 1, 0, 1)
+				.simulationWarnings("Powered Pods with Recovery Devices", 1, 1, 1)
 				.simulationWarnings("Sustainer Only [Turn Off Booster]", 0, 0, 0)
 				.simulationWarnings("Unpowered Pods", 1, 0, 0)
 				.build());

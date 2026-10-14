@@ -14,11 +14,11 @@ import info.openrocket.core.util.TestRockets;
 
 /**
  * Basic integration-style test that exercises a representative OpenRocket workflow
- * and asserts that the JVM's live heap usage remains below a generous upper bound.
+ * and asserts that the live heap it leaves behind stays below a generous upper bound.
  * <p>
- * The threshold is intentionally high so the test remains stable across different
- * CI environments, while still catching regressions where we accidentally retain
- * large graphs in memory.
+ * The budget applies to the growth over the heap measured (after a full GC) before the
+ * workflow, not to the whole heap: a test JVM is shared with the other test classes of
+ * its fork, whose retained fixtures (loaded corpora, golden data) are not this workflow's.
  */
 public class MemoryUsageTest extends BaseTestCase {
 
@@ -26,6 +26,9 @@ public class MemoryUsageTest extends BaseTestCase {
 
 	@Test
 	public void heapUsageRemainsWithinBudget() throws SimulationException, InterruptedException {
+		requestFullGc();
+		long before = getHeapUsedBytes();
+
 		// Warm-up: run a few typical operations that allocate appreciable heap.
 		for (int i = 0; i < 3; i++) {
 			runSampleSimulation();
@@ -34,10 +37,10 @@ public class MemoryUsageTest extends BaseTestCase {
 		// Encourage GC so we measure retained objects rather than transient allocations.
 		requestFullGc();
 
-		long used = getHeapUsedBytes();
+		long used = getHeapUsedBytes() - before;
 
 		assertTrue(used < MAX_HEAP_USED_BYTES,
-				"Expected heap usage < " + MAX_HEAP_USED_BYTES + " bytes, but was " + used);
+				"Expected retained heap growth < " + MAX_HEAP_USED_BYTES + " bytes, but was " + used);
 	}
 
 	private static void runSampleSimulation() throws SimulationException {

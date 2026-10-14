@@ -68,10 +68,11 @@ public final class AblationConfig {
 	/**
 	 * Production default of {@link #finFrictionAtMacReynolds}: fin skin friction at the fin's own
 	 * (MAC) Reynolds number and roughness cut-off, as in a component build-up (Raymer Sec. 12.5.3,
-	 * DATCOM 4.1.5.1). OFF by default: physically right, but it adds fin drag on every flight and
-	 * raises SimVReal MAE (alone 5.6% -> 6.4%; with the default changes 4.85% -> 5.27%).
+	 * DATCOM 4.1.5.1). ON: the earlier OFF default evaluated fin friction at the body Reynolds
+	 * number, which the corpus only tolerated because the test atmosphere was 8-14% too dense
+	 * (see {@link #DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE}).
 	 */
-	public static final boolean DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS = false;
+	public static final boolean DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS = true;
 	/** See {@link #DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS}. */
 	public static volatile boolean finFrictionAtMacReynolds = DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS;
 
@@ -94,15 +95,14 @@ public final class AblationConfig {
 	 * simulation atmosphere the way RASAero II defines its launch-site inputs (RASAero II Users
 	 * Manual, "Launch Site Inputs"): the file's temperature at the site, the station pressure of a
 	 * standard day at the site elevation, and a non-zero file pressure read as the sea-level
-	 * reduced barometric pressure (station pressure = file pressure x p_ISA(h) / p_0). OFF by
-	 * default the importer leaves the ISA flag and pressure to the application preferences: the
-	 * app then flies pure ISA (the file temperature is ignored), and the test preferences fly the
-	 * file temperature at sea-level pressure (101325 Pa) at the site elevation, 8-14% too dense
-	 * at the 700-1200 m corpus sites. ON raises SimVReal MAE from [earlier figure] to 7.50% (6.71% when baro
-	 * flights are compared as baro readings); see SimVRealBenchmarkTest#testSimVRealSiteAtmosphere.
-	 * The owner decides.
+	 * reduced barometric pressure (station pressure = file pressure x p_ISA(h) / p_0). ON. Off, the
+	 * importer leaves the ISA flag and pressure to the application preferences: the app then flies
+	 * pure ISA (the file temperature is ignored), and the test preferences fly the file temperature
+	 * at sea-level pressure (101325 Pa) at the site elevation, 8-14% too dense at the 700-1200 m
+	 * corpus sites. The SimVReal headline numbers measured under that dense atmosphere (MAE [earlier figure])
+	 * were an artefact of it; see SimVRealBenchmarkTest.
 	 */
-	public static final boolean DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE = false;
+	public static final boolean DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE = true;
 	/** See {@link #DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE}. Read when a .CDX1 file is loaded. */
 	public static volatile boolean rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 

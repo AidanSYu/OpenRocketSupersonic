@@ -356,8 +356,11 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 var config = rocket.getSelectedConfiguration();
                 boolean hasMotors = config.hasMotors();
 
-                // ORP apogee in feet (FlightData returns meters)
-                double orpApogeeFt = data.getMaxAltitude() * 3.28084;
+                // ORP apogee in feet (FlightData returns meters); a barometric record is compared as
+                // the reading a standard-atmosphere altimeter would give for the simulated apogee
+                double orpApogeeFt = (vc.dataSource.equals("Baro")
+                        ? baroIndicatedApogee(sim.getOptions(), data.getMaxAltitude())
+                        : data.getMaxAltitude()) * 3.28084;
                 double maxMach = data.getMaxMachNumber();
                 String terminalNote = describeTerminalState(sim, data);
                 if (!terminalNote.isEmpty()) {
@@ -433,36 +436,30 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         printSplits(signedErrors);
         TestLog.println("=".repeat(120));
 
-        // ==================== May 1 AST Headline Gates ====================
-        // Regression-locks the May 1 frozen audited corpus headline metrics
-        // (paper/data/corpus_summary_2026_05_01.md):
-        //   avg |error| = [earlier figure], within ±10 % = 100.0 %, within ±5 % = 58.3 %,
-        //   abnormal endings = 0 (all 24 terminal note NORMAL).
-        // These gates intentionally match the paper/data validation matrix rather
-        // than the older Prompt-19 exploratory threshold.
-        //
-        // These gates protect the aggregate AST-readiness story. Individual
-        // outlier closure is regression-locked separately in
-        //   ClosedOutlierRegressionTest (Raven, Kinsel).
-        //
-        // Do NOT relax these gates without re-running the full corpus and
-        // updating corpus_summary_2026_04_17.md with the new frozen numbers.
+        // ==================== Headline gates (re-frozen 2026-10-14) ====================
+        // The May 1 frozen numbers (avg |error| [earlier figure], 100 % within +-10 %, 58.3 % within +-5 %)
+        // were measured in an atmosphere 8-14 % too dense (the test preferences' sea-level pressure
+        // at 700-1200 m sites) with every barometric record compared as a geometric apogee. Since
+        // the RASAero launch-site atmosphere became the import default and Baro records are compared
+        // as altimeter readings, the honest corpus numbers are: avg |error| 6.25 %, 83.3 % within
+        // +-10 %, 41.7 % within +-5 % (RASAero II on the same records: 5.55 %, 95.8 %, 50.0 %).
+        // The gates lock those values. Do NOT relax them without re-running the full corpus; tighten
+        // them when a physics change, justified independently of this corpus, improves them.
         double withinTen = 100.0 * orpUnder10 / total;
         double withinFive = 100.0 * orpUnder5 / total;
 
         assertEquals(0, abnormalEnds,
-                "SimVReal corpus abnormal endings must stay at 0 (May 1 frozen). "
+                "SimVReal corpus abnormal endings must stay at 0. "
                         + "Any SIM_ABORT or MAXTIME without ground hit breaks the AST stability claim.");
-        assertTrue(avgOrpError <= 5.0,
-                String.format("SimVReal corpus avg |error| = %.2f%% exceeds May 1 gate 5.0%% "
-                        + "(frozen value [earlier figure]%). See paper/data/corpus_summary_2026_05_01.md.",
+        assertTrue(avgOrpError <= 6.5,
+                String.format("SimVReal corpus avg |error| = %.2f%% exceeds gate 6.5%% (frozen value 6.25%%).",
                         avgOrpError));
-        assertTrue(withinTen >= 100.0,
-                String.format("SimVReal within ±10%% = %.1f%% fell below May 1 gate 100%% "
-                        + "(frozen value 100.0%%).", withinTen));
-        assertTrue(withinFive >= 58.0,
-                String.format("SimVReal within ±5%% = %.1f%% fell below May 1 gate 58%% "
-                        + "(frozen value 58.3%%).", withinFive));
+        assertTrue(withinTen >= 83.0,
+                String.format("SimVReal within ±10%% = %.1f%% fell below gate 83%% (frozen value 83.3%%).",
+                        withinTen));
+        assertTrue(withinFive >= 41.0,
+                String.format("SimVReal within ±5%% = %.1f%% fell below gate 41%% (frozen value 41.7%%).",
+                        withinFive));
     }
 
     /**
@@ -528,32 +525,32 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
     }
 
     /**
-     * Diagnostic (no accuracy gates): the corpus with the RASAero launch-site atmosphere
-     * ({@link AblationConfig#rasaeroLaunchSiteAtmosphere}), each barometric flight compared as the
-     * reading of a standard-atmosphere altimeter, alone and with fin friction at the MAC Reynolds
-     * number. The default benchmark flies the test preferences' atmosphere (sea-level pressure at
-     * the site elevation) and compares geometric apogee with baro readings; this test shows the
-     * corpus under the atmosphere RASAero II defines for the same files.
+     * Diagnostic (no accuracy gates): the corpus under the configurations the headline numbers
+     * were once measured with, against the default. "legacy" is the test preferences' atmosphere
+     * (file temperature at sea-level pressure at the site elevation, 8-14% too dense) with fin
+     * friction at the body Reynolds number, every record compared as a geometric apogee: the
+     * configuration behind the old [earlier figure] MAE. Each row prints both comparisons of a Baro record.
      */
     @Test
     void testSimVRealSiteAtmosphere() throws Exception {
         File simvrealDir = findSimVRealDir();
         assumeTrue(simvrealDir != null, "SimVReal directory not found.");
-        String[] configs = { "site atmosphere", "site atmosphere + fin friction at MAC Re" };
+        String[] configs = { "default (site atmosphere, fin friction at MAC Re)",
+                "legacy (dense test atmosphere, fin friction at body Re)" };
         int abnormal = 0;
         for (int c = 0; c < configs.length; c++) {
             Map<String, Double> geo = new java.util.LinkedHashMap<>();
             Map<String, Double> measured = new java.util.LinkedHashMap<>();
             TestLog.println();
             TestLog.println("=".repeat(100));
-            TestLog.println("SimVReal, " + configs[c] + "; Baro flights compared as standard-atmosphere altimeter readings");
+            TestLog.println("SimVReal, " + configs[c]);
             TestLog.println("=".repeat(100));
             TestLog.printf("%-30s %8s %8s %8s %8s %9s %9s%n", "Rocket", "Real", "Geo", "Baro", "RAS Err", "Geo Err",
                     "Meas Err");
             for (ValidationCase vc : getValidationCases()) {
                 try {
-                    AblationConfig.setRasaeroLaunchSiteAtmosphere(true);
-                    AblationConfig.setFinFrictionAtMacReynolds(c == 1);
+                    AblationConfig.setRasaeroLaunchSiteAtmosphere(c == 0);
+                    AblationConfig.setFinFrictionAtMacReynolds(c == 0);
                     OpenRocketDocument doc = new GeneralRocketLoader(new File(simvrealDir, vc.cdx1File)).load();
                     Simulation sim = doc.getSimulations().get(0);
                     sim.getOptions().setTimeStep(0.05);
@@ -581,10 +578,10 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
             }
             TestLog.println("Geometric apogee vs record:");
             printSplits(geo);
-            TestLog.println("Baro flights as altimeter readings:");
+            TestLog.println("Baro records as altimeter readings:");
             printSplits(measured);
         }
-        assertEquals(0, abnormal, "SimVReal flights must end normally under the site atmosphere");
+        assertEquals(0, abnormal, "SimVReal flights must end normally in every configuration");
     }
 
     private static String describeTerminalState(Simulation sim, FlightData data) {

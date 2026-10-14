@@ -86,8 +86,10 @@ public class FlightEventsTest extends BaseTestCase {
 				// the 2 s burn (G9, unknown nozzle so the default A_e/A_b = 0.3) then raises the
 				// apogee slightly, so the descent ends 0.6 s later than upstream. The gap is
 				// outside the 5*timeStep tolerance, so the value is updated rather than loosened.
-				new FlightEvent(FlightEvent.Type.GROUND_HIT, 43.574, null),
-				new FlightEvent(FlightEvent.Type.SIMULATION_END, 43.574, null)
+				// Fin friction at the fin's own chord Reynolds number and roughness cut-off
+				// (AblationConfig.finFrictionAtMacReynolds, 2026-10) adds fin drag: 43.01 s.
+				new FlightEvent(FlightEvent.Type.GROUND_HIT, 43.012, null),
+				new FlightEvent(FlightEvent.Type.SIMULATION_END, 43.012, null)
 		};
 
 		checkEvents(expectedEvents, sim, 0);
@@ -256,7 +258,10 @@ public class FlightEventsTest extends BaseTestCase {
 						// diverges faster and passes 20 deg within the same step, so HIGH_AOA_VORTEX follows.
 						// Drag audit (2026-10, Hoerner Eq. 8-12 junction drag): the sustainer again aborts on
 						// TUMBLE_UNDER_THRUST in the step before the sampled AoA passes 20 deg, so only HIGH_AOA is raised.
+						// Fin friction at the fin chord Reynolds number (2026-10): the sampled AoA passes 20 deg in the
+						// abort step again, so HIGH_AOA_VORTEX precedes the abort.
 						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA),
+						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA_VORTEX),
 						new FlightEvent(FlightEvent.Type.SIM_ABORT, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, simAbort)
 				};
 
@@ -266,10 +271,10 @@ public class FlightEventsTest extends BaseTestCase {
 						new FlightEvent(FlightEvent.Type.BURNOUT, 2.11, centerBoosterBody),
 						new FlightEvent(FlightEvent.Type.EJECTION_CHARGE, 2.11, centerBooster),
 						new FlightEvent(FlightEvent.Type.STAGE_SEPARATION, 2.11, centerBooster),
-						// Drag audit (2026-10): the separated booster passes 20 deg in the step of the tumble event.
-						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA_VORTEX),
+						// Post-stall tumble judged from the pitching moment about the CG (2026-10): the separated
+						// booster tumbles before its sampled AoA passes 20 deg, so no HIGH_AOA_VORTEX advisory.
 						new FlightEvent(FlightEvent.Type.TUMBLE, 2.26, null),
-						new FlightEvent(FlightEvent.Type.APOGEE, 3.89, rocket),
+						new FlightEvent(FlightEvent.Type.APOGEE, 3.85, rocket),
 						new FlightEvent(FlightEvent.Type.GROUND_HIT, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null),
 						new FlightEvent(FlightEvent.Type.SIMULATION_END, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null)
 				};

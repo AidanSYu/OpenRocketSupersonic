@@ -121,13 +121,16 @@ public class SubsonicUpstreamParityTest {
 		DRAG_ALLOWLIST.put("NoseCone|CDfriction", new Allowance(bodyFriction, 0));
 		DRAG_ALLOWLIST.put("BodyTube|CDfriction", new Allowance(bodyFriction, 0));
 		DRAG_ALLOWLIST.put("Transition|CDfriction", new Allowance(bodyFriction, 0));
+		String ownChord = "fin Cf and roughness cut-off 0.032 (k/l)^0.2 at the fin's own chord length l "
+				+ "rather than the rocket length (component build-up, Raymer Sec. 12.5.3, DATCOM 4.1.5.1; "
+				+ "Barrowman 1967 evaluates fin friction at the fin chord Reynolds number)";
 		String finFriction = "fin-body junction drag D/q = t^2 max(0, 0.75 t/c - 0.0003/(t/c)^2) per fin, "
-				+ "Hoerner (1965) p. 8-10 Eq. 12 floored at zero (FinSetCalc.junctionDragArea); " + transition
-				+ "; " + reynolds;
+				+ "Hoerner (1965) p. 8-10 Eq. 12 floored at zero (FinSetCalc.junctionDragArea); " + ownChord
+				+ "; " + transition + "; " + reynolds;
 		DRAG_ALLOWLIST.put("TrapezoidFinSet|CDfriction", new Allowance(finFriction, 0));
 		DRAG_ALLOWLIST.put("FreeformFinSet|CDfriction", new Allowance(finFriction, 0));
 		DRAG_ALLOWLIST.put("EllipticalFinSet|CDfriction", new Allowance(finFriction, 0));
-		DRAG_ALLOWLIST.put("TubeFinSet|CDfriction", new Allowance(transition + "; " + reynolds, 0));
+		DRAG_ALLOWLIST.put("TubeFinSet|CDfriction", new Allowance(ownChord + "; " + transition + "; " + reynolds, 0));
 		// TubeCalc internal-flow pressure drop (Swamee-Jain friction factor) depends on Re only.
 		String tubeInterior = "tube interior Darcy-Weisbach loss sees the new " + reynolds;
 		DRAG_ALLOWLIST.put("LaunchLug|CDpressure", new Allowance(tubeInterior, 0));
