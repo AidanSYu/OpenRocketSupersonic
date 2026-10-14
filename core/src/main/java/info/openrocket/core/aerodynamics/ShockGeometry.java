@@ -592,12 +592,41 @@ public class ShockGeometry {
 		double pRatio = 1.0;
 		double tRatio = 1.0;
 		double p0Ratio = 1.0;
+		/** Expansion limit of {@link #turn} and its Prandtl-Meyer angle, set on first use. */
+		private boolean expansionLimitSet = false;
+		private double machLimit;
+		private double nuLimit;
 
 		FlowState(double freestreamMach) {
 			this.freestreamMach = freestreamMach;
 			this.mach = freestreamMach;
 			this.p0OverPInf = isentropicPressureRatio(freestreamMach);
 			this.t0OverTInf = 1.0 + 0.5 * (GAMMA - 1.0) * freestreamMach * freestreamMach;
+		}
+
+		/**
+		 * Mach number at which the expanding stream reaches MIN_EXPANSION_TEMPERATURE_RATIO of
+		 * the freestream static temperature (see {@link #turn}). It depends on the freestream
+		 * only, so it and its Prandtl-Meyer angle are evaluated once per march.
+		 */
+		double expansionMachLimit() {
+			setExpansionLimit();
+			return machLimit;
+		}
+
+		/** Prandtl-Meyer angle of {@link #expansionMachLimit()}. */
+		double expansionNuLimit() {
+			setExpansionLimit();
+			return nuLimit;
+		}
+
+		private void setExpansionLimit() {
+			if (!expansionLimitSet) {
+				machLimit = Math.sqrt(2.0 / (GAMMA - 1.0)
+						* (t0OverTInf / MIN_EXPANSION_TEMPERATURE_RATIO - 1.0));
+				nuLimit = PrandtlMeyerExpansion.nu(machLimit, GAMMA);
+				expansionLimitSet = true;
+			}
 		}
 
 		/** Isentropically set the static pressure, keeping p0 and T0. */
@@ -868,15 +897,19 @@ public class ShockGeometry {
 				// the corner anyway. The fan is therefore cut where the static temperature falls
 				// to MIN_EXPANSION_TEMPERATURE_RATIO of freestream, which leaves every ordinary
 				// expansion (boattails, shoulders at moderate Mach) untouched.
-				double machLimit = Math.sqrt(2.0 / (GAMMA - 1.0)
-						* (flow.t0OverTInf / MIN_EXPANSION_TEMPERATURE_RATIO - 1.0));
-				if (flow.mach >= machLimit) {
+				if (flow.mach >= flow.expansionMachLimit()) {
 					return;
 				}
-				double nuLimit = PrandtlMeyerExpansion.nu(machLimit, GAMMA);
+				double nuLimit = flow.expansionNuLimit();
 				double nu1 = PrandtlMeyerExpansion.nu(flow.mach, GAMMA);
 				double effectiveTurn = Math.min(turnAngle, nuLimit - nu1);
-				double newMach = PrandtlMeyerExpansion.downstreamMach(flow.mach, effectiveTurn, GAMMA);
+				// = PrandtlMeyerExpansion.downstreamMach(flow.mach, effectiveTurn, GAMMA) (M >= 1
+				// here), reusing nu1 = nu(M) instead of evaluating it a second time
+				if (effectiveTurn < 0.0) {
+					throw new IllegalArgumentException("Expansion angle must be >= 0, got " + effectiveTurn);
+				}
+				double newMach = effectiveTurn == 0.0 ? flow.mach
+						: PrandtlMeyerExpansion.machFromNu(nu1 + effectiveTurn, GAMMA);
 				if (Double.isFinite(newMach) && newMach > 0) {
 					flow.setMach(newMach);
 				} else {
