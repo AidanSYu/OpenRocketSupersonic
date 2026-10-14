@@ -469,6 +469,19 @@ public class ShockGeometry {
 	}
 
 	/**
+	 * Weight with which the station corrections are blended in near M 1 (see
+	 * {@link #blendNearSonic}): 0 at and below M 1, 1 from {@code SHOCK_BLEND_MACH} on. The
+	 * local Mach number of every station is freestream plus this weight times the unblended
+	 * correction, so a caller may divide it out to apply its own transonic weighting.
+	 *
+	 * @param mach freestream Mach number
+	 * @return blend weight in [0, 1]
+	 */
+	public static double nearSonicBlend(double mach) {
+		return Math.max(0, Math.min(1, (mach - 1.0) / (SHOCK_BLEND_MACH - 1.0)));
+	}
+
+	/**
 	 * @return the freestream Mach number used for this computation
 	 */
 	public double getFreestreamMach() {
@@ -884,9 +897,23 @@ public class ShockGeometry {
 	 */
 	private static boolean noseShock(FlowState flow, double tipAngle) {
 		double mach = flow.freestreamMach;
+		// Wherever a wedge of the tip angle is attached, the cone is attached too, with a shock
+		// weaker than the wedge's (three-dimensional relief). For cones under about 1.5 deg
+		// the weak root lies within the Taylor-Maccoll root-search tolerance of the Mach angle
+		// and the solver reports a detached shock or the strong root, as
+		// SymmetricComponentCalc.calculateConeSurfaceCp already guards for the nose pressure.
+		// Here that sent the surface flow through a normal shock: the 0.9 deg equivalent cone
+		// of a long blunt-truncated nose switched between M 0.65 and 1.65 at the surface with
+		// 0.002 of freestream Mach, and the fin CNa behind it by 15 % (fuzz round 4, seed
+		// 9003043). Linearised slender-cone theory is exact in that limit.
+		boolean wedgeAttached = tipAngle < ObliqueShockSolver.maxDeflectionAngle(mach, GAMMA);
 		try {
 			ObliqueShockSolver.ObliqueShockResult result =
 					ObliqueShockSolver.solveCone(mach, tipAngle, GAMMA);
+			if (wedgeAttached
+					&& result.beta > ObliqueShockSolver.betaFromTheta(mach, tipAngle, GAMMA, true) + 1e-9) {
+				return slenderConeShock(flow, tipAngle);
+			}
 			if (Double.isFinite(result.m2) && result.m2 > 0
 					&& Double.isFinite(result.pressureRatio)
 					&& Double.isFinite(result.temperatureRatio)) {
@@ -900,10 +927,29 @@ public class ShockGeometry {
 					result.m2, result.pressureRatio, result.temperatureRatio);
 			return false;
 		} catch (IllegalArgumentException e) {
+			if (wedgeAttached) {
+				return slenderConeShock(flow, tipAngle);
+			}
 			// Detached shock — the surface streamline crosses the normal part of the bow shock
 			log.debug("Detached nose shock at M={}, tipAngle={}: {}", mach, tipAngle, e.getMessage());
 			return normalShock(flow);
 		}
+	}
+
+	/**
+	 * Surface state behind the nearly isentropic shock of a slender cone: the linearised
+	 * surface pressure Cp = delta^2 (2 ln(2 / (beta delta)) - 1) (von K&aacute;rm&aacute;n &amp;
+	 * Moore 1932; Ashley &amp; Landahl, "Aerodynamics of Wings and Bodies", 1965, Ch. 6; the same
+	 * law as SymmetricComponentCalc.slenderConeCp), reached isentropically from freestream.
+	 *
+	 * @return true (the state is always applied)
+	 */
+	private static boolean slenderConeShock(FlowState flow, double tipAngle) {
+		double mach = flow.freestreamMach;
+		double beta = Math.sqrt(Math.max(mach * mach - 1.0, 1e-12));
+		double cp = Math.max(0.0, tipAngle * tipAngle * (2.0 * Math.log(2.0 / (beta * tipAngle)) - 1.0));
+		flow.setStaticPressure(1.0 + 0.5 * GAMMA * mach * mach * cp);
+		return true;
 	}
 
 	/**
