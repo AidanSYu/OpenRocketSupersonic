@@ -274,6 +274,33 @@ public final class AblationConfig {
 	public static volatile boolean secondOrderFinThicknessLift = DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT;
 
 	/**
+	 * Production default of {@link #transonicFinLiftAnchor}: the transonic fin CNa bridge (cubic
+	 * Hermite from Barrowman's value at M 0.9) ends where the section's transonic similarity
+	 * parameter (M^2 - 1) / (t/c)^(2/3) reaches 2 (NACA Report 1253, Fig. 4) instead of at M 1.5,
+	 * and the Busemann second-order thickness lift and cubic term are weighted out as the
+	 * deflection approaches the shock-detachment angle, the convergence limit of the series
+	 * ({@code FinSetCalc.supersonicAnchorMach}, {@code FinSetCalc.busemannSeriesWeight}). ON.
+	 */
+	public static final boolean DEFAULT_TRANSONIC_FIN_LIFT_ANCHOR = true;
+	/** See {@link #DEFAULT_TRANSONIC_FIN_LIFT_ANCHOR}. */
+	public static volatile boolean transonicFinLiftAnchor = DEFAULT_TRANSONIC_FIN_LIFT_ANCHOR;
+
+	/**
+	 * Production default of {@link #linearTheoryPitchDamping}: from M 1.1 the pitch damping
+	 * derivative is supersonic linear theory instead of the strip sum with the heuristic
+	 * Cm_alpha-dot = 0.4 Cmq. Fins add the chord-scale pitch-rate and angle-of-attack-rate
+	 * (lift-lag) terms of the finite panel ({@code SupersonicFinDamping}, which reproduces
+	 * Harmon's rectangular-wing derivatives, NACA Report 925), bodies the slender-body
+	 * apparent-mass term in both Cmq and Cm_alpha-dot (Munk; Bryson 1953; Tobak &amp; Wehrend,
+	 * NACA TN 3788). It is blended in over M 0.8-1.1 ({@code BarrowmanStabilityCalculator}).
+	 * ON. Basic Finner range data (ADA636861 Tables VII-IX) 34.3 % to about 20 % MAPE; planar
+	 * pitching CFD of the ANF (Bhagwandin &amp; Sahu, ARL-TR-6725) see BhagwandinSahuCmqComparatorTest.
+	 */
+	public static final boolean DEFAULT_LINEAR_THEORY_PITCH_DAMPING = true;
+	/** See {@link #DEFAULT_LINEAR_THEORY_PITCH_DAMPING}. */
+	public static volatile boolean linearTheoryPitchDamping = DEFAULT_LINEAR_THEORY_PITCH_DAMPING;
+
+	/**
 	 * Production default of {@link #transonicFinWaveDrag}: the fin thickness wave drag between the
 	 * onset of the drag rise and M 1.2 follows the transonic similarity rule (DATCOM 4.1.5.1-B,
 	 * Fig. 4.1.5.1-29; NACA Report 1253) and reaches linear theory's sonic limit at M = 1
@@ -438,6 +465,8 @@ public final class AblationConfig {
 		planformStationMach = DEFAULT_PLANFORM_STATION_MACH;
 		finitePanelSupersonicLift = DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT;
 		secondOrderFinThicknessLift = DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT;
+		linearTheoryPitchDamping = DEFAULT_LINEAR_THEORY_PITCH_DAMPING;
+		transonicFinLiftAnchor = DEFAULT_TRANSONIC_FIN_LIFT_ANCHOR;
 		transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 		afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
 		finWaveDragAreaRule = DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
@@ -478,6 +507,8 @@ public final class AblationConfig {
 				|| planformStationMach != DEFAULT_PLANFORM_STATION_MACH
 				|| finitePanelSupersonicLift != DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT
 				|| secondOrderFinThicknessLift != DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT
+				|| linearTheoryPitchDamping != DEFAULT_LINEAR_THEORY_PITCH_DAMPING
+				|| transonicFinLiftAnchor != DEFAULT_TRANSONIC_FIN_LIFT_ANCHOR
 				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG
 				|| afterbodyWaveDrag != DEFAULT_AFTERBODY_WAVE_DRAG
 				|| finWaveDragAreaRule != DEFAULT_FIN_WAVE_DRAG_AREA_RULE

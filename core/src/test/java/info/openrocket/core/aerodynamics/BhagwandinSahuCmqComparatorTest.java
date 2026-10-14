@@ -52,8 +52,8 @@ import info.openrocket.core.util.TestRepo;
  * <p>
  * <b>Quantity matching.</b> The paper's "PDM" is the sum
  * {@code (Cmq + Cmalpha_dot)} (pitch damping moment coefficient sum) and is
- * directly comparable to ORP's {@code getCmq() + getCmAlphaDot()} (which is
- * hard-coded as {@code 1.4 * Cmq} in the calculator).
+ * directly comparable to ORP's {@code getCmq() + getCmAlphaDot()} (the strip sum
+ * with Cm_alpha-dot = 0.4 Cmq up to M 0.8, supersonic linear theory from M 1.1).
  * <p>
  * <b>Geometry justification.</b> AFF is non-Basic-Finner: tangent ogive
  * (2.5 cal) instead of a 10-deg cone (2.84 cal), and clipped-delta fins with
@@ -68,9 +68,8 @@ import info.openrocket.core.util.TestRepo;
  * </ul>
  * Both use D = 0.030 m and reference area pi*D^2/4.
  * <p>
- * <b>This is publication evidence, not a regression gate.</b> No hard MAPE
- * threshold is asserted. The test produces two CSV artifacts under
- * {@code paper/data/csv/} that are read by the assessment doc.
+ * <b>Gates.</b> Only the supersonic points (M &gt;= 1.1) are gated; the test also
+ * produces two CSV artifacts under {@code core/build/test-output/paper/data/csv/}.
  */
 public class BhagwandinSahuCmqComparatorTest {
 
@@ -86,9 +85,6 @@ public class BhagwandinSahuCmqComparatorTest {
 	private static final double ANF_CG_FROM_NOSE_M = 5.500 * D;
 	/** AFF CG location: 4.8 cal from nose (ARL-TR-6725 paper text). */
 	private static final double AFF_CG_FROM_NOSE_M = 4.8 * D;
-
-	/** ORP's hard-coded CmAlphaDot/Cmq ratio (BarrowmanStabilityCalculator line 188). */
-	private static final double ORP_CMADOT_OVER_CMQ = 0.4;
 
 	private static final String SOURCE_CSV = "paper/data/csv/bhagwandin_sahu_2013_anf_aff_cmq.csv";
 
@@ -182,6 +178,8 @@ public class BhagwandinSahuCmqComparatorTest {
 
 	private static class CompareResult {
 		double mape;
+		/** MAPE over the points at M &gt;= 1.1, where the supersonic linear-theory damping applies. */
+		double supersonicMape;
 		int included;
 		int total;
 		double worstAbsPct;
@@ -202,6 +200,8 @@ public class BhagwandinSahuCmqComparatorTest {
 				"delta", "delta_pct", "abs_delta_pct" });
 
 		double sumAbsPct = 0.0;
+		double sumSupersonic = 0.0;
+		int nSupersonic = 0;
 		Map<Double, double[]> cache = new LinkedHashMap<>();
 
 		for (Point p : points) {
@@ -214,6 +214,10 @@ public class BhagwandinSahuCmqComparatorTest {
 
 			if (Double.isFinite(deltaPct)) {
 				sumAbsPct += absDeltaPct;
+				if (p.mach >= 1.1) {
+					sumSupersonic += absDeltaPct;
+					nSupersonic++;
+				}
 				out.included++;
 				if (absDeltaPct > out.worstAbsPct) {
 					out.worstAbsPct = absDeltaPct;
@@ -234,6 +238,7 @@ public class BhagwandinSahuCmqComparatorTest {
 			});
 		}
 		out.mape = (out.included > 0) ? (sumAbsPct / out.included) : Double.NaN;
+		out.supersonicMape = nSupersonic > 0 ? sumSupersonic / nSupersonic : Double.NaN;
 
 		Path target = TestRepo.output(outPath);
 
@@ -257,20 +262,25 @@ public class BhagwandinSahuCmqComparatorTest {
 		}
 		TestLog.println("[" + geometry + "] comparator CSV: " + target.toAbsolutePath());
 		TestLog.printf(Locale.US,
-				"[%s] MAPE = %.2f %%  (worst %.2f %% at M=%.3f, %d/%d points)%n",
-				geometry, out.mape, out.worstAbsPct, out.worstMach, out.included, out.total);
+				"[%s] MAPE = %.2f %%  (worst %.2f %% at M=%.3f, %d/%d points); M >= 1.1: %.2f %%%n",
+				geometry, out.mape, out.worstAbsPct, out.worstMach, out.included, out.total, out.supersonicMape);
 
 		return out;
 	}
 
 	// ------------------------------------------------------------------
-	// Tests — emit artifacts; no hard MAPE threshold (publication evidence).
+	// Tests: emit artifacts, and gate the supersonic (M >= 1.1) agreement of the linear-theory
+	// damping (AblationConfig.linearTheoryPitchDamping). Planar pitching at A = 0.25 deg is the
+	// linear derivative the model represents. Measured at M >= 1.1: ANF 11.2 % (29.4 % with the
+	// strip sum and Cm_alpha-dot = 0.4 Cmq), AFF 11.8 % (9.8 %); the excess is at M 1.1-1.5,
+	// where the model is 13-30 % above the CFD.
 	// ------------------------------------------------------------------
 
 	@Test
 	void testAffComparatorVsBhagwandinCfd() throws IOException {
 		Rocket aff = SupersonicTestRockets.makeAirForceModifiedFinner();
 		CompareResult res = runComparator("AFF", aff, AFF_CG_FROM_NOSE_M, AFF_OUT);
+		assertTrue(res.supersonicMape <= 14.0, "AFF supersonic MAPE " + res.supersonicMape);
 		// Sanity-only: at least half the points must produce a finite ORP value.
 		assertTrue(res.included >= res.total / 2,
 				"AFF: ORP produced finite Cmq for only " + res.included + "/" + res.total
@@ -281,6 +291,7 @@ public class BhagwandinSahuCmqComparatorTest {
 	void testAnfComparatorVsBhagwandinCfd() throws IOException {
 		Rocket anf = SupersonicTestRockets.makeBasicFinner();
 		CompareResult res = runComparator("ANF", anf, ANF_CG_FROM_NOSE_M, ANF_OUT);
+		assertTrue(res.supersonicMape <= 14.0, "ANF supersonic MAPE " + res.supersonicMape);
 		assertTrue(res.included >= res.total / 2,
 				"ANF: ORP produced finite Cmq for only " + res.included + "/" + res.total
 						+ " points; investigate ORP failure modes.");

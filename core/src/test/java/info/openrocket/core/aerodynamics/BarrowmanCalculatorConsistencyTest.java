@@ -14,6 +14,7 @@ import org.junit.jupiter.api.parallel.Isolated;
 import com.google.inject.Guice;
 
 import info.openrocket.core.ServicesForTesting;
+import info.openrocket.core.aerodynamics.barrowman.SupersonicFinDamping;
 import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.plugin.PluginModule;
@@ -102,13 +103,21 @@ public class BarrowmanCalculatorConsistencyTest {
 		assertEquals(cpSubFresh.getWeight(), cpSub.getWeight(), 1e-9);
 	}
 
+	/**
+	 * Up to M 0.8 the applied pitch damping is the strip-theory sum over the per-component lift with
+	 * Cm_alpha-dot = 0.4 Cmq. From M 1.1 it is the strip sum plus the supersonic linear-theory
+	 * terms, recomputed here independently from the geometry: for the fins
+	 * 2 CNa (c_r / d)^2 times the {@link SupersonicFinDamping} chord terms at the pitch centre, for
+	 * the body tubes the slender-body apparent mass -4 integral S (x - x_m) dx / (A_ref d^2) in both
+	 * Cmq and Cm_alpha-dot (integrated here from the component radii).
+	 */
 	@Test
 	void pitchDampingDerivativeMatchesStripTheorySum() {
 		Rocket rocket = SupersonicTestRockets.makeConeCylinderFins();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 		BarrowmanCalculator calc = new BarrowmanCalculator();
 		double xcg = 0.45;
-		for (double mach : new double[] { 0.5, 0.95, 1.0, 1.05, 2.0 }) {
+		for (double mach : new double[] { 0.5, 0.8, 0.95, 1.0, 1.05, 2.0, 3.0 }) {
 			FlightConditions c = conditions(config, mach, 1);
 			c.setPitchCenter(new Coordinate(xcg));
 			AerodynamicForces total = calc.getAerodynamicForces(config, c, new WarningSet());
@@ -118,8 +127,10 @@ public class BarrowmanCalculatorConsistencyTest {
 					.getForceAnalysis(config, c, new WarningSet());
 			double d = c.getRefLength();
 			double cmq = 0;
+			double linear = 0;
 			for (Map.Entry<RocketComponent, AerodynamicForces> e : analysis.entrySet()) {
-				if (!e.getKey().isAerodynamic()) {
+				RocketComponent comp = e.getKey();
+				if (!comp.isAerodynamic()) {
 					continue;
 				}
 				CoordinateIF cp = e.getValue().getCP();
@@ -127,12 +138,41 @@ public class BarrowmanCalculatorConsistencyTest {
 					double arm = cp.getX() - xcg;
 					cmq += -2.0 * cp.getWeight() * arm * arm / (d * d);
 				}
+				if (comp instanceof TrapezoidFinSet && cp.getWeight() > 0) {
+					TrapezoidFinSet fins = (TrapezoidFinSet) comp;
+					double root = fins.getRootChord();
+					double span = fins.getHeight();
+					double aspect = 2 * span * span / (span * (root + fins.getTipChord()) / 2);
+					double tanLE = fins.getSweep() / span;
+					double xLE = fins.toAbsolute(new Coordinate(0))[0].getX();
+					double m = Math.max(mach, 1.1);
+					double[] t = SupersonicFinDamping.chordTerms(Math.sqrt(m * m - 1), aspect, aspect * tanLE,
+							fins.getTipChord() / root, (xcg - xLE) / root);
+					linear += 2 * cp.getWeight() * root * root / (d * d) * t[0];
+				} else if (comp instanceof BodyTube) {
+					info.openrocket.core.rocketcomponent.SymmetricComponent sym =
+							(info.openrocket.core.rocketcomponent.SymmetricComponent) comp;
+					double x0 = sym.toAbsolute(new Coordinate(0))[0].getX();
+					int n = 2000;
+					double h = sym.getLength() / n;
+					double moment = 0;
+					for (int i = 0; i < n; i++) {
+						double x = (i + 0.5) * h;
+						moment += Math.PI * Math.pow(sym.getRadius(x), 2) * (x0 + x - xcg) * h;
+					}
+					linear += -4 * moment / (c.getRefArea() * d * d);
+				}
 			}
-			// The strip-theory sum itself at every Mach: the unsourced 3.5x transonic Gaussian
-			// augmentation this test used to pin is removed (integration fix, Basic Finner Cmq
-			// 4-6x the ADA636861 range data at M 1.05-1.12 with it)
-			assertEquals(cmq, total.getCmq(), 1e-9 * Math.abs(cmq), "Cmq at M=" + mach);
-			assertEquals(1.4 * cmq, total.getPitchDampingDerivative(), 1e-9 * Math.abs(cmq));
+			if (mach <= 0.8) {
+				assertEquals(cmq, total.getCmq(), 1e-9 * Math.abs(cmq), "Cmq at M=" + mach);
+				assertEquals(1.4 * cmq, total.getPitchDampingDerivative(), 1e-9 * Math.abs(cmq));
+			} else if (mach >= 1.1) {
+				assertEquals(cmq + linear, total.getCmq(), 2e-3 * Math.abs(cmq), "Cmq at M=" + mach);
+			} else {
+				double lo = Math.min(cmq, cmq + linear);
+				double hi = Math.max(cmq, cmq + linear);
+				assertTrue(total.getCmq() >= lo - 1e-9 && total.getCmq() <= hi + 1e-9, "Cmq at M=" + mach);
+			}
 			assertTrue(total.getCmq() < 0, "Cmq must be damping (negative)");
 		}
 	}

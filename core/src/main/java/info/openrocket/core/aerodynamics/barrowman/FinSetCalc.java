@@ -288,6 +288,7 @@ public class FinSetCalc extends RocketComponentCalc {
 			AerodynamicForces forces, WarningSet warnings) {
 
 		warnings.addAll(geometryWarnings);
+		pitchDampingPlanform = null;
 
 		if (finArea < MathUtil.EPSILON || macSpan < MathUtil.EPSILON) {
 			forces.setCm(0);
@@ -439,6 +440,7 @@ public class FinSetCalc extends RocketComponentCalc {
 		forces.setCN(cna * MathUtil.min(conditions.getAOA(), Math.PI - conditions.getAOA(), STALL_ANGLE));
 		forces.setCP(new Coordinate(x, 0, 0, cna));
 		forces.setCm(forces.getCN() * x / conditions.getRefLength());
+		setPitchDampingPlanform(mach);
 
 		/*
 		 * TODO: HIGH: Compute actual side force and yaw moment.
@@ -457,6 +459,49 @@ public class FinSetCalc extends RocketComponentCalc {
 		forces.setCside(0);
 		forces.setCyaw(0);
 
+	}
+
+	/**
+	 * Planform of the last {@link #calculateNonaxialForces} call for the linear-theory pitch
+	 * damping ({@link SupersonicFinDamping}): { root leading edge (local x), root chord, beta,
+	 * aspect ratio of the two panels, A tan(Lambda_LE), taper }, or null where it does not apply
+	 * (subsonic freestream, switch off, degenerate planform).
+	 */
+	private double[] pitchDampingPlanform = null;
+
+	/**
+	 * Lowest Mach number at which the supersonic linear-theory damping is evaluated. Within the
+	 * transonic band M 0.8 to this value the stability calculator blends from the subsonic
+	 * heuristic, and the linear theory is held at its value here (the Mach-number freeze of
+	 * transonic flow; Bryson, NACA TN 2560; NACA Report 1253 notes the local Mach numbers frozen
+	 * near sonic). (M^2 - 1) / (t/c)^(2/3) = 1, the edge of the transonic regime in the correlation
+	 * of NACA Report 1253, is M 1.1 for t/c = 0.10.
+	 */
+	public static final double DAMPING_LINEAR_THEORY_MACH = 1.1;
+
+	private void setPitchDampingPlanform(double mach) {
+		pitchDampingPlanform = null;
+		if (!(mach > 0.8) || !info.openrocket.core.aerodynamics.AblationConfig.linearTheoryPitchDamping
+				|| !(rootChord > MathUtil.EPSILON) || !(span > MathUtil.EPSILON) || !(ar > 0)) {
+			return;
+		}
+		// Freestream Mach: the station-Mach correction, faded in over M 1-1.3, can move the fin's
+		// local Mach several times faster than the freestream there, and the lift-lag terms vary
+		// as 1 / beta^2 (campaign seed 24001931: Cmq 5 % per 0.002 of Mach at M 1.06)
+		double m = Math.max(mach, DAMPING_LINEAR_THEORY_MACH);
+		double tanLE = (chordLead[DIVISIONS - 1] - chordLead[0]) / span;
+		double taper = (chordTrail[DIVISIONS - 1] - chordLead[DIVISIONS - 1]) / rootChord;
+		pitchDampingPlanform = new double[] { chordLead[0], rootChord, Math.sqrt(m * m - 1), ar, ar * tanLE,
+				taper };
+	}
+
+	/**
+	 * The planform of the last {@link #calculateNonaxialForces} call for the supersonic
+	 * linear-theory pitch damping, { root leading edge (local x), root chord, beta, A,
+	 * A tan(Lambda_LE), taper }, or null where the strip-theory value stands alone.
+	 */
+	public double[] getPitchDampingPlanform() {
+		return pitchDampingPlanform;
 	}
 
 	/** Mach band over which Barrowman's 1 + tau gives way to the NACA Report 1307 factors. */
@@ -949,6 +994,107 @@ public class FinSetCalc extends RocketComponentCalc {
 	private static final double CNA_SUBSONIC = 0.9;
 	private static final double CNA_SUPERSONIC = 1.5;
 
+	/**
+	 * Transonic similarity parameter K = (M^2 - 1) / (t/c)^(2/3) at which the transonic bridge
+	 * reaches the finite-panel linear theory (switch {@code AblationConfig.transonicFinLiftAnchor}).
+	 * In the transonic-similarity correlation of 22 rectangular wings of NACA Report 1253 (McDevitt;
+	 * Fig. 4, (t/c)^(1/3) dC_L/d alpha against K for A (t/c)^(1/3) = 0.25-2.5) the measured slopes
+	 * end at K = 1 and the transonic hump of the larger A (t/c)^(1/3) is over by K = 1-2; at K = 2
+	 * finite-panel linear theory lies within a few percent of the A (t/c)^(1/3) &lt;= 1 curves
+	 * ({@code TransonicFinLiftReport1253Test}).
+	 */
+	static final double LINEAR_LIFT_SIMILARITY_K = 2.0;
+	/**
+	 * Thinnest section of the Report 1253 correlation (t/c = 0.02); thinner fins take its anchor
+	 * (M 1.07), so the bridge never ends where beta A is near zero and the linear-theory slope in
+	 * Mach is unbounded.
+	 */
+	static final double LINEAR_LIFT_MIN_THICKNESS_RATIO = 0.02;
+
+	/**
+	 * Upper end of the transonic CNa bridge: M 1.5 as in Barrowman, or with
+	 * {@code AblationConfig.transonicFinLiftAnchor} the Mach number where the transonic similarity
+	 * parameter of the fin section reaches {@link #LINEAR_LIFT_SIMILARITY_K}, at most M 1.5.
+	 */
+	private double supersonicAnchorMach() {
+		if (!info.openrocket.core.aerodynamics.AblationConfig.transonicFinLiftAnchor
+				|| !info.openrocket.core.aerodynamics.AblationConfig.finitePanelSupersonicLift
+				|| !(macLength > MathUtil.EPSILON)) {
+			return CNA_SUPERSONIC;
+		}
+		double tau = Math.max(thickness / macLength, LINEAR_LIFT_MIN_THICKNESS_RATIO);
+		return Math.min(CNA_SUPERSONIC, Math.sqrt(1 + LINEAR_LIFT_SIMILARITY_K * Math.cbrt(tau * tau)));
+	}
+
+	/**
+	 * Weight of a Busemann higher-order term in a flow deflection delta: 1 while delta is at most
+	 * half the shock-detachment deflection delta_max(M) of NACA Report 1135, falling (smoothstep)
+	 * to 0 at delta_max. The Busemann coefficients are the Taylor coefficients of the oblique-shock
+	 * pressure in the deflection, and the shock polar has a square-root branch point at
+	 * delta_max, so the series converges only for delta &lt; delta_max and its truncation error
+	 * grows like (delta / delta_max)^n; beyond delta_max the leading edge has no attached shock.
+	 * Near M 1, where delta_max goes to zero and K2 and K3 grow as beta^-4 and beta^-7, this keeps
+	 * the second-order thickness lift and the cubic term bounded (with the switch
+	 * {@code AblationConfig.transonicFinLiftAnchor}; otherwise 1).
+	 */
+	/**
+	 * Weight of the second-order thickness lift of a section whose faces are inclined by theta to
+	 * the chord (switch {@code AblationConfig.transonicFinLiftAnchor}; otherwise 1). Busemann's
+	 * expansion needs the attached leading-edge shock, so the term is 0 up to the
+	 * shock-detachment Mach number of a wedge of half-angle theta (NACA Report 1135; M 1.12 for
+	 * the Basic Finner's 2.3 deg faces) and is faded in (smoothstep) to full at M 1.5, the end of
+	 * Barrowman's transonic band, where it used to enter through the bridge's end value. Within the
+	 * band it is also limited by {@link #busemannSeriesWeight}.
+	 */
+	static double thicknessLiftWeight(double mach, double theta, double machDetach) {
+		if (!info.openrocket.core.aerodynamics.AblationConfig.transonicFinLiftAnchor || !(theta > 0)) {
+			return 1;
+		}
+		double machFull = Math.max(CNA_SUPERSONIC, machDetach + 0.1);
+		return smoothstep((mach - machDetach) / (machFull - machDetach)) * busemannSeriesWeight(mach, theta);
+	}
+
+	/** Detachment Mach number of this fin's face angle (cached: the geometry is fixed). */
+	private double detachmentMachTheta = Double.NaN;
+	private double detachmentMach = Double.NaN;
+
+	private double thicknessDetachmentMach(double theta) {
+		if (theta != detachmentMachTheta) {
+			detachmentMach = wedgeDetachmentMach(theta);
+			detachmentMachTheta = theta;
+		}
+		return detachmentMach;
+	}
+
+	/** Lowest Mach number at which a wedge of half-angle theta has an attached shock. */
+	static double wedgeDetachmentMach(double theta) {
+		double lo = 1.0;
+		double hi = 10.0;
+		if (info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver.maxDeflectionAngle(hi) <= theta) {
+			return hi;
+		}
+		for (int i = 0; i < 60; i++) {
+			double mid = 0.5 * (lo + hi);
+			if (info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver.maxDeflectionAngle(mid) > theta) {
+				hi = mid;
+			} else {
+				lo = mid;
+			}
+		}
+		return hi;
+	}
+
+	static double busemannSeriesWeight(double mach, double delta) {
+		if (!info.openrocket.core.aerodynamics.AblationConfig.transonicFinLiftAnchor || !(delta > 0)) {
+			return 1;
+		}
+		if (!(mach > 1)) {
+			return 0;
+		}
+		double ratio = delta / info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver.maxDeflectionAngle(mach);
+		return 1 - smoothstep(2 * ratio - 1);
+	}
+
 	/** Lower Mach boundary of transonic wave drag blend region. */
 	private static final double WAVE_DRAG_LOW = 0.9;
 	/** Upper Mach boundary of transonic wave drag blend region. */
@@ -1161,9 +1307,11 @@ public class FinSetCalc extends RocketComponentCalc {
 		double thicknessTerm = 0;
 		double slope = meanFaceSlope();
 		if (slope > 0 && info.openrocket.core.aerodynamics.AblationConfig.secondOrderFinThicknessLift) {
-			thicknessTerm = 2 * busemannK2(mach) * slope * k1 / busemannK1(mach);
+			thicknessTerm = 2 * busemannK2(mach) * slope * k1 / busemannK1(mach)
+					* thicknessLiftWeight(mach, slope, thicknessDetachmentMach(slope));
 		}
-		return finArea * 2 * (k1 + thicknessTerm + busemannK3(mach) * pow2(alpha)) / ref;
+		return finArea * 2 * (k1 + thicknessTerm + busemannK3(mach) * pow2(alpha)
+				* busemannSeriesWeight(mach, alpha)) / ref;
 	}
 
 	/**
@@ -1204,6 +1352,7 @@ public class FinSetCalc extends RocketComponentCalc {
 		}
 
 		double cna1;
+		double machSupersonic = supersonicAnchorMach();
 
 		// Subsonic case
 		if (mach <= CNA_SUBSONIC) {
@@ -1211,7 +1360,7 @@ public class FinSetCalc extends RocketComponentCalc {
 					pow2(pow2(span) / (finArea * cosGamma)))) / ref;
 		}
 		// Supersonic case
-		else if (mach >= CNA_SUPERSONIC) {
+		else if (mach >= machSupersonic) {
 			cna1 = supersonicCNa1(mach, alpha, ref);
 		}
 		// Transonic case, interpolate
@@ -1224,18 +1373,18 @@ public class FinSetCalc extends RocketComponentCalc {
 			subD = 2 * CNA_SUBSONIC * Math.PI * pow(span, 6) / (pow2(finArea * cosGamma) * ref *
 					sq * pow2(1 + sq));
 
-			superV = supersonicCNa1(CNA_SUPERSONIC, alpha, ref);
+			superV = supersonicCNa1(machSupersonic, alpha, ref);
 			// d/dM of the full supersonic value (K1 + K2 alpha + K3 alpha^2), so the slope
 			// also matches at nonzero alpha; dK1/dM equals Barrowman's -2M/beta^3 for an
 			// unswept fin
 			double h = 1e-5;
-			superD = (supersonicCNa1(CNA_SUPERSONIC + h, alpha, ref)
-					- supersonicCNa1(CNA_SUPERSONIC - h, alpha, ref)) / (2 * h);
+			superD = (supersonicCNa1(machSupersonic + h, alpha, ref)
+					- supersonicCNa1(machSupersonic - h, alpha, ref)) / (2 * h);
 
 			// Cubic Hermite matching value and slope at both ends. Barrowman's quartic also
 			// forced a zero second derivative at M 0.9, which has no physical basis and makes
 			// the curve overshoot and then fall steeply on swept fins.
-			double dm = CNA_SUPERSONIC - CNA_SUBSONIC;
+			double dm = machSupersonic - CNA_SUBSONIC;
 			double t = (mach - CNA_SUBSONIC) / dm;
 			double t2 = t * t;
 			double t3 = t2 * t;

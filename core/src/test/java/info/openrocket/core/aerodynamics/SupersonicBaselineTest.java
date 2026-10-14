@@ -200,7 +200,7 @@ public class SupersonicBaselineTest {
 	@ParameterizedTest(name = "Ogive-Boattail-Fins CP at M{0}")
 	@CsvSource({
 			"0.3,  0.443436",
-			"1.0,  0.500060", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.476853)
+			"1.0,  0.508093", // transonic CNa bridge anchored at (M^2-1)/(t/c)^(2/3) = 2, lane P round 4: higher fin lift at M 1 (was 0.500060)
 			"1.5,  0.494181", // finite-panel fin lift, lane I round 4 (was 0.505183)
 			"2.0,  0.445288", // finite-panel fin lift, lane I round 4 (was 0.453116)
 			"3.0,  0.385955", // P1-P3 fin lift, carry-over, nose-cylinder lift (was 0.320292)

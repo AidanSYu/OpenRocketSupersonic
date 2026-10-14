@@ -157,6 +157,45 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	/** Cone-cylinder chart (true) or ogive-cylinder chart (false). */
 	private final boolean coneNose;
 
+	/** {Integral of S(x) dx, integral of S(x) x dx} over the component, local x. */
+	private final double[] volumeMoments;
+
+	/** Simpson panels of {@link #volumeMoments(SymmetricComponent, double)}. */
+	private static final int VOLUME_PANELS = 200;
+
+	/**
+	 * Volume of the component and its first moment, {integral of S(x) dx, integral of S(x) x dx}
+	 * with S = pi r(x)^2 and x local, by Simpson's rule on the component's own profile.
+	 */
+	static double[] volumeMoments(SymmetricComponent component, double length) {
+		if (!(length > 0)) {
+			return new double[] { 0, 0 };
+		}
+		if (component instanceof BodyTube) {
+			double s = Math.PI * pow2(component.getForeRadius());
+			return new double[] { s * length, s * length * length / 2 };
+		}
+		double h = length / VOLUME_PANELS;
+		double v = 0;
+		double vx = 0;
+		for (int i = 0; i <= VOLUME_PANELS; i++) {
+			double x = i * h;
+			double w = (i == 0 || i == VOLUME_PANELS) ? 1 : (i % 2 == 1 ? 4 : 2);
+			double s = Math.PI * pow2(component.getRadius(x));
+			v += w * s;
+			vx += w * s * x;
+		}
+		return new double[] { v * h / 3, vx * h / 3 };
+	}
+
+	/**
+	 * The component's volume and its first moment about the local origin, {integral of S dx,
+	 * integral of S x dx}: the apparent-mass integrals of slender-body pitch damping.
+	 */
+	public double[] getVolumeMoments() {
+		return volumeMoments;
+	}
+
 	public SymmetricComponentCalc(RocketComponent c) {
 		super(c);
 		if (!(c instanceof SymmetricComponent)) {
@@ -184,6 +223,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			fineness = length / (2 * Math.abs(aftRadius - foreRadius));
 		}
 		fullVolume = component.getFullVolume();
+		volumeMoments = volumeMoments(component, length);
 		planformArea = component.getComponentPlanformArea();
 		planformCenter = component.getComponentPlanformCenter();
 
