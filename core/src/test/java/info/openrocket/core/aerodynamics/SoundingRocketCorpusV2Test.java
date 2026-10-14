@@ -247,23 +247,22 @@ public class SoundingRocketCorpusV2Test {
     private static final Set<String> SOUNDING_KNOWN_FAILURES = Set.of(
             // OpenRocket lumps the N2O at the aft mount; the loaded CG is far aft of the real one.
             "HEROS 3",
-            // Negative linear static margin near peak Mach in this model: the vehicles tumble
-            // (release-fixes integration report, section 4.1).
-            "Arcas Performance Flight 2 (blunt)",
-            "Arcas Performance Flight 3 (blunt)",
+            // Secant-nose Arcas: no longer tumbles since the round-2 static-margin fixes (P1-P3),
+            // but apogee is still about 45 % low; not diagnosed. The blunt-nose flights 2 and 3
+            // now meet the per-vehicle ceiling and are no longer exempt.
             "Arcas Performance Flight 4 (secant)",
             "Arcas Performance Flight 5 (secant)");
-    /** Per-vehicle |error| ceiling for the other sounding rockets (worst now about 26 %). */
+    /** Per-vehicle |error| ceiling for the other sounding rockets (worst now about 27 %). */
     private static final double SOUNDING_ROW_CEILING_PCT = 35.0;
-    /** Mean |error| ceiling over all seven sounding rockets (about 55 % now, 43.8 % at baseline). */
-    private static final double SOUNDING_MEAN_CEILING_PCT = 60.0;
+    /** Mean |error| ceiling over all seven sounding rockets (29.6 % now, 54.8 % at round 1, 43.8 % pre-fix). */
+    private static final double SOUNDING_MEAN_CEILING_PCT = 35.0;
 
     /** Known failures of the historical solids; see {@link #SOUNDING_KNOWN_FAILURES}. */
     private static final Set<String> HISTORICAL_KNOWN_FAILURES = Set.of();
-    /** Per-vehicle |error| ceiling for the other historical solids (worst now about 33 %). */
-    private static final double HISTORICAL_ROW_CEILING_PCT = 40.0;
-    /** Mean |error| ceiling over the historical solids that flew (about 25 % now). */
-    private static final double HISTORICAL_MEAN_CEILING_PCT = 30.0;
+    /** Per-vehicle |error| ceiling for the other historical solids (worst now about 22 %). */
+    private static final double HISTORICAL_ROW_CEILING_PCT = 30.0;
+    /** Mean |error| ceiling over the historical solids that flew (13.3 % now, about 25 % at round 1). */
+    private static final double HISTORICAL_MEAN_CEILING_PCT = 20.0;
     /** Ceiling for a known failure: beyond it the failure has got materially worse. */
     private static final double KNOWN_FAILURE_CEILING_PCT = 90.0;
 
