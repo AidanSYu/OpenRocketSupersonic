@@ -15,8 +15,9 @@ import info.openrocket.core.motor.Manufacturer;
 import info.openrocket.core.motor.Motor;
 import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.database.motor.ThrustCurveMotorSet;
+import info.openrocket.swing.util.BaseTestCase;
 
-public class MotorRowFilterTest {
+public class MotorRowFilterTest extends BaseTestCase {
 	// just "slightly" above or below limits; also accuracy of
 	// equality tests
 	// MotorRowFilter has hard-coded "slop" of 0.0015 in testing
