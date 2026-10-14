@@ -31,7 +31,16 @@ public final class ProductInfo {
 	/** Root node name in the Java user preferences store. */
 	public static final String PREFERENCES_NODE = SHORT_NAME;
 
-	/** GitHub "owner/repository" that publishes the releases of this distribution. */
+	/**
+	 * GitHub "owner/repository" that publishes the releases of this distribution.
+	 * <p>
+	 * OWNER DECISION PENDING: the public repository name for OpenRocket Plus is not decided yet. This is the
+	 * single place in the code to set it: the update checker (release feed), the bug-report and issue links, the
+	 * about and license dialogs and the jar manifest URL (build.gradle reads it from this file) all derive from
+	 * it. The update checker only accepts releases from this repository tagged {@code plus-<version>}, so it can
+	 * never point at upstream OpenRocket. When the name is decided, also update the non-code copies: README.md,
+	 * SUPPORT.md, CONTRIBUTING.md, CITATION.cff, snap/snapcraft.yaml and install4j/plus-1.x (publisherWeb).
+	 */
 	public static final String GITHUB_REPOSITORY = "AidanSYu/openrocketsupersonic";
 
 	/** Project page of this distribution. */

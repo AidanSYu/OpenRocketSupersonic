@@ -1,3 +1,13 @@
+OpenRocket Plus - OpenRocket with supersonic and hypersonic aerodynamics
+
+OpenRocket Plus is a modified version of OpenRocket. It is not an
+official OpenRocket release. The modifications (supersonic and hypersonic
+aerodynamic models and related changes, 2026) are
+Copyright (C) 2026 Aidan Yu <asy22@duke.edu>
+and are distributed under the same license as OpenRocket, below.
+
+------------------------------------------------------------------------
+
 OpenRocket - A model rocket simulator
 
 Copyright (C) 2007-2025 Sampo Niskanen and others

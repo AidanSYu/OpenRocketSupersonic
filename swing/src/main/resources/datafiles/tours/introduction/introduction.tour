@@ -1,15 +1,15 @@
 
 Introduction
 
-<p>This first tour provides a quick overview of OpenRocket screens and
+<p>This first tour provides a quick overview of OpenRocket Plus screens and
 features.
 
 
 [01_logo.png]
 
-<p><b>OpenRocket</b> is a versatile application for designing,
+<p><b>OpenRocket Plus</b> is a versatile application for designing,
 simulating and optimizing model rockets.  This first tour provides an
-overview of the OpenRocket screens and features.
+overview of the OpenRocket Plus screens and features.
 
 <p>You can browse through the tour using the <b>Next</b> and
 <b>Previous</b> buttons, or using the <em>left</em> and <em>right
@@ -27,7 +27,7 @@ rocket</em>.
 
 [03_main_window_simple.png]
 
-<p>This is the main screen of OpenRocket.  It is divided horizontally
+<p>This is the main screen of OpenRocket Plus.  It is divided horizontally
 into two parts:  the rocket design / flight simulation section and the
 rocket design view.
 
@@ -46,7 +46,7 @@ types of new components to the rocket.
 <p>The bottom half of the window contains a diagram of the current
 rocket design.
 
-<p>OpenRocket allows you to view a design in 2D from the <em>Side</em> and <em>Back</em>.
+<p>OpenRocket Plus allows you to view a design in 2D from the <em>Side</em> and <em>Back</em>.
 There are also three 3D views, <em>3D Figure</em>, <em>3D Unfinished</em>, and <em>3D Finished</em>.
 
 # <p>The different viewing options are described in detail in the
