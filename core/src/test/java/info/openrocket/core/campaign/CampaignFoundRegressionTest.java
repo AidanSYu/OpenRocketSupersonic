@@ -109,6 +109,44 @@ public class CampaignFoundRegressionTest {
 		assertTrue(step < 0.01, () -> "seed " + seed + " CNa step " + step + " across M " + machA + "-" + machB);
 	}
 
+	/** Largest relative change of CNa and of Cmq between adjacent Mach points of a sweep. */
+	private static double[] worstSteps(long seed, double machA, double machB, double step) {
+		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);
+		AeroProbe probe = new AeroProbe(b.rocket.getSelectedConfiguration());
+		double[] worst = new double[2];
+		AeroProbe.Sample prev = probe.eval(machA, 0, 0);
+		int n = (int) Math.round((machB - machA) / step);
+		for (int i = 1; i <= n; i++) {
+			AeroProbe.Sample s = probe.eval(Math.round((machA + i * step) * 1e6) / 1e6, 0, 0);
+			worst[0] = Math.max(worst[0], Math.abs(s.cna - prev.cna) / Math.max(Math.abs(s.cna), Math.abs(prev.cna)));
+			worst[1] = Math.max(worst[1], Math.abs(s.cmq - prev.cmq) / Math.max(Math.abs(s.cmq), Math.abs(prev.cmq)));
+			prev = s;
+		}
+		return worst;
+	}
+
+	/**
+	 * Fuzz round 4: fins close behind a nose or a reducer changed CNa and Cmq by 3-12 % per
+	 * 0.002 of Mach just above M 1 (most of the 2,788 continuity findings in 48,000 rockets, at
+	 * M 1.02-1.05). ShockGeometry's station Mach behind the first convex turn is that of a fully
+	 * expanded stream already at M 1.001 (3.44 at the fins of seed 5024119) and was blended in
+	 * linearly over M 1.0-1.1, so the fins went from M 1.0 to 1.3 within 0.012 of freestream
+	 * Mach. FinSetCalc now fades the station correction in over M 1-1.3 with zero slope at M 1.
+	 */
+	@ParameterizedTest
+	@ValueSource(longs = { 9000628, 9000887, 9001031, 9001188, 9001343 })
+	void finLocalMachIsFadedInAcrossTheTransonicBand(long seed) {
+		double[] w = worstSteps(seed, 1.0, 1.3, 0.002);
+		assertTrue(w[0] < 0.03 && w[1] < 0.03, () -> "seed " + seed + " CNa step " + w[0] + " Cmq step " + w[1]);
+	}
+
+	/** Seed 5024119: CNa fell 25 % from M 1.000 to 1.010 (11 % in one step at M 1.004). */
+	@Test
+	void finLocalMachHasNoOnsetJumpAtSonic() {
+		double[] w = worstSteps(5024119, 1.0, 1.012, 0.002);
+		assertTrue(w[0] < 0.01 && w[1] < 0.01, () -> "CNa step " + w[0] + " Cmq step " + w[1]);
+	}
+
 	/**
 	 * Fuzz round 2: an ogive transition between equal radii (seed 1000704, OGIVE interstage
 	 * 0.1428 -> 0.1428 m) had a longitudinal inertia of -1.12 and the mass calculation threw

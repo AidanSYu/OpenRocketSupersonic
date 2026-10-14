@@ -469,6 +469,19 @@ public class ShockGeometry {
 	}
 
 	/**
+	 * Weight with which the station corrections are blended in near M 1 (see
+	 * {@link #blendNearSonic}): 0 at and below M 1, 1 from {@code SHOCK_BLEND_MACH} on. The
+	 * local Mach number of every station is freestream plus this weight times the unblended
+	 * correction, so a caller may divide it out to apply its own transonic weighting.
+	 *
+	 * @param mach freestream Mach number
+	 * @return blend weight in [0, 1]
+	 */
+	public static double nearSonicBlend(double mach) {
+		return Math.max(0, Math.min(1, (mach - 1.0) / (SHOCK_BLEND_MACH - 1.0)));
+	}
+
+	/**
 	 * @return the freestream Mach number used for this computation
 	 */
 	public double getFreestreamMach() {
