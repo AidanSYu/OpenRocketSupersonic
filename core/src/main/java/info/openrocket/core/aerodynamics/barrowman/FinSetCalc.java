@@ -949,8 +949,20 @@ public class FinSetCalc extends RocketComponentCalc {
 	private static final double GAMMA = 1.4;
 
 	/*
-	 * Busemann second-order supersonic airfoil coefficients, Cp = K1 eta + K2 eta^2 + K3 eta^3
-	 * (Busemann 1935; as used by Barrowman 1967), in closed form for any supersonic Mach.
+	 * Busemann supersonic airfoil coefficients, Cp = K1 eta + K2 eta^2 + K3 eta^3 (Busemann
+	 * 1935; as used by Barrowman 1967), in closed form for any supersonic Mach.
+	 *
+	 * K2 is Busemann's second-order coefficient ((gamma + 1) M^4 - 4 beta^2) / (2 beta^4), the
+	 * second derivative of the exact oblique-shock and Prandtl-Meyer pressures at zero
+	 * deflection (Liepmann & Roshko 1957; checked against the exact relations of NACA Report
+	 * 1135 in BusemannThicknessLiftTest). Barrowman's thesis lists it with 4 beta^4, half that
+	 * value; in his panel normal force the K2 terms cancel, and here K2 enters only the
+	 * second-order thickness lift of supersonicCNa1.
+	 *
+	 * K3 is Barrowman's. It omits the -12 M^2 term of Busemann's isentropic third-order
+	 * coefficient and the entropy term of the shock side, so 2 K3 exceeds the exact cubic
+	 * normal-force coefficient (C3 shock + C3 isentropic) by 60 % at M 1.5, 13 % at M 2 and 3 %
+	 * at M 3; it only acts through alpha^2.
 	 */
 	static double busemannK1(double mach) {
 		return 2.0 / MathUtil.safeSqrt(mach * mach - 1);
@@ -958,7 +970,7 @@ public class FinSetCalc extends RocketComponentCalc {
 
 	static double busemannK2(double mach) {
 		double beta2 = mach * mach - 1;
-		return ((GAMMA + 1) * pow(mach, 4) - 4 * beta2) / (4 * pow2(beta2));
+		return ((GAMMA + 1) * pow(mach, 4) - 4 * beta2) / (2 * pow2(beta2));
 	}
 
 	static double busemannK3(double mach) {
@@ -1200,9 +1212,26 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * K_trans decay overlap near M 1: the Mach weight is only 0.156 at M 1.0, so most of the
 	 * similarity peak at K_trans = 0 is suppressed. The override has faded out by
 	 * K_trans = 8, which is M 1.33 for t/c = 0.03 and M 1.72 for t/c = 0.12.
+	 * <p>
+	 * With the finite-panel supersonic lift ({@code AblationConfig.finitePanelSupersonicLift})
+	 * the override is not applied. It exists to pull down the cubic bridge onto the
+	 * two-dimensional Ackeret slope at M 1.5, which exceeds the finite-panel value of a
+	 * low-aspect-ratio fin (1.29 times for the Basic Finner panel, beta A = 2.2) and makes the
+	 * bridge overshoot the transonic band. The finite-panel slope is itself a transonic
+	 * similarity law: beta C_N,alpha / 4 depends on beta A = K_trans^(1/2) A tau^(1/3),
+	 * A tan(Lambda) and the taper ratio, the form Spreiter's rules require (NACA Report 1153),
+	 * and it tends to the slender-wing pi A / 2 (Jones, NACA Report 835) as M tends to 1, the
+	 * sonic value those rules give for a small A tau^(1/3). The universal curve h(K_trans) has no
+	 * traceable source (it came with the original transonic model without one) and ignores
+	 * A tau^(1/3). On the Basic Finner (A tau^(1/3) = 0.86) it is 0.62 of the slender-wing value
+	 * at M 1.25, while the six transonic range shots at M 1.06-1.38 (ADA636861) are 0.90-1.02
+	 * times the finite-panel linear-theory panel lift with the slender-body interference
+	 * factors. The bridge between Diederich's value at M 0.9 and the finite-panel value at
+	 * M 1.5 is then used as it is.
 	 */
 	private double applyTransonicSimilarity(double cna1, double mach, double ref) {
-		if (macLength <= MathUtil.EPSILON) {
+		if (macLength <= MathUtil.EPSILON
+				|| info.openrocket.core.aerodynamics.AblationConfig.finitePanelSupersonicLift) {
 			return cna1;
 		}
 		double wMach = smoothstep((mach - TS_MACH_START) / (TS_MACH_FULL - TS_MACH_START));
