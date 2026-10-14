@@ -249,7 +249,10 @@ public class FlightEventsTest extends BaseTestCase {
 						// sub-step and cannot see recovery/landed state, so it warned on every descent) into the event loop,
 						// which samples the recorded per-step AoA. That sampled AoA crosses the 15 deg body-lift threshold but
 						// the sustainer aborts on TUMBLE_UNDER_THRUST before it crosses the 20 deg vortex threshold.
+						// With the pitch damping taken about the CG instead of the nose tip the unstable sustainer
+						// diverges faster and passes 20 deg within the same step, so HIGH_AOA_VORTEX follows.
 						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA),
+						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA_VORTEX),
 						new FlightEvent(FlightEvent.Type.SIM_ABORT, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, simAbort)
 				};
 

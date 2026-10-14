@@ -158,12 +158,10 @@ public class BarrowmanCalculatorConsistencyTest {
 		assertTrue(y.getCyaw() > base.getCyaw(), "yaw damping must oppose a positive yaw rate");
 		assertTrue(Math.abs(y.getYawDampingMoment()) > 0, "yaw damping must not be identically zero");
 
-		if (BarrowmanStabilityCalculator.LINEAR_DAMPING) {
-			double qHat = 2.0 * still.getRefLength() / (2.0 * still.getVelocity());
-			assertEquals(-p.getPitchDampingDerivative() * qHat, p.getPitchDampingMoment(), 1e-12);
-			assertEquals(p.getPitchDampingMoment(), y.getYawDampingMoment(), 1e-12,
-					"axisymmetric rocket: yaw damping equals pitch damping");
-		}
+		double qHat = 2.0 * still.getRefLength() / (2.0 * still.getVelocity());
+		assertEquals(-p.getPitchDampingDerivative() * qHat, p.getPitchDampingMoment(), 1e-12);
+		assertEquals(p.getPitchDampingMoment(), y.getYawDampingMoment(), 1e-12,
+				"axisymmetric rocket: yaw damping equals pitch damping");
 	}
 
 	@Test

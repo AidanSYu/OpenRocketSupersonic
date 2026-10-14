@@ -13,6 +13,7 @@ import info.openrocket.core.simulation.FlightDataType;
 import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestRockets;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +42,13 @@ public class DataPipelineTest extends BaseTestCase {
 
 		branch = simulation.getSimulatedData().getBranch(0);
 		assertNotNull(branch, "Simulation must produce a flight data branch");
+	}
+
+	@AfterAll
+	public static void releaseBranch() {
+		// The static would keep the whole flight's data alive for every later test class in the
+		// same fork (MemoryUsageTest measures the retained heap)
+		branch = null;
 	}
 
 	@Test

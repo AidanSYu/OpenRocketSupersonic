@@ -40,6 +40,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -57,6 +58,10 @@ public class ExampleFilesTest extends BaseTestCase {
 	private static Injector previousInjector;
 
 	private static final Map<String, ExpectedWarnings> EXPECTATIONS = new HashMap<>();
+
+	/** Simulations ("file/simulation") that abort by design; every other one must complete. */
+	private static final Set<String> EXPECTED_ABORTS = Set.of(
+			"Pods--powered with recovery deployment.ork/Powered Pods with Recovery Devices");
 	static {
 		EXPECTATIONS.put("A simple model rocket.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
@@ -76,12 +81,14 @@ public class ExampleFilesTest extends BaseTestCase {
 		// Simulation 1: informative=1 is Warning.HIGH_AOA ("body lift and CP are less
 		// accurate above 15 deg AoA"), an advisory this fork adds that upstream has no
 		// equivalent of. It fires during the genuine high-AoA coast between stages, and is
-		// already inhibited while tumbling, under recovery, or landed.
+		// already inhibited while tumbling, under recovery, or landed. In Simulations 2 and 3
+		// that coast passes 20 deg, so normal=1 is Warning.HIGH_AOA_VORTEX; with the pitch damping
+		// taken about the CG rather than the nose tip the rocket is no longer over-damped there.
 		EXPECTATIONS.put("Three stage low power rocket.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("Simulation 1", 1, 0, 0)
-				.simulationWarnings("Simulation 2", 1, 0, 0)
-				.simulationWarnings("Simulation 3", 1, 0, 0)
+				.simulationWarnings("Simulation 2", 1, 1, 0)
+				.simulationWarnings("Simulation 3", 1, 1, 0)
 				.build());
 
 		EXPECTATIONS.put("ARC payload rocket.ork", ExpectedWarnings.builder()
@@ -121,17 +128,14 @@ public class ExampleFilesTest extends BaseTestCase {
 				.simulationWarnings("Simulation 3", 1, 0, 0)
 				.build());
 
-		// Simulation 3 logs one "recovery device deployment at high speed" warning, as it
-		// does at the upstream merge-base (1a6bdda98), the reference revision for these
-		// expectations. Current unstable expects none since 48f40ba99, a test-only change
-		// made without a code change on this fork's base ("no idea why it did before").
-		// The fork had suppressed the warning only through drag it no longer adds:
-		// the lift-induced CN sin(alpha) double count (D1) and the wind-fixed vortex side
-		// force (S3) at the post-apogee angles of attack.
+		// Simulation 3 no longer logs the "recovery device deployment at high speed" warning,
+		// which matches current unstable (48f40ba99). The fork had logged it, as the upstream
+		// merge-base 1a6bdda98 does, while its pitch damping took the moment arms from the nose
+		// tip instead of the CG; with the CG arms the device deploys below the warning speed.
 		EXPECTATIONS.put("Chute release.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("Simulation 2", 0, 0, 0)
-				.simulationWarnings("Simulation 3", 0, 1, 0)
+				.simulationWarnings("Simulation 3", 0, 0, 0)
 				.build());
 
 		// Simulation 3: one of the two "deployment at high speed" warnings no longer fires,
@@ -177,12 +181,18 @@ public class ExampleFilesTest extends BaseTestCase {
 				.simulationWarnings("Simulation 5", 0, 0, 0)
 				.build());
 
+		// Powered Pods with Recovery Devices: the pods separate during their motors' tail-off and
+		// are statically unstable on their own (CG 0.761 m aft of CP 0.732 m), so a separated pod
+		// diverges, passes 15 deg AoA (informative=1 is Warning.HIGH_AOA) and the simulation aborts
+		// with "tumble under thrust" in the pod branch (see EXPECTED_ABORTS). The quadratic damping
+		// heuristic about the nose tip had held the pod's attitude. The unpowered pods pass 15 deg
+		// the same way before they tumble (informative=1), with no thrust to abort on.
 		EXPECTATIONS.put("Pods--powered with recovery deployment.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("BoosterOnly [Turn off Sustainer]", 0, 0, 0)
-				.simulationWarnings("Powered Pods with Recovery Devices", 0, 0, 0)
+				.simulationWarnings("Powered Pods with Recovery Devices", 1, 0, 0)
 				.simulationWarnings("Sustainer Only [Turn Off Booster]", 0, 0, 0)
-				.simulationWarnings("Unpowered Pods", 0, 0, 0)
+				.simulationWarnings("Unpowered Pods", 1, 0, 0)
 				.build());
 
 		// ----------------------------
@@ -312,8 +322,13 @@ public class ExampleFilesTest extends BaseTestCase {
 						(warnings == null ? "<null WarningSet>" : formatWarnings(warnings)));
 			}
 
-			assertFalse(simulation.hasErrors(),
-					() -> "Simulation aborted for " + orkFile + " (" + simulation.getName() + ")");
+			if (EXPECTED_ABORTS.contains(fileName + "/" + simulation.getName())) {
+				assertTrue(simulation.hasErrors(),
+						() -> "Simulation expected to abort for " + orkFile + " (" + simulation.getName() + ")");
+			} else {
+				assertFalse(simulation.hasErrors(),
+						() -> "Simulation aborted for " + orkFile + " (" + simulation.getName() + ")");
+			}
 		}
 
 		if (expected == null) {

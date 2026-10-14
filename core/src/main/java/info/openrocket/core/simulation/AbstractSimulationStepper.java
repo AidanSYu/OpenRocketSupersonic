@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import info.openrocket.core.aerodynamics.AerodynamicForces;
+import info.openrocket.core.aerodynamics.BarrowmanStabilityCalculator;
 import info.openrocket.core.aerodynamics.FlightConditions;
 import info.openrocket.core.motor.MotorConfiguration;
 import info.openrocket.core.masscalc.MassCalculator;
@@ -70,6 +71,12 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 		// calculator forces a fully-turbulent boundary layer from x=0.
 		store.flightConditions.setForceTurbulentBL(
 				status.getSimulationConditions().isForceTurbulentBL());
+		// The rotary derivatives (pitch/yaw damping, Magnus yaw moment) are taken about the
+		// pitch centre, which is the CG in flight; left unset it was the nose tip, which
+		// made the damping arms the distance from the nose instead of from the CG.
+		if (store.rocketMass != null) {
+			store.flightConditions.setPitchCenter(new Coordinate(store.rocketMass.getCM().getX()));
+		}
 
 
 		//// Local wind speed and direction
@@ -449,6 +456,158 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 		return Math.PI * MathUtil.pow2(nozzleDiameter / 2.0);
 	}
 
+	/**
+	 * Largest product of the damping decay rate and the time step, lambda * dt, at which the
+	 * linear pitch/yaw damping is integrated as is. Explicit RK4 is stable for a pure decay up
+	 * to lambda * dt = 2.785 and RK6 beyond that; at 1 the RK4 amplification factor (0.375)
+	 * still matches the exact decay exp(-1) = 0.368 to 2 %.
+	 */
+	static final double DAMPING_STEP_LIMIT = 1.0;
+
+	/**
+	 * @return the smallest time step the flight steppers take, 1/20 of the configured step
+	 */
+	protected static double minimumTimeStep(SimulationStatus status) {
+		return status.getSimulationConditions().getTimeStep() / 20;
+	}
+
+	/**
+	 * Rate at which the applied linear pitch/yaw damping decays the lateral angular rate:
+	 * I dw/dt = (Cmq + Cm_alpha-dot) q_dyn S d (d / 2V) w, so lambda = |Cmq + Cm_alpha-dot|
+	 * q_dyn S d^2 / (2 V I_long).
+	 *
+	 * @return the decay rate in 1/s, or 0 if no linear damping derivative is applied
+	 */
+	static double dampingDecayRate(AerodynamicForces forces, FlightConditions conditions, double dynP,
+			double longitudinalInertia) {
+		double derivative = forces.getPitchDampingDerivative();
+		double velocity = conditions.getVelocity();
+		if (!BarrowmanStabilityCalculator.isLinearDampingDefined(derivative) || !(velocity > MathUtil.EPSILON)
+				|| !(longitudinalInertia > 0) || !Double.isFinite(forces.getPitchDampingMoment())) {
+			return 0;
+		}
+		double refLength = conditions.getRefLength();
+		return -derivative * dynP * conditions.getRefArea() * refLength * refLength
+				/ (2.0 * velocity * longitudinalInertia);
+	}
+
+	/**
+	 * @return the rate at which the gyroscopic term rotates the pitch and yaw rates,
+	 * 	|(I_roll - I_long)/I_long * omega_z|, in rad/s
+	 */
+	static double gyroscopicPrecessionRate(DataStore store) {
+		if (store.rocketMass == null || store.flightConditions == null) {
+			return 0;
+		}
+		double Ilong = store.rocketMass.getLongitudinalInertia();
+		if (!(Ilong > 0)) {
+			return 0;
+		}
+		double Iroll = store.rocketMass.getRotationalInertia();
+		return Math.abs((Iroll - Ilong) / Ilong * store.flightConditions.getRollRate());
+	}
+
+	/**
+	 * @return the time step limit set by the rotational dynamics: the linear damping decay
+	 * 	({@link #DAMPING_STEP_LIMIT}) and the gyroscopic precession of the pitch and yaw rates
+	 * 	(at most the given angle per step)
+	 */
+	static double rotationalTimeStepLimit(DataStore store, double maxPrecessionAngle) {
+		double limit = Double.MAX_VALUE;
+		if (store.dampingDecayRate > 0) {
+			limit = DAMPING_STEP_LIMIT / store.dampingDecayRate;
+		}
+		double precession = gyroscopicPrecessionRate(store);
+		if (precession > 0) {
+			limit = Math.min(limit, maxPrecessionAngle / precession);
+		}
+		return limit;
+	}
+
+	/**
+	 * Magnus side force (N) of the spinning rocket: Cy_p_alpha * (p d / 2V) * sin(alpha) * q_dyn S,
+	 * zero without spin.
+	 */
+	static double magnusSideForce(AerodynamicForces forces, FlightConditions conditions, double dynP) {
+		double velocity = conditions.getVelocity();
+		if (!(velocity > 0.01) || Double.isNaN(forces.getCyPa())) {
+			return 0;
+		}
+		double pHat = conditions.getRollRate() * conditions.getRefLength() / (2.0 * velocity);
+		return forces.getCyPa() * pHat * Math.sin(conditions.getAOA()) * dynP * conditions.getRefArea();
+	}
+
+	/**
+	 * Angular acceleration of the rocket in flight, in the wind-aligned rocket frame (rotate by
+	 * {@link DataStore#thetaRotation} and the orientation to obtain world coordinates). It applies
+	 * the aerodynamic moments about the CG, the Magnus yaw moment and Euler's equations for a body
+	 * with I_x = I_y = I_long, I_z = I_roll.
+	 * <p>
+	 * Linear pitch/yaw damping stiffer than the smallest time step can resolve (light separated
+	 * stages with large fins) is reduced to the strongest decay that step integrates stably,
+	 * lambda * dt_min = {@link #DAMPING_STEP_LIMIT}: the rate is still removed within a few steps
+	 * instead of being overshot. Above that bound the step size itself is limited
+	 * ({@link #rotationalTimeStepLimit}), so the damping is applied unchanged.
+	 */
+	MutableCoordinate computeFlightAngularAcceleration(SimulationStatus status, DataStore store, double dynP) {
+		AerodynamicForces forces = store.forces;
+		FlightConditions conditions = store.flightConditions;
+		double refArea = conditions.getRefArea();
+		double refLength = conditions.getRefLength();
+		double Ilong = store.rocketMass.getLongitudinalInertia();
+		double Iroll = store.rocketMass.getRotationalInertia();
+
+		// Shift moments to CG
+		double Cm = forces.getCm() - forces.getCN() * store.rocketMass.getCM().getX() / refLength;
+		double Cyaw = forces.getCyaw() - forces.getCside() * store.rocketMass.getCM().getX() / refLength;
+
+		// The aerodynamic calculator has already applied the damping moments to Cm (-pitch) and
+		// Cyaw (+yaw); give back the part that exceeds the stable decay of the smallest step.
+		store.dampingDecayRate = dampingDecayRate(forces, conditions, dynP, Ilong);
+		store.dampingScale = 1.0;
+		double maxDecayRate = DAMPING_STEP_LIMIT / minimumTimeStep(status);
+		if (store.dampingDecayRate > maxDecayRate) {
+			store.dampingScale = maxDecayRate / store.dampingDecayRate;
+			double removed = 1.0 - store.dampingScale;
+			Cm += removed * forces.getPitchDampingMoment();
+			Cyaw -= removed * forces.getYawDampingMoment();
+		}
+
+		// Magnus yaw moment: Cn_p_alpha applied with the non-dimensional roll rate
+		double velocity = conditions.getVelocity();
+		if (velocity > 0.01 && !Double.isNaN(forces.getCnPa())) {
+			double pHat = conditions.getRollRate() * refLength / (2.0 * velocity);
+			Cyaw += forces.getCnPa() * pHat * Math.sin(conditions.getAOA());
+		}
+
+		double momX = -Cyaw * dynP * refArea * refLength;
+		double momY = Cm * dynP * refArea * refLength;
+		double momZ = forces.getCroll() * dynP * refArea * refLength;
+
+		// Euler's equations: subtract the gyroscopic term omega x (I omega) (Goldstein, Classical
+		// Mechanics, 3rd ed., Sec. 5.6). It makes the pitch and yaw rates precess at
+		// (I_roll - I_long)/I_long * omega_z; the time step is bounded by that rate. It applies at
+		// every dynamic pressure: with the linear pitch/yaw damping and the roll damping the
+		// aerodynamic moments damp a spinning body in descent as well.
+		CoordinateIF rvWorld = status.getRocketRotationVelocity();
+		MutableCoordinate rotVelBody = new MutableCoordinate(rvWorld.getX(), rvWorld.getY(), rvWorld.getZ());
+		status.getRocketOrientationQuaternion().invRotateInPlace(rotVelBody);
+		store.thetaRotation.invRotateZInPlace(rotVelBody);
+
+		double wx = rotVelBody.getX();  // yaw rate (body)
+		double wy = rotVelBody.getY();  // pitch rate (body)
+		double wz = rotVelBody.getZ();  // roll rate (body)
+		double Iwx = Ilong * wx;
+		double Iwy = Ilong * wy;
+		double Iwz = Iroll * wz;
+
+		momX -= wy * Iwz - wz * Iwy;
+		momY -= wz * Iwx - wx * Iwz;
+		momZ -= wx * Iwy - wy * Iwx;
+
+		return new MutableCoordinate(momX / Ilong, momY / Ilong, momZ / Iroll);
+	}
+
 	/*
 	 * The DataStore holds calculated data to be used in computing a simulation step.
 	 * It is saved to the FlightDataBranch at the beginning of the time step, and one
@@ -481,6 +640,11 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 		public double thrustForce = Double.NaN;
 		public double dragForce = Double.NaN;
 		public double lateralPitchRate = Double.NaN;
+
+		/** Decay rate of the linear pitch/yaw damping at the last evaluation, 1/s (0 if none) */
+		public double dampingDecayRate = 0;
+		/** Fraction of the pitch/yaw damping moments applied at the last evaluation */
+		public double dampingScale = 1.0;
 
 		public Rotation2D thetaRotation;
 
@@ -592,8 +756,15 @@ public abstract class AbstractSimulationStepper implements SimulationStepper {
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_MOMENT_COEFF, forces.getCroll());
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_FORCING_COEFF, forces.getCrollForce());
 				dataBranch.setValue(FlightDataType.TYPE_ROLL_DAMPING_COEFF, forces.getCrollDamp());
-				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_MOMENT_COEFF, forces.getPitchDampingMoment());
-				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE, forces.getPitchDampingDerivative());
+				// The damping moments as applied by the stepper, and the derivative only where
+				// the linear damping model applied it (NaN where the heuristic stood in)
+				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_MOMENT_COEFF,
+						dampingScale * forces.getPitchDampingMoment());
+				dataBranch.setValue(FlightDataType.TYPE_YAW_DAMPING_MOMENT_COEFF,
+						dampingScale * forces.getYawDampingMoment());
+				dataBranch.setValue(FlightDataType.TYPE_PITCH_DAMPING_DERIVATIVE,
+						BarrowmanStabilityCalculator.isLinearDampingDefined(forces.getPitchDampingDerivative())
+								? forces.getPitchDampingDerivative() : Double.NaN);
 				dataBranch.setValue(FlightDataType.TYPE_MAGNUS_SIDE_FORCE, forces.getCyPa());
 
 				if (null != rocketMass && null != flightConditions) {
