@@ -105,6 +105,11 @@ public class FinSetCalc extends RocketComponentCalc {
 	 */
 	private final boolean onMainBody;
 
+	/** Panel outline for the area-rule thickness wave drag; see {@link #planformStations}. */
+	private final double[][] planformStations;
+	/** Area-rule thickness wave drag of the panel, built on first supersonic use. */
+	private volatile FinThicknessWaveDrag thicknessWaveDrag;
+
 	// Aeroelastic coupling parameters (Phase 9a)
 	private final double shearModulus; // Shear modulus of fin material (Pa)
 	private final double torsionalJ; // Torsional second moment of area (m^4)
@@ -157,6 +162,89 @@ public class FinSetCalc extends RocketComponentCalc {
 		calculateFinGeometry(component);
 		calculatePoly();
 		calculateInterferenceFinCount(component);
+		this.planformStations = planformStations(component.getFinPoints());
+	}
+
+	/** Most span stations of the planform given to the area-rule wave drag. */
+	private static final int MAX_PLANFORM_STATIONS = 5;
+
+	/**
+	 * Span stations of the panel from its root, with the leading and trailing edges there
+	 * ({y[], xLead[], xTrail[]}), at the outline's vertex levels (linear in between), or null
+	 * for a degenerate outline. Outlines with more levels (curved fins) are sampled at
+	 * {@link #MAX_PLANFORM_STATIONS} evenly spaced levels, their edges taken as chords between them.
+	 */
+	static double[][] planformStations(CoordinateIF[] finPoints) {
+		if (finPoints == null || finPoints.length < 3) {
+			return null;
+		}
+		// Span measured from the root chord line (first to last point), which on a tapering body
+		// is not y = 0: the body surface is the reflection plane.
+		CoordinateIF first = finPoints[0];
+		CoordinateIF last = finPoints[finPoints.length - 1];
+		double rootDx = last.getX() - first.getX();
+		double rootSlope = Math.abs(rootDx) > MathUtil.EPSILON ? (last.getY() - first.getY()) / rootDx : 0.0;
+		CoordinateIF[] points = new CoordinateIF[finPoints.length];
+		for (int i = 0; i < finPoints.length; i++) {
+			CoordinateIF p = finPoints[i];
+			points[i] = p.setY(p.getY() - first.getY() - rootSlope * (p.getX() - first.getX()));
+		}
+		double yMin = Double.POSITIVE_INFINITY;
+		double yMax = Double.NEGATIVE_INFINITY;
+		double[] levels = new double[points.length];
+		for (int i = 0; i < points.length; i++) {
+			levels[i] = points[i].getY();
+			yMin = Math.min(yMin, levels[i]);
+			yMax = Math.max(yMax, levels[i]);
+		}
+		if (!(yMax - yMin > MathUtil.EPSILON)) {
+			return null;
+		}
+		Arrays.sort(levels);
+		int n = 0;
+		for (double l : levels) {
+			if (n == 0 || l - levels[n - 1] > 1e-9 * (yMax - yMin)) {
+				levels[n++] = l;
+			}
+		}
+		if (n > MAX_PLANFORM_STATIONS) {
+			n = MAX_PLANFORM_STATIONS;
+			for (int i = 0; i < n; i++) {
+				levels[i] = yMin + (yMax - yMin) * i / (n - 1);
+			}
+		}
+		double[] y = new double[n];
+		double[] lead = new double[n];
+		double[] trail = new double[n];
+		for (int i = 0; i < n; i++) {
+			double level = levels[i];
+			double lo = Double.POSITIVE_INFINITY;
+			double hi = Double.NEGATIVE_INFINITY;
+			for (int j = 0; j < points.length; j++) {
+				CoordinateIF p = points[j];
+				CoordinateIF q = points[(j + 1) % points.length];
+				double y1 = p.getY();
+				double y2 = q.getY();
+				if (level < Math.min(y1, y2) - 1e-12 || level > Math.max(y1, y2) + 1e-12) {
+					continue;
+				}
+				if (Math.abs(y2 - y1) < 1e-12) {
+					lo = Math.min(lo, Math.min(p.getX(), q.getX()));
+					hi = Math.max(hi, Math.max(p.getX(), q.getX()));
+				} else {
+					double x = p.getX() + (q.getX() - p.getX()) * (level - y1) / (y2 - y1);
+					lo = Math.min(lo, x);
+					hi = Math.max(hi, x);
+				}
+			}
+			if (!(hi >= lo)) {
+				return null;
+			}
+			y[i] = level - yMin;
+			lead[i] = lo;
+			trail[i] = hi;
+		}
+		return new double[][] { y, lead, trail };
 	}
 
 	/*
@@ -1724,11 +1812,21 @@ public class FinSetCalc extends RocketComponentCalc {
 
 	/** Sonic wave drag W1 of {@link #transonicWaveDragPlanformCD}, on the planform area. */
 	private double sonicWaveDragPlanformCD(double tau, double a) {
-		double linear = waveDragPlanformCD(WAVE_SONIC_LIMIT_MACH);
+		// Linear theory's sonic value: the simple-sweep limit K (t/c)^2 cot(Lambda_LE) with which this law
+		// was validated (TN 3650, the RM-10), and with the area rule (AblationConfig.finWaveDragAreaRule)
+		// not below the supersonic drag at the hand-over: in both data sets the drag at M 1.0-1.05 is at
+		// least its M 1.2 level (TN 3650 Figs. 5-6; TN 3320 Fig. 7). The area rule's own M -> 1 limit,
+		// the slender-wing drag of the fin alone, is not used: near M 1 the fins' and the body's area
+		// distributions interact (the transonic area rule), which a fin-alone value does not represent.
+		double linear = simpleSweepWaveDragPlanformCD(WAVE_SONIC_LIMIT_MACH);
+		if (AblationConfig.finWaveDragAreaRule) {
+			linear = Math.max(linear, waveDragPlanformCD(WAVE_DRAG_HIGH));
+		}
 		double beta = Math.sqrt(WAVE_DRAG_HIGH * WAVE_DRAG_HIGH - 1.0);
 		double biconvex = 16.0 / 3.0 * tau * tau
 				* sweptWaveDragFactor(beta, Math.min(1.0, cosGammaLead)) / beta;
-		double sectionScale = biconvex > 0 ? waveDragPlanformCD(WAVE_DRAG_HIGH) / biconvex : 0.0;
+		// Section-only scaling: the simple-sweep drag of this section over that of a biconvex arc
+		double sectionScale = biconvex > 0 ? simpleSweepWaveDragPlanformCD(WAVE_DRAG_HIGH) / biconvex : 0.0;
 		double similarity = sectionScale * TransonicFinWaveDrag.sonicPlanformCD(tau, a);
 		return Math.min(linear, similarity);
 	}
@@ -1738,9 +1836,91 @@ public class FinSetCalc extends RocketComponentCalc {
 	/** Upper end, in m = beta cot(Lambda_LE), of the bridge across the sonic leading edge. */
 	private static final double WAVE_SONIC_LE_HIGH = 1.5;
 
+	/** Chordwise stations of the polygon inscribed in a biconvex (circular-arc) section. */
+	private static final double[] BICONVEX_FRACTION = { 0, 1.0 / 6, 2.0 / 6, 3.0 / 6, 4.0 / 6, 5.0 / 6, 1 };
+	/** Biconvex thickness 4 f (1 - f) at {@link #BICONVEX_FRACTION}, as a fraction of the maximum. */
+	private static final double[] BICONVEX_THICKNESS = { 0, 5.0 / 9, 8.0 / 9, 1, 8.0 / 9, 5.0 / 9, 0 };
+	/** Two-dimensional section factor of a biconvex arc, K = c Integral (dt/dx)^2 dx / t^2. */
+	private static final double BICONVEX_SECTION_FACTOR = 16.0 / 3.0;
+
 	/**
-	 * Supersonic thickness wave drag of the fin, referenced to its planform area
-	 * (linear theory; USAF DATCOM Section 4.1.5.1).
+	 * Supersonic thickness wave drag of the fin, referenced to its planform area.
+	 * <p>
+	 * With {@link AblationConfig#finWaveDragAreaRule} (the default) this is the linear-theory drag
+	 * of the actual planform and section by the supersonic area rule, its edge-sonic kinks
+	 * averaged over the band where the linearisation fails ({@link FinThicknessWaveDrag}): the
+	 * panel's plate thickness and stated bevels for HEXAGONAL sections, a biconvex arc at the
+	 * mean thickness ratio t / MAC for AIRFOIL and ROUNDED. For HEXAGONAL fins the leading- and
+	 * trailing-edge wedges' shares keep the nonlinear bounds of {@link #simpleSweepWaveDragPlanformCD}.
+	 * Otherwise the simple-sweep estimate is used.
+	 *
+	 * @param mach freestream Mach number
+	 * @return wave drag coefficient referenced to the fin planform area
+	 */
+	double waveDragPlanformCD(double mach) {
+		if (!AblationConfig.finWaveDragAreaRule) {
+			return simpleSweepWaveDragPlanformCD(mach);
+		}
+		if (AblationConfig.disableDatcomFinWaveDrag) {
+			return 0.0;
+		}
+		if (mach <= 1.0001 || macLength <= MathUtil.EPSILON || thickness <= 0 || cosGammaLead < 1e-6) {
+			return 0.0;
+		}
+		FinThicknessWaveDrag areaRule = thicknessWaveDrag();
+		if (areaRule == null) {
+			return simpleSweepWaveDragPlanformCD(mach);
+		}
+		double beta = Math.sqrt(mach * mach - 1.0);
+		switch (crossSection) {
+			case AIRFOIL:
+			case ROUNDED:
+				return areaRule.planformCD(beta);
+			case HEXAGONAL: {
+				double tau = thickness / macLength;
+				double leadingEdge = hexagonalWedgeLeadingEdgeCD(mach);
+				double trailingEdge = hexagonalTrailingBevelLength() > MathUtil.EPSILON
+						? Math.min(Math.max(areaRule.trailingPlanformCD(beta), 0.0) / tau,
+								BarrowmanDragCalculator.calculateBaseCD(mach))
+						: 0.0;
+				return tau * (leadingEdge + trailingEdge);
+			}
+			default:
+				return 0.0;
+		}
+	}
+
+	/**
+	 * The area-rule wave drag of this panel ({@link FinThicknessWaveDrag}), built on first use and
+	 * shared between calculators of the same geometry; null when the outline is degenerate.
+	 */
+	private FinThicknessWaveDrag thicknessWaveDrag() {
+		FinThicknessWaveDrag t = thicknessWaveDrag;
+		if (t != null || planformStations == null) {
+			return t;
+		}
+		synchronized (this) {
+			if (thicknessWaveDrag == null) {
+				double[] y = planformStations[0];
+				double[] lead = planformStations[1];
+				double[] trail = planformStations[2];
+				if (crossSection == FinSet.CrossSection.HEXAGONAL) {
+					thicknessWaveDrag = FinThicknessWaveDrag.absoluteWedges(y, lead, trail, thickness,
+							hexagonalBevelLength(), hexagonalTrailingBevelLength());
+				} else {
+					thicknessWaveDrag = FinThicknessWaveDrag.scaledSection(y, lead, trail, thickness / macLength,
+							BICONVEX_FRACTION, BICONVEX_THICKNESS, BICONVEX_SECTION_FACTOR);
+				}
+			}
+			return thicknessWaveDrag;
+		}
+	}
+
+	/**
+	 * Simple-sweep estimate of the supersonic thickness wave drag of the fin, referenced to its
+	 * planform area (USAF DATCOM Section 4.1.5.1 as formerly applied here; used when
+	 * {@link AblationConfig#finWaveDragAreaRule} is off, and for the section scaling of the
+	 * transonic law).
 	 * <p>
 	 * C_Dw = K (t/c)^2 g(m) / beta, with m = beta cot(Lambda_LE) and g from
 	 * {@link #sweptWaveDragFactor}. K is the section factor: for a section with
@@ -1765,7 +1945,7 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * @param mach freestream Mach number
 	 * @return wave drag coefficient referenced to the fin planform area
 	 */
-	double waveDragPlanformCD(double mach) {
+	double simpleSweepWaveDragPlanformCD(double mach) {
 		// Model-sensitivity knob (AblationConfig); off in production, and setting it raises
 		// Warning.ABLATION_ACTIVE. It zeroes the fin wave drag.
 		if (info.openrocket.core.aerodynamics.AblationConfig.disableDatcomFinWaveDrag) {
@@ -1876,13 +2056,23 @@ public class FinSetCalc extends RocketComponentCalc {
 				BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
 	}
 
-	/** {@link #hexagonalWedgeLeadingEdgeCD(double, double)} as counted in the wave drag. */
+	/**
+	 * Leading-edge wedge wave drag of a HEXAGONAL fin as counted in the wave drag, a frontal
+	 * (span x thickness) coefficient bounded by the square-edge stagnation value: the leading
+	 * wedge's share of the area-rule drag ({@link AblationConfig#finWaveDragAreaRule}), else
+	 * {@link #hexagonalWedgeLeadingEdgeCD(double, double)}.
+	 */
 	private double hexagonalWedgeLeadingEdgeCD(double mach) {
 		if (info.openrocket.core.aerodynamics.AblationConfig.disableDatcomFinWaveDrag
 				|| mach <= 1.0001 || macLength <= MathUtil.EPSILON || thickness <= 0 || cosGammaLead < 1e-6) {
 			return 0.0;
 		}
 		double beta = Math.sqrt(mach * mach - 1.0);
+		FinThicknessWaveDrag areaRule = AblationConfig.finWaveDragAreaRule ? thicknessWaveDrag() : null;
+		if (areaRule != null) {
+			return Math.min(Math.max(areaRule.leadingPlanformCD(beta), 0.0) / (thickness / macLength),
+					BarrowmanDragCalculator.calculateStagnationCD(mach) * pow2(cosGammaLead));
+		}
 		return hexagonalWedgeLeadingEdgeCD(mach, sweptWaveDragFactor(beta, Math.min(1.0, cosGammaLead)) / beta);
 	}
 

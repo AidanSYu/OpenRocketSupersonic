@@ -250,7 +250,8 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 	public void knownBevelSetsTheHexagonalSectionFactor() {
 		// Unswept rectangular fin, chord c = 0.1 m, t = 2 mm. With a 30 mm bevel at both edges
 		// (a 1.9 deg wedge, so sharp and attached) K = c (1/x1 + 1/x3) = 6.67, against
-		// K = 4 for an unspecified (pure double-wedge) section.
+		// K = 4 for an unspecified (pure double-wedge) section. A rectangular wing has the two-dimensional
+		// drag (ARC C.P. 313, Section 3.13), so the area rule keeps the ratio, to its quadrature accuracy.
 		double chord = 0.1;
 		double x1 = 0.03;
 		TrapezoidFinSet unknown = makeFins(4, chord, chord, 0.0, 0.1, 0.002, FinSet.CrossSection.HEXAGONAL);
@@ -258,7 +259,7 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 		bevelled.setLeadingEdgeBevelLength(x1);
 		double cdUnknown = new FinSetCalc(unknown).waveDragPlanformCD(3.0);
 		double cdBevelled = new FinSetCalc(bevelled).waveDragPlanformCD(3.0);
-		assertEquals((chord / x1 + chord / x1) / 4.0, cdBevelled / cdUnknown, 1e-9);
+		assertEquals((chord / x1 + chord / x1) / 4.0, cdBevelled / cdUnknown, 2e-3);
 	}
 
 	// ---- F11: roll damping is continuous at the transonic interpolation endpoints ----

@@ -279,6 +279,17 @@ public final class AblationConfig {
 	public static volatile boolean transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 
 	/**
+	 * Production default of {@link #finWaveDragAreaRule}: the supersonic thickness wave drag of a
+	 * fin is the linear-theory drag of its actual planform and section by the supersonic area rule
+	 * (Hayes 1947; the theory of ARC C.P. 313's charts), with the edge-sonic kinks averaged over the
+	 * band where the linearisation fails ({@code barrowman.FinThicknessWaveDrag}). OFF restores the
+	 * simple-sweep estimate K (t/c)^2 g(beta cot Lambda_LE) / beta.
+	 */
+	public static final boolean DEFAULT_FIN_WAVE_DRAG_AREA_RULE = true;
+	/** See {@link #DEFAULT_FIN_WAVE_DRAG_AREA_RULE}. */
+	public static volatile boolean finWaveDragAreaRule = DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
+
+	/**
 	 * Production default of {@link #afterbodyWaveDrag}: a contracting transition with attached
 	 * flow carries wave drag from linearized supersonic theory (DATCOM 4.2.3.1 Method 1), developed
 	 * through the transonic range by DATCOM Figs. 4.2.3.1-25 and -26
@@ -340,6 +351,7 @@ public final class AblationConfig {
 		secondOrderFinThicknessLift = DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT;
 		transonicFinWaveDrag = DEFAULT_TRANSONIC_FIN_WAVE_DRAG;
 		afterbodyWaveDrag = DEFAULT_AFTERBODY_WAVE_DRAG;
+		finWaveDragAreaRule = DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -372,7 +384,8 @@ public final class AblationConfig {
 				|| finitePanelSupersonicLift != DEFAULT_FINITE_PANEL_SUPERSONIC_LIFT
 				|| secondOrderFinThicknessLift != DEFAULT_SECOND_ORDER_FIN_THICKNESS_LIFT
 				|| transonicFinWaveDrag != DEFAULT_TRANSONIC_FIN_WAVE_DRAG
-				|| afterbodyWaveDrag != DEFAULT_AFTERBODY_WAVE_DRAG;
+				|| afterbodyWaveDrag != DEFAULT_AFTERBODY_WAVE_DRAG
+				|| finWaveDragAreaRule != DEFAULT_FIN_WAVE_DRAG_AREA_RULE;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
