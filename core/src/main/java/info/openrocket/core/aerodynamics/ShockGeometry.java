@@ -129,6 +129,14 @@ public class ShockGeometry {
 	private final double[] xs;
 	private final double[] loMach;
 	private final double[] hiMach;
+	/** Whether xs is non-decreasing (always so for the body march; checked, not assumed). */
+	private final boolean sortedStations;
+	/**
+	 * Station interval of the last getSurfaceMachAt, where the next search starts. It affects
+	 * only the amount of work, never the result (see intervalNear), so a stale or racy value is
+	 * harmless.
+	 */
+	private int searchHint = -1;
 	private final double t;
 	private final boolean blending;
 	private final double blend;
@@ -147,6 +155,7 @@ public class ShockGeometry {
 		this.xs = new double[0];
 		this.loMach = new double[0];
 		this.hiMach = null;
+		this.sortedStations = true;
 		this.t = 0;
 		this.blending = false;
 		this.blend = 0;
@@ -162,6 +171,7 @@ public class ShockGeometry {
 		this.xs = stationXs(stations);
 		this.loMach = stationMachs(stations);
 		this.hiMach = null;
+		this.sortedStations = isSorted(xs);
 		this.t = 0;
 		this.blending = false;
 		this.blend = 0;
@@ -178,6 +188,7 @@ public class ShockGeometry {
 		this.xs = lo.x;
 		this.loMach = lo.mach;
 		this.hiMach = hi.mach;
+		this.sortedStations = lo.sorted;
 		this.t = t;
 		if (freestreamMach < SHOCK_BLEND_MACH) {
 			double b = (freestreamMach - 1.0) / (SHOCK_BLEND_MACH - 1.0);
@@ -484,15 +495,8 @@ public class ShockGeometry {
 		if (x >= stationX(n - 1)) {
 			return stationMach(n - 1);
 		}
-		int lo = 0, hi = n - 1;
-		while (hi - lo > 1) {
-			int mid = (lo + hi) >>> 1;
-			if (stationX(mid) <= x) {
-				lo = mid;
-			} else {
-				hi = mid;
-			}
-		}
+		int lo = sortedStations && !Double.isNaN(x) ? intervalNear(x, n) : bisect(x, 0, n - 1);
+		int hi = lo + 1;
 		double x1 = stationX(lo);
 		double dx = stationX(hi) - x1;
 		double m1 = stationMach(lo);
@@ -500,6 +504,67 @@ public class ShockGeometry {
 			return m1;
 		}
 		return m1 + (x - x1) / dx * (stationMach(hi) - m1);
+	}
+
+	/**
+	 * The interval of {@link #bisect} for stations sorted by x, found by walking from the
+	 * interval of the previous call: a caller samples positions close together (the chord
+	 * points of a fin), a few stations apart. On sorted stations the interval with
+	 * xs[lo] &lt;= x &lt; xs[lo + 1] is unique, so it is the one bisect finds, wherever the search
+	 * starts; the hint only saves work.
+	 *
+	 * @param x position, with xs[0] &lt;= x &lt; xs[n - 1]
+	 * @param n number of stations
+	 * @return lo
+	 */
+	private int intervalNear(double x, int n) {
+		int i = searchHint;
+		if (i < 0 || i > n - 2) {
+			i = bisect(x, 0, n - 1);
+		} else if (xs[i] <= x) {
+			int steps = 0;
+			while (xs[i + 1] <= x) {
+				i++;
+				if (++steps == HINT_STEPS) {
+					i = bisect(x, i, n - 1);
+					break;
+				}
+			}
+		} else {
+			int steps = 0;
+			while (xs[i] > x) {
+				i--;
+				if (++steps == HINT_STEPS && xs[i] > x) {
+					i = bisect(x, 0, i);
+					break;
+				}
+			}
+		}
+		searchHint = i;
+		return i;
+	}
+
+	/** Stations walked from the hint of {@link #intervalNear} before bisecting the rest. */
+	private static final int HINT_STEPS = 8;
+
+	/**
+	 * Bisection for the station interval enclosing x.
+	 *
+	 * @param x  position, with xs[lo] &lt;= x &lt; xs[hi] (or NaN)
+	 * @param lo lower end of the search
+	 * @param hi upper end of the search
+	 * @return lo with xs[lo] &lt;= x &lt; xs[lo + 1]
+	 */
+	private int bisect(double x, int lo, int hi) {
+		while (hi - lo > 1) {
+			int mid = (lo + hi) >>> 1;
+			if (xs[mid] <= x) {
+				lo = mid;
+			} else {
+				hi = mid;
+			}
+		}
+		return lo;
 	}
 
 	/** The local Mach number of {@link #station(int)}, by the same arithmetic. */
@@ -610,16 +675,27 @@ public class ShockGeometry {
 		return mach;
 	}
 
+	private static boolean isSorted(double[] x) {
+		for (int i = 1; i < x.length; i++) {
+			if (!(x[i - 1] <= x[i])) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** A cached Mach node of {@link Cache}: its stations, and their x and Mach as arrays. */
 	private static final class Node {
 		final List<LocalConditions> stations;
 		final double[] x;
 		final double[] mach;
+		final boolean sorted;
 
 		Node(List<LocalConditions> stations) {
 			this.stations = stations;
 			this.x = stationXs(stations);
 			this.mach = stationMachs(stations);
+			this.sorted = isSorted(x);
 		}
 	}
 
