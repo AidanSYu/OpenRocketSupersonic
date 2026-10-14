@@ -208,14 +208,18 @@ public class RK6SimulationStepper extends AbstractSimulationStepper {
 
         if (Math.abs(maxTimeStep - store.timeStep) < minTimeStep) {
             store.timeStep = maxTimeStep;
-            log.trace("selected time step too close to maxTimeStep; adjusted to " + store.timeStep);
+            if (log.isTraceEnabled()) {
+                log.trace("selected time step too close to maxTimeStep; adjusted to " + store.timeStep);
+            }
         }
 
         // If we've wound up with a too-small timestep, increase it avoid numerical instability even at the
         // cost of not being *quite* on an event
         if (store.timeStep < minTimeStep) {
-            log.trace("Too small time step " + store.timeStep + " (limiting factor " + limitingValue + "), using " +
-                    minTimeStep + " instead.");
+            if (log.isTraceEnabled()) {
+                log.trace("Too small time step " + store.timeStep + " (limiting factor " + limitingValue + "), using " +
+                        minTimeStep + " instead.");
+            }
             store.timeStep = minTimeStep;
         }
 

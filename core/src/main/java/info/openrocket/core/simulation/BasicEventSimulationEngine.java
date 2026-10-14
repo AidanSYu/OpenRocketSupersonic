@@ -230,8 +230,10 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 					}
 
 					if (maxStepTime > MathUtil.EPSILON) {
-						log.trace(
-								  "Taking simulation step at t=" + currentStatus.getSimulationTime() + " altitude " + oldAlt);
+						if (log.isTraceEnabled()) {
+							log.trace("Taking simulation step at t=" + currentStatus.getSimulationTime() + " altitude "
+									+ oldAlt);
+						}
 						currentStepper.step(currentStatus, maxStepTime);
 					}
 				}
@@ -399,10 +401,17 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 		boolean ret = true;
 		FlightEvent event;
 
-		log.trace("HandleEvents: current branch = " + currentStatus.getFlightDataBranch().getName());
+		// Guarded: these run every step (the ALTITUDE event) and would otherwise format the
+		// whole event queue each time even with trace logging off.
+		final boolean trace = log.isTraceEnabled();
+		if (trace) {
+			log.trace("HandleEvents: current branch = " + currentStatus.getFlightDataBranch().getName());
+		}
 		for (event = nextEvent(); event != null; event = nextEvent()) {
-			log.trace("Obtained event from queue:  " + event.toString());
-			log.trace("Remaining EventQueue = " + currentStatus.getEventQueue().toString());
+			if (trace) {
+				log.trace("Obtained event from queue:  " + event.toString());
+				log.trace("Remaining EventQueue = " + currentStatus.getEventQueue().toString());
+			}
 
 			// Check for motor ignition events, add ignition events to queue
 			for (MotorClusterState state : currentStatus.getActiveMotors() ){
@@ -462,7 +471,9 @@ public class BasicEventSimulationEngine implements SimulationEngine {
 			}
 			
 			// Handle event
-			log.trace("Handling event " + event);
+			if (trace) {
+				log.trace("Handling event " + event);
+			}
 			switch (event.getType()) {
 
 				case LAUNCH: {

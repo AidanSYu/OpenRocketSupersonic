@@ -194,7 +194,9 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 			}
 		}
 
-		log.trace("Selected time step " + store.timeStep + " (limiting factor " + limitingValue + ")");
+		if (log.isTraceEnabled()) {
+			log.trace("Selected time step " + store.timeStep + " (limiting factor " + limitingValue + ")");
+		}
 
 		// If our selected time step is too close to our next scheduled event,
 		// (passed in as maxTimeStep) adjust
@@ -202,14 +204,18 @@ public class RK4SimulationStepper extends AbstractSimulationStepper {
 
 		if (Math.abs(maxTimeStep - store.timeStep) < minTimeStep) {
 			store.timeStep = maxTimeStep;
-			log.trace("selected time step too close to maxTimeStep; adjusted to " + store.timeStep);
+			if (log.isTraceEnabled()) {
+				log.trace("selected time step too close to maxTimeStep; adjusted to " + store.timeStep);
+			}
 		}
 
 		// If we've wound up with a too-small timestep, increase it avoid numerical instability even at the
 		// cost of not being *quite* on an event
 		if (store.timeStep < minTimeStep) {
-			log.trace("Too small time step " + store.timeStep + " (limiting factor " + limitingValue + "), using " +
-					minTimeStep + " instead.");
+			if (log.isTraceEnabled()) {
+				log.trace("Too small time step " + store.timeStep + " (limiting factor " + limitingValue + "), using " +
+						minTimeStep + " instead.");
+			}
 			store.timeStep = minTimeStep;
 		}
 
