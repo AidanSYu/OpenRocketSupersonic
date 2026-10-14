@@ -843,10 +843,40 @@ public final class ObliqueShockSolver {
 			outVt = vt + h / 6.0 * (k1t + 2.0 * k2t + 2.0 * k3t + k4t);
 		}
 
+		/**
+		 * Recently evaluated cot(theta), keyed by the exact bits of theta. Of the twelve
+		 * right-hand-side evaluations of one step-doubling iteration (a full step and two
+		 * half steps) only five are at new ray angles: k2 and k3 of a step share their angle,
+		 * the full step's midpoint is the first half step's end and the second's start, and
+		 * the full step's end is the next iteration's start. Four entries cover all reuse.
+		 */
+		private final long[] cotKeys = new long[4];
+		private final double[] cotValues = new double[4];
+		private int cotCount;
+		private int cotNext;
+
+		/** cos(theta) / sin(theta), reusing the value of an identical earlier theta. */
+		private double cot(double theta) {
+			long bits = Double.doubleToRawLongBits(theta);
+			for (int i = 0; i < cotCount; i++) {
+				if (cotKeys[i] == bits) {
+					return cotValues[i];
+				}
+			}
+			double cot = Math.cos(theta) / Math.sin(theta);
+			cotKeys[cotNext] = bits;
+			cotValues[cotNext] = cot;
+			cotNext = (cotNext + 1) & 3;
+			if (cotCount < 4) {
+				cotCount++;
+			}
+			return cot;
+		}
+
 		private double dVthetaDtheta(double theta, double vr, double vtheta) {
 			double vsq = vr * vr + vtheta * vtheta;
 			double residualTerm = 1.0 - vsq; // (Vmax² - V²)/Vmax²
-			double cotTheta = Math.cos(theta) / Math.sin(theta);
+			double cotTheta = cot(theta);
 
 			double numerator = vr * vtheta * vtheta - gm1h * residualTerm * (2.0 * vr + vtheta * cotTheta);
 			double denominator = gm1h * residualTerm - vtheta * vtheta;
