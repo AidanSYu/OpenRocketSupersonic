@@ -89,6 +89,17 @@ public class AboutDialog extends JDialog {
 		"Gradle Modules Plugin" + href("https://github.com/java9-modularity/gradle-modules-plugin", true, true) + "<br>" +
 		"Lucide Icons" + href("https://lucide.dev", true, true) + "<br>" +
 		"<br>" +
+		"<b>" + ProductInfo.PRODUCT_NAME + " uses the following artwork:</b><br>" +
+		"<br>" +
+		"Photo Studio skies by Emil Persson (Humus)" + href("http://www.humus.name", true, true) +
+		" and Jockum Skoglund (hipshot), CC BY 3.0<br>" +
+		"Nuvola icons by David Vignoni and Crystal Project icons by Everaldo Coelho, LGPL<br>" +
+		"Silk icon by Mark James" + href("http://www.famfamfam.com/lab/icons/silk/", true, true) + ", CC BY 2.5<br>" +
+		"Inter, Kanit and DejaVu fonts<br>" +
+		"<br>" +
+		"Licenses and copyright notices of all third-party components: " +
+		trans.get("main.menu.help") + " &gt; " + trans.get("main.menu.help.license") + "<br>" +
+		"<br>" +
 		"<b>" + ProductInfo.PRODUCT_NAME + " gratefully acknowledges the use of the following databases:</b><br>" +
 		"<br>" +
 		"Rocket Motor Data" + href("https://www.thrustcurve.org", true, true) + "<br>" +

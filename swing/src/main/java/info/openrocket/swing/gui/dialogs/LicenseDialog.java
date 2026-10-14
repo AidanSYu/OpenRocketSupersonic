@@ -80,7 +80,21 @@ public class LicenseDialog extends JDialog {
 			"<a href=\"https://openrocket.slack.com\">https://openrocket.slack.com</a><br>" +
 			"<a href=\"https://github.com/openrocket\">https://github.com/openrocket</a><br>" +
 			"<br>";
-		
+
+		/*****************************************************************************************************************************/
+		/* THIRD-PARTY NOTICES:  every bundled library, font, image and data set                                                     */
+		/*****************************************************************************************************************************/
+		final String thirdPartyNotices =
+			"<strong>THIRD-PARTY SOFTWARE AND ASSETS</strong><br>" +
+			"<br>" +
+			ProductInfo.PRODUCT_NAME + " includes third-party libraries, fonts, icons, sky images and data, each under its own " +
+			"license, among them the Apache License 2.0, the LGPL, the BSD and MIT licenses, the Eclipse Distribution " +
+			"License, the Universal Permissive License, the Unicode license, the AGPL (iText) and Creative Commons " +
+			"Attribution (sky images by Emil Persson and Jockum Skoglund).<br>" +
+			"The full list, with copyright notices, the required NOTICE files and the license texts, may be viewed " +
+			"<a href=\"" + jarUrl + "!/THIRD_PARTY_NOTICES.txt\">here</a>.<br>" +
+			"<br>";
+
 		/*****************************************************************************************************************************/
         /* APACHE:  components library                                                                                               */
 		/*****************************************************************************************************************************/
@@ -149,7 +163,7 @@ public class LicenseDialog extends JDialog {
 
 		DescriptionArea info = new DescriptionArea(20);
 		info.setTextFont(UIManager.getFont("Label.font"));
-		info.setText(orLicense + componentsLicense + fontLicense + commonmarkLicense);
+		info.setText(orLicense + thirdPartyNotices + componentsLicense + fontLicense + commonmarkLicense);
 		panel.add(info, "newline, width 700lp, height 250lp, pushy, grow, spanx, wrap para");
 		
 		//Close button

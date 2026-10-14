@@ -112,23 +112,13 @@ public class DescriptionArea extends JScrollPane {
 							final BufferedInputStream is = new BufferedInputStream(getClass().getResourceAsStream(resourceName));
 							
 							// construct filename from resource name
-							String prefix = resourceName.substring(1);
-							String suffix;
-							final int dotIndex = prefix.lastIndexOf(".");
-							if (dotIndex > 0) {
-								prefix = resourceName.substring(0, dotIndex);
-								suffix = resourceName.substring(dotIndex+1);
-							} else {
-								// if there is no suffix, assume it's a raw text file.
-								suffix = ".txt";
-							}
-
+							final String[] prefixAndSuffix = tempFilePrefixAndSuffix(resourceName);
 
 							// create temporary file and copy resource to it
 							File of;
 							BufferedOutputStream os;
 							try {
-								of = File.createTempFile(prefix, suffix);
+								of = File.createTempFile(prefixAndSuffix[0], prefixAndSuffix[1]);
 								os = new BufferedOutputStream(new FileOutputStream(of));
 							}
 							catch (Exception ex) {
@@ -233,5 +223,25 @@ public class DescriptionArea extends JScrollPane {
 	public void scrollToTop() {
 		if (editorPane == null) return;
 		editorPane.setCaretPosition(0);
+	}
+
+	/**
+	 * Returns the prefix and suffix of the temporary file a linked jar resource is copied to before the desktop
+	 * opens it: the resource's file name without its directories, and its extension including the dot, so the
+	 * desktop picks the right application. A resource without an extension is treated as plain text.
+	 *
+	 * @param resourceName the resource path, e.g. "/LICENSE.TXT" or "/datafiles/components/database/LICENSE"
+	 * @return {prefix, suffix} for {@link File#createTempFile(String, String)}
+	 */
+	static String[] tempFilePrefixAndSuffix(String resourceName) {
+		final String name = resourceName.substring(resourceName.lastIndexOf('/') + 1);
+		final int dotIndex = name.lastIndexOf('.');
+		String prefix = dotIndex > 0 ? name.substring(0, dotIndex) : name;
+		final String suffix = dotIndex > 0 ? name.substring(dotIndex) : ".txt";
+		// File.createTempFile requires a prefix of at least three characters
+		if (prefix.length() < 3) {
+			prefix = prefix + "___".substring(prefix.length());
+		}
+		return new String[] { prefix + "-", suffix };
 	}
 }

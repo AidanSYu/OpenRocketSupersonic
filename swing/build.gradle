@@ -89,7 +89,11 @@ dependencies {
     implementation 'ch.qos.logback:logback-core:1.5.20'
     implementation 'ch.qos.logback:logback-classic:1.5.20'
 
-    implementation 'org.jogamp.gluegen:gluegen-rt-main:2.6.0'
+    implementation('org.jogamp.gluegen:gluegen-rt-main:2.6.0') {
+        // ANTLR 2 is used only by GlueGen's build-time code generator; no class of gluegen-rt (or of anything else
+        // bundled) references it, so it only added 0.9 MB of dead classes to the release jar
+        exclude group: 'antlr', module: 'antlr'
+    }
     implementation 'org.jogamp.jogl:jogl-all-main:2.6.0'
 
     testImplementation 'ch.qos.logback:logback-classic:1.5.20'
