@@ -586,6 +586,12 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * @return skin friction coefficient referenced to freestream dynamic pressure
 	 */
 	private double calculateFrictionCoefficient(FlightConfiguration configuration, double mach, double Re, double T_e,
+			boolean forceTurbulentBL) {
+		return calculateFrictionCoefficient(configuration, mach, Re, T_e, Double.NaN, forceTurbulentBL);
+	}
+
+	/** {@link #calculateFrictionCoefficient(FlightConfiguration, double, double, double, boolean)} on a wall at T_w. */
+	private double calculateFrictionCoefficient(FlightConfiguration configuration, double mach, double Re, double T_e,
 			double T_w, boolean forceTurbulentBL) {
 		boolean perfectFinish = configuration.getRocket().isPerfectFinish() && !forceTurbulentBL;
 		return frictionCoefficient(perfectFinish, mach, Re, T_e, T_w);
