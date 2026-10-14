@@ -248,4 +248,36 @@ public class ShockGeometryTest {
 		assertNotNull(after);
 		assertFalse(Double.isNaN(after.localMach));
 	}
+	/**
+	 * A slender nose takes the nearly isentropic weak cone shock at every Mach number. For a
+	 * 0.48 deg cone the Taylor-Maccoll root search lands on the strong root or reports a
+	 * detached shock, which sent the surface flow through a normal shock (M 0.58 at M 2
+	 * instead of about 2). The surface pressure must follow linearised slender-cone theory,
+	 * Cp = delta^2 (2 ln(2 / (beta delta)) - 1) (von Karman &amp; Moore 1932; Ashley &amp; Landahl,
+	 * "Aerodynamics of Wings and Bodies", 1965, Ch. 6).
+	 */
+	@Test
+	void testSlenderConeNoseTakesTheWeakShock() {
+		var rocket = new info.openrocket.core.rocketcomponent.Rocket();
+		var stage = new info.openrocket.core.rocketcomponent.AxialStage();
+		rocket.addChild(stage);
+		var nose = new info.openrocket.core.rocketcomponent.NoseCone(
+				info.openrocket.core.rocketcomponent.Transition.Shape.CONICAL, 3.0, 0.025);
+		stage.addChild(nose);
+		stage.addChild(new info.openrocket.core.rocketcomponent.BodyTube(0.6, 0.025, 0.001));
+		rocket.enableEvents();
+		var config = rocket.getSelectedConfiguration();
+		double delta = Math.atan(0.025 / 3.0);
+		for (double m = 1.2; m <= 3.0 + 1e-9; m += 0.01) {
+			var conditions = new FlightConditions(config);
+			conditions.setMach(m);
+			ShockGeometry.LocalConditions c = ShockGeometry.compute(config, conditions).getConditionsAt(1.5);
+			double beta = Math.sqrt(m * m - 1);
+			double cpLinear = delta * delta * (2 * Math.log(2 / (beta * delta)) - 1);
+			double cp = 2 / (1.4 * m * m) * (c.pressureRatio - 1);
+			String at = String.format(java.util.Locale.ROOT, "M %.2f", m);
+			assertTrue(c.localMach > 0.97 * m && c.localMach <= m, at + ": surface Mach " + c.localMach);
+			assertEquals(cpLinear, cp, 0.25 * cpLinear, at + ": surface Cp");
+		}
+	}
 }

@@ -148,6 +148,22 @@ public class CampaignFoundRegressionTest {
 	}
 
 	/**
+	 * Fuzz round 4: for cones under about 1.5 deg the Taylor-Maccoll root search reports a
+	 * detached shock or the strong (normal-shock) root, because the weak root lies within its
+	 * tolerance of the Mach angle. ShockGeometry took that at face value for the nose shock:
+	 * the 0.9 deg equivalent cone of seed 9003043's long blunt-truncated nose (r_f / r = 0.78,
+	 * L/D 7.2) gave a surface Mach of 0.65 up to M 1.650 and 1.65 from M 1.652, and the fin
+	 * CNa jumped by 15 % in that step. The nose shock now uses slender-cone theory wherever
+	 * a wedge of the tip angle is attached and the solver fails (at most 1.2 % per step over
+	 * M 1.2-1.8).
+	 */
+	@Test
+	void slenderNoseConeTakesTheWeakShock() {
+		double[] w = worstSteps(9003043, 1.2, 1.8, 0.002);
+		assertTrue(w[0] < 0.02 && w[1] < 0.02, () -> "CNa step " + w[0] + " Cmq step " + w[1]);
+	}
+
+	/**
 	 * Fuzz round 2: an ogive transition between equal radii (seed 1000704, OGIVE interstage
 	 * 0.1428 -> 0.1428 m) had a longitudinal inertia of -1.12 and the mass calculation threw
 	 * BugException "negative inertia value". SymmetricComponent took each slice's inertia as
