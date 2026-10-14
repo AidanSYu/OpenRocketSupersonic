@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=OpenRocket Plus
+Comment=Design and simulate model rockets, including supersonic flight
+Icon=${SNAP}/meta/gui/openrocket-plus.png
+Exec=openrocket-plus
+Terminal=false
+Categories=Utility;

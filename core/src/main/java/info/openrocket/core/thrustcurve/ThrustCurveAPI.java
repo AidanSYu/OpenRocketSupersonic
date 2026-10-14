@@ -25,6 +25,8 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
+import info.openrocket.core.util.ProductInfo;
+
 public abstract class ThrustCurveAPI {
 
 	private static final Gson GSON = new Gson();
@@ -53,7 +55,7 @@ public abstract class ThrustCurveAPI {
 		conn.setDoOutput(true);
 		conn.setRequestProperty("Content-Type", "application/json");
 		conn.setRequestProperty("Accept", "application/json, application/xml");
-		conn.setRequestProperty("User-Agent", "OpenRocket");
+		conn.setRequestProperty("User-Agent", ProductInfo.SHORT_NAME);
 		conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
 
 		// Write JSON Request
@@ -106,7 +108,7 @@ public abstract class ThrustCurveAPI {
 		HttpURLConnection conn = (HttpURLConnection) url.openConnection();
 		conn.setRequestMethod("GET");
 		conn.setRequestProperty("Accept", "application/json");
-		conn.setRequestProperty("User-Agent", "OpenRocket");
+		conn.setRequestProperty("User-Agent", ProductInfo.SHORT_NAME);
 		conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
 
 		StringBuilder response = new StringBuilder();
@@ -219,7 +221,7 @@ public abstract class ThrustCurveAPI {
 		conn.setRequestMethod("POST");
 		conn.setRequestProperty("Content-Type", "application/json");
 		conn.setRequestProperty("Accept", "application/json");
-		conn.setRequestProperty("User-Agent", "OpenRocket");
+		conn.setRequestProperty("User-Agent", ProductInfo.SHORT_NAME);
 		conn.setRequestProperty("X-Requested-With", "XMLHttpRequest");
 
 		try (OutputStream stream = conn.getOutputStream()) {

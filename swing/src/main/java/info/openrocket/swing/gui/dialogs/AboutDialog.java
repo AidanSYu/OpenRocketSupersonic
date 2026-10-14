@@ -21,16 +21,20 @@ import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BuildProperties;
 import info.openrocket.core.util.Chars;
+import info.openrocket.core.util.ProductInfo;
 
 @SuppressWarnings("serial")
 public class AboutDialog extends JDialog {
 	
-	public final String OPENROCKET_URL = "http://openrocket.info/";
-
 	private final Translator trans = Application.getTranslator();
 	
 	private final String CREDITS = "<html><center>" +
-		"<font size=\"+1\"><b>OpenRocket has been developed by:</b></font><br>" +
+		"<font size=\"+1\"><b>" + ProductInfo.PRODUCT_NAME + "</b></font><br>" +
+		"<br>" +
+		"Supersonic and hypersonic aerodynamics extensions by Aidan Yu<br>" +
+		href(ProductInfo.PROJECT_URL, false, false) + "<br>" +
+		"<br>" +
+		"<font size=\"+1\"><b>" + ProductInfo.PRODUCT_NAME + " is based on OpenRocket, which has been developed by:</b></font><br>" +
 		"<br>" +
 		"Sampo Niskanen (main developer)<br>" +
 		"Doug Pedrick (RockSim file format, printing)<br>" +
@@ -60,10 +64,10 @@ public class AboutDialog extends JDialog {
 		"<br>" +
 		"See all contributors at <br>" + href("https://github.com/openrocket/openrocket/graphs/contributors", false, false) + "<br>" +
 		"<br>" +
-		"<b>Thank you to our financial contributors who have provided us with the necessary resources to continue this project:</b><br>" +
+		"<b>OpenRocket thanks its financial contributors who have provided the necessary resources to continue that project:</b><br>" +
 		href("https://opencollective.com/openrocket", true, true) + "<br>" +
 		"<br>" +
-		"<b>OpenRocket utilizes the following libraries:</b><br>" +
+		"<b>" + ProductInfo.PRODUCT_NAME + " utilizes the following libraries:</b><br>" +
 		"<br>" +
 		"MiG Layout" + href("http://www.miglayout.com", true, true) + "<br>" +
 		"JFreeChart" + href("http://www.jfree.org/jfreechart", true, true) + "<br>" +
@@ -85,7 +89,7 @@ public class AboutDialog extends JDialog {
 		"Gradle Modules Plugin" + href("https://github.com/java9-modularity/gradle-modules-plugin", true, true) + "<br>" +
 		"Lucide Icons" + href("https://lucide.dev", true, true) + "<br>" +
 		"<br>" +
-		"<b>OpenRocket gratefully acknowledges our use of the following databases:</b><br>" +
+		"<b>" + ProductInfo.PRODUCT_NAME + " gratefully acknowledges the use of the following databases:</b><br>" +
 		"<br>" +
 		"Rocket Motor Data" + href("https://www.thrustcurve.org", true, true) + "<br>" +
 		"Enhanced components database for OpenRocket" + href("https://github.com/dbcook/openrocket-database", true, true) +
@@ -105,19 +109,21 @@ public class AboutDialog extends JDialog {
 		JPanel sub;
 		
 		
-		// OpenRocket logo
-		panel.add(new JLabel(Icons.loadImageIcon("pix/icon/icon-128.png", "OpenRocket")), "top");
+		// Logo
+		panel.add(new JLabel(Icons.loadImageIcon("pix/icon/icon-128.png", ProductInfo.PRODUCT_NAME)), "top");
 		
 		
-		// OpenRocket version info + copyright
+		// Version info + copyright + upstream credit
 		sub = new JPanel(new MigLayout("fill"));
 		
-		sub.add(new StyledLabel("OpenRocket", 20), "ax 50%, growy, wrap para");
+		sub.add(new StyledLabel(ProductInfo.PRODUCT_NAME, 20), "ax 50%, growy, wrap para");
 		sub.add(new StyledLabel(trans.get("lbl.version").trim() + " " + version, 3), "ax 50%, growy, wrap rel");
 		String copyright = String.format("Copyright %c 2007-%s Sampo Niskanen and others", Chars.COPY, copyrightYear);
 		sub.add(new StyledLabel(copyright), "ax 50%, growy, wrap para");
 		
-		sub.add(new URLLabel(OPENROCKET_URL), "ax 50%, growy, wrap para");
+		sub.add(new StyledLabel(ProductInfo.UPSTREAM_CREDIT), "ax 50%, growy, wrap rel");
+		sub.add(new URLLabel(ProductInfo.UPSTREAM_URL), "ax 50%, growy, wrap rel");
+		sub.add(new URLLabel(ProductInfo.PROJECT_URL), "ax 50%, growy, wrap para");
 		panel.add(sub, "grow, pushx");
 		
 		
@@ -170,7 +176,7 @@ public class AboutDialog extends JDialog {
 		panel.add(close, "spanx, right");
 		
 		this.add(panel);
-		this.setTitle("OpenRocket " + version);
+		this.setTitle(ProductInfo.PRODUCT_NAME + " " + version);
 		this.pack();
 		this.setLocationRelativeTo(parent);
 		

@@ -7,6 +7,7 @@ import info.openrocket.swing.gui.dialogs.BugReportDialog;
 
 import info.openrocket.core.logging.Markers;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.ProductInfo;
 import info.openrocket.core.startup.ExceptionHandler;
 
 import org.slf4j.Logger;
@@ -171,9 +172,9 @@ public class SwingExceptionHandler implements Thread.UncaughtExceptionHandler, E
 			log.info("Showing out-of-memory dialog");
 			JOptionPane.showMessageDialog(null,
 					new Object[] {
-					"OpenRocket is out of available memory!",
+					ProductInfo.PRODUCT_NAME + " is out of available memory!",
 					"You should immediately close unnecessary design windows,",
-					"save any unsaved designs and restart OpenRocket!"
+					"save any unsaved designs and restart " + ProductInfo.PRODUCT_NAME + "!"
 			}, "Out of memory", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
@@ -192,7 +193,7 @@ public class SwingExceptionHandler implements Thread.UncaughtExceptionHandler, E
 					"An unknown Java error occurred:",
 					msg,
 					"<html>You should immediately close unnecessary design windows,<br>" +
-							"save any unsaved designs and restart OpenRocket!"
+							"save any unsaved designs and restart " + ProductInfo.PRODUCT_NAME + "!"
 			}, "Unknown Java error", JOptionPane.ERROR_MESSAGE);
 			return;
 		}
@@ -201,7 +202,7 @@ public class SwingExceptionHandler implements Thread.UncaughtExceptionHandler, E
 		// Normal exception, show question dialog		
 		log.info("Showing Exception dialog");
 		int selection = JOptionPane.showOptionDialog(null, new Object[] {
-				"OpenRocket encountered an uncaught exception.  This typically signifies " +
+				ProductInfo.PRODUCT_NAME + " encountered an uncaught exception.  This typically signifies " +
 						"a bug in the software.",
 						"<html><em>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;" + msg + "</em>",
 						" ",

@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.sun.istack.NotNull;
 import info.openrocket.core.util.ArrayList;
+import info.openrocket.core.util.ProductInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -31,16 +32,29 @@ public class ReleaseInfo {
     }
 
     /**
+     * Get the raw tag name of the GitHub release, without removing any preamble.
+     *
+     * @return tag name (e.g. "plus-1.0.0-beta.1")
+     */
+    public String getTagName() {
+        return this.obj.get("tag_name").getAsString(); // Release label is encapsulated in the 'tag_name'-tag
+    }
+
+    /**
      * Get the release name from the GitHub release JSON object.
      * 
      * @return release name (e.g. "15.0.3")
      */
     public String getReleaseName() {
-        String name = this.obj.get("tag_name").getAsString(); // Release label is encapsulated in the 'tag_name'-tag
+        String name = getTagName();
 
-        // Remove the 'release-' preamble of the name (example name: 'release-15.03')
+        // Remove the 'plus-' preamble of OpenRocket Plus releases (example name: 'plus-1.0.0-beta.1'), or the
+        // 'release-' preamble of legacy names (example name: 'release-15.03')
+        String forkPreamble = ProductInfo.RELEASE_PRE_TAG + "-";
         String preamble = "release-";
-        if (name.startsWith(preamble)) {
+        if (name.startsWith(forkPreamble)) {
+            name = name.substring(forkPreamble.length());
+        } else if (name.startsWith(preamble)) {
             name = name.substring(preamble.length());
         } else {
             log.debug("Invalid release tag format for release: " + name);

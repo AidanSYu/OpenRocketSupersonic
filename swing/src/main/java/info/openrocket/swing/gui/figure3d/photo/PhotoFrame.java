@@ -39,6 +39,7 @@ import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.logging.Markers;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.ProductInfo;
 import info.openrocket.core.util.StateChangeListener;
 import info.openrocket.swing.file.photo.PhotoStudioGetter;
 import info.openrocket.swing.file.photo.PhotoStudioSetter;
@@ -386,7 +387,7 @@ public class PhotoFrame extends JFrame {
 
 		PhotoFrame pa = new PhotoFrame(true, doc);
 		pa.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-		pa.setTitle("OpenRocket - Photo Studio Alpha");
+		pa.setTitle(ProductInfo.PRODUCT_NAME + " - Photo Studio Alpha");
 		pa.setVisible(true);
 
 		pa.photoPanel.setDoc(doc);

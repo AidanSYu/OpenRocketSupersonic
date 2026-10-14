@@ -5,6 +5,7 @@ import java.util.Locale;
 
 import info.openrocket.core.util.BugException;
 import info.openrocket.core.util.FileUtils;
+import info.openrocket.core.util.ProductInfo;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -67,7 +68,10 @@ public class SystemInfo {
 	 * <p>
 	 * The directory will not be created by this method.
 	 * 
-	 * @return the application directory for OpenRocket
+	 * The directory is specific to OpenRocket Plus so that it does not share motors, components or
+	 * caches with an upstream OpenRocket installation.
+	 *
+	 * @return the application directory for OpenRocket Plus
 	 */
 	public static File getUserApplicationDirectory() {
 		final String homeDir = System.getProperty("user.home");
@@ -77,18 +81,18 @@ public class SystemInfo {
 			case WINDOWS:
 				String appdata = System.getenv("APPDATA");
 				if (appdata != null) {
-					dir = new File(appdata, "OpenRocket/");
+					dir = new File(appdata, ProductInfo.SHORT_NAME + "/");
 				} else {
-					dir = new File(homeDir, "OpenRocket/");
+					dir = new File(homeDir, ProductInfo.SHORT_NAME + "/");
 				}
 				break;
 
 			case MAC_OS:
-				dir = new File(homeDir, "Library/Application Support/OpenRocket/");
+				dir = new File(homeDir, "Library/Application Support/" + ProductInfo.SHORT_NAME + "/");
 				break;
 
 			case UNIX:
-				dir = new File(homeDir, ".openrocket/");
+				dir = new File(homeDir, ProductInfo.UNIX_DIRECTORY_NAME + "/");
 				break;
 
 			default:

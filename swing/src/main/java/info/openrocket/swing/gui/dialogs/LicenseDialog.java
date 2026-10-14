@@ -14,6 +14,7 @@ import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BuildProperties;
 import info.openrocket.core.util.Chars;
+import info.openrocket.core.util.ProductInfo;
 
 import net.miginfocom.swing.MigLayout;
 import info.openrocket.swing.gui.components.DescriptionArea;
@@ -30,7 +31,7 @@ public class LicenseDialog extends JDialog {
 		JPanel panel = new JPanel(new MigLayout("fill"));
 		
 		// OpenRocket logo
-		panel.add(new JLabel(Icons.loadImageIcon("pix/icon/icon-128.png", "OpenRocket")), "top");
+		panel.add(new JLabel(Icons.loadImageIcon("pix/icon/icon-128.png", ProductInfo.PRODUCT_NAME)), "top");
 		
 		panel.add(new StyledLabel("Software Licenses", 10), "ax 50%, pushx, wrap para");
 
@@ -49,7 +50,11 @@ public class LicenseDialog extends JDialog {
 		/*****************************************************************************************************************************/
 		final String orLicense = "<strong>GNU GENERAL PUBLIC LICENSE</strong>" + "<br>" +
 			"<br>" +
-			"OpenRocket - A model rocket simulator<br>" + 
+			ProductInfo.PRODUCT_NAME + " - A model rocket simulator with supersonic and hypersonic aerodynamics<br>" +
+			"Project page: <a href=\"" + ProductInfo.PROJECT_URL + "\">" + ProductInfo.PROJECT_URL + "</a><br>" +
+			"<br>" +
+			ProductInfo.UPSTREAM_CREDIT + "<br>" +
+			"OpenRocket - A model rocket simulator<br>" +
 			"Copyright " + Chars.COPY + " 2007-" + copyrightYear + " Sampo Niskanen and others<br>" +
 			"Project page: <a href=\"https://openrocket.info/\">https://openrocket.info/</a><br>" +
 			"<br>" + 
@@ -66,7 +71,11 @@ public class LicenseDialog extends JDialog {
 			"You should have received a copy of the GNU Public License along with this program.  If not, you may obtain a copy at " +
 			"<a href=\"https://www.gnu.org/licenses/gpl-3.0.html\">https://www.gnu.org/licenses/gpl-3.0.html</a><br>" + 
 			"<br>" + 
-			"OpenRocket developers may be contacted electronically at:<br>" + 
+			"Issues with " + ProductInfo.PRODUCT_NAME + " should be reported at " +
+			"<a href=\"" + ProductInfo.PROJECT_URL + "/issues\">" + ProductInfo.PROJECT_URL + "/issues</a>, " +
+			"not to the upstream OpenRocket developers.<br>" +
+			"<br>" +
+			"Upstream OpenRocket developers may be contacted electronically at:<br>" + 
 			"<a href=\"mailto:openrocket-devel@lists.sourceforge.net\">mailto:openrocket-devel@lists.sourceforge.net</a><br>" +
 			"<a href=\"https://openrocket.slack.com\">https://openrocket.slack.com</a><br>" +
 			"<a href=\"https://github.com/openrocket\">https://github.com/openrocket</a><br>" +
@@ -78,7 +87,7 @@ public class LicenseDialog extends JDialog {
 		final String componentsLicense = 
 			"<strong>APACHE LICENSE</strong><br>" + 
 			"<br>" + 
-			"OpenRocket features the enhanced components database created by David B. Cook<br>" +
+			ProductInfo.PRODUCT_NAME + " features the enhanced components database created by David B. Cook<br>" +
 			"Copyright " + Chars.COPY + " 2015-" + copyrightYear + " David B. Cook<br>" +
 			"Project page:  <a href=\"https://github.com/dbcook/openrocket-database\">https://github.com/dbcook/openrocket-database</a><br>" +
 			"<br>" +
@@ -88,7 +97,7 @@ public class LicenseDialog extends JDialog {
 			"You may also obtain a copy of the License at " + 
 			"<a href=\"http://www.apache.org/licenses/LICENSE-2.0\">http://www.apache.org/licenses/LICENSE-2.0</a><br>" +
 			"<br>" +
-			"OpenRocket uses the Work or Derivative Works of Ant, a product which includes software developed by the Apache " +
+			ProductInfo.PRODUCT_NAME + " uses the Work or Derivative Works of Ant, a product which includes software developed by the Apache " +
 			"Software Foundation<br>" +
 			"<br>" +
 			"Ant also includes software developed by:" +
@@ -107,7 +116,7 @@ public class LicenseDialog extends JDialog {
 		final String fontLicense =
 			"<strong>BITSTREAM VERA FONT LICENSE</strong><br>" +
 			"<br>" +
-			"OpenRocket makes use of the DejaVu Serif Font<br>" +
+			ProductInfo.PRODUCT_NAME + " makes use of the DejaVu Serif Font<br>" +
 			"Fonts are Copyright " +  Chars.COPY + " 2003 by Bitstream, Inc. All Rights Reserved. " +
 			"Bitstream Vera is a trademark of Bitstream, Inc.<br>" +
 			"DejaVu changes are in the public domain<br>" +
@@ -127,7 +136,7 @@ public class LicenseDialog extends JDialog {
 		final String commonmarkLicense =
 			"<strong>BSD 2-Clause License</strong><br>" +
 		    "<br>" +
-			"OpenRocket makes use of the Commonmark-Java Library<br>" +
+			ProductInfo.PRODUCT_NAME + " makes use of the Commonmark-Java Library<br>" +
 			"Copyright " + Chars.COPY + " 2015-2016 Atlassian Pty Ltd. All rights reserved.<br>" +
 			"Project page: <a href=\"https://github.com/commonmark/commonmark-java/\">https://github.com/commonmark/commonmark-java/<a/><br>" +
 			"<br>" +
@@ -154,7 +163,7 @@ public class LicenseDialog extends JDialog {
 		panel.add(close, "spanx, right");
 		
 		this.add(panel);
-		this.setTitle("OpenRocket license");
+		this.setTitle(ProductInfo.PRODUCT_NAME + " license");
 		this.pack();
 		this.setLocationRelativeTo(parent);
 		

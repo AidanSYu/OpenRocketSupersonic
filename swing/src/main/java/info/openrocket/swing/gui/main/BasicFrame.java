@@ -98,9 +98,11 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BugException;
+import info.openrocket.core.util.Chars;
 import info.openrocket.core.util.DecalNotFoundException;
 import info.openrocket.core.util.MemoryManagement;
 import info.openrocket.core.util.MemoryManagement.MemoryData;
+import info.openrocket.core.util.ProductInfo;
 import info.openrocket.core.util.Reflection;
 import info.openrocket.core.util.TestRockets;
 
@@ -1200,7 +1202,7 @@ private static final Translator trans = Application.getTranslator();
 		menu = new JMenu("Debug");
 
 		////	OpenRocket debugging tasks
-		menu.getAccessibleContext().setAccessibleDescription("OpenRocket debugging tasks");
+		menu.getAccessibleContext().setAccessibleDescription(ProductInfo.PRODUCT_NAME + " debugging tasks");
 
 		////	What is this menu?
 		item = new JMenuItem("What is this menu?");
@@ -1211,9 +1213,9 @@ private static final Translator trans = Application.getTranslator();
 				JOptionPane.showMessageDialog(BasicFrame.this,
 						new Object[] {
 								"The 'Debug' menu includes actions for testing and debugging " +
-										"OpenRocket.", " ",
+										ProductInfo.PRODUCT_NAME + ".", " ",
 										"The menu is made visible by defining the system property " +
-												"'openrocket.debug.menu' when starting OpenRocket.",
+												"'openrocket.debug.menu' when starting " + ProductInfo.PRODUCT_NAME + ".",
 				"It should not be visible by default." },
 						"Debug menu", JOptionPane.INFORMATION_MESSAGE);
 			}
@@ -2455,6 +2457,7 @@ private static final Translator trans = Application.getTranslator();
 		}
 		if (!saved)
 			title = "*" + title;
+		title = title + " " + Chars.EMDASH + " " + ProductInfo.PRODUCT_NAME;
 
 		setTitle(title);
 	}

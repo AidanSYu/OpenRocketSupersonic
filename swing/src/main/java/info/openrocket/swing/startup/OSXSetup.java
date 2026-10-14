@@ -13,6 +13,7 @@ import java.awt.desktop.AppReopenedListener;
 import info.openrocket.core.communication.UpdateInfoRetriever;
 import info.openrocket.core.arch.SystemInfo;
 import info.openrocket.core.arch.SystemInfo.Platform;
+import info.openrocket.core.util.ProductInfo;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -33,7 +34,7 @@ final class OSXSetup {
 	private static final Logger log = LoggerFactory.getLogger(OSXSetup.class);
 
 	// The name in the app menu
-	private static final String APP_NAME = "OpenRocket";
+	private static final String APP_NAME = ProductInfo.PRODUCT_NAME;
 	
 	// The image resource to use for the Dock Icon
 	private static final String ICON_RSRC = "/pix/icon/icon-256.png";

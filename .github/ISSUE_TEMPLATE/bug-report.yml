@@ -1,5 +1,5 @@
 name: Bug report
-description: Help us make OpenRocket better
+description: Help us make OpenRocket Plus better
 title: '[Bug] REPLACE WITH YOUR TITLE HERE'
 labels: bug
 type: bug
@@ -46,9 +46,9 @@ body:
 - type: input
   id: version-openrocket
   attributes:
-    label: OpenRocket version
-    description: In what version(s) of OpenRocket does this bug happen?
-    placeholder: 22.02, unstable...
+    label: OpenRocket Plus version
+    description: In what version(s) of OpenRocket Plus does this bug happen?
+    placeholder: 1.0.0-beta.1, release-fixes...
   validations:
     required: true
 - type: dropdown

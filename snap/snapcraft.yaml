@@ -1,24 +1,21 @@
-name: openrocket
-title: OpenRocket
+name: openrocket-plus
+title: OpenRocket Plus
 base: core22
-grade: stable
+grade: devel
 confinement: strict
-adopt-info: openrocket
+adopt-info: openrocket-plus
 license: GPL-3.0-only
-summary: A free, fully featured model rocket simulator.
+summary: OpenRocket fork with supersonic and hypersonic aerodynamics.
 description: |
-  OpenRocket is a free, fully featured model rocket simulator.
+  OpenRocket Plus is a fork of the OpenRocket model rocket simulator that adds
+  physics-based supersonic and hypersonic aerodynamic models. It is not an
+  official OpenRocket release. Based on OpenRocket (openrocket.info), GPLv3.
 source-code:
-  - https://github.com/openrocket/openrocket
-contact:
-  - https://openrocket.info/contact.html
+  - https://github.com/AidanSYu/openrocketsupersonic
 website:
-  - https://openrocket.info/
+  - https://github.com/AidanSYu/openrocketsupersonic
 issues:
-  - https://github.com/openrocket/openrocket/issues
-donation:
-  - https://openrocket.info/donate.html
-  - https://opencollective.com/openrocket#category-CONTRIBUTE
+  - https://github.com/AidanSYu/openrocketsupersonic/issues
 
 architectures:
   - build-on: [amd64]
@@ -29,7 +26,7 @@ architectures:
   #- build-on: [riscv64]
 
 apps:
-  openrocket:
+  openrocket-plus:
     command: bin/launcher
     plugs:
       - home
@@ -45,7 +42,7 @@ apps:
       JAVA_HOME: "$SNAP/usr/lib/jvm/java-17-openjdk-$SNAP_ARCH"
 
 parts:
-  openrocket:
+  openrocket-plus:
     plugin: nil
     source: .
     build-packages:
@@ -102,8 +99,8 @@ parts:
       ./gradlew --no-daemon -g "$GRADLE_USER_HOME" --console=plain --stacktrace --info clean shadowJar
 
       # Pick jar
-      JAR="$(ls -1 build/libs/OpenRocket-*.jar | head -n1)"
-      install -Dm644 "$JAR" "$CRAFT_PART_INSTALL/OpenRocket.jar"
+      JAR="$(ls -1 build/libs/OpenRocketPlus-*.jar | head -n1)"
+      install -Dm644 "$JAR" "$CRAFT_PART_INSTALL/OpenRocketPlus.jar"
 
       # Set the version
       BV="$(grep -E '^build\.version=' core/src/main/resources/build.properties | cut -d= -f2)"
@@ -112,7 +109,7 @@ parts:
       if printf '%s' "$BV" | grep -q 'SNAPSHOT$'; then
       VERSION="${BV%SNAPSHOT}-g${HASH}"     # e.g. 25.xx.-g1a2b3c4
       else
-      VERSION="$BV"                         # e.g. 25.12
+      VERSION="$BV"                         # e.g. 1.0.0
       fi
 
       # trim and set (max 32 chars)

@@ -1,3 +1,27 @@
+# OpenRocket Plus installers
+
+The active installer project for OpenRocket Plus is
+[`plus-1.x/openrocket-plus.install4j`](plus-1.x/openrocket-plus.install4j). The other directories
+(`15.03` to `24.12`) are historical upstream OpenRocket projects, kept for reference only; do not
+build them, because they would produce installers under upstream OpenRocket's name and application id.
+
+The OpenRocket Plus project is set up to install next to upstream OpenRocket:
+
+* Its own application id, application name ("OpenRocket Plus"), short name and installation
+  directory ("OpenRocketPlus"), executable name, start-menu and Add/Remove Programs entries, and
+  macOS bundle identifier (`io.github.aidansyu.openrocketplus`).
+* The `.ork` file association is not selected by default on Windows and Linux, and on macOS the
+  app registers as a viewer (and imports, rather than exports, the `info.openrocket.ork` type), so
+  upstream OpenRocket stays the default handler for `.ork` files. Users can still pick OpenRocket
+  Plus with "Open with", or select the association on the installer's file-associations screen.
+* The Windows Explorer thumbnail handler (`OrkThumbnailHandler.dll`) is the same COM server that
+  upstream OpenRocket registers. Registering it is off by default and it is only unregistered on
+  uninstall if this installer registered it.
+* Code signing and notarization are disabled: the certificates and Apple API credentials belong to
+  the OpenRocket project. Add this fork's own before publishing signed installers.
+
+The notes below are from upstream OpenRocket and describe the general installer workflow.
+
 # OpenRocket Installer Files
 Originally a separate repository of Justin Hanna's, now a directory
 with its own commit history in the openrocket repository.

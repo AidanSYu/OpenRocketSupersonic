@@ -13,6 +13,24 @@ Release Notes
 
 </div>
 
+<div id="1.0.0-beta.1">
+
+OpenRocket Plus 1.0.0-beta.1
+-------------------------------------
+
+First pre-release of OpenRocket Plus, a fork of the OpenRocket development branch (after 24.12) with supersonic and hypersonic aerodynamic models. It is not an official OpenRocket release. Based on OpenRocket (openrocket.info), GPLv3.
+
+### HIGHLIGHTS
+* **Supersonic and hypersonic aerodynamics**: shock-expansion and Taylor-Maccoll nose wave drag, modified Newtonian theory at high Mach, compressible skin friction, supersonic base and fin drag, and supersonic stability corrections. See SUPERSONIC_MODELING.md for the models and their references.
+* **Side-by-side installation**: OpenRocket Plus uses its own preferences, user data directory and update channel, and does not take over the .ork file association, so it can be installed next to upstream OpenRocket. Designs are saved in the same .ork format.
+
+### KNOWN ISSUES
+* This is a beta. Supersonic apogee predictions do not yet meet the project's validation gate, and the MESOS two-stage benchmark flight becomes unstable above Mach 3.4. Check results against other tools before relying on them.
+
+The upstream OpenRocket release notes below describe the features this build inherits.
+
+</div>
+
 <div id="24.12">
 
 OpenRocket 24.12 (2025-07-27)

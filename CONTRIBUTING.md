@@ -1,3 +1,7 @@
+> **OpenRocket Plus note:** this is the upstream OpenRocket contributing guide, kept for reference. Contributions
+> to OpenRocket Plus go through [this repository](https://github.com/AidanSYu/openrocketsupersonic); changes to the
+> supersonic models must cite their references (see [SUPERSONIC_MODELING.md](SUPERSONIC_MODELING.md)).
+
 # Contributing to OpenRocket 🚀
 Hi, thank you for your interest in OpenRocket! 😊
 

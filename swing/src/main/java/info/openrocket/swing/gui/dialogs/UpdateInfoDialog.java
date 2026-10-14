@@ -30,6 +30,7 @@ import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BuildProperties;
 import info.openrocket.core.util.MarkdownUtil;
+import info.openrocket.core.util.ProductInfo;
 
 import net.miginfocom.swing.MigLayout;
 import info.openrocket.swing.communication.AssetHandler;
@@ -67,7 +68,7 @@ public class UpdateInfoDialog extends JDialog {
 		JPanel panel = new JPanel(new MigLayout("insets n n 8px n, fill"));
 
 		//	OpenRocket logo on the left
-		panel.add(new JLabel(Icons.loadImageIcon("pix/icon/icon-128.png", "OpenRocket")),
+		panel.add(new JLabel(Icons.loadImageIcon("pix/icon/icon-128.png", ProductInfo.PRODUCT_NAME)),
 				"spany, top, gapright 20px, cell 0 0");
 
 		//	OpenRocket version available!

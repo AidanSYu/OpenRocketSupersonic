@@ -22,6 +22,7 @@ import info.openrocket.core.logging.Markers;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BugException;
 import info.openrocket.core.util.Chars;
+import info.openrocket.core.util.ProductInfo;
 
 import net.miginfocom.swing.MigLayout;
 import info.openrocket.swing.gui.util.GUIUtil;
@@ -102,7 +103,7 @@ public class SlideShowDialog extends JDialog {
 	
 	public void setSlideSet(SlideSet slideSet, int position) {
 		this.slideSet = slideSet;
-		this.setTitle(slideSet.getTitle() + " " + Chars.EMDASH + " OpenRocket");
+		this.setTitle(slideSet.getTitle() + " " + Chars.EMDASH + " " + ProductInfo.PRODUCT_NAME);
 		slideShowComponent.setStyleSheet(slideSet.getStyleSheet());
 		setPosition(position);
 	}

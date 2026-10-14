@@ -54,5 +54,5 @@ jobs:
       - name: Upload Artifact
         uses: actions/upload-artifact@v5
         with:
-          name: openrocket_build_${{ github.run_number }}
-          path: ${{github.workspace}}/build/libs/OpenRocket*.jar
+          name: openrocket_plus_build_${{ github.run_number }}
+          path: ${{github.workspace}}/build/libs/OpenRocketPlus*.jar

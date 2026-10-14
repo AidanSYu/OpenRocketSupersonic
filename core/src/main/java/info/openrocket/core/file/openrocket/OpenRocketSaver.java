@@ -41,6 +41,7 @@ import info.openrocket.core.simulation.customexpression.CustomExpression;
 import info.openrocket.core.simulation.extension.SimulationExtension;
 import info.openrocket.core.util.BugException;
 import info.openrocket.core.util.BuildProperties;
+import info.openrocket.core.util.ProductInfo;
 import info.openrocket.core.util.Config;
 import info.openrocket.core.util.Reflection;
 import info.openrocket.core.util.TextUtil;
@@ -91,7 +92,7 @@ public class OpenRocketSaver extends RocketSaver {
 		
 		
 		writeln("<?xml version='1.0' encoding='utf-8'?>");
-		writeln("<openrocket version=\"" + fileVersionString + "\" creator=\"OpenRocket "
+		writeln("<openrocket version=\"" + fileVersionString + "\" creator=\"" + ProductInfo.PRODUCT_NAME + " "
 				+ BuildProperties.getVersion() + "\">");
 		indent++;
 		
