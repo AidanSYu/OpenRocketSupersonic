@@ -56,6 +56,11 @@ public class NoseConeDTO extends BasePartDTO {
         if (shapeParameter != null) {
             setPowerLaw(shapeParameter);
         }
+        // Spherical tip radius, when known (a RASAero import); otherwise RASAero's 0 = sharp.
+        double bluntTipRadius = noseCone.getBluntTipRadius();
+        if (!Double.isNaN(bluntTipRadius)) {
+            setBluntRadius(bluntTipRadius * RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
+        }
     }
 
     public String getShape() {

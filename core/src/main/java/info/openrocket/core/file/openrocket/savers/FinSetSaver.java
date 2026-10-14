@@ -35,6 +35,16 @@ public class FinSetSaver extends ExternalComponentSaver {
 			elements.add("<trailingedgethickness>" + fins.getTrailingEdgeThickness()
 					+ "</trailingedgethickness>");
 		}
+		// Trailing-edge bevel (RASAero FX3) and leading-edge radius (RASAero LERadius): same
+		// rule -- only when stated, so older readers and untouched files see no new element.
+		if (!Double.isNaN(fins.getTrailingEdgeBevelLength())) {
+			elements.add("<trailingedgebevellength>" + fins.getTrailingEdgeBevelLength()
+					+ "</trailingedgebevellength>");
+		}
+		if (!Double.isNaN(fins.getLeadingEdgeRadius())) {
+			elements.add("<leadingedgeradius>" + fins.getLeadingEdgeRadius()
+					+ "</leadingedgeradius>");
+		}
 
 		// Save fin tabs only if they exist (compatibility with file version < 1.1)
 		if (!MathUtil.equals(fins.getTabHeight(), 0) &&

@@ -5,8 +5,10 @@ import info.openrocket.core.file.rasaero.RASAeroCommonConstants;
 import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.logging.ErrorSet;
 import info.openrocket.core.logging.WarningSet;
+import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
+import info.openrocket.core.util.MathUtil;
 import info.openrocket.core.file.rasaero.export.RASAeroSaver.RASAeroExportException;
 import info.openrocket.core.startup.Application;
 
@@ -74,18 +76,80 @@ public class FinDTO {
         setSpan(fin.getSpan() * RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
         setSweepDistance(fin.getSweep() * RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
         setThickness(fin.getThickness() * RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
-        setAirfoilSection(
-                RASAeroCommonConstants.OPENROCKET_TO_RASAERO_FIN_CROSSSECTION(fin.getCrossSection(), warnings));
+        String section = rasaeroSection(fin, warnings);
+        setAirfoilSection(section);
         setLocation((-fin.getAxialOffset(AxialMethod.BOTTOM) + fin.getLength())
                 * RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
 
-        // Carry the leading-edge bevel back out if we know it, so a RASAero -> OpenRocket ->
-        // RASAero round trip preserves the edge geometry the drag model depends on. Unknown
-        // stays 0.0, which is what RASAero itself writes for "unspecified".
-        double bevel = fin.getLeadingEdgeBevelLength();
-        if (!Double.isNaN(bevel)) {
-            setFX1(bevel * RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH);
+        // Carry the edge geometry back out where it is known, so a RASAero -> OpenRocket ->
+        // RASAero round trip preserves what the drag model depends on. Unknown stays 0.0,
+        // which is what RASAero itself writes for "unspecified". The inverse of
+        // FinHandler.applyEdgeGeometry: FX1 for the sections with a leading-edge wedge, FX3
+        // for Hexagonal and Double Wedge (RASAero ignores it for the double wedge, whose
+        // trailing wedge is the rest of the chord, but writing it keeps the geometry visible),
+        // and LERadius for the sections that accept one.
+        double inch = RASAeroCommonConstants.OPENROCKET_TO_RASAERO_LENGTH;
+        double x1 = fin.getLeadingEdgeBevelLength();
+        double x3 = fin.getTrailingEdgeBevelLength();
+        boolean usesFX1 = RASAeroCommonConstants.CROSS_SECTION_HEXAGONAL.equals(section)
+                || RASAeroCommonConstants.CROSS_SECTION_DOUBLE_WEDGE.equals(section)
+                || RASAeroCommonConstants.CROSS_SECTION_HEXAGONAL_BLUNT_BASE.equals(section);
+        boolean usesFX3 = RASAeroCommonConstants.CROSS_SECTION_HEXAGONAL.equals(section)
+                || RASAeroCommonConstants.CROSS_SECTION_DOUBLE_WEDGE.equals(section);
+        if (usesFX1 && !Double.isNaN(x1)) {
+            setFX1(x1 * inch);
         }
+        if (usesFX3 && !Double.isNaN(x3)) {
+            setFX3(x3 * inch);
+        }
+        double leRadius = fin.getLeadingEdgeRadius();
+        if (!Double.isNaN(leRadius) && !RASAeroCommonConstants.CROSS_SECTION_SUBSONIC_NACA.equals(section)
+                && !RASAeroCommonConstants.CROSS_SECTION_ROUNDED.equals(section)
+                && !RASAeroCommonConstants.CROSS_SECTION_SQUARE.equals(section)) {
+            setLERadius(leRadius * inch);
+        }
+    }
+
+    /** Relative tolerance for recognising a double wedge or a full-chord single wedge. */
+    private static final double SECTION_TOLERANCE = 1e-3;
+
+    /**
+     * The RASAero section name for an OpenRocket fin, recovering the RASAero sections that the
+     * importer stores as HEXAGONAL or AIRFOIL plus edge geometry:
+     * <ul>
+     *   <li>HEXAGONAL with a blunt trailing edge (trailing-edge thickness = t): Single Wedge
+     *       when the leading wedge spans the half-span chord, else Hexagonal Blunt-Base;</li>
+     *   <li>HEXAGONAL with leading + trailing wedge = half-span chord (no flat): Double Wedge;</li>
+     *   <li>other HEXAGONAL: Hexagonal;</li>
+     *   <li>AIRFOIL with a stated leading-edge radius: Biconvex (RASAero takes no LE radius
+     *       for NACA); other AIRFOIL: Subsonic NACA.</li>
+     * </ul>
+     */
+    static String rasaeroSection(TrapezoidFinSet fin, WarningSet warnings) {
+        FinSet.CrossSection crossSection = fin.getCrossSection();
+        if (crossSection == FinSet.CrossSection.HEXAGONAL) {
+            double t = fin.getThickness();
+            double cHalf = 0.5 * (fin.getRootChord() + fin.getTipChord());
+            double x1 = fin.getLeadingEdgeBevelLength();
+            double x3 = fin.getTrailingEdgeBevelLength();
+            double tTE = fin.getTrailingEdgeThickness();
+            double tol = SECTION_TOLERANCE * Math.max(cHalf, MathUtil.EPSILON);
+            if (!Double.isNaN(tTE) && t > 0 && tTE >= (1 - SECTION_TOLERANCE) * t) {
+                if (!Double.isNaN(x1) && x1 >= cHalf - tol) {
+                    return RASAeroCommonConstants.CROSS_SECTION_SINGLE_WEDGE;
+                }
+                return RASAeroCommonConstants.CROSS_SECTION_HEXAGONAL_BLUNT_BASE;
+            }
+            if (!Double.isNaN(x1) && !Double.isNaN(x3) && x1 > 0 && x3 > 0
+                    && Math.abs(x1 + x3 - cHalf) <= tol) {
+                return RASAeroCommonConstants.CROSS_SECTION_DOUBLE_WEDGE;
+            }
+            return RASAeroCommonConstants.CROSS_SECTION_HEXAGONAL;
+        }
+        if (crossSection == FinSet.CrossSection.AIRFOIL && !Double.isNaN(fin.getLeadingEdgeRadius())) {
+            return RASAeroCommonConstants.CROSS_SECTION_BICONVEX;
+        }
+        return RASAeroCommonConstants.OPENROCKET_TO_RASAERO_FIN_CROSSSECTION(crossSection, warnings);
     }
 
     public int getCount() {

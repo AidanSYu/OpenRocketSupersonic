@@ -78,6 +78,9 @@ public class BoosterDTO implements BodyTubeDTOAdapter {
     @XmlElementRef(name = RASAeroCommonConstants.FIN, type = FinDTO.class)
     private FinDTO fin;
 
+    @XmlElement(name = RASAeroCommonConstants.PROTUBERANCE)
+    private ProtuberanceDTO protuberance;
+
     @XmlTransient
     private final RocketComponent component;
     @XmlTransient
@@ -367,6 +370,16 @@ public class BoosterDTO implements BodyTubeDTOAdapter {
 
     public FinDTO getFin() {
         return fin;
+    }
+
+    @Override
+    public ProtuberanceDTO getProtuberance() {
+        return protuberance;
+    }
+
+    @Override
+    public void setProtuberance(ProtuberanceDTO protuberance) {
+        this.protuberance = protuberance;
     }
 
     public void setFin(FinDTO fin) {
