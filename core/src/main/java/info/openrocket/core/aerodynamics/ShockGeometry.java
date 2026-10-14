@@ -451,6 +451,54 @@ public class ShockGeometry {
 	}
 
 	/**
+	 * Local Mach number of the body-surface flow at the given axial position, interpolated as
+	 * in {@link #getConditionsAt}, or NaN ahead of the first station (upstream of the body,
+	 * where the stream has not been disturbed by it) and for the subsonic passthrough.
+	 * It allocates nothing, for callers that sample many positions per evaluation.
+	 *
+	 * @param x axial position from rocket nose (meters)
+	 * @return local surface Mach number, or NaN
+	 */
+	public double getSurfaceMachAt(double x) {
+		int n = getStationCount();
+		if (!isSupersonic || n == 0 || x < stationX(0)) {
+			return Double.NaN;
+		}
+		if (x >= stationX(n - 1)) {
+			return stationMach(n - 1);
+		}
+		int lo = 0, hi = n - 1;
+		while (hi - lo > 1) {
+			int mid = (lo + hi) >>> 1;
+			if (stationX(mid) <= x) {
+				lo = mid;
+			} else {
+				hi = mid;
+			}
+		}
+		double x1 = stationX(lo);
+		double dx = stationX(hi) - x1;
+		double m1 = stationMach(lo);
+		if (dx < 1e-12) {
+			return m1;
+		}
+		return m1 + (x - x1) / dx * (stationMach(hi) - m1);
+	}
+
+	/** The local Mach number of {@link #station(int)}, by the same arithmetic. */
+	private double stationMach(int i) {
+		if (stations != null) {
+			return stations.get(i).localMach;
+		}
+		double a = lo.get(i).localMach;
+		double localMach = a + t * (hi.get(i).localMach - a);
+		if (!blending) {
+			return localMach;
+		}
+		return freestreamMach + blend * (localMach - freestreamMach);
+	}
+
+	/**
 	 * Aft end of the active body: the largest x at which an active symmetric component on the
 	 * centerline ends, so a separated lower stage is not counted. Used for the length of body behind a fin
 	 * set, on which the supersonic fin-body carry-over lift lands (NACA Report 1307).
@@ -1290,8 +1338,20 @@ public class ShockGeometry {
 		double dx = compLength * 1e-4;
 		dx = Math.max(dx, 1e-6);
 
+		// Both points stay strictly inside the component. Transition.getRadius returns the exact
+		// aft radius at x >= length but evaluates the (clipped) shape formula just ahead of it,
+		// and the clip length is only solved to 0.1 mm (Transition.CLIP_PRECISION), so at the
+		// small aft end of a clipped reducer the two differ by up to that much radius over a
+		// 1e-4-length step. The difference straddling x = length then reported a surface angle
+		// of up to +-90 deg at the last strip: a spurious strong compression followed by a
+		// Prandtl-Meyer expansion of some 60 deg from sonic at the corner onto the next tube,
+		// which put a station Mach of 3.4-5.8 at fins behind ellipsoid and Haack reducers at
+		// any freestream Mach (fuzz round 4, seeds 5024119 and 5030119).
 		double x1 = Math.max(0, xLocal - dx / 2);
-		double x2 = Math.min(compLength, xLocal + dx / 2);
+		double x2 = Math.min(compLength * (1 - 1e-9), xLocal + dx / 2);
+		if (x2 <= x1) {
+			x1 = Math.max(0, x2 - dx);
+		}
 		if (x2 <= x1) return 0;
 
 		double r1 = trans.getRadius(x1);

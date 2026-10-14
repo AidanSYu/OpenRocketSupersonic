@@ -347,9 +347,11 @@ public class FinSetCalcRegimeFixesTest extends BaseTestCase {
 		AerodynamicForces withLocal = new AerodynamicForces();
 		calc.calculateNonaxialForces(c, Transformation.IDENTITY, withLocal, new WarningSet());
 
-		double x = Math.min(Math.abs(local.localMach - mach) / 0.10, 1.0);
+		// The fin sees the body flow averaged over its planform (FinSetCalc.planformStationMach)
+		double stationMach = calc.planformStationMach(mach);
+		double x = Math.min(Math.abs(stationMach - mach) / 0.10, 1.0);
 		double w = x * x * (3 - 2 * x);
-		double effectiveMach = mach + w * (local.localMach - mach);
+		double effectiveMach = mach + w * (stationMach - mach);
 		double qRatio = 1 + w * (local.dynamicPressureRatio - 1);
 
 		calc.setShockGeometry(null);
