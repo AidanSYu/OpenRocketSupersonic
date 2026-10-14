@@ -87,9 +87,11 @@ public class FlightEventsTest extends BaseTestCase {
 				// apogee slightly, so the descent ends 0.6 s later than upstream. The gap is
 				// outside the 5*timeStep tolerance, so the value is updated rather than loosened.
 				// Fin friction at the fin's own chord Reynolds number and roughness cut-off
-				// (AblationConfig.finFrictionAtMacReynolds, 2026-10) adds fin drag: 43.01 s.
-				new FlightEvent(FlightEvent.Type.GROUND_HIT, 43.012, null),
-				new FlightEvent(FlightEvent.Type.SIMULATION_END, 43.012, null)
+				// (AblationConfig.finFrictionAtMacReynolds, 2026-10) adds fin drag: 43.01 s. The square
+				// fins' blunt trailing edges charged as two-dimensional bases (Hoerner 1965 Eq. 3-39,
+				// TwoDimensionalBaseDrag, round 4) lower the apogee: 42.33 s.
+				new FlightEvent(FlightEvent.Type.GROUND_HIT, 42.333, null),
+				new FlightEvent(FlightEvent.Type.SIMULATION_END, 42.333, null)
 		};
 
 		checkEvents(expectedEvents, sim, 0);
@@ -260,8 +262,9 @@ public class FlightEventsTest extends BaseTestCase {
 						// TUMBLE_UNDER_THRUST in the step before the sampled AoA passes 20 deg, so only HIGH_AOA is raised.
 						// Fin friction at the fin chord Reynolds number (2026-10): the sampled AoA passes 20 deg in the
 						// abort step again, so HIGH_AOA_VORTEX precedes the abort.
+						// Fin trailing edges as two-dimensional bases (round 4): the square-fin sustainer again
+						// aborts in the step before the sampled AoA passes 20 deg, so only HIGH_AOA is raised.
 						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA),
-						new FlightEvent(FlightEvent.Type.SIM_WARN, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, Warning.HIGH_AOA_VORTEX),
 						new FlightEvent(FlightEvent.Type.SIM_ABORT, RK4SimulationStepper.RECOMMENDED_MAX_TIME, null, simAbort)
 				};
 

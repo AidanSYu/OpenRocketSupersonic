@@ -1184,9 +1184,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 					f.setBaseCD(cd);
 				}
 			} else if (c.isAerodynamic()) {
-				// Base drag for non-symmetric components (fins, etc.)
+				// Base drag for non-symmetric components (fins, etc.). Fins charge their blunt
+				// trailing edge as a two-dimensional base, which needs their own friction.
 				double cd = calcMap.get(c).calculateComponentBaseCD(conditions,
-						Math.min(fLam * baseLam + (1.0 - fLam) * base, vacuumBaseCD(mach)), warningSet);
+						Math.min(fLam * baseLam + (1.0 - fLam) * base, vacuumBaseCD(mach)),
+						componentFriction.getOrDefault(c, 0.0), warningSet);
 				if (cd > 0) {
 					total += cd * instanceCount;
 					AerodynamicForces f = forceMap != null ? forceMap.get(c) : null;

@@ -5,6 +5,7 @@ import static info.openrocket.core.util.MathUtil.pow2;
 
 import java.util.Arrays;
 
+import info.openrocket.core.aerodynamics.AblationConfig;
 import info.openrocket.core.aerodynamics.AerodynamicForces;
 import info.openrocket.core.aerodynamics.AeroelasticModel;
 import info.openrocket.core.aerodynamics.BarrowmanDragCalculator;
@@ -12,6 +13,7 @@ import info.openrocket.core.aerodynamics.shocks.ObliqueShockSolver;
 import info.openrocket.core.aerodynamics.FlightConditions;
 import info.openrocket.core.aerodynamics.PlumeModel;
 import info.openrocket.core.aerodynamics.ShockGeometry;
+import info.openrocket.core.aerodynamics.TwoDimensionalBaseDrag;
 import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.FinSet;
@@ -1695,10 +1697,69 @@ public class FinSetCalc extends RocketComponentCalc {
 	}
 
 	/**
+	 * Trailing-edge base drag of a single fin as a two-dimensional base
+	 * ({@link TwoDimensionalBaseDrag}), on the blunt trailing-edge area of
+	 * {@link #trailingEdgeBaseThickness()}.
+	 * <p>
+	 * The boundary-layer inputs are those of the fin itself: Hoerner's C_fB is the fin's own
+	 * skin friction (form factor included) on the base area span x h, without the fin-body
+	 * junction term, which is an interference drag of the body wall and not part of the
+	 * boundary layer reaching the trailing edge; Chapman's X = c / (h Re_c^(1/5)) uses the mean
+	 * aerodynamic chord. h is the physical trailing-edge thickness, so a ROUNDED edge, charged
+	 * on half its thickness, keeps the boundary layer of its full thickness.
+	 * <p>
+	 * {@link AblationConfig#twoDimensionalFinBaseDrag} off restores the earlier charge, the
+	 * axisymmetric base coefficient times the same area.
+	 */
+	@Override
+	public double calculateComponentBaseCD(FlightConditions conditions, double baseCD, double frictionCD,
+			WarningSet warnings) {
+		if (!AblationConfig.twoDimensionalFinBaseDrag) {
+			return calculateComponentBaseCD(conditions, baseCD, warnings);
+		}
+		double baseThickness = trailingEdgeBaseThickness();
+		if (finArea < MathUtil.EPSILON || baseThickness <= MathUtil.EPSILON || span <= MathUtil.EPSILON) {
+			return 0.0;
+		}
+		double sRef = conditions.getRefArea();
+		double h = isRoundedWithoutStatedEdge() ? thickness : baseThickness;
+		double cfB = (frictionCD * sRef - junctionDragArea(thickness, rootChord)) / (span * h);
+		double cdb = TwoDimensionalBaseDrag.baseDragCoefficient(conditions.getMach(), cfB,
+				chapmanBoundaryLayerParameter(conditions, h));
+		return cdb * span * baseThickness / sRef;
+	}
+
+	/** A ROUNDED fin whose trailing-edge thickness is implied by the section, not stated. */
+	private boolean isRoundedWithoutStatedEdge() {
+		return crossSection == FinSet.CrossSection.ROUNDED && Double.isNaN(trailingEdgeThickness);
+	}
+
+	/**
+	 * Chapman's c / (h Re_c^(1/5)) (NACA Report 1109, Fig. 8), proportional to the ratio of
+	 * turbulent boundary-layer thickness to base height; NaN when the flow is at rest.
+	 */
+	private double chapmanBoundaryLayerParameter(FlightConditions conditions, double h) {
+		double nu = conditions.getAtmosphericConditions().getKinematicViscosity();
+		double re = conditions.getVelocity() * macLength / nu;
+		if (!(re > 1.0) || macLength <= MathUtil.EPSILON) {
+			return Double.NaN;
+		}
+		return macLength / (h * Math.pow(re, 0.2));
+	}
+
+	/**
 	 * Blunt trailing-edge thickness on which base pressure acts. An explicitly specified
 	 * trailing-edge thickness ({@link FinSet#getTrailingEdgeThickness()}) wins; otherwise
 	 * the cross-section implies it, as in Barrowman/OpenRocket: SQUARE has a fully blunt
 	 * trailing edge, ROUNDED is charged half of that, and AIRFOIL and HEXAGONAL are sharp.
+	 * <p>
+	 * The half charge for ROUNDED is kept because the available data bracket it without fixing
+	 * it: rounding the cut-off ends of two fuselages kept 75-80% of the blunt-end base drag
+	 * (Hoerner, "Fluid-Dynamic Drag", 1965, Fig. 13-10: Arado body 0.03 vs 0.04, He-177 0.012 vs
+	 * 0.015), but at forebody drag coefficients C_fB of order 0.5, where Hoerner (p. 3-20) expects
+	 * rounding to be "hardly noticeable"; fins have C_fB of 0.1-0.3, where a round edge pulls the
+	 * flow further into the base, and a section faired all the way into a round trailing edge (the
+	 * reversed NACA 0012 of Fig. 6-28) keeps only about an eighth of the wedge's base drag.
 	 */
 	private double trailingEdgeBaseThickness() {
 		if (!Double.isNaN(trailingEdgeThickness)) {

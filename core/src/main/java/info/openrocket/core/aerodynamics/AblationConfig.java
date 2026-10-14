@@ -106,6 +106,16 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE}. Read when a .CDX1 file is loaded. */
 	public static volatile boolean rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
 
+	/**
+	 * Production default of {@link #twoDimensionalFinBaseDrag}: a blunt fin trailing edge is
+	 * charged as a two-dimensional base ({@link TwoDimensionalBaseDrag}: Hoerner 1965 Eq. 3-39
+	 * subsonically, Morrow &amp; Katz NACA TN 3548 transonically, Chapman NACA RM A51J25 and
+	 * Report 1109 supersonically) instead of with the axisymmetric body-base coefficient. ON.
+	 */
+	public static final boolean DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG = true;
+	/** See {@link #DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG}. */
+	public static volatile boolean twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -141,6 +151,7 @@ public final class AblationConfig {
 		slenderBodyPressureDrag = DEFAULT_SLENDER_BODY_PRESSURE_DRAG;
 		railButtonBoundaryLayerImmersion = DEFAULT_RAIL_BUTTON_BL_IMMERSION;
 		rasaeroLaunchSiteAtmosphere = DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
+		twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -157,7 +168,8 @@ public final class AblationConfig {
 				|| finFrictionAtMacReynolds != DEFAULT_FIN_FRICTION_AT_MAC_REYNOLDS
 				|| slenderBodyPressureDrag != DEFAULT_SLENDER_BODY_PRESSURE_DRAG
 				|| railButtonBoundaryLayerImmersion != DEFAULT_RAIL_BUTTON_BL_IMMERSION
-				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE;
+				|| rasaeroLaunchSiteAtmosphere != DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE
+				|| twoDimensionalFinBaseDrag != DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {
@@ -222,5 +234,9 @@ public final class AblationConfig {
 
 	public static void setRasaeroLaunchSiteAtmosphere(boolean value) {
 		rasaeroLaunchSiteAtmosphere = value;
+	}
+
+	public static void setTwoDimensionalFinBaseDrag(boolean value) {
+		twoDimensionalFinBaseDrag = value;
 	}
 }

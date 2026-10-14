@@ -380,10 +380,13 @@ public class SupersonicTestRockets {
 		// Root chord = tip chord = 1.0 cal (rectangular), exposed span = 1.0 cal
 		// Sweep = 0 (rectangular planform), thickness = 0.08 cal
 		// Trailing edge flush with body base
-		// Cross-section: HEXAGONAL (double-wedge / sharp LE).
-		// AEDC-TR-76-58 p.5: "sharp leading edges and thicknesses of 0.08 calibers."
-		// Precision-machined steel fins with beveled/sharp LE → Ackeret wave drag
-		// model, not the blunt-face stagnation model (SQUARE).
+		// Cross-section: a single wedge over the whole chord, sharp at the leading edge
+		// (R 0.004 cal) and 0.08 cal thick at the blunt trailing edge. ADA636861 p. 3: "The fin
+		// dimensions were 1 cal x 1 cal ... with a thickness of 0.08 cal at the base of the
+		// fin. The leading edges of the fins were very sharp with a radius 0.004 cal", and
+		// Fig. 2, whose side view draws each fin as a wedge from the leading edge to a
+		// 0.08-cal base at the trailing edge. As a HEXAGONAL section: leading bevel = chord,
+		// no trailing bevel, trailing-edge thickness = fin thickness.
 		double finChord = 1.0 * d;
 		double finSpan = 1.0 * d;  // exposed height per fin
 		double finThickness = 0.08 * d;
@@ -392,6 +395,10 @@ public class SupersonicTestRockets {
 		fins.setName("Rectangular Fins");
 		fins.setCrossSection(FinSet.CrossSection.HEXAGONAL);
 		fins.setThickness(finThickness);
+		fins.setLeadingEdgeBevelLength(finChord);
+		fins.setTrailingEdgeBevelLength(0);
+		fins.setTrailingEdgeThickness(finThickness);
+		fins.setLeadingEdgeRadius(0.004 * d);
 		fins.setFinish(ExternalComponent.Finish.POLISHED);
 		fins.setAxialMethod(AxialMethod.BOTTOM);
 		body.addChild(fins);
