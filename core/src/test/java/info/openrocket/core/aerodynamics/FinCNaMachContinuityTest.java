@@ -1,9 +1,21 @@
 package info.openrocket.core.aerodynamics;
 
+import java.util.Arrays;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Future;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestParallel;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import info.openrocket.core.aerodynamics.barrowman.FinSetCalc;
 import info.openrocket.core.logging.WarningSet;
@@ -74,14 +86,50 @@ public class FinCNaMachContinuityTest extends BaseTestCase {
 		return sum.getCP().getWeight();
 	}
 
-	@ParameterizedTest(name = "LE sweep {0} deg, t/c {1}")
-	@CsvSource({
-			"30, 0.03", "30, 0.06", "30, 0.09", "30, 0.12",
-			"45, 0.03", "45, 0.06", "45, 0.09", "45, 0.12",
-			"60, 0.03", "60, 0.06", "60, 0.09", "60, 0.12",
-			"70, 0.03", "70, 0.06", "70, 0.09", "70, 0.12",
-	})
-	void finCNaHasNoStepInMach(double sweepDeg, double thicknessRatio) {
+	/** The fin sets swept: leading-edge sweep (deg) and thickness ratio. */
+	private static final double[][] FINS = {
+			{ 30, 0.03 }, { 30, 0.06 }, { 30, 0.09 }, { 30, 0.12 },
+			{ 45, 0.03 }, { 45, 0.06 }, { 45, 0.09 }, { 45, 0.12 },
+			{ 60, 0.03 }, { 60, 0.06 }, { 60, 0.09 }, { 60, 0.12 },
+			{ 70, 0.03 }, { 70, 0.06 }, { 70, 0.09 }, { 70, 0.12 },
+	};
+
+	/** Outcome of one Mach sweep. */
+	private static final class Sweep {
+		/** Message of the first non-positive or non-finite CNa, or null. */
+		String invalid;
+		double worst;
+		double worstMach = MACH_MIN;
+	}
+
+	/**
+	 * The sixteen sweeps are independent: all of them start on the TestParallel pool before
+	 * the first test, and each parameterized invocation checks its own (identical) result.
+	 */
+	private static final Map<String, Future<TestLog.Captured<Sweep>>> SWEEPS = new ConcurrentHashMap<>();
+
+	private static String key(double sweepDeg, double thicknessRatio) {
+		return sweepDeg + "/" + thicknessRatio;
+	}
+
+	@BeforeAll
+	static void startSweeps() {
+		for (double[] f : FINS) {
+			SWEEPS.put(key(f[0], f[1]), TestParallel.submit(() -> sweep(f[0], f[1])));
+		}
+	}
+
+	@AfterAll
+	static void awaitSweeps() {
+		TestParallel.awaitQuietly(SWEEPS.values());
+		SWEEPS.clear();
+	}
+
+	static Stream<Arguments> fins() {
+		return Arrays.stream(FINS).map(f -> Arguments.of(f[0], f[1]));
+	}
+
+	private static Sweep sweep(double sweepDeg, double thicknessRatio) {
 		TrapezoidFinSet fins = makeFins(sweepDeg, thicknessRatio);
 		FinSetCalc calc = new FinSetCalc(fins);
 		FlightConditions conditions = new FlightConditions(
@@ -89,25 +137,36 @@ public class FinCNaMachContinuityTest extends BaseTestCase {
 		conditions.setAOA(Math.toRadians(2.0));
 		conditions.setTheta(0.0);
 
+		Sweep result = new Sweep();
 		int n = (int) Math.round((MACH_MAX - MACH_MIN) / MACH_STEP);
 		conditions.setMach(MACH_MIN);
 		double prev = finSetCNa(calc, fins, conditions);
-		double worst = 0;
-		double worstMach = MACH_MIN;
 		for (int i = 1; i <= n; i++) {
 			double mach = MACH_MIN + i * MACH_STEP;
 			conditions.setMach(mach);
 			double cna = finSetCNa(calc, fins, conditions);
-			assertTrue(cna > 0 && Double.isFinite(cna), "CNa must be positive and finite at M=" + mach);
+			if (!(cna > 0 && Double.isFinite(cna))) {
+				result.invalid = "CNa must be positive and finite at M=" + mach;
+				return result;
+			}
 			double step = Math.abs(cna - prev) / prev;
-			if (step > worst) {
-				worst = step;
-				worstMach = mach;
+			if (step > result.worst) {
+				result.worst = step;
+				result.worstMach = mach;
 			}
 			prev = cna;
 		}
-		assertTrue(worst <= MAX_RELATIVE_STEP,
+		return result;
+	}
+
+	@ParameterizedTest(name = "LE sweep {0} deg, t/c {1}")
+	@MethodSource("fins")
+	void finCNaHasNoStepInMach(double sweepDeg, double thicknessRatio) throws Exception {
+		Future<TestLog.Captured<Sweep>> prefetched = SWEEPS.get(key(sweepDeg, thicknessRatio));
+		Sweep result = prefetched != null ? TestParallel.get(prefetched) : sweep(sweepDeg, thicknessRatio);
+		assertTrue(result.invalid == null, result.invalid);
+		assertTrue(result.worst <= MAX_RELATIVE_STEP,
 				String.format("CNa changes by %.2f%% between M=%.3f and M=%.3f (limit %.0f%% per %.3f Mach)",
-						100 * worst, worstMach - MACH_STEP, worstMach, 100 * MAX_RELATIVE_STEP, MACH_STEP));
+						100 * result.worst, result.worstMach - MACH_STEP, result.worstMach, 100 * MAX_RELATIVE_STEP, MACH_STEP));
 	}
 }

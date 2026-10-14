@@ -8,6 +8,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -26,6 +27,7 @@ import info.openrocket.core.file.rasaero.importt.RASAeroLoader;
 import info.openrocket.core.motor.ThrustCurveMotor;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestParallel;
 import info.openrocket.core.util.TestRepo;
 
 /**
@@ -57,8 +59,12 @@ public class SimVRealImportPathConsistencyTest extends BaseTestCase {
 
 	@Test
 	void testQu8kGeneralLoaderMatchesDirectRasaeroLoader() throws Exception {
-		double viaGeneralLoader = simulateFeet(loadWithGeneralLoader("Qu8k.CDX1"));
-		double viaDirectLoader = simulateFeet(loadDirectRasaero("Qu8k.CDX1"));
+		// Independent flights: fly them concurrently (TestParallel).
+		List<Double> apogees = TestParallel.map(List.<Callable<Double>>of(
+				() -> simulateFeet(loadWithGeneralLoader("Qu8k.CDX1")),
+				() -> simulateFeet(loadDirectRasaero("Qu8k.CDX1"))), Callable::call);
+		double viaGeneralLoader = apogees.get(0);
+		double viaDirectLoader = apogees.get(1);
 
 		assertEquals(viaDirectLoader, viaGeneralLoader, viaDirectLoader * 0.01,
 				String.format("Qu8k apogee differs by import path: general=%.0f ft direct=%.0f ft",
@@ -67,11 +73,17 @@ public class SimVRealImportPathConsistencyTest extends BaseTestCase {
 
 	@Test
 	void testQu8kFreshRunMatchesSequentialRun() throws Exception {
-		double freshQu8k = simulateFeet(loadWithGeneralLoader("Qu8k.CDX1"));
-
-		// Reproduce the benchmark neighborhood: Don't Debate This runs immediately before Qu8k.
-		simulateFeet(loadWithGeneralLoader("DontDebateThisN5800MinDia.CDX1"));
-		double qu8kAfterPriorRun = simulateFeet(loadWithGeneralLoader("Qu8k.CDX1"));
+		// The fresh run and the prior-run sequence are independent; fly them concurrently
+		// (TestParallel). The sequence itself stays sequential.
+		List<Double> apogees = TestParallel.map(List.<Callable<Double>>of(
+				() -> simulateFeet(loadWithGeneralLoader("Qu8k.CDX1")),
+				() -> {
+					// Reproduce the benchmark neighborhood: Don't Debate This runs immediately before Qu8k.
+					simulateFeet(loadWithGeneralLoader("DontDebateThisN5800MinDia.CDX1"));
+					return simulateFeet(loadWithGeneralLoader("Qu8k.CDX1"));
+				}), Callable::call);
+		double freshQu8k = apogees.get(0);
+		double qu8kAfterPriorRun = apogees.get(1);
 
 		assertEquals(freshQu8k, qu8kAfterPriorRun, freshQu8k * 0.01,
 				String.format("Qu8k apogee drifted after a prior batch run: fresh=%.0f ft afterPrior=%.0f ft",
@@ -80,8 +92,11 @@ public class SimVRealImportPathConsistencyTest extends BaseTestCase {
 
 	@Test
 	void testQu8kExplicitMaximumAngleMatchesImportedDefault() throws Exception {
-		double importedDefault = simulateFeet(loadDirectRasaero("Qu8k.CDX1"), false);
-		double explicitThreeDegrees = simulateFeet(loadDirectRasaero("Qu8k.CDX1"), true);
+		List<Double> apogees = TestParallel.map(List.<Callable<Double>>of(
+				() -> simulateFeet(loadDirectRasaero("Qu8k.CDX1"), false),
+				() -> simulateFeet(loadDirectRasaero("Qu8k.CDX1"), true)), Callable::call);
+		double importedDefault = apogees.get(0);
+		double explicitThreeDegrees = apogees.get(1);
 
 		assertEquals(importedDefault, explicitThreeDegrees, importedDefault * 0.01,
 				String.format("Qu8k apogee drifted when explicitly setting max angle step: default=%.0f ft explicit=%.0f ft",

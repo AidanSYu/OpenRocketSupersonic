@@ -1,5 +1,10 @@
 package info.openrocket.core.aerodynamics.barrowman;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import info.openrocket.core.util.TestParallel;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -184,7 +189,7 @@ public class BodyAeroRegressionTest {
 	}
 
 	@Test
-	public void nosePressureDragContinuousInMach() {
+	public void nosePressureDragContinuousInMach() throws Exception {
 		Object[][] shapes = {
 				{ Transition.Shape.CONICAL, 0.0, 3.0 }, { Transition.Shape.CONICAL, 0.0, 1.0 },
 				{ Transition.Shape.OGIVE, 1.0, 3.0 }, { Transition.Shape.OGIVE, 0.5, 4.0 },
@@ -192,7 +197,9 @@ public class BodyAeroRegressionTest {
 				{ Transition.Shape.POWER, 0.3, 3.0 }, { Transition.Shape.POWER, 0.5, 3.0 },
 				{ Transition.Shape.POWER, 0.75, 4.0 }, { Transition.Shape.PARABOLIC, 0.5, 3.0 },
 				{ Transition.Shape.PARABOLIC, 1.0, 3.0 }, { Transition.Shape.ELLIPSOID, 0.0, 2.0 } };
-		for (Object[] s : shapes) {
+		// The shapes are independent sweeps: run them on all cores (TestParallel reports the
+		// first failing shape in this order, as the sequential loop did).
+		TestParallel.map(Arrays.asList(shapes), s -> {
 			Rocket rocket = makeNoseRocket((Transition.Shape) s[0], (Double) s[1], (Double) s[2]);
 			double prev = noseCd(rocket, 0.1);
 			for (int i = 1; i <= 1580; i++) {
@@ -204,20 +211,33 @@ public class BodyAeroRegressionTest {
 						String.format("%s %.2f f=%.1f: Cd jumps %.4f -> %.4f at M %.3f", s[0], s[1], s[2], prev, cd, m));
 				prev = cd;
 			}
-		}
+			return null;
+		});
 	}
 
 	// ---------------------------------------------------------------- B5
 
 	@Test
-	public void powerNoseWaveDragContinuousInShapeParameter() {
+	public void powerNoseWaveDragContinuousInShapeParameter() throws Exception {
 		double[] machs = { 1.2, 1.4, 1.6, 2.0, 3.0, 4.5, 6.0, 8.0 };
+		List<Integer> shapeSteps = new ArrayList<>();
+		for (int k = 0; k <= 80; k++) {
+			shapeSteps.add(k);
+		}
 		for (double fineness : new double[] { 3.0, 5.0 }) {
 			double[][] cd = new double[machs.length][81];
-			for (int k = 0; k <= 80; k++) {
+			// Each shape parameter is an independent nose: evaluate them on all cores.
+			List<double[]> columns = TestParallel.map(shapeSteps, k -> {
 				Rocket rocket = makeNoseRocket(Transition.Shape.POWER, 0.2 + k / 100.0, fineness);
+				double[] column = new double[machs.length];
 				for (int j = 0; j < machs.length; j++) {
-					cd[j][k] = noseCd(rocket, machs[j]);
+					column[j] = noseCd(rocket, machs[j]);
+				}
+				return column;
+			});
+			for (int k = 0; k <= 80; k++) {
+				for (int j = 0; j < machs.length; j++) {
+					cd[j][k] = columns.get(k)[j];
 				}
 			}
 			for (int j = 0; j < machs.length; j++) {

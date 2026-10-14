@@ -27,6 +27,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.simulation.FlightData;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestParallel;
 import info.openrocket.core.util.TestRepo;
 
 /**
@@ -357,21 +358,33 @@ public class CDX1SettingSensitivityTest extends BaseTestCase {
         TestLog.println("-".repeat(120));
 
         for (String[] tc : testCases) {
-            String cdx1Name = tc[0];
+            File cdx1 = new File(simvrealDir, tc[0]);
+            assertTrue(cdx1.exists(), "SimVReal CDX1 missing from the corpus: " + cdx1);
+        }
+        // All ten flights (each rocket with and without its nozzle diameter) are
+        // independent: fly them on all cores (TestParallel), then report in case order.
+        List<Integer> flights = new ArrayList<>();
+        for (int i = 0; i < 2 * testCases.length; i++) {
+            flights.add(i);
+        }
+        List<Double> apogees = TestParallel.map(flights, i -> {
+            File cdx1 = new File(simvrealDir, testCases[i / 2][0]);
+            return i % 2 == 0 ? simulateAndGetApogee(cdx1) : simulateAndGetApogeeNoNozzle(cdx1);
+        });
+
+        for (int c = 0; c < testCases.length; c++) {
+            String[] tc = testCases[c];
             String rocketName = tc[1];
             double realAlt = Double.parseDouble(tc[2]);
             double bodyDia = Double.parseDouble(tc[3]);
             double nozDia = Double.parseDouble(tc[4]);
             double ar = Math.pow(nozDia / bodyDia, 2);
 
-            File cdx1 = new File(simvrealDir, cdx1Name);
-            assertTrue(cdx1.exists(), "SimVReal CDX1 missing from the corpus: " + cdx1);
-
             // Run WITH nozzle diameter (as imported)
-            double apogeeWithNozzle = simulateAndGetApogee(cdx1);
+            double apogeeWithNozzle = apogees.get(2 * c);
 
             // Run WITHOUT nozzle diameter (clear it)
-            double apogeeWithoutNozzle = simulateAndGetApogeeNoNozzle(cdx1);
+            double apogeeWithoutNozzle = apogees.get(2 * c + 1);
 
             assertTrue(apogeeWithNozzle > 0 && apogeeWithoutNozzle > 0,
                     rocketName + ": simulation failed (with nozzle " + apogeeWithNozzle

@@ -170,6 +170,12 @@ subprojects {
         if (project.hasProperty('verbose') || Boolean.getBoolean('orp.test.verbose')) {
             systemProperty 'orp.test.verbose', 'true'
         }
+        // Threads the heavy corpus classes use inside one fork to fly independent flights
+        // concurrently (TestParallel); default = all processors. -PtestThreads=1 runs them
+        // sequentially, e.g. to check a parallel run reports identical results.
+        if (project.hasProperty('testThreads')) {
+            systemProperty 'orp.test.threads', project.property('testThreads').toString()
+        }
 
         // JaCoCo bytecode instrumentation adds ~20-40% overhead to the numeric-heavy
         // simulation tests and is only needed to produce the coverage report (CI).

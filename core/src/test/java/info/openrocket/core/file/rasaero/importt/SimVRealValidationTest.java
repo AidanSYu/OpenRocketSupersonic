@@ -17,6 +17,7 @@ import info.openrocket.core.simulation.exception.SimulationException;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestParallel;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -24,7 +25,10 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.*;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -51,10 +55,26 @@ public class SimVRealValidationTest extends BaseTestCase {
 
     @AfterAll
     static void clearRASAeroMotorCache() {
+        TestParallel.awaitQuietly(FLIGHTS.values());
         // The motor cache is JVM-global; leaving this class's motors in it keeps them
         // alive for every later test class in the same fork.
         RASAeroMotorsLoader.clearAllMotors();
     }
+
+    /** Every CDX1 a test of this class flies (the summary reuses the individual flights). */
+    private static final List<String> CDX1_FILES = List.of(
+            "MESOS 293K Flight.CDX1", "L500Roc.CDX1", "Qu8k.CDX1", "Full Metal Jacket1.CDX1",
+            "DontDebateThisN5800MinDia.CDX1", "Proteus6.CDX1", "Torrent.CDX1", "Blister.CDX1",
+            "Raven.CDX1", "IonDrive.CDX1", "EZI65-1.CDX1", "Gibb.CDX1", "Thunder&Lightning.CDX1",
+            "CalIsp1.CDX1", "Rabia.CDX1");
+
+    /**
+     * The flights, started together in {@link #loadRASPMotors} on the {@link TestParallel}
+     * pool. Each import + flight is deterministic (fixed seed, motors loaded beforehand), so
+     * the summary table and the per-rocket tests read the same results a sequential run
+     * would compute, and the class takes about as long as its slowest flight.
+     */
+    private static final Map<String, Future<TestLog.Captured<SimResult>>> FLIGHTS = new LinkedHashMap<>();
 
     @BeforeAll
     static void loadRASPMotors() {
@@ -63,8 +83,25 @@ public class SimVRealValidationTest extends BaseTestCase {
         // injector creates a new instance each call (no singleton binding).
         // Instead, call loadAllRASAeroMotors which populates the internal allMotors list.
         loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/rasp.eng"));
+        // MESOS flies two custom motors that only its CDX1 references. They are loaded
+        // before any import starts, so every flight sees the same cache.
+        loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/Docs/Mesos/M787_Expanded_Nozzle_Sea_Level.eng"));
+        loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/Docs/Mesos/O4374_Sea_Level.eng"));
 
-        // Motors are now loaded directly into RASAeroMotorsLoader's cache
+        FLIGHTS.clear();
+        for (String cdx1 : CDX1_FILES) {
+            FLIGHTS.put(cdx1, TestParallel.submit(() -> importAndSimulate(cdx1)));
+        }
+    }
+
+    /** The result of flying {@code cdx1Filename} (prefetched in {@link #loadRASPMotors}). */
+    private static SimResult flight(String cdx1Filename) {
+        Future<TestLog.Captured<SimResult>> f = FLIGHTS.get(cdx1Filename);
+        try {
+            return f != null ? TestParallel.get(f) : importAndSimulate(cdx1Filename);
+        } catch (Exception e) {
+            throw new IllegalStateException(cdx1Filename, e);
+        }
     }
 
     static void loadMotorsIntoRASAeroCache(String path) {
@@ -96,7 +133,7 @@ public class SimVRealValidationTest extends BaseTestCase {
      * Note: each CDX1 import clears the RASAero motor cache (SimulationListHandler),
      * so we must reload motors before each import.
      */
-    private SimResult importAndSimulate(String cdx1Filename) {
+    private static SimResult importAndSimulate(String cdx1Filename) {
         // Motors were loaded into RASAeroMotorsLoader cache in @BeforeAll.
         // SimulationListHandler no longer clears the cache between imports.
         SimResult result = new SimResult();
@@ -190,7 +227,7 @@ public class SimVRealValidationTest extends BaseTestCase {
         return result;
     }
 
-    private int countComponents(Rocket rocket) {
+    private static int countComponents(Rocket rocket) {
         int count = 0;
         for (var comp : rocket) { count++; }
         return count;
@@ -251,7 +288,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testGibb() {
         // Subsonic: I284W, 3" dia, actual=3913ft, RASAero=4205ft
-        SimResult r = importAndSimulate("Gibb.CDX1");
+        SimResult r = flight("Gibb.CDX1");
         reportResult(r, 3913, 4205);
         assertSimulated(r);
     }
@@ -259,7 +296,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testEZI65() {
         // Subsonic: J450ST, 4" dia, actual=3965ft, RASAero=4214ft
-        SimResult r = importAndSimulate("EZI65-1.CDX1");
+        SimResult r = flight("EZI65-1.CDX1");
         reportResult(r, 3965, 4214);
         assertSimulated(r);
     }
@@ -267,7 +304,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testRaven() {
         // Transonic: J570W, 1.75" dia, actual=8815ft, RASAero=9332ft
-        SimResult r = importAndSimulate("Raven.CDX1");
+        SimResult r = flight("Raven.CDX1");
         reportResult(r, 8815, 9332);
         assertSimulated(r);
     }
@@ -275,7 +312,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testIonDrive() {
         // Subsonic: K550W, 4" dia, actual=8027ft, RASAero=8642ft
-        SimResult r = importAndSimulate("IonDrive.CDX1");
+        SimResult r = flight("IonDrive.CDX1");
         reportResult(r, 8027, 8642);
         assertSimulated(r);
     }
@@ -283,7 +320,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testBlister() {
         // Transonic: K1075GG, 3" dia, actual=9026ft, RASAero=8301ft
-        SimResult r = importAndSimulate("Blister.CDX1");
+        SimResult r = flight("Blister.CDX1");
         reportResult(r, 9026, 8301);
         assertSimulated(r);
     }
@@ -291,7 +328,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testTorrent() {
         // Supersonic M~1.25: M1850GG, 4" dia, actual=12807ft, RASAero=13717ft
-        SimResult r = importAndSimulate("Torrent.CDX1");
+        SimResult r = flight("Torrent.CDX1");
         reportResult(r, 12807, 13717);
         assertSimulated(r);
     }
@@ -299,7 +336,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testFullMetalJacket1() {
         // Supersonic M~2.3: O10000, 4" dia, actual=37981ft, RASAero=38772ft
-        SimResult r = importAndSimulate("Full Metal Jacket1.CDX1");
+        SimResult r = flight("Full Metal Jacket1.CDX1");
         reportResult(r, 37981, 38772);
         assertSimulated(r);
     }
@@ -307,7 +344,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testN5800MinDia() {
         // Supersonic M~3.1: N5800, 3.9" dia, actual=56573ft, RASAero=61982ft
-        SimResult r = importAndSimulate("DontDebateThisN5800MinDia.CDX1");
+        SimResult r = flight("DontDebateThisN5800MinDia.CDX1");
         reportResult(r, 56573, 61982);
         assertSimulated(r);
     }
@@ -315,7 +352,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testQu8k() {
         // Supersonic M~3.4: Q18000, 8" dia, actual=121478ft, RASAero=119684ft
-        SimResult r = importAndSimulate("Qu8k.CDX1");
+        SimResult r = flight("Qu8k.CDX1");
         reportResult(r, 121478, 119684);
         assertSimulated(r);
     }
@@ -324,7 +361,7 @@ public class SimVRealValidationTest extends BaseTestCase {
     public void testProteus6() {
         // Supersonic M~2.94: P9381, 6" dia, actual=85067ft, RASAero=81499ft
         // 3-fin hexagonal airfoil, 28.5:1 fineness ratio, conical nose, 1" boattail
-        SimResult r = importAndSimulate("Proteus6.CDX1");
+        SimResult r = flight("Proteus6.CDX1");
         reportResult(r, 85067, 81499);
         // Print stability trace to diagnose divergence
         if (r.simulated && r.flightData != null) {
@@ -372,10 +409,8 @@ public class SimVRealValidationTest extends BaseTestCase {
         //   Accel max vel:    4,047 ft/s (Mach 4.18)
         //   Time to apogee:   154.3 s
         // RASAero II postflight sim (Smooth Paint): 289,789 ft (-1.26%), Mach 4.23 (+1.19%).
-        loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/Docs/Mesos/M787_Expanded_Nozzle_Sea_Level.eng"));
-        loadMotorsIntoRASAeroCache(SimVRealTestFiles.findPath("simvreal/Docs/Mesos/O4374_Sea_Level.eng"));
-
-        SimResult r = importAndSimulate("MESOS 293K Flight.CDX1");
+        // Its two custom motors are loaded in loadRASPMotors().
+        SimResult r = flight("MESOS 293K Flight.CDX1");
         reportResult(r, 293488, 289789);
         if (r.simulated) {
             // Real flight Mach 4.18 is from the flight card (computed at peak-velocity altitude,
@@ -391,7 +426,7 @@ public class SimVRealValidationTest extends BaseTestCase {
 
     @Test
     public void testCalIsp1() {
-        SimResult r = importAndSimulate("CalIsp1.CDX1");
+        SimResult r = flight("CalIsp1.CDX1");
         // CalIsp data needs to be extracted from CDX1
         TestLog.println("CalIsp1: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
         assertSimulated(r);
@@ -400,21 +435,21 @@ public class SimVRealValidationTest extends BaseTestCase {
     @Test
     public void testThunderAndLightning() {
         // I284W, 3.1" dia, actual=3577ft, RASAero=3989ft
-        SimResult r = importAndSimulate("Thunder&Lightning.CDX1");
+        SimResult r = flight("Thunder&Lightning.CDX1");
         reportResult(r, 3577, 3989);
         assertSimulated(r);
     }
 
     @Test
     public void testRabia() {
-        SimResult r = importAndSimulate("Rabia.CDX1");
+        SimResult r = flight("Rabia.CDX1");
         TestLog.println("Rabia: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
         assertSimulated(r);
     }
 
     @Test
     public void testL500Roc() {
-        SimResult r = importAndSimulate("L500Roc.CDX1");
+        SimResult r = flight("L500Roc.CDX1");
         TestLog.println("L500Roc: apogee=" + String.format("%.0f", r.apogeeFt) + " ft");
         assertSimulated(r);
     }
@@ -456,7 +491,7 @@ public class SimVRealValidationTest extends BaseTestCase {
             double actualFt = Double.parseDouble(data[1]);
             double rasAeroFt = Double.parseDouble(data[2]);
 
-            SimResult r = importAndSimulate(filename);
+            SimResult r = flight(filename);
             if (!r.simulated) {
                 assumeTrue(r.error == null || !r.error.startsWith(CDX1_NOT_FOUND),
                         "SimVReal asset not present, skipping: " + r.rocketName);

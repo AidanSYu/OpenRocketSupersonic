@@ -16,6 +16,7 @@ import info.openrocket.core.preferences.ApplicationPreferences;
 import info.openrocket.core.preset.ComponentPreset;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
+import info.openrocket.core.util.TestParallel;
 import info.openrocket.core.rocketcomponent.RocketComponent;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -337,7 +338,9 @@ public class OpenRocketCoreTest {
 		List<Path> orkFiles = listExampleOrkFiles();
 		assertFalse(orkFiles.isEmpty(), "Should find example .ork files");
 
-		for (Path orkFile : orkFiles) {
+		// The files are independent: fly them on all cores (TestParallel); a failure is
+		// reported for the first failing file in list order, as a sequential loop would.
+		TestParallel.map(orkFiles, orkFile -> {
 			GeneralRocketLoader loader = new GeneralRocketLoader(orkFile.toFile());
 			OpenRocketDocument doc = loader.load();
 			assertNotNull(doc, "Should load " + orkFile.getFileName());
@@ -359,7 +362,8 @@ public class OpenRocketCoreTest {
 						"Simulation '" + sim.getName() + "' in " + orkFile.getFileName()
 								+ " should complete without errors");
 			}
-		}
+			return null;
+		});
 	}
 
 	// ==================== Rocket Structure with Presets ====================

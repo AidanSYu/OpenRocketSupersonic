@@ -29,6 +29,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.startup.OpenRocketCore;
 import info.openrocket.core.startup.OpenRocketCoreTestSupport;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestParallel;
 import info.openrocket.core.util.TestRepo;
 
 /**
@@ -158,8 +159,103 @@ public class TwoToTangoBenchmarkTest {
         return TestRepo.find(TTT_DIR);
     }
 
+    /** What flying one case contributed to the summary. */
+    private static final class CaseOutcome {
+        boolean skipped;
+        boolean failed;
+        double orpFt;
+        double deltaPct;
+        final List<String> problems = new ArrayList<>();
+    }
+
+    private static CaseOutcome flyCase(File tttDir, BenchmarkCase bc, int COL) throws InterruptedException {
+        CaseOutcome outcome = new CaseOutcome();
+        File cdx1 = new File(tttDir, bc.file());
+        if (!cdx1.exists()) {
+            TestLog.printf("%-" + COL + "s  SKIP: file not found%n", bc.name());
+            outcome.skipped = true;
+            return outcome;
+        }
+
+        try {
+            GeneralRocketLoader loader = new GeneralRocketLoader(cdx1);
+            OpenRocketDocument doc = loader.load();
+
+            List<Simulation> sims = doc.getSimulations();
+            if (sims.isEmpty()) {
+                TestLog.printf("%-" + COL + "s  SKIP: no simulations in CDX1%n", bc.name());
+                outcome.skipped = true;
+                return outcome;
+            }
+
+            Simulation sim = sims.get(0);
+            sim.getOptions().setTimeStep(0.05);
+            sim.getOptions().setMaximumStepAngle(Math.toRadians(3));
+
+            // Describe motor configuration
+            String motors = "";
+
+            Thread simThread = new Thread(() -> {
+                try { sim.simulate(); }
+                catch (Exception e) { throw new RuntimeException(e); }
+            });
+            simThread.start();
+            simThread.join(180_000); // 3 min timeout — meme variant is large
+            if (simThread.isAlive()) {
+                simThread.interrupt();
+                TestLog.printf("%-" + COL + "s  TIMEOUT%n", bc.name());
+                outcome.failed = true;
+                return outcome;
+            }
+
+            FlightData data = sim.getSimulatedData();
+            if (data == null || data.getBranchCount() == 0 || data.getMaxAltitude() < 1) {
+                boolean hasMotors = doc.getRocket().getSelectedConfiguration().hasMotors();
+                TestLog.printf("%-" + COL + "s  FAIL: no flight data (hasMotors=%b)%n",
+                        bc.name(), hasMotors);
+                outcome.failed = true;
+                return outcome;
+            }
+
+            double orpFt    = data.getMaxAltitude() * 3.28084;
+            double maxMach  = data.getMaxMachNumber();
+            double deltaPct = 100.0 * (orpFt - bc.rasAeroFt()) / bc.rasAeroFt();
+            outcome.orpFt = orpFt;
+            outcome.deltaPct = deltaPct;
+
+            // RASAero Mach estimate from max velocity at ~sea level speed of sound (1116 fps)
+            double rasMach = bc.rasAeroMaxVelocityFps() / 1116.0;
+            double machDeltaPct = 100.0 * (maxMach - rasMach) / rasMach;
+            if (Math.abs(machDeltaPct) > MACH_GATE_PCT) {
+                outcome.problems.add(String.format("%s: peak Mach %.2f vs RASAero ~%.2f (%+.1f%%)",
+                        bc.name(), maxMach, rasMach, machDeltaPct));
+            }
+            if (bc.apogeeGated() && Math.abs(deltaPct) > APOGEE_GATE_PCT) {
+                outcome.problems.add(String.format("%s: apogee %.0f ft vs RASAero %.0f ft (%+.1f%%)",
+                        bc.name(), orpFt, bc.rasAeroFt(), deltaPct));
+            }
+
+            String status;
+            if (Math.abs(deltaPct) <= 10.0)      status = "GOOD";
+            else if (Math.abs(deltaPct) <= 20.0) status = "WARN";
+            else                                  status = "POOR";
+
+            TestLog.printf("%-" + COL + "s %9.0f %9.0f %+8.1f%% %5.2f/%-4.2f  %-4s %s%n",
+                    bc.name(),
+                    bc.rasAeroFt(), orpFt,
+                    deltaPct,
+                    maxMach, rasMach,
+                    status, motors != null ? motors : "");
+
+        } catch (Exception e) {
+            TestLog.printf("%-" + COL + "s  ERROR: %s%n", bc.name(), e.getMessage());
+            outcome.failed = true;
+        }
+        return outcome;
+    }
+
     @Test
-    void testTwoToTangoBenchmark() throws InterruptedException {
+    void testTwoToTangoBenchmark() throws Exception {
         File tttDir = findTTTDir();
         assumeTrue(tttDir != null, "TwoToTango CDX1 directory not found.");
 
@@ -179,87 +275,20 @@ public class TwoToTangoBenchmarkTest {
                 "Rocket", "RASAero", "ORP", "Delta", "MaxMach", "Motors");
         TestLog.println("-".repeat(115));
 
-        for (BenchmarkCase bc : cases) {
-            File cdx1 = new File(tttDir, bc.file());
-            if (!cdx1.exists()) {
-                TestLog.printf("%-" + COL + "s  SKIP: file not found%n", bc.name());
+        // The four flights are independent: fly them on all cores. TestParallel replays each
+        // flight's table row in case order, so the report reads as a sequential run's.
+        List<CaseOutcome> outcomes = TestParallel.map(cases, bc -> flyCase(tttDir, bc, COL));
+        for (int i = 0; i < cases.size(); i++) {
+            BenchmarkCase bc = cases.get(i);
+            CaseOutcome o = outcomes.get(i);
+            if (o.skipped) {
                 skipped++;
-                continue;
-            }
-
-            try {
-                GeneralRocketLoader loader = new GeneralRocketLoader(cdx1);
-                OpenRocketDocument doc = loader.load();
-
-                List<Simulation> sims = doc.getSimulations();
-                if (sims.isEmpty()) {
-                    TestLog.printf("%-" + COL + "s  SKIP: no simulations in CDX1%n", bc.name());
-                    skipped++;
-                    continue;
-                }
-
-                Simulation sim = sims.get(0);
-                sim.getOptions().setTimeStep(0.05);
-                sim.getOptions().setMaximumStepAngle(Math.toRadians(3));
-
-                // Describe motor configuration
-                String motors = "";
-
-                Thread simThread = new Thread(() -> {
-                    try { sim.simulate(); }
-                    catch (Exception e) { throw new RuntimeException(e); }
-                });
-                simThread.start();
-                simThread.join(180_000); // 3 min timeout — meme variant is large
-                if (simThread.isAlive()) {
-                    simThread.interrupt();
-                    TestLog.printf("%-" + COL + "s  TIMEOUT%n", bc.name());
-                    failed++;
-                    continue;
-                }
-
-                FlightData data = sim.getSimulatedData();
-                if (data == null || data.getBranchCount() == 0 || data.getMaxAltitude() < 1) {
-                    boolean hasMotors = doc.getRocket().getSelectedConfiguration().hasMotors();
-                    TestLog.printf("%-" + COL + "s  FAIL: no flight data (hasMotors=%b)%n",
-                            bc.name(), hasMotors);
-                    failed++;
-                    continue;
-                }
-
-                double orpFt    = data.getMaxAltitude() * 3.28084;
-                double maxMach  = data.getMaxMachNumber();
-                double deltaPct = 100.0 * (orpFt - bc.rasAeroFt()) / bc.rasAeroFt();
-                deltas.add(Math.abs(deltaPct));
-                apogeeFt.put(bc.file(), orpFt);
-
-                // RASAero Mach estimate from max velocity at ~sea level speed of sound (1116 fps)
-                double rasMach = bc.rasAeroMaxVelocityFps() / 1116.0;
-                double machDeltaPct = 100.0 * (maxMach - rasMach) / rasMach;
-                if (Math.abs(machDeltaPct) > MACH_GATE_PCT) {
-                    problems.add(String.format("%s: peak Mach %.2f vs RASAero ~%.2f (%+.1f%%)",
-                            bc.name(), maxMach, rasMach, machDeltaPct));
-                }
-                if (bc.apogeeGated() && Math.abs(deltaPct) > APOGEE_GATE_PCT) {
-                    problems.add(String.format("%s: apogee %.0f ft vs RASAero %.0f ft (%+.1f%%)",
-                            bc.name(), orpFt, bc.rasAeroFt(), deltaPct));
-                }
-
-                String status;
-                if (Math.abs(deltaPct) <= 10.0)      status = "GOOD";
-                else if (Math.abs(deltaPct) <= 20.0) status = "WARN";
-                else                                  status = "POOR";
-
-                TestLog.printf("%-" + COL + "s %9.0f %9.0f %+8.1f%% %5.2f/%-4.2f  %-4s %s%n",
-                        bc.name(),
-                        bc.rasAeroFt(), orpFt,
-                        deltaPct,
-                        maxMach, rasMach,
-                        status, motors != null ? motors : "");
-
-            } catch (Exception e) {
-                TestLog.printf("%-" + COL + "s  ERROR: %s%n", bc.name(), e.getMessage());
+            } else if (o.failed) {
                 failed++;
+            } else {
+                deltas.add(Math.abs(o.deltaPct));
+                apogeeFt.put(bc.file(), o.orpFt);
+                problems.addAll(o.problems);
             }
         }
 

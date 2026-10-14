@@ -24,6 +24,8 @@ import info.openrocket.core.preset.ComponentPreset;
 import info.openrocket.core.preset.xml.OpenRocketComponentLoader;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.BaseTestCase;
+import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestParallel;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,6 +42,8 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Future;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -250,13 +254,55 @@ public class ExampleFilesTest extends BaseTestCase {
 
 		Application.setInjector(injector);
 		initialized = true;
+
+		// Open and fly every example on the TestParallel pool now; each parameterized
+		// invocation below then only checks its file's (deterministic, seeded) results.
+		RUNS.clear();
+		for (Path orkFile : exampleOrkFiles().toList()) {
+			RUNS.put(orkFile.getFileName().toString(), TestParallel.submit(() -> openAndSimulate(orkFile)));
+		}
 	}
 
 	@AfterAll
 	public static void tearDown() {
+		TestParallel.awaitQuietly(RUNS.values());
 		if (previousInjector != null) {
 			Application.setInjector(previousInjector);
 		}
+	}
+
+	/** An opened example document after flying all of its simulations. */
+	private static final class ExampleRun {
+		final WarningSet openWarnings;
+		final OpenRocketDocument doc;
+		/** The exception each failed simulation threw. */
+		final Map<Simulation, Exception> failures = new HashMap<>();
+
+		ExampleRun(WarningSet openWarnings, OpenRocketDocument doc) {
+			this.openWarnings = openWarnings;
+			this.doc = doc;
+		}
+	}
+
+	private static final Map<String, Future<TestLog.Captured<ExampleRun>>> RUNS = new ConcurrentHashMap<>();
+
+	private static ExampleRun openAndSimulate(Path orkFile) throws RocketLoadException {
+		GeneralRocketLoader loader = new GeneralRocketLoader(orkFile.toFile());
+		ExampleRun run = new ExampleRun(loader.getWarnings(), loader.load());
+		for (Simulation simulation : run.doc.getSimulations()) {
+			// SimulationOptions seeds itself with `new Random().nextInt()`, which drives the
+			// PinkNoiseWindModel. Without pinning it, every run flies a different gust
+			// profile, so warnings that sit near a threshold (high AoA, coefficient clamp)
+			// appear and disappear between runs and this test flickers. Pin the seed so the
+			// expectations below describe one reproducible flight.
+			simulation.getOptions().setRandomSeed(EXAMPLE_SIMULATION_SEED);
+			try {
+				simulation.simulate();
+			} catch (Exception e) {
+				run.failures.put(simulation, e);
+			}
+		}
+		return run;
 	}
 
 	static Stream<Path> exampleOrkFiles() {
@@ -275,30 +321,24 @@ public class ExampleFilesTest extends BaseTestCase {
 
 	@ParameterizedTest(name = "{0}")
 	@MethodSource("exampleOrkFiles")
-	public void openAndSimulateExampleFileHasNoWarnings(Path orkFile) throws RocketLoadException {
+	public void openAndSimulateExampleFileHasNoWarnings(Path orkFile) throws Exception {
 		String fileName = orkFile.getFileName().toString();
 		ExpectedWarnings expected = EXPECTATIONS.get(fileName);
 
-		GeneralRocketLoader loader = new GeneralRocketLoader(orkFile.toFile());
-		OpenRocketDocument doc = loader.load();
+		Future<TestLog.Captured<ExampleRun>> prefetched = RUNS.remove(fileName);
+		ExampleRun run = prefetched != null ? TestParallel.get(prefetched) : openAndSimulate(orkFile);
+		OpenRocketDocument doc = run.doc;
 
-		WarningCounts openWarnings = countRelevantWarnings(loader.getWarnings());
+		WarningCounts openWarnings = countRelevantWarnings(run.openWarnings);
 		if (expected != null) {
 			assertEquals(expected.openWarnings, openWarnings, () -> "Warnings when opening " + orkFile + " (expected=" + expected.openWarnings +
-					", actual=" + openWarnings + "):\n" + formatWarnings(loader.getWarnings()));
+					", actual=" + openWarnings + "):\n" + formatWarnings(run.openWarnings));
 		}
 
 		Map<String, WarningCounts> actualSimWarnings = new HashMap<>();
 		for (Simulation simulation : doc.getSimulations()) {
-			// SimulationOptions seeds itself with `new Random().nextInt()`, which drives the
-			// PinkNoiseWindModel. Without pinning it, every run flies a different gust
-			// profile, so warnings that sit near a threshold (high AoA, coefficient clamp)
-			// appear and disappear between runs and this test flickers. Pin the seed so the
-			// expectations below describe one reproducible flight.
-			simulation.getOptions().setRandomSeed(EXAMPLE_SIMULATION_SEED);
-			try {
-				simulation.simulate();
-			} catch (Exception e) {
+			Exception e = run.failures.get(simulation);
+			if (e != null) {
 				fail("Simulation failed for " + orkFile + " (" + simulation.getName() + "): " + e.getMessage(), e);
 			}
 

@@ -38,6 +38,7 @@ import info.openrocket.core.rocketcomponent.FlightConfigurationId;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.CoordinateIF;
+import info.openrocket.core.util.TestParallel;
 import info.openrocket.core.util.TestRepo;
 
 /**
@@ -196,11 +197,19 @@ public class SimulationDeterminismTest {
 	void nikeApacheFlightIsBitReproducibleSequentiallyAndInParallel() throws Exception {
 		File ork = TestRepo.require(ORK_DIR + "nike_apache_1965_14_75_gr.ork");
 		String reference = fingerprint(simulate(ork, 9.9, 25));
-		for (int i = 0; i < 2; i++) {
-			assertSameFlight(reference, fingerprint(simulate(ork, 9.9, 25)), "sequential rerun " + i);
-		}
+		// The two sequential reruns run one after the other on their own thread, alongside the
+		// parallel batch below; both compare against the reference only.
+		ExecutorService sequential = Executors.newSingleThreadExecutor();
+		Future<List<String>> sequentialRuns = sequential.submit(() -> {
+			List<String> fps = new ArrayList<>();
+			for (int i = 0; i < 2; i++) {
+				fps.add(fingerprint(simulate(ork, 9.9, 25)));
+			}
+			return fps;
+		});
+		sequential.shutdown();
 
-		ExecutorService pool = Executors.newFixedThreadPool(4);
+		ExecutorService pool = Executors.newFixedThreadPool(6);
 		try {
 			List<Future<String>> runs = new ArrayList<>();
 			for (int i = 0; i < 6; i++) {
@@ -212,6 +221,10 @@ public class SimulationDeterminismTest {
 					String fp = fingerprint(simulate(interleaved, 9.9, 25));
 					return same ? fp : null;
 				}));
+			}
+			List<String> sequentialFps = sequentialRuns.get();
+			for (int i = 0; i < sequentialFps.size(); i++) {
+				assertSameFlight(reference, sequentialFps.get(i), "sequential rerun " + i);
 			}
 			for (Future<String> run : runs) {
 				String fp = run.get();
@@ -230,18 +243,27 @@ public class SimulationDeterminismTest {
 	 */
 	@Test
 	void crosswindOffZeroLengthLauncherIsNotATumble() throws Exception {
+		// 54 independent flights: run them on all cores (TestParallel reports the first
+		// failing flight in this loop order, as the sequential loop did).
+		List<int[]> flights = new ArrayList<>();
 		for (int seed : CROSSWIND_SEEDS) {
 			for (int i = 0; i < NIKE_APACHE_1965.length; i++) {
-				File ork = TestRepo.require(ORK_DIR + "nike_apache_1965_" + NIKE_APACHE_1965[i] + ".ork");
-				String label = ork.getName() + " seed " + seed;
-				FlightData data = simulate(ork, NIKE_APACHE_1965_ANGLE_DEG[i], 5, seed);
-				FlightDataBranch sustainer = data.getBranch(0);
-				assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.LAUNCHROD), label);
-				assertEquals(null, sustainer.getFirstEvent(FlightEvent.Type.SIM_ABORT), label + " aborted off the launcher");
-				assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.STAGE_SEPARATION), label + " did not reach Nike burnout");
-				assertTrue(data.getMaxAltitude() > 1000, label + " max altitude " + data.getMaxAltitude());
+				flights.add(new int[] { seed, i });
 			}
 		}
+		TestParallel.map(flights, flight -> {
+			int seed = flight[0];
+			int i = flight[1];
+			File ork = TestRepo.require(ORK_DIR + "nike_apache_1965_" + NIKE_APACHE_1965[i] + ".ork");
+			String label = ork.getName() + " seed " + seed;
+			FlightData data = simulate(ork, NIKE_APACHE_1965_ANGLE_DEG[i], 5, seed);
+			FlightDataBranch sustainer = data.getBranch(0);
+			assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.LAUNCHROD), label);
+			assertEquals(null, sustainer.getFirstEvent(FlightEvent.Type.SIM_ABORT), label + " aborted off the launcher");
+			assertNotNull(sustainer.getFirstEvent(FlightEvent.Type.STAGE_SEPARATION), label + " did not reach Nike burnout");
+			assertTrue(data.getMaxAltitude() > 1000, label + " max altitude " + data.getMaxAltitude());
+			return null;
+		});
 	}
 
 	/** Compare two fingerprints, naming only the first quantity that differs. */

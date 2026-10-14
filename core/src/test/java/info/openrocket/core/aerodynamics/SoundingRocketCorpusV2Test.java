@@ -13,7 +13,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.Future;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -43,6 +45,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.TestParallel;
 import info.openrocket.core.util.TestRepo;
 
 /**
@@ -98,6 +101,257 @@ public class SoundingRocketCorpusV2Test {
 
     private static final String ORK_DIR_REL = "paper/data/ork/sounding_rockets";
 
+    /** One corpus flight: .ork file under {@link #ORK_DIR_REL} plus launch conditions. */
+    private static final class Spec {
+        final String orkFile;
+        final String vehicle;
+        final double apogeeRealFt;
+        final String sourceDoc;
+        final double launchAngleFromVerticalDeg;
+        final double launchAltitudeM;
+        final double exitSpinRateRevPerSec;
+        final boolean ascentOnly;
+
+        Spec(String orkFile, String vehicle, double apogeeRealFt, String sourceDoc,
+             double launchAngleFromVerticalDeg, double launchAltitudeM,
+             double exitSpinRateRevPerSec, boolean ascentOnly) {
+            this.orkFile = orkFile;
+            this.vehicle = vehicle;
+            this.apogeeRealFt = apogeeRealFt;
+            this.sourceDoc = sourceDoc;
+            this.launchAngleFromVerticalDeg = launchAngleFromVerticalDeg;
+            this.launchAltitudeM = launchAltitudeM;
+            this.exitSpinRateRevPerSec = exitSpinRateRevPerSec;
+            this.ascentOnly = ascentOnly;
+        }
+
+        Row simulate(File orkDir) throws Exception {
+            File ork = new File(orkDir, orkFile);
+            return ascentOnly
+                    ? simulateAscentOnly(ork, vehicle, apogeeRealFt, sourceDoc,
+                            launchAngleFromVerticalDeg, launchAltitudeM, exitSpinRateRevPerSec)
+                    : SoundingRocketCorpusV2Test.simulate(ork, vehicle, apogeeRealFt, sourceDoc,
+                            launchAngleFromVerticalDeg, launchAltitudeM, exitSpinRateRevPerSec);
+        }
+    }
+
+    /** Flights of {@link #testV2SoundingRocketsAgainstSourceApogee}, in report order. */
+    private static final List<Spec> SOUNDING = new ArrayList<>();
+    /** Flights of {@link #testV2HistoricalSolids}, in report order. */
+    private static final List<Spec> HISTORICAL = new ArrayList<>();
+
+    static {
+        // -------- Phase A (high confidence) --------
+        // HEROS 3 (Tier A): 80 deg QE Esrange, 32,300 m apogee, GPS-confirmed.
+        // Per heros_3.yaml: passive rail launcher (no helical-tube spin).
+        // Spin injection 3.0 rps is a *modeling workaround*, NOT a documented
+        // physical spin: OpenRocket lumps all 146 kg of N2O+paraffin propellant
+        // at the aft motor mount, forcing loaded CG aft of CP. Real HEROS 3
+        // has N2O (130 kg) in the mid-body tank so loaded CG is much more
+        // forward. We inject spin to gyroscopically stabilize against the
+        // model's CG-aft bias. Will be revisited when a hybrid-propellant
+        // distributed-mass extension is in scope.
+        SOUNDING.add(new Spec("heros3.ork",
+                "HEROS 3",
+                106_000.0,    // 32,300 m * 3.28084 ft/m -> 105,971 ft
+                "Kobald 2018 JSASS p.312-313 (Esrange 8 Nov 2016, GPS apogee)",
+                /* launchAngleFromVerticalDeg */ 10.0,   // 80 deg QE
+                /* launchAltitudeM           */ 391.0,   // Esrange canonical
+                /* exitSpinRateRevPerSec     */ 8.0, false));   // see comment above
+
+        // Arcas Performance Flight 2 (Tier B): 78,000 ft, blunt 1.5-cal nose,
+        // closed-breech tube launcher, 85 deg elevation, WSMR.
+        // Fin cant 0.5 deg in .ork yields 1-3 rps roll natively.
+        SOUNDING.add(new Spec("arcas_blunt.ork",
+                "Arcas Performance Flight 2 (blunt)",
+                78_000.0,
+                "DTIC AD-235341 p.15 (orig blunt, 25-KS-325, 78k ft apogee)",
+                /* launchAngleFromVerticalDeg */ 5.0,    // 85 deg QE
+                /* launchAltitudeM           */ 1219.2,  // WSMR canonical
+                /* exitSpinRateRevPerSec     */ 0.0, false));   // cant-induced only
+
+        // Arcas Performance Flight 3 (Tier B): 90,200 ft, same vehicle as F2.
+        // Same launcher, same vehicle, same launch elevation.
+        SOUNDING.add(new Spec("arcas_blunt.ork",
+                "Arcas Performance Flight 3 (blunt)",
+                90_200.0,
+                "DTIC AD-235341 p.15-16 (orig blunt, 25-KS-325, 90.2k ft)",
+                /* launchAngleFromVerticalDeg */ 5.0,
+                /* launchAltitudeM           */ 1219.2,
+                /* exitSpinRateRevPerSec     */ 0.0, false));
+
+        // -------- Phase B (extension, higher risk) --------
+        // Arcas Performance Flight 4 (intermediate): 178,000 ft, 4-cal secant
+        // ogive nose substituted for blunt; same 25-KS-325 motor.
+        SOUNDING.add(new Spec("arcas_secant.ork",
+                "Arcas Performance Flight 4 (secant)",
+                178_000.0,
+                "DTIC AD-235341 p.16 (4-cal secant ogive, 25-KS-325, 178k ft)",
+                /* launchAngleFromVerticalDeg */ 5.0,
+                /* launchAltitudeM           */ 1219.2,
+                /* exitSpinRateRevPerSec     */ 0.0, false));
+
+        // Arcas Performance Flight 5 (intermediate): 171,400 ft, same vehicle as F4.
+        SOUNDING.add(new Spec("arcas_secant.ork",
+                "Arcas Performance Flight 5 (secant)",
+                171_400.0,
+                "DTIC AD-235341 p.16 (4-cal secant ogive, 25-KS-325, 171.4k ft)",
+                /* launchAngleFromVerticalDeg */ 5.0,
+                /* launchAltitudeM           */ 1219.2,
+                /* exitSpinRateRevPerSec     */ 0.0, false));
+
+        // Nike-Apache NASA 14.108 GI: Dembrow/Jamieson postflight comparison.
+        // Dembrow gives a tracked trajectory and states the theoretical peak
+        // altitude was about 3.5 statute miles high in about 100 statute miles.
+        // The source figure needs digitization for an exact apogee; use the
+        // YAML-bracket midpoint (528k ft) as a medium-confidence corpus target.
+        SOUNDING.add(new Spec("nike_apache.ork",
+                "Nike-Apache NASA 14.108 GI",
+                528_000.0,
+                "Dembrow/Jamieson 1963 p.1-3; NASA TM X-55700 p.6/p.64-65 (76 lb payload, effective ~83 deg, exact apogee bracketed)",
+                /* launchAngleFromVerticalDeg */ 7.0,    // effective 83 deg QE
+                /* launchAltitudeM           */ 0.0,    // Wallops sea level
+                /* exitSpinRateRevPerSec     */ 0.0, false));  // Apache spin not injected yet
+
+        // Black Brant V VB (AAF-VB-32): 273.6 km apogee, Churchill 1971.
+        // 85 deg QE actual (87 deg planned), Pad 1 Universal launcher.
+        // 3.1 rps fin-cant induced spin (3.7 rps design).
+        SOUNDING.add(new Spec("bbv.ork",
+                "Black Brant V VB (AAF-VB-32)",
+                897_638.0,    // 273.6 km * 3.28084 ft/m
+                "DTIC AD0733141 p.10 / p.14 Table 1 (Churchill 3 Mar 1971, 273.6 km)",
+                /* launchAngleFromVerticalDeg */ 5.0,    // 85 deg QE actual
+                /* launchAltitudeM           */ 30.0,    // Churchill MSL
+                /* exitSpinRateRevPerSec     */ 0.0, false));   // cant-induced only
+
+        // -------- Notes on absent vehicles --------
+        // Super Loki and Viper dart rows are intentionally absent: spin-
+        // launched darts are out-of-scope for the current ORP physics
+        // (helical launcher exit conditions + dart separation/roll-coupled
+        // coast). Terrier-Improved Orion/Malemute, Black Brant IX MOD2
+        // ASPIRE SR02, and Aerobee 150A 4.65GI were screened in 2026-05-05
+        // and dropped (diverged or +17.6% over). Their .ork/YAML remain on
+        // disk for future refinement but no longer run.
+        // The historical-solid replacement set (Nike-Apache 1965 nine
+        // flights, Nike-Cajun, Nike-Deacon) is exercised by
+        // testV2HistoricalSolids() below.
+
+        // -------- Notes on absent vehicles --------
+        // Super Loki and Viper dart rows are intentionally absent: spin-
+        // launched darts are out-of-scope for the current ORP physics
+        // (helical launcher exit conditions + dart separation/roll-coupled
+        // coast). Terrier-Improved Orion/Malemute, Black Brant IX MOD2
+        // ASPIRE SR02, and Aerobee 150A 4.65GI were screened in 2026-05-05
+        // and dropped (diverged or +17.6% over). Their .ork/YAML remain on
+        // disk for future refinement but no longer run.
+        // The historical-solid replacement set (Nike-Apache 1965 nine
+        // flights, Nike-Cajun, Nike-Deacon) is exercised by
+        // testV2HistoricalSolids() below.
+
+        // -------- Nike-Apache 1965 (X-721-67-103) --------
+        // launch angles per agent extraction of Table 1 p.10; converted to
+        // OpenRocket "from vertical" convention. All flights at sea-level
+        // Wallops Island except 14.78 UA at White Sands (1219 m).
+        HISTORICAL.add(new Spec("nike_apache_1965_14_75_gr.ork",
+                "Nike-Apache NASA 14.75 GR (Wallops 1965)",
+                570_000.0,
+                "X-721-67-103 Fig 3 p.13 (radar apogee 570k ft +/-10k); Table 1 p.10 (63.5 lb)",
+                9.9, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_78_ua.ork",
+                "Nike-Apache NASA 14.78 UA (White Sands 1965)",
+                490_000.0,
+                "X-721-67-103 Fig 10 p.20 (radar apogee 490k ft +/-10k, non-std payload, WSMR)",
+                5.0, 1219.2, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_133_na.ork",
+                "Nike-Apache NASA 14.133 NA (Wallops 1965)",
+                470_000.0,
+                "X-721-67-103 Fig 16 p.26 (radar apogee 470k ft +/-10k); Table 1 (84.5 lb)",
+                10.0, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_210_gi.ork",
+                "Nike-Apache NASA 14.210 GI (Wallops 1965)",
+                535_000.0,
+                "X-721-67-103 Fig 23 p.33 (radar apogee 535k ft +/-10k); Table 1 (64.5 lb)",
+                6.0, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_213_ui.ork",
+                "Nike-Apache NASA 14.213 UI (Wallops 1965)",
+                495_000.0,
+                "X-721-67-103 Fig 30 p.40 (radar apogee 495k ft +/-10k); Table 1 (79.5 lb)",
+                6.9, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_214_ui.ork",
+                "Nike-Apache NASA 14.214 UI (Wallops 1965)",
+                500_000.0,
+                "X-721-67-103 Fig 37 p.47 (radar apogee 500k ft +/-10k); Table 1 (80.0 lb)",
+                6.0, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_242_ue.ork",
+                "Nike-Apache NASA 14.242 UE (Wallops 1965)",
+                555_000.0,
+                "X-721-67-103 Fig 44 p.54 (radar apogee 555k ft +/-10k); Table 1 (50.5 lb)",
+                13.0, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_244_ui.ork",
+                "Nike-Apache NASA 14.244 UI (Wallops 1965)",
+                590_000.0,
+                "X-721-67-103 Fig 51 p.61 (radar apogee 590k ft +/-10k); Table 1 (55.0 lb)",
+                10.0, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_apache_1965_14_247_ui.ork",
+                "Nike-Apache NASA 14.247 UI (Wallops 1965)",
+                595_000.0,
+                "X-721-67-103 Fig 58 p.68 (radar apogee 595k ft +/-10k); Table 1 (50.5 lb)",
+                10.0, 0.0, 0.0, true));
+
+        // -------- Nike-Cajun (NACA RM L57D26) --------
+        // 75 deg launch elevation -> 15 deg from vertical.
+        HISTORICAL.add(new Spec("nike_cajun_um.ork",
+                "Nike-Cajun UM Sounding (Wallops 1956-57)",
+                426_000.0,
+                "NACA RM L57D26 p.5 (apogee 426k ft beacon-tracked, 51.85 lb nose+instr)",
+                15.0, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_cajun_hurricane.ork",
+                "Nike-Cajun Hurricane (Wallops 1956-57)",
+                412_000.0,
+                "NACA RM L57D26 Fig 7 p.21 (apogee ~412k ft from plot, 75.77 lb nose+instr)",
+                15.0, 0.0, 0.0, true));
+
+        // -------- Nike-Deacon (NACA TN 3739) --------
+        HISTORICAL.add(new Spec("nike_deacon_flight1.ork",
+                "Nike-Deacon no.1 (Wallops 1955)",
+                356_000.0,
+                "NACA TN 3739 p.1, p.5-6 (apogee 356k ft beacon-tracked, 34.0 lb nose+instr)",
+                15.0, 0.0, 0.0, true));
+        HISTORICAL.add(new Spec("nike_deacon_flight2.ork",
+                "Nike-Deacon no.2 (Wallops 1955)",
+                350_000.0,
+                "NACA TN 3739 p.1, p.5-6 (apogee 350k ft intermittent track, 39.0 lb nose+instr)",
+                15.0, 0.0, 0.0, true));
+    }
+
+    /*
+     * Every flight of the class (both corpus sets and the two deep verifications) is
+     * independent and deterministic for its fixed seed, so all of them start together in
+     * @BeforeAll on the TestParallel pool and each test method waits only for its own. The
+     * class then takes about as long as its slowest single flight instead of the sum.
+     */
+    private static List<Future<TestLog.Captured<Row>>> soundingFlights;
+    private static List<Future<TestLog.Captured<Row>>> historicalFlights;
+    private static Future<TestLog.Captured<Simulation>> nikeApacheDeep;
+    private static Future<TestLog.Captured<Simulation>> bbvDeep;
+
+    private static List<Future<TestLog.Captured<Row>>> submitAll(List<Spec> specs) {
+        File orkDir = findDir(ORK_DIR_REL);
+        List<Future<TestLog.Captured<Row>>> futures = new ArrayList<>();
+        for (Spec spec : specs) {
+            futures.add(TestParallel.submit(() -> spec.simulate(orkDir)));
+        }
+        return futures;
+    }
+
+    private static List<Row> rows(List<Future<TestLog.Captured<Row>>> futures) throws Exception {
+        List<Row> rows = new ArrayList<>();
+        for (Future<TestLog.Captured<Row>> f : futures) {
+            rows.add(TestParallel.get(f));
+        }
+        return rows;
+    }
+
     @BeforeAll
     static void setup() {
         // Bind an empty MotorDatabase. The .ork files carry their motors inline
@@ -114,6 +368,26 @@ public class SoundingRocketCorpusV2Test {
         Injector injector = Guice.createInjector(
                 Modules.override(applicationModule).with(dbOverrides), pluginModule);
         Application.setInjector(injector);
+
+        if (findDir(ORK_DIR_REL) != null) {
+            // Longest flights first so they are not queued behind short ones.
+            bbvDeep = TestParallel.submit(() -> runDeepVerification("bbv.ork", 0.02, 3, 280, 5.0, 30.0,
+                    "  [bbv-verify] simulation ended (often expected): "));
+            soundingFlights = submitAll(SOUNDING);
+            historicalFlights = submitAll(HISTORICAL);
+            nikeApacheDeep = TestParallel.submit(() -> runDeepVerification("nike_apache.ork", 0.05, 5, 360, 7.0, 0.0,
+                    "  [nike-apache-verify] simulation ended: "));
+        }
+    }
+
+    @AfterAll
+    static void awaitPrefetchedFlights() {
+        List<Future<?>> all = new ArrayList<>();
+        if (soundingFlights != null) all.addAll(soundingFlights);
+        if (historicalFlights != null) all.addAll(historicalFlights);
+        all.add(nikeApacheDeep);
+        all.add(bbvDeep);
+        TestParallel.awaitQuietly(all);
     }
 
     @Test
@@ -122,102 +396,7 @@ public class SoundingRocketCorpusV2Test {
         assertNotNull(orkDir, "could not locate " + ORK_DIR_REL);
         assertTrue(orkDir.isDirectory(), "not a directory: " + orkDir);
 
-        List<Row> rows = new ArrayList<>();
-
-        // -------- Phase A (high confidence) --------
-        // HEROS 3 (Tier A): 80 deg QE Esrange, 32,300 m apogee, GPS-confirmed.
-        // Per heros_3.yaml: passive rail launcher (no helical-tube spin).
-        // Spin injection 3.0 rps is a *modeling workaround*, NOT a documented
-        // physical spin: OpenRocket lumps all 146 kg of N2O+paraffin propellant
-        // at the aft motor mount, forcing loaded CG aft of CP. Real HEROS 3
-        // has N2O (130 kg) in the mid-body tank so loaded CG is much more
-        // forward. We inject spin to gyroscopically stabilize against the
-        // model's CG-aft bias. Will be revisited when a hybrid-propellant
-        // distributed-mass extension is in scope.
-        rows.add(simulate(new File(orkDir, "heros3.ork"),
-                "HEROS 3",
-                106_000.0,    // 32,300 m * 3.28084 ft/m -> 105,971 ft
-                "Kobald 2018 JSASS p.312-313 (Esrange 8 Nov 2016, GPS apogee)",
-                /* launchAngleFromVerticalDeg */ 10.0,   // 80 deg QE
-                /* launchAltitudeM           */ 391.0,   // Esrange canonical
-                /* exitSpinRateRevPerSec     */ 8.0));   // see comment above
-
-        // Arcas Performance Flight 2 (Tier B): 78,000 ft, blunt 1.5-cal nose,
-        // closed-breech tube launcher, 85 deg elevation, WSMR.
-        // Fin cant 0.5 deg in .ork yields 1-3 rps roll natively.
-        rows.add(simulate(new File(orkDir, "arcas_blunt.ork"),
-                "Arcas Performance Flight 2 (blunt)",
-                78_000.0,
-                "DTIC AD-235341 p.15 (orig blunt, 25-KS-325, 78k ft apogee)",
-                /* launchAngleFromVerticalDeg */ 5.0,    // 85 deg QE
-                /* launchAltitudeM           */ 1219.2,  // WSMR canonical
-                /* exitSpinRateRevPerSec     */ 0.0));   // cant-induced only
-
-        // Arcas Performance Flight 3 (Tier B): 90,200 ft, same vehicle as F2.
-        // Same launcher, same vehicle, same launch elevation.
-        rows.add(simulate(new File(orkDir, "arcas_blunt.ork"),
-                "Arcas Performance Flight 3 (blunt)",
-                90_200.0,
-                "DTIC AD-235341 p.15-16 (orig blunt, 25-KS-325, 90.2k ft)",
-                /* launchAngleFromVerticalDeg */ 5.0,
-                /* launchAltitudeM           */ 1219.2,
-                /* exitSpinRateRevPerSec     */ 0.0));
-
-        // -------- Phase B (extension, higher risk) --------
-        // Arcas Performance Flight 4 (intermediate): 178,000 ft, 4-cal secant
-        // ogive nose substituted for blunt; same 25-KS-325 motor.
-        rows.add(simulate(new File(orkDir, "arcas_secant.ork"),
-                "Arcas Performance Flight 4 (secant)",
-                178_000.0,
-                "DTIC AD-235341 p.16 (4-cal secant ogive, 25-KS-325, 178k ft)",
-                /* launchAngleFromVerticalDeg */ 5.0,
-                /* launchAltitudeM           */ 1219.2,
-                /* exitSpinRateRevPerSec     */ 0.0));
-
-        // Arcas Performance Flight 5 (intermediate): 171,400 ft, same vehicle as F4.
-        rows.add(simulate(new File(orkDir, "arcas_secant.ork"),
-                "Arcas Performance Flight 5 (secant)",
-                171_400.0,
-                "DTIC AD-235341 p.16 (4-cal secant ogive, 25-KS-325, 171.4k ft)",
-                /* launchAngleFromVerticalDeg */ 5.0,
-                /* launchAltitudeM           */ 1219.2,
-                /* exitSpinRateRevPerSec     */ 0.0));
-
-        // Nike-Apache NASA 14.108 GI: Dembrow/Jamieson postflight comparison.
-        // Dembrow gives a tracked trajectory and states the theoretical peak
-        // altitude was about 3.5 statute miles high in about 100 statute miles.
-        // The source figure needs digitization for an exact apogee; use the
-        // YAML-bracket midpoint (528k ft) as a medium-confidence corpus target.
-        rows.add(simulate(new File(orkDir, "nike_apache.ork"),
-                "Nike-Apache NASA 14.108 GI",
-                528_000.0,
-                "Dembrow/Jamieson 1963 p.1-3; NASA TM X-55700 p.6/p.64-65 (76 lb payload, effective ~83 deg, exact apogee bracketed)",
-                /* launchAngleFromVerticalDeg */ 7.0,    // effective 83 deg QE
-                /* launchAltitudeM           */ 0.0,    // Wallops sea level
-                /* exitSpinRateRevPerSec     */ 0.0));  // Apache spin not injected yet
-
-        // Black Brant V VB (AAF-VB-32): 273.6 km apogee, Churchill 1971.
-        // 85 deg QE actual (87 deg planned), Pad 1 Universal launcher.
-        // 3.1 rps fin-cant induced spin (3.7 rps design).
-        rows.add(simulate(new File(orkDir, "bbv.ork"),
-                "Black Brant V VB (AAF-VB-32)",
-                897_638.0,    // 273.6 km * 3.28084 ft/m
-                "DTIC AD0733141 p.10 / p.14 Table 1 (Churchill 3 Mar 1971, 273.6 km)",
-                /* launchAngleFromVerticalDeg */ 5.0,    // 85 deg QE actual
-                /* launchAltitudeM           */ 30.0,    // Churchill MSL
-                /* exitSpinRateRevPerSec     */ 0.0));   // cant-induced only
-
-        // -------- Notes on absent vehicles --------
-        // Super Loki and Viper dart rows are intentionally absent: spin-
-        // launched darts are out-of-scope for the current ORP physics
-        // (helical launcher exit conditions + dart separation/roll-coupled
-        // coast). Terrier-Improved Orion/Malemute, Black Brant IX MOD2
-        // ASPIRE SR02, and Aerobee 150A 4.65GI were screened in 2026-05-05
-        // and dropped (diverged or +17.6% over). Their .ork/YAML remain on
-        // disk for future refinement but no longer run.
-        // The historical-solid replacement set (Nike-Apache 1965 nine
-        // flights, Nike-Cajun, Nike-Deacon) is exercised by
-        // testV2HistoricalSolids() below.
+        List<Row> rows = rows(soundingFlights);
 
         File csv = TestRepo.output("paper/data/csv/v2_orp_runs_2026_05_05.csv").toFile();
         try (BufferedWriter w = new BufferedWriter(new FileWriter(csv))) {
@@ -346,82 +525,7 @@ public class SoundingRocketCorpusV2Test {
         assertNotNull(orkDir, "could not locate " + ORK_DIR_REL);
         assertTrue(orkDir.isDirectory(), "not a directory: " + orkDir);
 
-        List<Row> rows = new ArrayList<>();
-
-        // -------- Nike-Apache 1965 (X-721-67-103) --------
-        // launch angles per agent extraction of Table 1 p.10; converted to
-        // OpenRocket "from vertical" convention. All flights at sea-level
-        // Wallops Island except 14.78 UA at White Sands (1219 m).
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_75_gr.ork"),
-                "Nike-Apache NASA 14.75 GR (Wallops 1965)",
-                570_000.0,
-                "X-721-67-103 Fig 3 p.13 (radar apogee 570k ft +/-10k); Table 1 p.10 (63.5 lb)",
-                9.9, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_78_ua.ork"),
-                "Nike-Apache NASA 14.78 UA (White Sands 1965)",
-                490_000.0,
-                "X-721-67-103 Fig 10 p.20 (radar apogee 490k ft +/-10k, non-std payload, WSMR)",
-                5.0, 1219.2, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_133_na.ork"),
-                "Nike-Apache NASA 14.133 NA (Wallops 1965)",
-                470_000.0,
-                "X-721-67-103 Fig 16 p.26 (radar apogee 470k ft +/-10k); Table 1 (84.5 lb)",
-                10.0, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_210_gi.ork"),
-                "Nike-Apache NASA 14.210 GI (Wallops 1965)",
-                535_000.0,
-                "X-721-67-103 Fig 23 p.33 (radar apogee 535k ft +/-10k); Table 1 (64.5 lb)",
-                6.0, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_213_ui.ork"),
-                "Nike-Apache NASA 14.213 UI (Wallops 1965)",
-                495_000.0,
-                "X-721-67-103 Fig 30 p.40 (radar apogee 495k ft +/-10k); Table 1 (79.5 lb)",
-                6.9, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_214_ui.ork"),
-                "Nike-Apache NASA 14.214 UI (Wallops 1965)",
-                500_000.0,
-                "X-721-67-103 Fig 37 p.47 (radar apogee 500k ft +/-10k); Table 1 (80.0 lb)",
-                6.0, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_242_ue.ork"),
-                "Nike-Apache NASA 14.242 UE (Wallops 1965)",
-                555_000.0,
-                "X-721-67-103 Fig 44 p.54 (radar apogee 555k ft +/-10k); Table 1 (50.5 lb)",
-                13.0, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_244_ui.ork"),
-                "Nike-Apache NASA 14.244 UI (Wallops 1965)",
-                590_000.0,
-                "X-721-67-103 Fig 51 p.61 (radar apogee 590k ft +/-10k); Table 1 (55.0 lb)",
-                10.0, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_apache_1965_14_247_ui.ork"),
-                "Nike-Apache NASA 14.247 UI (Wallops 1965)",
-                595_000.0,
-                "X-721-67-103 Fig 58 p.68 (radar apogee 595k ft +/-10k); Table 1 (50.5 lb)",
-                10.0, 0.0, 0.0));
-
-        // -------- Nike-Cajun (NACA RM L57D26) --------
-        // 75 deg launch elevation -> 15 deg from vertical.
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_cajun_um.ork"),
-                "Nike-Cajun UM Sounding (Wallops 1956-57)",
-                426_000.0,
-                "NACA RM L57D26 p.5 (apogee 426k ft beacon-tracked, 51.85 lb nose+instr)",
-                15.0, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_cajun_hurricane.ork"),
-                "Nike-Cajun Hurricane (Wallops 1956-57)",
-                412_000.0,
-                "NACA RM L57D26 Fig 7 p.21 (apogee ~412k ft from plot, 75.77 lb nose+instr)",
-                15.0, 0.0, 0.0));
-
-        // -------- Nike-Deacon (NACA TN 3739) --------
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_deacon_flight1.ork"),
-                "Nike-Deacon no.1 (Wallops 1955)",
-                356_000.0,
-                "NACA TN 3739 p.1, p.5-6 (apogee 356k ft beacon-tracked, 34.0 lb nose+instr)",
-                15.0, 0.0, 0.0));
-        rows.add(simulateAscentOnly(new File(orkDir, "nike_deacon_flight2.ork"),
-                "Nike-Deacon no.2 (Wallops 1955)",
-                350_000.0,
-                "NACA TN 3739 p.1, p.5-6 (apogee 350k ft intermittent track, 39.0 lb nose+instr)",
-                15.0, 0.0, 0.0));
+        List<Row> rows = rows(historicalFlights);
 
         File csv = TestRepo.output("paper/data/csv/v2_historical_solids_runs_2026_05_06.csv").toFile();
         try (BufferedWriter w = new BufferedWriter(new FileWriter(csv))) {
@@ -628,35 +732,8 @@ public class SoundingRocketCorpusV2Test {
     void testNikeApacheDeepVerification() throws Exception {
         File orkDir = findDir(ORK_DIR_REL);
         assertNotNull(orkDir, "could not locate " + ORK_DIR_REL);
-        File ork = new File(orkDir, "nike_apache.ork");
-        assertTrue(ork.exists(), "nike_apache.ork missing");
-
-        GeneralRocketLoader loader = new GeneralRocketLoader(ork);
-        OpenRocketDocument doc = loader.load();
-        info.openrocket.core.rocketcomponent.Rocket rocket = doc.getRocket();
-        for (info.openrocket.core.rocketcomponent.FlightConfigurationId fcid : rocket.getIds()) {
-            if (fcid != null && rocket.getFlightConfiguration(fcid).hasMotors()) {
-                rocket.setSelectedConfiguration(fcid);
-                break;
-            }
-        }
-        rocket.getSelectedConfiguration().setAllStages();
-
-        Simulation sim = new Simulation(doc, rocket);
-        doc.addSimulation(sim);
-        sim.setFlightConfigurationId(rocket.getSelectedConfiguration().getFlightConfigurationID());
-        sim.getOptions().setTimeStep(0.05);
-        sim.getOptions().setMaximumStepAngle(Math.toRadians(5));
-        sim.getOptions().setMaxSimulationTime(360);
-        sim.getOptions().setRandomSeed(0x51A7EA);
-        sim.getOptions().setLaunchRodAngle(Math.toRadians(7.0)); // effective 83 deg QE
-        sim.getOptions().setLaunchAltitude(0.0);
-
-        try {
-            sim.simulate();
-        } catch (Throwable th) {
-            TestLog.println("  [nike-apache-verify] simulation ended: " + th.getMessage());
-        }
+        assertTrue(new File(orkDir, "nike_apache.ork").exists(), "nike_apache.ork missing");
+        Simulation sim = TestParallel.get(nikeApacheDeep);
 
         FlightData data = sim.getSimulatedData();
         assertNotNull(data);
@@ -717,35 +794,8 @@ public class SoundingRocketCorpusV2Test {
     void testBBVDeepVerification() throws Exception {
         File orkDir = findDir(ORK_DIR_REL);
         assertNotNull(orkDir, "could not locate " + ORK_DIR_REL);
-        File ork = new File(orkDir, "bbv.ork");
-        assertTrue(ork.exists(), "bbv.ork missing");
-
-        GeneralRocketLoader loader = new GeneralRocketLoader(ork);
-        OpenRocketDocument doc = loader.load();
-        info.openrocket.core.rocketcomponent.Rocket rocket = doc.getRocket();
-        for (info.openrocket.core.rocketcomponent.FlightConfigurationId fcid : rocket.getIds()) {
-            if (fcid != null && rocket.getFlightConfiguration(fcid).hasMotors()) {
-                rocket.setSelectedConfiguration(fcid);
-                break;
-            }
-        }
-        rocket.getSelectedConfiguration().setAllStages();
-
-        Simulation sim = new Simulation(doc, rocket);
-        doc.addSimulation(sim);
-        sim.setFlightConfigurationId(rocket.getSelectedConfiguration().getFlightConfigurationID());
-        sim.getOptions().setTimeStep(0.02);
-        sim.getOptions().setMaximumStepAngle(Math.toRadians(3));
-        sim.getOptions().setMaxSimulationTime(280);   // cut just past expected apogee T+264s
-        sim.getOptions().setRandomSeed(0x51A7EA);
-        sim.getOptions().setLaunchRodAngle(Math.toRadians(5.0));
-        sim.getOptions().setLaunchAltitude(30.0);
-
-        try {
-            sim.simulate();
-        } catch (Throwable th) {
-            TestLog.println("  [bbv-verify] simulation ended (often expected): " + th.getMessage());
-        }
+        assertTrue(new File(orkDir, "bbv.ork").exists(), "bbv.ork missing");
+        Simulation sim = TestParallel.get(bbvDeep);
 
         FlightData data = sim.getSimulatedData();
         assertNotNull(data);
@@ -790,6 +840,45 @@ public class SoundingRocketCorpusV2Test {
         TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f%n", "Burnout Mach", "~3.34 (ASPIRE proxy)", burnoutMach);
         TestLog.printf(Locale.US, "  %-30s %-20s %-20.3f m/s^2%n", "Peak acceleration (m/s^2)", "(not in source)", maxAccel);
         TestLog.println("======================================================================");
+    }
+
+    /**
+     * Load {@code orkFile}, add a fresh simulation of its first motored configuration with
+     * all stages active, and fly it. An exception ending the flight early is logged with
+     * {@code endedPrefix}, as the deep verifications only inspect the recorded data.
+     */
+    private static Simulation runDeepVerification(String orkFile, double timeStepS, double maxStepAngleDeg,
+            double maxSimulationTimeS, double launchAngleFromVerticalDeg, double launchAltitudeM,
+            String endedPrefix) throws Exception {
+        File ork = new File(findDir(ORK_DIR_REL), orkFile);
+        assertTrue(ork.exists(), orkFile + " missing");
+        GeneralRocketLoader loader = new GeneralRocketLoader(ork);
+        OpenRocketDocument doc = loader.load();
+        info.openrocket.core.rocketcomponent.Rocket rocket = doc.getRocket();
+        for (info.openrocket.core.rocketcomponent.FlightConfigurationId fcid : rocket.getIds()) {
+            if (fcid != null && rocket.getFlightConfiguration(fcid).hasMotors()) {
+                rocket.setSelectedConfiguration(fcid);
+                break;
+            }
+        }
+        rocket.getSelectedConfiguration().setAllStages();
+
+        Simulation sim = new Simulation(doc, rocket);
+        doc.addSimulation(sim);
+        sim.setFlightConfigurationId(rocket.getSelectedConfiguration().getFlightConfigurationID());
+        sim.getOptions().setTimeStep(timeStepS);
+        sim.getOptions().setMaximumStepAngle(Math.toRadians(maxStepAngleDeg));
+        sim.getOptions().setMaxSimulationTime(maxSimulationTimeS);
+        sim.getOptions().setRandomSeed(0x51A7EA);
+        sim.getOptions().setLaunchRodAngle(Math.toRadians(launchAngleFromVerticalDeg));
+        sim.getOptions().setLaunchAltitude(launchAltitudeM);
+
+        try {
+            sim.simulate();
+        } catch (Throwable th) {
+            TestLog.println(endedPrefix + th.getMessage());
+        }
+        return sim;
     }
 
     private static double eventTime(FlightDataBranch branch, FlightEvent.Type type) {
