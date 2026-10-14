@@ -76,7 +76,7 @@ public class StabilityParameter implements OptimizableParameter {
 			return stability_absolute;
 		} else {
 			double diameter = 0;
-			for (RocketComponent c : configuration.getActiveInstances().keySet()) {
+			for (RocketComponent c : configuration.getActiveInstances().keysInOrder()) {
 				if (c instanceof SymmetricComponent) {
 					final double d1 = ((SymmetricComponent) c).getForeRadius() * 2;
 					final double d2 = ((SymmetricComponent) c).getAftRadius() * 2;

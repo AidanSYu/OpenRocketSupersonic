@@ -44,6 +44,8 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 public class SimVRealValidationTest extends BaseTestCase {
 
     private static final double FOOT_TO_METER = 0.3048;
+    /** Same seed as SimVRealBenchmarkTest.BENCHMARK_RANDOM_SEED, so both report the same flights. */
+    private static final int RANDOM_SEED = 0x51A7EA;
 
     private static final String CDX1_NOT_FOUND = "CDX1 file not found: ";
 
@@ -144,6 +146,8 @@ public class SimVRealValidationTest extends BaseTestCase {
             // Use a coarse time step to keep simulation runtime reasonable.
             // MESOS and other high-altitude multi-stage rockets can take hours at default steps.
             sim.getOptions().setTimeStep(0.05);
+            // Pin the seed (as SimVRealBenchmarkTest does) so gusts and launch perturbations repeat run to run.
+            sim.getOptions().setRandomSeed(RANDOM_SEED);
 
             // Run the simulation
             try {

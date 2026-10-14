@@ -91,7 +91,7 @@ public class LookupTableStabilityCalculator implements StabilityCalculator {
 		Map<RocketComponent, AerodynamicForces> assemblyMap = new LinkedHashMap<>();
 
 		InstanceMap instances = configuration.getActiveInstances();
-		for (RocketComponent component : instances.keySet()) {
+		for (RocketComponent component : instances.keysInOrder()) {
 			AerodynamicForces zero = new AerodynamicForces().zero();
 			zero.setComponent(component);
 			zero.setCN(0);

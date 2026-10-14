@@ -1187,6 +1187,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 opts.getLaunchAltitude(), opts.getLaunchAltitude()/FT_TO_M,
                 opts.getLaunchTemperature(), Math.toDegrees(opts.getLaunchRodAngle()));
         opts.setTimeStep(0.05);
+        opts.setRandomSeed(BENCHMARK_RANDOM_SEED);
 
         Thread simThread = new Thread(() -> {
             try { sim.simulate(); }
@@ -1443,6 +1444,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
                 opts.getLaunchAltitude(), opts.getLaunchAltitude() / 0.3048,
                 opts.getLaunchTemperature());
         opts.setTimeStep(0.05);
+        opts.setRandomSeed(BENCHMARK_RANDOM_SEED);
 
         Thread simThread = new Thread(() -> {
             try { sim.simulate(); }

@@ -107,7 +107,7 @@ public class BarrowmanCalculator extends AbstractAerodynamicCalculator {
 
 		InstanceMap instMap = configuration.getActiveInstances();
 		Map<RocketComponent, AerodynamicForces> finalMap = new LinkedHashMap<>();
-		for (RocketComponent comp : instMap.keySet()) {
+		for (RocketComponent comp : instMap.keysInOrder()) {
 			AerodynamicForces forces;
 			if (comp instanceof ComponentAssembly) {
 				forces = assemblyMap.get(comp);
