@@ -598,9 +598,20 @@ public class ShockGeometry {
 
 					// Compute turning from previous station
 					double turnAngle = prevSurfaceAngle - surfAngle;
-					if (flow.mach >= 1.0) {
-						turn(flow, turnAngle);
+					if (flow.mach < 1.0 && turnAngle > MIN_TURN_ANGLE) {
+						// Subsonic surface flow behind a detached (normal) shock accelerates to
+						// sonic speed where the surface first turns away from it and expands
+						// supersonically beyond, as on a blunt body (Anderson, "Modern
+						// Compressible Flow", sec. 4.16 / 12.6) -- the rule already applied at a
+						// corner onto a cylinder below. Without it a shaped nose (ogive, Haack,
+						// ellipsoid, power) behind a detached tip shock never re-expanded, while
+						// just above the detachment Mach, where the attached cone shock leaves
+						// the surface flow at about M 1, the same nose expanded by the full
+						// tip angle: the local Mach at the shoulder jumped (e.g. 1.0 -> 1.57
+						// for an L/D 2 ellipsoid at M 1.19) and with it the CNa of fins behind.
+						flow.setMach(1.0);
 					}
+					turn(flow, turnAngle);
 
 					stations.add(flow.at(xAbs));
 					prevSurfaceAngle = surfAngle;

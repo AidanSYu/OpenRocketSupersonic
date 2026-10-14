@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
@@ -52,5 +53,27 @@ public class CampaignFoundRegressionTest {
 			double step = Math.abs(hi.xcp - lo.xcp) / b.length;
 			assertTrue(step < 0.003, () -> "seed " + seed + " xCP step " + step + " L across M " + edge);
 		}
+	}
+
+	/** Relative CNa change between two Mach numbers (the fuzz flags more than 3 % per 0.002). */
+	private static double cnaStep(long seed, double machA, double machB) {
+		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);
+		AeroProbe probe = new AeroProbe(b.rocket.getSelectedConfiguration());
+		AeroProbe.Sample a = probe.eval(machA, 0, 0), c = probe.eval(machB, 0, 0);
+		return Math.abs(c.cna - a.cna) / Math.max(Math.abs(a.cna), Math.abs(c.cna));
+	}
+
+	/**
+	 * Fuzz round 2: fins behind a shaped nose (ellipsoid, Haack, power) stepped in CNa by 50-180 %
+	 * at the Mach number where the equivalent-cone tip shock attaches (M 1.19 for an L/D 2
+	 * ellipsoid). ShockGeometry let the subsonic flow behind a detached tip shock run along the
+	 * whole nose without expanding, while just above detachment the same nose expanded it by the
+	 * full tip angle, so the local Mach at the fins jumped from about 1.0 to 1.5.
+	 */
+	@ParameterizedTest
+	@CsvSource({ "1000256, 1.192, 1.194", "1000827, 1.266, 1.268", "1001090, 1.506, 1.508" })
+	void shapedNoseReExpandsBehindADetachedTipShock(long seed, double machA, double machB) {
+		double step = cnaStep(seed, machA, machB);
+		assertTrue(step < 0.01, () -> "seed " + seed + " CNa step " + step + " across M " + machA + "-" + machB);
 	}
 }
