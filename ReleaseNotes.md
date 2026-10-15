@@ -31,6 +31,7 @@ First pre-release of OpenRocket Plus, a fork of the OpenRocket development branc
 * This is a beta. On the 24-flight benchmark the mean apogee error is 5.45% (RASAero II: 5.55%), with 87.5% of flights within 10%; the supersonic flights still tend to fly high (A-601 Kinsel +13%, Qu8k +10%). The MESOS two-stage benchmark flight is within 2%, and the 12 scored historical solid-motor sounding flights average 4.7% (the 7-flight sounding set averages 17.3%), but some records are still far off (blunt-nose Arcas +40%, HEROS 3 -18%). Check results against other tools before relying on them.
 
 ### NOTES
+* The jar runs on Java 17 or any newer Java runtime (upstream OpenRocket accepts Java 17 only).
 * A RASAero II .CDX1 file flies in the launch-site atmosphere it defines (the file's temperature, and the standard-day pressure at the site elevation, or the file's sea-level-reduced pressure), as RASAero II does.
 * Pitch and yaw damping are taken about the CG. A separated stage or pod set that is unstable on its own diverges after separation; if it tumbles while its motor still has thrust, it is simulated as tumbling with the warning "Stage began to tumble under thrust" instead of aborting the simulation. The bundled example "Pods--powered with recovery deployment" shows this.
 

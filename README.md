@@ -118,7 +118,8 @@ OpenRocket Plus can be installed next to upstream OpenRocket without conflicts:
 
 ## Building from source
 
-You need JDK 17.
+You need JDK 17 or newer (the build targets Java 17; it is tested on 17 and 21). The app itself runs on any
+Java 17 or newer runtime.
 
 ```sh
 ./gradlew build          # compile and run the default test tier

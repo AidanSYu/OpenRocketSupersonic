@@ -23,9 +23,16 @@ public final class Application {
 	
 	private static Injector injector;
 
-	// Supported Java Runtime Environment versions in which OR is allowed to run
-	// (e.g. '17' for Java 17)
-	public static int[] SUPPORTED_JRE_VERSIONS = { 17 };
+	// Oldest Java Runtime Environment feature release the application runs on (the build targets
+	// Java 17 bytecode); every newer release is accepted
+	public static final int MINIMUM_JRE_VERSION = 17;
+
+	/**
+	 * Return whether a Java runtime of the given feature release (e.g. 21 for Java 21) is supported.
+	 */
+	public static boolean isSupportedJREVersion(int featureVersion) {
+		return featureVersion >= MINIMUM_JRE_VERSION;
+	}
 
 	/**
 	 * Return whether to use additional safety code checks.

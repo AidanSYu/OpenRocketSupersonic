@@ -6,9 +6,7 @@ import java.awt.event.ActionListener;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.IntStream;
 
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
@@ -115,34 +113,15 @@ public class SwingStartup {
 	 */
 	private static boolean checkJREVersion() {
 		String JREVersion = System.getProperty("java.version");
-		if (JREVersion != null) {
-			try {
-				// We're only interested in the big decimal part of the JRE version
-				int version = Integer.parseInt(JREVersion.split("\\.")[0]);
-				if (IntStream.of(Application.SUPPORTED_JRE_VERSIONS).noneMatch(c -> c == version)) {
-					String title = "Unsupported Java version";
-					String message1 = "Unsupported Java version: %s";
-					String message2 = "Supported version(s): %s";
-					String message3 = "Please change the Java Runtime Environment version or install " + ProductInfo.PRODUCT_NAME
-							+ " using a packaged installer.";
-
-					StringBuilder message = new StringBuilder();
-					message.append(String.format(message1, JREVersion));
-					message.append("\n");
-					String[] supported = Arrays.stream(Application.SUPPORTED_JRE_VERSIONS)
-							.mapToObj(String::valueOf)
-							.toArray(String[]::new);
-					message.append(String.format(message2, String.join(", ", supported)));
-					message.append("\n\n");
-					message.append(message3);
-
-					JOptionPane.showMessageDialog(null, message.toString(),
-							title, JOptionPane.ERROR_MESSAGE);
-					return false;
-				}
-			} catch (NumberFormatException e) {
-				log.warn("Malformed JRE version - " + JREVersion);
-			}
+		// Feature release number (e.g. 21 for "21.0.12.1", 25 for "25-ea")
+		int version = Runtime.version().feature();
+		if (!Application.isSupportedJREVersion(version)) {
+			String message = String.format("Unsupported Java version: %s", JREVersion)
+					+ "\n" + String.format("Supported versions: Java %d or newer", Application.MINIMUM_JRE_VERSION)
+					+ "\n\n" + "Please install a newer Java Runtime Environment or install " + ProductInfo.PRODUCT_NAME
+					+ " using a packaged installer.";
+			JOptionPane.showMessageDialog(null, message, "Unsupported Java version", JOptionPane.ERROR_MESSAGE);
+			return false;
 		}
 		return true;
 	}
