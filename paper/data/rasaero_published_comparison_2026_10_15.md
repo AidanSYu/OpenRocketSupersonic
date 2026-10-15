@@ -260,8 +260,37 @@ This has 5 mph).
   defines. That is the only physical reading: 29.92 inHg cannot be the station pressure at
   3400 ft. These pressures change the density by under 0.5%.
 - Zeroing the wind recovers only 0.3–1.3 points.
-- The bias therefore remains unexplained by the inputs.
-- A-601, also Kinsel's and also with a fin can, but GPS-measured with no pressure or wind entered, goes the other way: +13.1%.
+- No input checked against an independent source is in error:
+  - The launch masses include the motor. ALX1 total weight minus empty weight equals the
+    loaded motor mass exactly.
+  - Motor total impulse and propellant mass match certification (thrustcurve.org).
+  - "Smooth (Zero Roughness)" is already ORP's lowest-drag finish.
+- ORP agrees with RASAero II on most of these files. On identical inputs, ORP's geometric
+  apogee is within +0.3% to +3.5% of RASAero II's own CDX1 prediction on three of the four
+  rockets that have a CDX1 (Rabia, Rabia SFC, Blister). Its peak velocity is within 1.1% on
+  all four. RASAero II itself is −4.3%, −3.4% and −8.0% against those three records.
+- Torrent is the exception, at 8.2% below RASAero II with the same peak velocity. Of that gap,
+  3.3 points depend on the drag of its 0.05 in fin-can shoulder: a 0.75 in shoulder raises the
+  apogee by 3.3%.
+- Most of the gap to the records is the barometric comparison itself. Scoring each record as a
+  raw standard-atmosphere altimeter reading on an 80–85 °F day lowers ORP's compared apogee by
+  4.4–5.9 points (mean 5.0).
+  - Scored on geometric apogee, ORP is −1.0% to −6.9% on the five (mean −3.2%).
+  - RASAero's published errors compare its geometric apogee with the reading directly. For
+    Rabia, the published value is the original-RASAero ALX1 prediction.
+- Whether the conversion applies cannot be checked. No source names the altimeter, or says
+  whether the readings were temperature-corrected. NAR altitude contests, for example, require
+  scaling the reading by (273.15 + T)/288.15.
+  - Altimeters on the same flight disagree by 5–7% in three of the corpus's four
+    dual-altimeter flights: A-601, Ion Drive and Cancer Descending.
+  - A standard-day temperature would raise the compared apogees by only 2.0–3.4%.
+- The cause is unresolved. Three things would settle it: the altimeter model and its raw
+  pressure trace, the launch time and on-site temperature, and the launch site, which would
+  give an upper-air sounding for 2–3 May and 13–14 June 2008.
+  `KinselFlightsDiagnosticTest` (tag `diagnostic`) prints each candidate's effect.
+- A-601, also Kinsel's and also with a fin can, goes the other way: +13.1%. It is GPS-measured
+  with no pressure or wind entered. Its excess is in the supersonic boost (peak velocity 15%
+  above RASAero II's), so it says nothing about these five.
 
 **Qu8k (+10.5%) and A-601 (+13.1%).** These are the known corpus outliers, unchanged here.
 RASAero's published errors on them are −4.3% and −3.9%.
