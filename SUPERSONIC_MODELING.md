@@ -1,6 +1,6 @@
 # Supersonic & Hypersonic Aerodynamic Modeling in OpenRocket Plus
 
-This is the technical reference for the aerodynamic and flight models that OpenRocket Plus adds to OpenRocket: what each model is, where it comes from, how it was checked against external data, and where it is known to fall short. Numbers in this document were measured on the build described under [Current status](#current-status-2026-10-15) unless a passage says otherwise.
+This is the technical reference for the aerodynamic and flight models that OpenRocket Plus (ORP) adds to OpenRocket: what each model is, where it comes from, how it was checked against external data, and where it is known to fall short. Numbers in this document were measured on the build described under [Current status](#current-status-2026-10-15) unless a passage says otherwise.
 
 **Contents:** [Current status](#current-status-2026-10-15) · [Validation summary](#validation-summary) · [Model switches](#model-switches) · [Scope and architecture](#scope-and-architecture) · [Model details](#model-details) · [Intentional subsonic differences from upstream](#intentional-subsonic-differences-from-upstream) · [Mach regime transitions](#mach-regime-transitions) · [Model validity ranges](#model-validity-ranges) · [Calibrated and corpus-sized constants](#calibrated-and-corpus-sized-constants) · [Corpus results](#corpus-results) · [Known limitations](#known-limitations) · [Future work](#future-work) · [Key source files](#key-source-files)
 
@@ -21,7 +21,7 @@ Subsonic static stability matches upstream OpenRocket except where upstream has 
 
 ### Headline validation
 
-- **24 high-power flights (SimVReal):** mean absolute apogee error **5.46%** (RASAero II on the same files: 5.55%); **87.5%** of flights within ±10% and **50.0%** within ±5%. By split: alphabetical train 5.17% / held-out 5.74%; the flights used during development up to 2026-05-01 ("dev-lock", 9) 5.13% (mean +5.13%) and the 15 flights added after it ("holdout") 5.65% (mean -4.20%).
+- **24 high-power flights (SimVReal):** mean absolute apogee error **5.45%** (RASAero II on the same files: 5.55%); **87.5%** of flights within ±10% and **50.0%** within ±5%. By split: alphabetical train 5.17% / held-out 5.74%; the flights used during development up to 2026-05-01 ("dev-lock", 9) 5.13% (mean +5.13%) and the 15 flights added after it ("holdout") 5.65% (mean -4.20%).
   - *How it is measured.* Each flight is imported from its RASAero II `.CDX1` file and flown in the launch-site atmosphere the file defines (the file's temperature and the standard-day station pressure at the site elevation, as RASAero II does). The 16 barometric records are compared as the reading of a standard-atmosphere altimeter, not as geometric heights; the 8 supersonic records (GPS, optical, accelerometer) are compared as geometric apogees. See [How the corpus is scored](#how-the-corpus-is-scored).
   - Earlier, lower figures were measured in a test atmosphere 8-14% too dense and with barometric records scored as geometric heights. They are not comparable with the numbers above and do not describe this build.
 - **MESOS 293K** (two-stage, M 4.2, 293,488 ft): -1.95% (287,757 ft; RASAero II -1.26%).
@@ -47,7 +47,7 @@ Each row is checked by the named test class (core module). "Error" is ORP minus 
 
 | Dataset | Quantity | Source | ORP error | Test class |
 |---|---|---|---|---|
-| SimVReal, 24 HPR flights | Apogee | Flight records; RASAero II `.CDX1` inputs | MAE 5.46%, 87.5% within 10%, 50.0% within 5% (RASAero II 5.55%) | `SimVRealBenchmarkTest` |
+| SimVReal, 24 HPR flights | Apogee | Flight records; RASAero II `.CDX1` inputs | MAE 5.45%, 87.5% within 10%, 50.0% within 5% (RASAero II 5.55%) | `SimVRealBenchmarkTest` |
 | MESOS 293K | Apogee | Flight record | -1.95% | `SimVRealValidationTest` |
 | Sounding set (7 flights) | Apogee | DTIC AD-235341, Kobald 2018 (HEROS 3), DTIC AD0733141 (BB V), NASA TM X-55700 | Mean 17.3%; blunt Arcas +39/+43%, HEROS 3 -17.9%, BB V -10.7%, secant Arcas +1.3/+5.2%, Nike-Apache 14.108 GI +3.2% | `SoundingRocketCorpusV2Test` |
 | Historical solids (12 scored) | Apogee | NASA X-721-67-103, NACA TN 3739, NACA RM L57D26 | Mean 4.7%; Nike-Cajun UM +16.8% | `SoundingRocketCorpusV2Test` |
@@ -119,7 +119,7 @@ Model choices that have a physically motivated alternative are switches in `Abla
 | `transonicFinLiftAnchor` | ON | Transonic CNa bridge ends at (M^2-1)/(t/c)^(2/3) = 2; Busemann K2/K3 weighted by shock attachment (Section 9b) | Report 1253; Basic Finner transonic shots 10.7 → 6.8% | No change (with the next row: L500 +2 ft, AeroPac -5 ft) |
 | `linearTheoryPitchDamping` | ON | Supersonic linear-theory fin damping and body-tube apparent mass above M 1.1 (Section 10a) | Harmon NACA Report 925; Basic Finner range 34.3 → 20.1%; ARL-TR-6725 CFD | No change |
 
-**Off: physically supported, pending the owner's decision**
+**Optional models (off by default): physically supported, not yet adopted**
 
 | Switch | Default | What it does | Evidence | Corpus effect when on |
 |---|---|---|---|---|
@@ -130,7 +130,7 @@ Model choices that have a physically motivated alternative are switches in `Abla
 | `finnedBaseTrailingEdgeLaw` | OFF | Supersonic finned-base increment from the fins' trailing-edge turning (Section 5e) | Love RM L53C02 Figs. 33-34; Basic Finner 8.3% unfitted | 5.49 → 6.38% |
 | `slenderBodyPressureDrag` | OFF | Former "Fix C" slender-body pressure drag | None found; sized to corpus residuals | Removed |
 
-**Corpus-sized constants still on (Section 5e, 6c), pending the owner's decision**
+**Corpus-sized constants still on (Section 5e, 6c), under review**
 
 These were sized against SimVReal while it flew too-dense air and scored barometric records as geometric heights. Switching them off falls back to the underlying law or published value. Each alone was measured on the model of 2026-10-14 (baseline MAE 6.25%).
 
@@ -465,7 +465,7 @@ With M_n = M cos(Lambda_LE) < 1 linear theory returns the wedge face's compressi
 
 #### 7e. Leading-edge bound at the edge-normal Mach number (switch `finLeadingEdgeCapNormalMach`, OFF)
 
-The leading-edge share's bound Cp_stag cos^2(Lambda_LE) takes Cp_stag at the freestream Mach number. By the independence principle (exact for inviscid flow past an infinite swept edge; also the basis of the yawed-cylinder analyses of Reshotko & Beckwith, NACA Report 1379, and of crossflow drag at the crossflow Mach number, Allen & Perkins, NACA Report 1048) a swept face sees the normal flow alone, so the bound would be 0.85 Cp_max(M_n) cos^2(Lambda_LE), as the leading-edge radius and detached-shock terms already use; Cp_max is then the exact isentropic / Rayleigh pitot coefficient, because upstream's polynomial jumps 0.5% at M = 1. The freestream bound is 19% higher at M 2 on Kinsel's 53.6 deg edge and binds on 45 deg plate bevels from M 1.45. Hoerner (p. 18-16) confirms the cos^2 law on 60 and 70 deg deltas at M 5-7 but cannot separate M from M_n there, and no measured drag of a thin steep bevel strip near M_n 1 was found. It is off pending the owner (corpus effect in [Model switches](#model-switches)).
+The leading-edge share's bound Cp_stag cos^2(Lambda_LE) takes Cp_stag at the freestream Mach number. By the independence principle (exact for inviscid flow past an infinite swept edge; also the basis of the yawed-cylinder analyses of Reshotko & Beckwith, NACA Report 1379, and of crossflow drag at the crossflow Mach number, Allen & Perkins, NACA Report 1048) a swept face sees the normal flow alone, so the bound would be 0.85 Cp_max(M_n) cos^2(Lambda_LE), as the leading-edge radius and detached-shock terms already use; Cp_max is then the exact isentropic / Rayleigh pitot coefficient, because upstream's polynomial jumps 0.5% at M = 1. The freestream bound is 19% higher at M 2 on Kinsel's 53.6 deg edge and binds on 45 deg plate bevels from M 1.45. Hoerner (p. 18-16) confirms the cos^2 law on 60 and 70 deg deltas at M 5-7 but cannot separate M from M_n there, and no measured drag of a thin steep bevel strip near M_n 1 was found. It is off by default (corpus effect in [Model switches](#model-switches)).
 
 **Validation of 7b-7e** (`FinThicknessWaveDragTest`, `SubsonicEdgeWedgeFaceDragTest`, `EdgeSonicAttachmentBandTest`, `NacaTn3650FinWaveDragTest`):
 - C.P. 313 exact results (rectangular wing 4 tau^2/beta and the infinite swept wing within 1.5%) and its charts (Figs. 2(d), 4(a): 9 points within 3%).
@@ -934,7 +934,7 @@ Current model, headline scoring. "Real" is the record in feet; RASAero II is its
 
 | Summary | ORP | RASAero II |
 |---|---|---|
-| Mean absolute error | 5.46% | 5.55% |
+| Mean absolute error | 5.45% | 5.55% |
 | Within ±10% | 87.5% | 95.8% |
 | Within ±5% | 50.0% | 50.0% |
 | Alphabetical train / held-out | 5.17% (mean -1.28%) / 5.74% (mean -0.12%) | |
@@ -942,7 +942,7 @@ Current model, headline scoring. "Real" is the record in feet; RASAero II is its
 
 The slow-tier gates are MAE <= 5.75%, within 10% >= 87%, within 5% >= 50%. The supersonic flights are all high except L500; the subsonic holdout flights are mostly low.
 
-**Supersonic flights against RASAero II.** On identical inputs at alpha 0 and M 2, body friction, nose wave drag and body base drag agree with RASAero II within a few percent on every supersonic file; the differences are fin-body interference (RASAero II charges about one fin friction; the RM-10 tunnel data of Report 1160 support none), rail guides (RASAero II about twice ORP; no clean data), fin-can steps, and on Kinsel the fin wave drag. RASAero II's black-box Kinsel fin wave drag peaks at 0.62 at M 1.7, where the leading edge goes sonic, and at M 2 exceeds the stagnation-pressure bound of the fin cross-section (4 × 7 in × 0.25 in, 0.45 even unswept); that is linear theory's edge-sonic peak, which Love and Hoerner say "does not come true".
+**Supersonic flights against RASAero II.** On identical inputs at alpha 0 and M 2, body friction, nose wave drag and body base drag agree with RASAero II within a few percent on every supersonic file; the differences are fin-body interference (RASAero II charges about one fin friction; the RM-10 tunnel data of Report 1160 support none), rail guides (RASAero II about twice ORP; no clean data), fin-can steps, and on Kinsel the fin wave drag. RASAero II's reported Kinsel fin wave drag peaks at 0.62 at M 1.7, where the leading edge goes sonic, and at M 2 exceeds the stagnation-pressure bound of the fin cross-section (4 × 7 in × 0.25 in, 0.45 even unswept); that is linear theory's edge-sonic peak, which Love and Hoerner say "does not come true".
 
 ### Corpus Monte Carlo
 

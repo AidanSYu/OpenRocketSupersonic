@@ -8,7 +8,7 @@ sounding-rocket work, where upstream OpenRocket's subsonic Barrowman theory and 
 around Mach 2 to 3.6) stop being reliable.
 
 OpenRocket Plus is **not** an official OpenRocket release and is not endorsed by the OpenRocket project. Please
-report problems with this fork [here](https://github.com/AidanSYu/openrocketsupersonic/issues), not to the
+report problems with this fork [here](https://github.com/AidanSYu/openrocket-plus/issues), not to the
 upstream developers.
 
 ## How it differs from OpenRocket
@@ -39,7 +39,7 @@ The models are validated against flight data and published wind-tunnel and range
 includes a 24-flight apogee benchmark (SimVReal) and a sounding-rocket corpus. **This is a beta.** At the last
 full run (2026-10-15):
 
-- On the 24-flight benchmark the mean absolute apogee error is 5.46% (RASAero II: 5.55% on the same
+- On the 24-flight benchmark the mean absolute apogee error is 5.45% (RASAero II: 5.55% on the same
   flights); 87.5% of flights are within 10% and 50% within 5%. Each flight is flown in the launch-site
   atmosphere its RASAero file defines, and the 16 barometric records are compared as the reading of a
   standard-atmosphere altimeter, not as a geometric height. Earlier, lower figures were measured in
@@ -109,3 +109,5 @@ and Materials Science). To cite this work, see [CITATION.cff](CITATION.cff).
 
 OpenRocket Plus is free software under the [GNU General Public License, version 3](LICENSE.TXT), the same license
 as OpenRocket. Based on OpenRocket (openrocket.info), GPLv3.
+
+OpenRocket: Copyright (C) 2007-2025 Sampo Niskanen and others. OpenRocket Plus changes: Copyright (C) 2026 Aidan Yu.
