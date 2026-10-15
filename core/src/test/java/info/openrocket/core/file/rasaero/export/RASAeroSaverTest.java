@@ -5,7 +5,6 @@ import com.google.inject.Guice;
 import com.google.inject.Injector;
 import com.google.inject.Module;
 import com.google.inject.Provider;
-import com.google.inject.util.Modules;
 import info.openrocket.core.ServicesForTesting;
 import info.openrocket.core.database.ComponentPresetDao;
 import info.openrocket.core.database.ComponentPresetDatabase;
@@ -18,8 +17,6 @@ import info.openrocket.core.file.DocumentLoadingContext;
 import info.openrocket.core.file.GeneralRocketLoader;
 import info.openrocket.core.file.RocketLoadException;
 import info.openrocket.core.file.rasaero.importt.RASAeroLoader;
-import info.openrocket.core.l10n.DebugTranslator;
-import info.openrocket.core.l10n.Translator;
 import info.openrocket.core.logging.ErrorSet;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.plugin.PluginModule;
@@ -56,13 +53,14 @@ public class RASAeroSaverTest {
 
         Module pluginModule = new PluginModule();
 
-        Module debugTranslator = new AbstractModule() {
-            @Override
-            protected void configure() {
-                bind(Translator.class).toInstance(new DebugTranslator(null));
-            }
-        };
-
+        // Keep the real (English) translator of ServicesForTesting. Do not install a
+        // DebugTranslator here: the RASAero export classes capture their translator in static
+        // fields when they are first loaded, so the translator in force is whichever one was
+        // installed by the first test class in this JVM to touch the exporter (e.g.
+        // RASAeroCDX1FieldsRoundTripTest), not necessarily this one. A DebugTranslator also
+        // makes the warning counts meaningless: it formats e.g. "Stage %s has no motor" as the
+        // bare key, so the warnings for different stages or components collapse into one entry
+        // of the WarningSet.
         Module dbOverrides = new AbstractModule() {
             @Override
             protected void configure() {
@@ -71,8 +69,7 @@ public class RASAeroSaverTest {
             }
         };
 
-        Injector injector = Guice.createInjector(Modules.override(applicationModule).with(debugTranslator),
-                pluginModule, dbOverrides);
+        Injector injector = Guice.createInjector(applicationModule, pluginModule, dbOverrides);
         Application.setInjector(injector);
     }
 
@@ -85,7 +82,9 @@ public class RASAeroSaverTest {
             ErrorSet errors = new ErrorSet();
             String result = new RASAeroSaver().marshalToRASAero(originalDocument, warnings, errors);
 
-            assertEquals(3, warnings.size(), " incorrect amount of RASAero export warnings");
+            // Expected warnings: the unsupported shock cord, the launch lug instance count, and
+            // the stage without a motor (the test's motor database is empty).
+            assertEquals(3, warnings.size(), () -> " incorrect amount of RASAero export warnings: " + warnings);
             assertEquals(0, errors.size(), " incorrect amount of RASAero export errors");
 
             // Write to .CDX1 file
@@ -141,7 +140,9 @@ public class RASAeroSaverTest {
             ErrorSet errors = new ErrorSet();
             String result = new RASAeroSaver().marshalToRASAero(originalDocument, warnings, errors);
 
-            assertEquals(2, warnings.size(), " incorrect amount of RASAero export warnings");
+            // Expected warnings: the unsupported shock cord, and one "has no motor" warning per
+            // stage (Dart, Booster; the test's motor database is empty).
+            assertEquals(3, warnings.size(), () -> " incorrect amount of RASAero export warnings: " + warnings);
             assertEquals(0, errors.size(), " incorrect amount of RASAero export errors");
 
             // Write to .CDX1 file
@@ -178,7 +179,10 @@ public class RASAeroSaverTest {
             ErrorSet errors = new ErrorSet();
             String result = new RASAeroSaver().marshalToRASAero(originalDocument, warnings, errors);
 
-            assertEquals(2, warnings.size(), " incorrect amount of RASAero export warnings");
+            // Expected warnings: five unsupported internal components (tube coupler, shock cord,
+            // bulkhead, centering ring, inner tube), and one "has no motor" warning per stage
+            // (three stages; the test's motor database is empty).
+            assertEquals(8, warnings.size(), () -> " incorrect amount of RASAero export warnings: " + warnings);
             assertEquals(0, errors.size(), " incorrect amount of RASAero export errors");
 
             // Write to .CDX1 file
