@@ -1,5 +1,5 @@
 ---
-title: 'OpenRocket-Plus: Open-Source Supersonic Aerodynamic Extensions for Rocket Trajectory Simulation'
+title: 'OpenRocket Plus: Open-Source Supersonic Aerodynamic Extensions for Rocket Trajectory Simulation'
 tags:
   - aerodynamics
   - rockets
@@ -15,33 +15,36 @@ authors:
 affiliations:
   - name: Department of Mechanical Engineering & Materials Science, Duke University
     index: 1
-date: 3 June 2026
+date: 15 October 2026
 bibliography: paper.bib
 license: GPL-3.0
-repository-code: 'https://github.com/AidanSYu/openrocketsupersonic'
+repository-code: 'https://github.com/AidanSYu/OpenRocket-Plus'
 ---
 
 # Summary
 
-OpenRocket-Plus extends OpenRocket [@niskanen2009] with a physics-based
+OpenRocket Plus extends OpenRocket [@niskanen2009] with a physics-based
 supersonic aerodynamic model suite, enabling six-degree-of-freedom trajectory
 simulation of high-power and research rockets into the supersonic regime. The
 original OpenRocket aerodynamic core is built on the Barrowman slender-body
 method [@barrowman1967], which assumes subsonic, shock-free flow and becomes
-progressively inaccurate above approximately Mach 0.8. OpenRocket-Plus adds a
+progressively inaccurate above approximately Mach 0.8. OpenRocket Plus adds a
 shock-geometry pre-pass and a set of compressible-flow component models — shock
 relations, wave drag, base drag, and compressible skin friction — to the same
 well-structured Java codebase, while preserving full backward compatibility with
 existing `.ork` design files and the familiar trajectory simulator. The fork is
 developed with the goal of eventual integration into upstream OpenRocket.
 
-The accompanying research article [@yu2026jsr] reports the scientific validation:
-integrated flight prediction reaches statistical parity with the commercial
-baseline RASAero II [@rogers2015] on an externally selected 25-flight corpus
-spanning Mach 0.54–4.33. This software paper describes the artifact itself — its
-architecture, installation, testing, and extensibility — and refers the reader
-to the companion paper [@yu2026jsr] and to the open Rocket Flight Database
-[@rfd_zenodo] for the underlying science and ground-truth data.
+Integrated flight prediction is comparable in accuracy to the commercial tool
+RASAero II [@rogers2015]. On a benchmark of 24 high-power rocket flights with
+recorded apogees (up to Mach 3.6), the mean absolute apogee error is 5.45%,
+against 5.55% for RASAero II on the same flights. On RASAero II's own published
+apogee-accuracy table, the 31 flights that can be modelled from published rocket
+files give a mean absolute error of 6.03%, against 6.06% for RASAero II's
+published predictions. This software paper describes the artifact itself — its
+architecture, installation, testing, and extensibility. The models and every
+validation figure are documented, with references, in the repository's
+`SUPERSONIC_MODELING.md`.
 
 # Statement of Need
 
@@ -71,7 +74,7 @@ class of work but is closed-source, Windows-only, and cannot be extended or
 independently audited. Recent open-source aerospace tooling [@quintart2025] and
 amateur-supersonic studies underscore the demand for inspectable, reproducible
 simulation, yet no open-source tool currently couples six-degree-of-freedom
-trajectory simulation with validated supersonic aerodynamics. OpenRocket-Plus
+trajectory simulation with validated supersonic aerodynamics. OpenRocket Plus
 fills that gap.
 
 # State of the Field
@@ -87,19 +90,19 @@ Table 1 summarizes the aerodynamic capabilities of the principal tools.
 | RocketPy | Yes (6-DOF) | No (Barrowman) | Yes |
 | Digital DATCOM | No | Yes (empirical) | No |
 | OpenFOAM / SU2 | No | Yes (CFD) | Yes |
-| **OpenRocket-Plus** | **Yes (6-DOF)** | **Yes** | **Yes** |
+| **OpenRocket Plus** | **Yes (6-DOF)** | **Yes** | **Yes** |
 
 Missile DATCOM and the Aeroprediction lineage [@sooy2005] provide many of the
 same empirical methods but require specialist expertise and produce coefficient
 tables rather than integrated trajectories. Full CFD codes such as OpenFOAM or
 SU2 resolve supersonic flows in detail but are impractical for iterative vehicle
-design or routine flight simulation. OpenRocket-Plus uniquely combines
+design or routine flight simulation. OpenRocket Plus uniquely combines
 six-degree-of-freedom trajectory simulation, supersonic aerodynamics, and a
 fully open, extensible codebase.
 
 # Software Design
 
-OpenRocket-Plus is written in Java and built within OpenRocket's multi-module
+OpenRocket Plus is written in Java and built within OpenRocket's multi-module
 Gradle project (a core simulation library plus a Swing UI). The aerodynamic
 pipeline follows the original Barrowman pattern — an orchestrating
 `BarrowmanCalculator` delegates to per-component calculators — extended by a
@@ -125,7 +128,7 @@ factors, and drag coefficients. The pre-pass is best understood as an
 architectural seam that supplies correct local flow to the supersonic component
 models; its contribution to integrated apogee is small (the dominant apogee
 driver is base drag), but its local-flow fidelity is what makes the downstream
-supersonic models physically consistent [@yu2026jsr].
+supersonic models physically consistent.
 
 The principal component models are: a complete oblique/normal-shock and
 Prandtl–Meyer package [@naca1135]; Taylor–Maccoll exact wave drag for conical
@@ -161,7 +164,7 @@ CFD or wind-tunnel data for a specific vehicle.
 
 # Installation and Use
 
-OpenRocket-Plus builds with the bundled Gradle wrapper and requires a Java 17+
+OpenRocket Plus builds with the bundled Gradle wrapper and requires a Java 17+
 JDK. The graphical application launches with `./gradlew run`; a runnable
 distribution is produced with `./gradlew :swing:build`. Existing OpenRocket
 `.ork` design files open unchanged, and the supersonic models engage
@@ -176,86 +179,86 @@ and usage instructions are maintained in the repository README.
 Each aerodynamic model is an independently testable Java class with an explicit
 Mach validity range, and the supersonic suite is covered by a dedicated set of
 JUnit tests (the broader project ships a large existing OpenRocket test suite).
-The fast core test tier runs in roughly half a minute via `./gradlew :core:test`;
-heavier statistical and parameter-sweep tiers are opt-in through Gradle
-properties. Each model carries claim-by-claim checks against a primary reference,
-and open heuristic and geometry-family gaps are explicitly classified rather than
-silently treated as closed.
+The default test tier runs with `./gradlew :core:test`; the heavier validation
+benchmarks (`-Pslow`) and parameter sweeps (`-Psweeps`) are opt-in through Gradle
+properties. Each model carries checks against a primary reference, and open
+gaps are listed as known limitations rather than treated as closed. The flight
+benchmark's rocket and motor files are third-party RASAero II files and are not
+redistributed; the flight table (measured apogees, record types and RASAero II
+predictions) is in the repository, and the corpus tests run when a local copy of
+the files is supplied through the `ORP_VALIDATION_DATA` setting and are skipped
+otherwise.
 
-Table 3 lists representative component benchmarks; the metrics, references, and
-their honest interpretation are documented in full in the companion research
-article [@yu2026jsr].
+Table 3 lists representative component benchmarks; the full list, with the test
+class that checks each row, is in `SUPERSONIC_MODELING.md`.
 
 **Table 3. Representative component-level benchmarks.**
 
 | Subsystem | Reference | Metric | Value |
 |-----------|-----------|--------|-------|
-| Oblique/normal-shock relations | NACA 1135 [@naca1135] | max err | < 0.01% |
-| Taylor–Maccoll cone | Cone tables [@taylormaccoll1933] | max shock-angle rel err | 0.825% |
-| Nose/body wave drag (5 shapes) | NACA RM A52H28 [@a52h28] | MAE | 0.029 |
+| Normal/oblique shock, Prandtl–Meyer, Taylor–Maccoll | NACA 1135 [@naca1135] | max err | < 0.1% |
+| Nose/body foredrag (5 shapes, 25 points) | NACA RM A52H28 [@a52h28] | MAE | 0.024 |
 | Base drag, turbulent | NACA TN 3393 [@chapman1955] | MAPE | 15.9% |
 | Base drag, laminar (Chapman) | NACA TN 3393 [@chapman1955] | MAPE | 4.4% |
-| Fin wave drag (DATCOM 4.1.5.1) | NACA TN 3650 [@ulmann1956] | MAPE | 21% |
-| Fin $C_{N\alpha}$ (M 0.6–5.82) | NASA TM X-653 [@nielsen1962] | MAPE | 6.84% |
-| Fin $x_{CP}/d$ (M 0.6–5.82) | NASA TM X-653 [@nielsen1962] | MAPE | 7.11% |
-| Basic Finner total drag (M 1.08–4.30) | ADA636861 [@dupuis1997] | MAPE | 11.8% |
-| Hypersonic cone foredrag (M 6.5–17.2) | DTIC AD0487365 [@grabow1965] | MAPE | 19.7% |
+| 60° delta-wing drag, free flight (6% wings) | NACA TN 3650 [@ulmann1956] | mean err | 13.2% |
+| Basic Finner zero-yaw drag (M 1.08–4.30) | ADA636861 [@dupuis1997] | MAPE | 7.5% |
+| Basic Finner $C_{N\alpha}$ | ADA636861 [@dupuis1997] | err | 3.6% |
+| Basic Finner pitch damping | ADA636861 [@dupuis1997] | MAPE | 20.1% |
+| Hypersonic cone drag (M 6.5–17.2) | DTIC AD0487365 [@grabow1965] | MAPE | 14.7% |
 
-![Nose/body wave-drag coefficient versus Mach number for five nose shapes, comparing OpenRocket-Plus against NACA RM A52H28 wind-tunnel data. The headline accuracy metric is the aggregate mean absolute error, MAE = 0.029; the corresponding MAPE of 29.3% is inflated by the small absolute drag values of the power-law and Haack shapes and is reported here only for context.](figures/naca_rm_a52h28_validation.png)
-
-The shock solver matches NACA 1135 tabular values to better than 0.01% across the
-supersonic range. Nose/body wave drag is validated on five distinct nose shapes
-with an aggregate MAE of 0.029 (the headline metric); the corresponding MAPE of
-29.3% is a small-denominator artifact for the low-drag power-law and Haack shapes
-and is not used as the headline figure. Fin aerodynamics validated against NASA
-TM X-653 (M 0.6–5.82) give $C_{N\alpha}$ MAPE 6.84% and center-of-pressure MAPE
-7.11%. The Basic Finner free-flight range benchmark (total-drag MAPE 11.8%, M
-1.08–4.30) [@dupuis1997] is a stringent test because it includes manufacturing
-variation, sabot effects, and base-flow unsteadiness absent from wind-tunnel
-pressure data. The hypersonic cone-foredrag benchmark (MAPE 19.7%, 11 points,
-M 6.5–17.2) [@grabow1965] establishes the upper Mach extent of *component-level*
-validation.
+The gas-dynamics relations match NACA 1135 tabular values to better than 0.1%.
+Nose/body foredrag is validated on five distinct nose shapes with an aggregate
+mean absolute error of 0.024 in drag coefficient; a percentage error is not used
+as the headline here because the low-drag power-law and Haack shapes have small
+absolute values. The Basic Finner free-flight range benchmark [@dupuis1997]
+(zero-yaw drag MAPE 7.5% over M 1.08–4.30, normal-force slope within 3.6%) is a
+stringent test because it includes manufacturing variation, sabot effects, and
+base-flow unsteadiness absent from wind-tunnel pressure data. The hypersonic
+cone-drag benchmark (MAPE 14.7%, 11 points, M 6.5–17.2) [@grabow1965]
+establishes the upper Mach extent of *component-level* validation.
 
 # Scope of Validation
 
-The companion research article [@yu2026jsr] validates integrated flight
-prediction to **Mach 4.33** on an externally selected 25-flight corpus
-(Mach 0.54–4.33; released as the Rocket Flight Database [@rfd_zenodo] under
-CC-BY-4.0), reporting **statistical parity** with the version-locked RASAero II
-baseline — parity, **not** superiority. See that article for the full
-statistics, hypothesis test, and confidence intervals.
+Integrated flight prediction is checked against recorded apogees. On 24
+high-power rocket flights selected by the RASAero II author (barometric, GPS,
+optical-track and accelerometer records, up to Mach 3.6), the mean absolute
+apogee error is **5.45%**, against **5.55%** for RASAero II on the same flights;
+87.5% of flights are within 10% and 50% within 5%. Each flight is flown in the
+launch-site atmosphere its rocket file defines, and barometric records are
+compared as the reading of a standard-atmosphere altimeter. The two-stage MESOS
+flight to 293,000 ft (Mach 4.2) is predicted within 2%. As a hold-out check, with
+no model constant chosen from it, RASAero II's own published apogee-accuracy
+table was reproduced: on the 31 of its 36 flights that can be modelled from
+published rocket files, the mean absolute error is **6.03%**, against **6.06%**
+for RASAero II's published predictions. These results show comparable accuracy,
+**not** superiority.
 
-*Component* benchmarks extend higher in Mach than the integrated flight set: the
-cone-foredrag check reaches **Mach 17.2** (Table 3). Separately, an
-**exploratory** high-Mach demonstration runs roughly twenty historical
-sounding-rocket flights and shows that the method *can reach* Mach 7 within ±7%
-on well-characterized vehicles (e.g., Black Brant VB at Mach 7.22), while
-motor- and geometry-reconstruction uncertainty dominates on poorly documented
-historical flights. That exploratory set is reported in full in [@yu2026jsr]
-and is explicitly **not** a validation headline; OpenRocket-Plus is presented as
-flight-validated to Mach 4.33 and component-validated to Mach 17.2.
+*Component* benchmarks extend higher in Mach than the flight set: the cone-drag
+check reaches **Mach 17.2** (Table 3). Historical sounding-rocket flights
+reconstructed from NASA and NACA reports are a further, harder test, because
+their thrust curves and geometry must themselves be reconstructed: the 12 scored
+solid-motor flights (Nike-Apache, Nike-Deacon, Nike-Cajun) average 4.7% apogee
+error, while a 7-flight set with less complete documentation averages 17.3%.
+These sounding-rocket results are reported as supporting evidence, not as a
+validation headline.
 
 # Limitations
 
 Documented limitations include: the transonic band (M 0.8–1.3), the most
 challenging regime for all comparable tools and the disclosed weakness here;
-elevated MAPE for the low-drag power-law and Haack noses, where small absolute
-values amplify percentage error (the MAE of 0.029 is the meaningful metric);
-pitch-damping ($C_{mq}$) dynamic-stability derivatives, held at a lower
-confidence tier (the transonic augmentation overshoots reference CFD), affecting
-predicted coning but not apogee; and high-fineness slender-body pressure drag that
-decays toward zero above Mach 5, producing a quantified positive apogee bias on
-high-L/D hypersonic flights (documented as ongoing work). Real-gas dissociation
-chemistry above roughly Mach 7 is not modeled. The full statistical treatment,
-including the in-sample disclosure for two base-drag scale constants and a
-decontaminated prospective holdout demonstrating generalization, is given in the
-companion article [@yu2026jsr].
+elevated percentage errors for the low-drag power-law and Haack noses, where small
+absolute values amplify percentage error (the mean absolute error of 0.024 is the
+meaningful metric); transonic pitch damping, which is high near M 1.05–1.3
+against the Basic Finner range data, affecting predicted coning but not apogee;
+and hypersonic coast drag, which falls 15–32% short of reconstructed Nike-Apache
+coast data at M 6–8. Real-gas dissociation chemistry above roughly Mach 7 is not
+modeled. A few drag constants were sized against flight-corpus residuals; each is
+listed, with its effect on the benchmark, in `SUPERSONIC_MODELING.md`.
 
 # Research impact statement
 
-OpenRocket-Plus is the simulation engine behind the integrated supersonic
-flight-validation study reported in the companion article [@yu2026jsr] and the
-openly released Rocket Flight Database [@rfd_zenodo]. By extending the widely
+OpenRocket Plus is the simulation engine behind the openly released Rocket
+Flight Database [@rfd_zenodo]. By extending the widely
 adopted OpenRocket simulator into the supersonic regime, it makes reproducible,
 inspectable supersonic trajectory analysis — previously available to this user
 community only through the closed-source RASAero II — accessible to high-power
