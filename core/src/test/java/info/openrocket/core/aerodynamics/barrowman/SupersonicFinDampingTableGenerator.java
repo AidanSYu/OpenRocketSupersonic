@@ -27,8 +27,9 @@ public class SupersonicFinDampingTableGenerator {
 	static final int MIN_SPAN = 8;
 	static final int MAX_SPAN = 300;
 
-	private static final String[] NAMES = { "TQ0", "PL", "PM", "GL", "GM" };
+	private static final String[] NAMES = { "XCP", "TQ0", "PL", "PM", "GL", "GM" };
 	private static final String[] DOCS = {
+			"x_cp: the steady center of pressure in root chords behind the root leading edge",
 			"x_cp^2 - F1q / F0: the pitch-rate moment about the root leading edge, less the strip value",
 			"P_L = (F0q - F1) / F0", "P_M = (F1q - F2) / F0", "G_L = (Q_L - P_L) / (beta A)^2",
 			"G_M = (Q_M - P_M) / (beta A)^2" };
@@ -72,8 +73,8 @@ public class SupersonicFinDampingTableGenerator {
 					for (int ia = 0; ia < aTan.length; ia++) {
 						StringBuilder sb = new StringBuilder("\t\t\t\t\t{ ");
 						for (int i = 0; i < betaA.length; i++) {
-							// functions(): { xcp, Tq0, PL, PM, GL, GM, beta CNa / 4 }
-							sb.append(String.format(Locale.ROOT, "%.5f", res.get(k++)[q + 1]));
+							// functions(): { xcp, Tq0, PL, PM, GL, GM, beta CNa / 4 }, in NAMES order
+							sb.append(String.format(Locale.ROOT, "%.5f", res.get(k++)[q]));
 							sb.append(i < betaA.length - 1 ? ", " : " },");
 						}
 						w.println(sb);

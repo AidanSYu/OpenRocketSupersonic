@@ -207,6 +207,68 @@ public class CampaignFoundRegressionTest {
 		assertTrue(w[0] < 0.01 && w[1] < 0.01, () -> "seed " + seed + " CNa step " + w[0] + " Cmq step " + w[1]);
 	}
 
+	/**
+	 * Largest Cmq over a Mach sweep at alpha 0 (it must stay negative: damping) and the largest
+	 * relative change of Cmq between adjacent points, {max Cmq, worst step, Mach of max Cmq}.
+	 */
+	private static double[] cmqSweep(long seed, double machA, double machB, double step) {
+		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);
+		AeroProbe probe = new AeroProbe(b.rocket.getSelectedConfiguration());
+		double[] out = { Double.NEGATIVE_INFINITY, 0, Double.NaN };
+		AeroProbe.Sample prev = null;
+		int n = (int) Math.round((machB - machA) / step);
+		for (int i = 0; i <= n; i++) {
+			AeroProbe.Sample s = probe.eval(Math.round((machA + i * step) * 1e6) / 1e6, 0, 0);
+			if (s.cmq > out[0]) {
+				out[0] = s.cmq;
+				out[2] = s.mach;
+			}
+			if (prev != null) {
+				out[1] = Math.max(out[1],
+						Math.abs(s.cmq - prev.cmq) / Math.max(Math.abs(s.cmq), Math.abs(prev.cmq)));
+			}
+			prev = s;
+		}
+		return out;
+	}
+
+	/**
+	 * Fuzz round 8 (144,000 rockets, after the linear-theory pitch damping of lane P): free-form
+	 * and elliptical fin sets that straddle the CG anti-damped near M 1.1 (seed 25003295: Cmq -0.69
+	 * at M 1.076, +1.76 at M 1.100, -2.1 at M 1.112, with a kink at M 1.1). The linear-theory
+	 * pitch-rate terms (SupersonicFinDamping) are a quadratic in the pitch centre that is negative
+	 * everywhere only together with the strip term at the planform's own linear-theory center of
+	 * pressure; the strip term used Barrowman's mean-chord CP, 0.2-0.3 root chords from that of the
+	 * taper-0 trapezoid these planforms are read as, and the cross term turned the quadratic
+	 * positive for a pitch centre inside the chord. The chord terms now take the pitch centre's
+	 * distance from the CP the strip term uses.
+	 */
+	@ParameterizedTest
+	@ValueSource(longs = { 25003295, 25005361, 27010320, 27010385, 27033818, 27036769, 27024695 })
+	void finsStraddlingTheCGDampNearMach1(long seed) {
+		double[] r = cmqSweep(seed, 0.9, 1.4, 0.002);
+		assertTrue(r[0] < 0, () -> "seed " + seed + " Cmq " + r[0] + " at M " + r[2]);
+		assertTrue(r[1] < 0.02, () -> "seed " + seed + " Cmq step " + r[1]);
+	}
+
+	/**
+	 * Fuzz round 8: long rockets with a blunt-truncated nose anti-damped at hypersonic Mach (seeds
+	 * 26008857 from M 6.45, 25042221 from M 9.48). The slender-body apparent mass of the body tubes
+	 * ahead of the CG (+270 and +1490, at any supersonic Mach) took the cross-flow mass rho S of the
+	 * full cross-section, while the model's nose lift is that of the annulus only (the flat face
+	 * carries none), so half of the tube term, the reaction to the forebody lift, was unbalanced;
+	 * the fin damping falls as 1 / beta and crossed it. The tube's cross-flow mass is now the one
+	 * the modelled forebody lift put into the stream (Munk's momentum theorem).
+	 */
+	@ParameterizedTest
+	@ValueSource(longs = { 26008857, 25042221 })
+	void bluntNosedBodiesDampAtHypersonicMach(long seed) {
+		double[] r = cmqSweep(seed, 1.1, 10.0, 0.01);
+		assertTrue(r[0] < 0, () -> "seed " + seed + " Cmq " + r[0] + " at M " + r[2]);
+		double[] fine = cmqSweep(seed, 6.3, 6.6, 0.002);
+		assertTrue(fine[1] < 0.02, () -> "seed " + seed + " Cmq step " + fine[1]);
+	}
+
 	/** Largest relative change of CD between adjacent points of a Mach sweep at alpha 0. */
 	private static double worstCDStep(long seed, double machA, double machB, double step) {
 		RandomRocketFactory.Built b = RandomRocketFactory.build(seed);

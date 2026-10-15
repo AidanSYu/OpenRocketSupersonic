@@ -61,6 +61,57 @@ public class SupersonicFinDampingTest {
 		assertTrue(worst < 0.02, "worst " + at);
 	}
 
+	/**
+	 * Linear theory damps in pitch rate about every pitch centre: per 2 C_N,alpha (c_r / d)^2 the q
+	 * derivative -(x_cp - x_p)^2 + T_q0 + P_L x_p is a quadratic in x_p whose largest value
+	 * T_q0 + P_L x_cp + P_L^2 / 4 must be negative (the pitch-rate moment about x_p is minus the
+	 * pressure drag of the planform cambered to the downwash q (x - x_p), which is not negative;
+	 * Heaslet &amp; Spreiter, NACA Report 1119; R. T. Jones, J. Aeronaut. Sci. 18, 1951). Checked on
+	 * the interpolated table well between and beyond its nodes, and for the chord terms taken about
+	 * a model center of pressure away from the table's own: the shift moves the quadratic without
+	 * changing its peak.
+	 */
+	@Test
+	void pitchRateTermDampsForEveryPitchCentre() {
+		double worst = Double.NEGATIVE_INFINITY;
+		String at = "";
+		for (double taper = 0; taper <= 1.2; taper += 0.05) {
+			for (double aTan = 0; aTan <= 9; aTan += 0.25) {
+				for (double betaA = 0.05; betaA <= 25; betaA *= 1.15) {
+					double[] f = SupersonicFinDamping.functions(betaA, aTan, taper);
+					double peak = f[0] + f[1] * f[5] + f[1] * f[1] / 4;
+					if (peak > worst) {
+						worst = peak;
+						at = String.format("taper %.2f A tan %.2f beta A %.3f", taper, aTan, betaA);
+					}
+				}
+			}
+		}
+		assertTrue(worst < -0.02, "largest pitch-rate quadratic " + worst + " at " + at);
+
+		// A free-form fin read as a taper-0 trapezoid with its strip CP 0.25 root chords behind the
+		// trapezoid's: strip plus chord term about any pitch centre stays damping
+		double beta = 0.4583;
+		double aspect = 1.134;
+		double xcpModel = SupersonicFinDamping.functions(beta * aspect, 0.4067, 0)[5] + 0.25;
+		for (double xp = -3; xp <= 3; xp += 0.01) {
+			double[] t = SupersonicFinDamping.chordTerms(beta, aspect, 0.4067, 0, xp, xcpModel);
+			double q = -(xcpModel - xp) * (xcpModel - xp) + t[0];
+			final double x = xp;
+			assertTrue(q < 0, () -> "pitch-rate term " + q + " at x_p " + x);
+		}
+	}
+
+	/** With the table's own center of pressure the CP-relative chord terms are the plain ones. */
+	@Test
+	void chordTermsAboutTheTableCPAreThePlainOnes() {
+		double[] f = SupersonicFinDamping.functions(1.7, 1.3, 0.35);
+		double[] plain = SupersonicFinDamping.chordTerms(1.7 / 2.1, 2.1, 1.3, 0.35, -2.4);
+		double[] cp = SupersonicFinDamping.chordTerms(1.7 / 2.1, 2.1, 1.3, 0.35, -2.4, f[5]);
+		assertEquals(plain[0], cp[0], 1e-12);
+		assertEquals(plain[1], cp[1], 1e-12);
+	}
+
 	/** Large beta A: the two-dimensional values T_q0 = -1/12 and P = 0 (Garrick & Rubinow). */
 	@Test
 	void largeBetaAIsTwoDimensional() {
@@ -71,6 +122,8 @@ public class SupersonicFinDampingTest {
 		// (beta A)^2 G -> Q: 1/2 for the lift, 1/3 for the moment
 		assertEquals(0.5, 400 * f[3], 0.03);
 		assertEquals(1.0 / 3, 400 * f[4], 0.03);
+		// and the center of pressure at the midchord
+		assertEquals(0.5, f[5], 0.01);
 	}
 
 	/** The interpolated table against fresh Mach-box solutions between its nodes. */
