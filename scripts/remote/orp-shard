@@ -1,7 +1,7 @@
 #!/bin/bash
 # Run one Gradle :core:test invocation split across several remote build hosts at once.
 #
-#   ORP_SHARD_HOSTS="studio:1.0 m1:0.8" orp-shard <checkout-dir> [extra gradle args, e.g. -Pslow]
+#   ORP_SHARD_HOSTS="buildhost:1.0 buildhost2:0.8" orp-shard <checkout-dir> [extra gradle args, e.g. -Pslow]
 #
 # ORP_SHARD_HOSTS lists ssh hosts, each optionally with a relative per-core speed (default
 # 1.0). Per-host fork counts and ssh options come from orp-remote's ORP_<HOST>_* variables
@@ -15,7 +15,7 @@
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 src=$(cd "$1" && pwd); shift
-hosts=${ORP_SHARD_HOSTS:?set ORP_SHARD_HOSTS, e.g. \"studio:1.0 m1:0.8\"}
+hosts=${ORP_SHARD_HOSTS:?set ORP_SHARD_HOSTS, e.g. \"buildhost:1.0 buildhost2:0.8\"}
 results=${ORP_SHARD_OUT:-$src/build/remote-results/shard}
 timings=${ORP_SHARD_TIMINGS:-$src/build/remote-results/timings}
 mkdir -p "$timings"

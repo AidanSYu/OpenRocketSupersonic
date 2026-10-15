@@ -120,5 +120,26 @@ docs/build
 **/GEMINI.md
 **/.claude
 
-# USAF DATCOM full scan (>100 MiB); GitHub blocks commits containing this blob
+# Large third-party reference scans are kept outside the repository
 **/USAF STABILITY AND CONTROL DATCOM*.pdf
+paper/data/pdf/**/*.pdf
+paper/data/png/*_figs/
+paper/data/ork/sounding_rockets/_extraction_tmp/
+simvreal/Docs/*.pdf
+
+# Local tooling output
+/build-remote/
+**/remote-results/
+
+# Editor/AI assistant state (beyond the CLAUDE.md/AGENTS.md/GEMINI.md/.claude entries above)
+**/.codex/
+**/.cursor/
+**/.gemini/
+**/.aider*
+**/.windsurf/
+
+# Backups and merge leftovers
+*.orig
+*.rej
+*.bak
+*.swp

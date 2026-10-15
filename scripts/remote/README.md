@@ -15,9 +15,9 @@ Hosts are ssh destinations (aliases from `~/.ssh/config` work). Configure them w
 environment variables, using the upper-cased host name:
 
 ```sh
-export ORP_STUDIO_FORKS=20 ORP_STUDIO_HEAP=6g ORP_STUDIO_JAVA='$HOME/.jdks/jdk-17/Contents/Home'
-export ORP_M1_SSH='-J studio' ORP_M1_FORKS=16 ORP_M1_HEAP=3g ORP_M1_OFFLINE=1
-export ORP_SHARD_HOSTS='studio:1.0 m1:0.8'     # host:relative core speed
+export ORP_BUILDHOST_FORKS=20 ORP_BUILDHOST_HEAP=6g ORP_BUILDHOST_JAVA='$HOME/.jdks/jdk-17/Contents/Home'
+export ORP_BUILDHOST2_SSH='-J buildhost' ORP_BUILDHOST2_FORKS=16 ORP_BUILDHOST2_HEAP=3g ORP_BUILDHOST2_OFFLINE=1
+export ORP_SHARD_HOSTS='buildhost:1.0 buildhost2:0.8'     # host:relative core speed
 scripts/remote/orp-shard . -Pslow
 ```
 
