@@ -107,9 +107,11 @@ public class BarrowmanCalculatorConsistencyTest {
 	 * Up to M 0.8 the applied pitch damping is the strip-theory sum over the per-component lift with
 	 * Cm_alpha-dot = 0.4 Cmq. From M 1.1 it is the strip sum plus the supersonic linear-theory
 	 * terms, recomputed here independently from the geometry: for the fins
-	 * 2 CNa (c_r / d)^2 times the {@link SupersonicFinDamping} chord terms at the pitch centre, for
-	 * the body tubes the slender-body apparent mass -4 integral S (x - x_m) dx / (A_ref d^2) in both
-	 * Cmq and Cm_alpha-dot (integrated here from the component radii).
+	 * 2 CNa (c_r / d)^2 times the {@link SupersonicFinDamping} chord terms of the pitch centre's
+	 * distance from the fin CP, for the body tubes the slender-body apparent mass
+	 * -4 (S_c / S) integral S (x - x_m) dx / (A_ref d^2) in both Cmq and Cm_alpha-dot (integrated
+	 * here from the component radii), with the cross-flow area S_c = A_ref CNa_nose / 2 of the nose
+	 * lift, at most S.
 	 */
 	@Test
 	void pitchDampingDerivativeMatchesStripTheorySum() {
@@ -128,6 +130,7 @@ public class BarrowmanCalculatorConsistencyTest {
 			double d = c.getRefLength();
 			double cmq = 0;
 			double linear = 0;
+			double forebodyCNa = 0;
 			for (Map.Entry<RocketComponent, AerodynamicForces> e : analysis.entrySet()) {
 				RocketComponent comp = e.getKey();
 				if (!comp.isAerodynamic()) {
@@ -147,7 +150,7 @@ public class BarrowmanCalculatorConsistencyTest {
 					double xLE = fins.toAbsolute(new Coordinate(0))[0].getX();
 					double m = Math.max(mach, 1.1);
 					double[] t = SupersonicFinDamping.chordTerms(Math.sqrt(m * m - 1), aspect, aspect * tanLE,
-							fins.getTipChord() / root, (xcg - xLE) / root);
+							fins.getTipChord() / root, (xcg - xLE) / root, (cp.getX() - xLE) / root);
 					linear += 2 * cp.getWeight() * root * root / (d * d) * t[0];
 				} else if (comp instanceof BodyTube) {
 					info.openrocket.core.rocketcomponent.SymmetricComponent sym =
@@ -160,7 +163,12 @@ public class BarrowmanCalculatorConsistencyTest {
 						double x = (i + 0.5) * h;
 						moment += Math.PI * Math.pow(sym.getRadius(x), 2) * (x0 + x - xcg) * h;
 					}
-					linear += -4 * moment / (c.getRefArea() * d * d);
+					// cross-flow mass of the forebody lift, A_ref CNa / 2, at most the tube's own section
+					double fraction = Math.min(1, forebodyCNa * c.getRefArea()
+							/ (2 * Math.PI * Math.pow(((BodyTube) comp).getOuterRadius(), 2)));
+					linear += -4 * fraction * moment / (c.getRefArea() * d * d);
+				} else if (comp instanceof NoseCone) {
+					forebodyCNa += cp.getWeight();
 				}
 			}
 			if (mach <= 0.8) {

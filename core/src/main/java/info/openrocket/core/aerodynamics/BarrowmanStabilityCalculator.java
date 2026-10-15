@@ -126,6 +126,7 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 
 		lastConditions = null;
 		lastForces.clear();
+		bodyLiftSlope.clear();
 
 		InstanceMap imap = configuration.getActiveInstances();
 		AerodynamicForces assemblyForces = new AerodynamicForces().zero();
@@ -332,6 +333,7 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		ensureCalcMap(configuration);
 
 		WarningSet actualWarnings = (warnings != null) ? warnings : ignoreWarningSet;
+		bodyLiftSlope.clear();
 		InstanceMap instances = configuration.getActiveInstances();
 
 		Map<RocketComponent, AerodynamicForces> eachMap = new LinkedHashMap<>();
@@ -546,6 +548,9 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		double linearCmq = 0;
 		double linearCmAlphaDot = 0;
 		boolean modelled = calcObj instanceof FinSetCalc || calcObj instanceof SymmetricComponentCalc;
+		double crossFlowFraction = wLinear > 0 && comp instanceof BodyTube
+				? crossFlowAreaFraction((BodyTube) comp, conditions.getRefArea())
+				: 0;
 
 		for (InstanceContext context : contextList) {
 			AerodynamicForces instanceForces = new AerodynamicForces().zero();
@@ -572,11 +577,12 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 					double[] p = ((FinSetCalc) calcObj).getPitchDampingPlanform();
 					if (p != null) {
 						// Chord-scale fin terms, SupersonicFinDamping: 2 CNa (c_r / d)^2 times the
-						// q and alpha-dot functions at the pitch centre in root chords
+						// q and alpha-dot functions of the pitch centre's distance from the center of
+						// pressure the strip term uses, in root chords
 						double xRootLE = context.transform.transform(new Coordinate(p[0], 0, 0)).getX();
 						double chord = p[1];
 						double[] terms = SupersonicFinDamping.chordTerms(p[2], p[3], p[4], p[5],
-								(xPitch - xRootLE) / chord);
+								(xPitch - xRootLE) / chord, (cpAbs.getX() - xRootLE) / chord);
 						double scale = 2.0 * cna * chord * chord / (refLength * refLength);
 						linearCmq += scale * terms[0];
 						linearCmAlphaDot += scale * terms[1];
@@ -584,19 +590,22 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 				}
 			}
 			if (wLinear > 0 && calcObj instanceof SymmetricComponentCalc && comp instanceof BodyTube) {
-				// Slender-body apparent mass of the cylinders: a section of area S at x carries
-				// rho V S (d w / dt) per unit length, so both Cmq and Cm_alpha-dot gain
-				// -4 integral S (x - x_m) dx / (A_ref d^2) (Munk; Bryson, J. Aeronaut. Sci. 20,
-				// 1953). The strip term above is the lift on area changes; this is the part on
-				// every section. On a cylinder the incidence varies over the body length, slowly
-				// against beta r, so the quasi-cylindrical result is the slender one at any Mach;
-				// on a nose it is not: for cones the exact linear theory (Tobak & Wehrend, NACA TN
-				// 3788) falls from the slender value as beta tan(theta) grows (to 0.6 of it at
-				// beta tan(theta) = 0.4), so noses and transitions keep the strip term alone.
+				// Slender-body apparent mass of the cylinders: a section carrying the cross-flow
+				// mass m' per unit length takes V m' (d w / dx) of normal force, so both Cmq and
+				// Cm_alpha-dot gain -2 m' integral (x - x_m) dx / (rho A_ref d^2 / 2) (Munk; Bryson,
+				// J. Aeronaut. Sci. 20, 1953). The strip term above is the lift on area changes;
+				// this is the part on every section. On a cylinder the incidence varies over the
+				// body length, slowly against beta r, so the quasi-cylindrical result is the
+				// slender one at any Mach; on a nose it is not: for cones the exact linear theory
+				// (Tobak & Wehrend, NACA TN 3788) falls from the slender value as beta tan(theta)
+				// grows (to 0.6 of it at beta tan(theta) = 0.4), so noses and transitions keep the
+				// strip term alone. m' is the cross-flow mass the modelled forebody lift has put
+				// into the stream (crossFlowAreaFraction).
 				double[] vm = ((SymmetricComponentCalc) calcObj).getVolumeMoments();
-				if (vm[0] > 0) {
+				if (vm[0] > 0 && crossFlowFraction > 0) {
 					double xc = context.transform.transform(new Coordinate(vm[1] / vm[0], 0, 0)).getX();
-					double j = -4.0 * vm[0] * (xc - xPitch) / (conditions.getRefArea() * refLength * refLength);
+					double j = -4.0 * crossFlowFraction * vm[0] * (xc - xPitch)
+							/ (conditions.getRefArea() * refLength * refLength);
 					linearCmq += j;
 					linearCmAlphaDot += j;
 				}
@@ -606,6 +615,9 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		}
 
 		componentForces.setComponent(comp);
+		if (comp instanceof SymmetricComponent && !contextList.isEmpty()) {
+			bodyLiftSlope.put(comp, componentForces.getCP().getWeight() / contextList.size());
+		}
 		if (wLinear > 0) {
 			stripCmq = cmq;
 			cmq = stripCmq + wLinear * linearCmq;
@@ -616,6 +628,51 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		componentForces.setCmq(cmq);
 
 		return componentForces;
+	}
+
+	/**
+	 * Lift-curve slope (per instance) of each symmetric component evaluated so far in the current
+	 * pass, for {@link #crossFlowAreaFraction}. Components are evaluated in tree order, nose first,
+	 * so a body tube finds every active component ahead of it here.
+	 */
+	private final Map<RocketComponent, Double> bodyLiftSlope = new IdentityHashMap<>();
+
+	/**
+	 * Cross-flow area of a body tube's slender-body apparent mass as a fraction of its own
+	 * cross-section S. By Munk's momentum theorem the normal force on the body ahead of a station is
+	 * the rate at which it puts cross-flow momentum into the stream, N = rho V^2 alpha S_c, so the
+	 * cross-flow mass a cylinder carries is rho S_c with S_c = A_ref C_N,alpha / 2 summed over the
+	 * body components ahead of it (the noses, transitions and tubes of its own stack). With a pointed
+	 * nose this is S (C_N,alpha = 2 S / A_ref); a blunt-truncated nose, whose flat face carries no
+	 * lift in the model, leaves the cylinder the cross-flow mass of the annulus only. Using rho S
+	 * there credited the cylinder with momentum the modelled forebody never generated: half the
+	 * cylinder term is the reaction to the forebody's strip lift (integral (x - x_m) dx over the
+	 * cylinder = ((x_2 - x_m)^2 - (x_1 - x_m)^2) / 2), and without that lift it is left unbalanced, so a
+	 * long body ahead of the CG was anti-damped (+270 against -236 of nose strip at any supersonic
+	 * Mach on campaign seed 25042221; Cmq &gt; 0 from M 6.4 and M 9.5 where the fin damping falls as
+	 * 1 / beta, seeds 26008857 and 25042221). With the matched mass the forebody strip and the
+	 * cylinder terms are damping together for any pitch centre. The fraction is held to [0, 1]:
+	 * far down a cylinder linear theory gives the slender cross-flow mass rho S whatever lift the
+	 * nose carried in its pressure field.
+	 */
+	private double crossFlowAreaFraction(BodyTube tube, double refArea) {
+		double area = Math.PI * pow2(tube.getOuterRadius());
+		if (!(area > 0) || !(refArea > 0)) {
+			return 0;
+		}
+		double slope = 0;
+		for (SymmetricComponent c = tube.getPreviousSymmetricComponent(); c != null; c = c
+				.getPreviousSymmetricComponent()) {
+			Double s = bodyLiftSlope.get(c);
+			if (s == null) {
+				// not active in this configuration (a lower stage flying alone): its front is the nose
+				break;
+			}
+			if (Double.isFinite(s)) {
+				slope += s;
+			}
+		}
+		return MathUtil.clamp(slope * refArea / (2 * area), 0, 1);
 	}
 
 	/**
