@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <install4j version="12.0.3" transformSequenceNumber="12">
   <directoryPresets config="../../../remote/Windows-ork-Preview/src/OrkThumbnailHandler/bin/x64" />
-  <application name="OpenRocket Plus" applicationId="6672-6971-7263-4660" mediaDir="media" mediaFilePattern="${compiler:sys.shortName}_${compiler:sys.platform}" shortName="OpenRocketPlus" publisher="OpenRocket Plus" publisherWeb="https://github.com/AidanSYu/openrocket-plus" version="1.0.0-beta.1" allPathsRelative="true" convertDotsToUnderscores="false" macVolumeId="7c8778d7f1c97a20" javaMinVersion="17" javaMaxVersion="17" jdkMode="jdk" jdkName="JDK 17.0">
+  <application name="OpenRocket Plus" applicationId="6672-6971-7263-4660" mediaDir="media" mediaFilePattern="${compiler:sys.shortName}_${compiler:sys.platform}" shortName="OpenRocketPlus" publisher="OpenRocket Plus" publisherWeb="https://github.com/AidanSYu/OpenRocket-Plus" version="1.0.0-beta.1" allPathsRelative="true" convertDotsToUnderscores="false" macVolumeId="7c8778d7f1c97a20" javaMinVersion="17" javaMaxVersion="17" jdkMode="jdk" jdkName="JDK 17.0">
     <variables>
       <variable name="ISSUER_ID" value="" hidden="true" />
       <variable name="KEY_ID" value="" hidden="true" />

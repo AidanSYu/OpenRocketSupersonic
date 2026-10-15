@@ -1,17 +1,42 @@
 name: Build
 
+# Per-push/PR CI runs the default test tier plus `check` on Ubuntu only, which keeps the
+# private repository inside the free Actions minutes. The slow validation benchmarks, the
+# paper-data sweeps and the OS matrix run on demand (Actions > Build > Run workflow), and can be
+# scheduled weekly by uncommenting the schedule below once the repository is public.
+#
+# CI has no copy of the third-party validation corpus (simvreal/; see README "Validation data"),
+# so the corpus tests are skipped there and every other test runs.
+
 on:
   push:
     branches:
-      - unstable
+      - main
   pull_request:
     branches:
-      - unstable
+      - main
+  workflow_dispatch:
+    inputs:
+      all_os:
+        description: 'Full tiers on Ubuntu, Windows and macOS (otherwise Ubuntu only)'
+        type: boolean
+        default: false
+      coverage:
+        description: 'Instrument tests and enforce the JaCoCo coverage gate'
+        type: boolean
+        default: false
+  # schedule:
+  #   - cron: '0 6 * * 1'   # weekly full run (Mondays 06:00 UTC)
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  gradle:
+  check:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-
+    timeout-minutes: 60
     steps:
       - name: Checkout repository and submodules
         uses: actions/checkout@v5
@@ -24,35 +49,58 @@ jobs:
           java-version: '17'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
-      - name: Execute Gradle build
-        # -Pcoverage instruments tests + runs jacoco verification/report (uploaded below).
-        # -Psweeps includes the heavy paper-data regeneration sweeps so CI exercises the
-        # full suite (local dev runs exclude them by default for speed; see build.gradle).
-        # -Pslow keeps the validation benchmarks (corpus accuracy, Mach sweeps) gating CI.
-        # @Tag("diagnostic") tests only print investigation tables, so CI leaves them out.
-        run: ./gradlew check build dist -Pcoverage -Pslow -Psweeps
-      # If wanting to serialize all the engines during build
-      #        run: ./gradlew serializeEnginesDist build dist
+      - name: Default test tier and check
+        run: ./gradlew check
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: test-reports
+          path: |
+            build/reports/
+            core/build/reports/tests/
+            swing/build/reports/tests/
+          if-no-files-found: ignore
+
+  full:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.all_os && '["ubuntu-latest","windows-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    steps:
+      - name: Checkout repository and submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: 'recursive'
+      - name: Setup JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+      - name: Full build with slow and sweep tiers
+        # -Pslow: validation benchmarks (corpus accuracy, Mach sweeps); -Psweeps: paper-data
+        # regeneration sweeps. @Tag("diagnostic") tests only print investigation tables and stay out.
+        shell: bash
+        run: ./gradlew check build dist -Pslow -Psweeps ${{ inputs.coverage && '-Pcoverage' || '' }}
       - name: Upload build reports
         if: always()
         uses: actions/upload-artifact@v5
         with:
-          name: build-reports
-          path: build/reports/
-      - name: Upload SpotBugs reports
-        if: always()
+          name: build-reports-${{ matrix.os }}
+          path: |
+            build/reports/
+            **/build/reports/tests/**
+            **/build/reports/spotbugs/**
+            **/build/reports/jacoco/test/html/**
+          if-no-files-found: ignore
+      - name: Upload jar
         uses: actions/upload-artifact@v5
         with:
-          name: spotbugs-reports
-          path: '**/build/reports/spotbugs/**'
-      - name: Upload Coverage HTML
-        if: always()
-        uses: actions/upload-artifact@v5
-        with:
-          name: coverage-html
-          path: '**/build/reports/jacoco/test/html/**'
-      - name: Upload Artifact
-        uses: actions/upload-artifact@v5
-        with:
-          name: openrocket_plus_build_${{ github.run_number }}
-          path: ${{github.workspace}}/build/libs/OpenRocketPlus*.jar
+          name: openrocket_plus_build_${{ matrix.os }}_${{ github.run_number }}
+          path: ${{ github.workspace }}/build/libs/OpenRocketPlus*.jar
+          if-no-files-found: ignore

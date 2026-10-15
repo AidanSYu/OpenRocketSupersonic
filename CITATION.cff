@@ -9,8 +9,8 @@ authors:
   affiliation: "Duke University, Department of Mechanical Engineering and Materials Science"
 version: "1.0.0-beta.1"
 license: GPL-3.0-or-later
-repository-code: "https://github.com/AidanSYu/openrocket-plus"
-url: "https://github.com/AidanSYu/openrocket-plus"
+repository-code: "https://github.com/AidanSYu/OpenRocket-Plus"
+url: "https://github.com/AidanSYu/OpenRocket-Plus"
 references:
 - type: software
   title: "OpenRocket"

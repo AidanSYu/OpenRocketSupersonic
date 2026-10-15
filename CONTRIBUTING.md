@@ -4,7 +4,7 @@ Thank you for your interest. OpenRocket Plus is a fork of [OpenRocket](https://g
 that adds supersonic and hypersonic aerodynamics.
 
 - **Bugs and questions:** open an issue in this repository's
-  [issue tracker](https://github.com/AidanSYu/openrocket-plus/issues). Please do not report OpenRocket Plus
+  [issue tracker](https://github.com/AidanSYu/OpenRocket-Plus/issues). Please do not report OpenRocket Plus
   problems to upstream OpenRocket. Attach the `.ork` file (zipped) and say which version you use. For anything
   that does not belong in a public issue, contact the maintainer, Aidan Yu, at
   [asy22@duke.edu](mailto:asy22@duke.edu).
