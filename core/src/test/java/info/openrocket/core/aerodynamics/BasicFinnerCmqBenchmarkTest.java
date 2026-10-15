@@ -61,7 +61,7 @@ import info.openrocket.core.util.TestRepo;
  * zero-yaw value is printed alongside and differs by under 2 % except at the 10 deg^2 groups.
  *
  * <h2>Measured (2026-10-15)</h2>
- * MAPE over the 47 quality-filtered points: <b>20.2 %</b> at the range yaw (19.8 % at zero yaw);
+ * MAPE over the 47 quality-filtered points: <b>20.1 %</b> at the range yaw (19.7 % at zero yaw);
  * it was 34.3 % with the strip sum and Cm_alpha-dot = 0.4 Cmq at every Mach, and 69.1 % with the
  * former transonic Gaussian. Table IX groups: +66 % (M 1.08), +18 % (1.29), +0.6 (1.83), +0.3
  * (2.38), -17.5 (2.72), -4.7 (3.15), -7.2 (3.73), -17 % (4.30).
@@ -74,16 +74,19 @@ import info.openrocket.core.util.TestRepo;
  *       M 1.1. The model is 10-19 % above the planar CFD there.</li>
  *   <li><b>Supersonic</b> M 1.8-4.5: within -36 to +27 % per shot, the scatter of the shots.</li>
  * </ul>
+ * {@link BasicFinnerPitchDampingReferencesTest} sets these results beside the planar-pitching CFD
+ * per Mach, with a separate error per reference.
  */
 @Tag("slow")  // heavy Cmq benchmark (~13 s); excluded by default, run with -Pslow
 public class BasicFinnerCmqBenchmarkTest {
 
 	/**
-	 * Regression guard: 25 %, above the measured 20.2 % (2026-10-15, supersonic linear-theory
-	 * damping). It was 40 % against 34.3 % with the strip sum and Cm_alpha-dot = 0.4 Cmq, and 75 %
-	 * against the 69.1 % of 2026-04-17.
+	 * Regression guard: 21 %, just above the measured 20.1 % (2026-10-15, supersonic linear-theory
+	 * damping), the same gate as {@link BasicFinnerPitchDampingReferencesTest}. It was 25 %, 40 %
+	 * against 34.3 % with the strip sum and Cm_alpha-dot = 0.4 Cmq, and 75 % against the 69.1 % of
+	 * 2026-04-17.
 	 */
-	private static final double MAPE_GATE_PCT = 25.0;
+	private static final double MAPE_GATE_PCT = 21.0;
 
 	/** ADA636861 Table I: CG at 16.50 cm from nose (5.500 cal, d = 30 mm). */
 	private static final double CG_FROM_NOSE_M = 0.1650;
@@ -302,7 +305,7 @@ public class BasicFinnerCmqBenchmarkTest {
 		// artifact and stdout above.
 		assertTrue(mape <= MAPE_GATE_PCT,
 				String.format(Locale.US,
-						"Basic Finner Cmq MAPE %.1f%% exceeds initial gate %.0f%% "
+						"Basic Finner Cmq MAPE %.1f%% exceeds gate %.0f%% "
 								+ "(worst %s M=%.3f err=%+.1f%%). "
 								+ "See build/reports/basic-finner-cmq/ for full table.",
 						mape, MAPE_GATE_PCT, worstShot, worstMach, worstErr));
