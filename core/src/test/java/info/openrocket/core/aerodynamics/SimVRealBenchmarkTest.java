@@ -1275,7 +1275,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         // Locate CDX1
         File simvrealDir = findSimVRealDir();
         File cdx1 = simvrealDir == null ? null : new File(simvrealDir, "L500Roc.CDX1");
-        assertNotNull(cdx1 != null && cdx1.exists() ? cdx1 : null, "L500Roc.CDX1 not found");
+        assumeTrue(cdx1 != null && cdx1.exists(), "L500Roc.CDX1 not found (validation corpus not available)");
 
         GeneralRocketLoader loader = new GeneralRocketLoader(cdx1);
         OpenRocketDocument doc = loader.load();
@@ -1493,7 +1493,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
 
         File simvrealDir = findSimVRealDir();
         File cdx1 = simvrealDir == null ? null : new File(simvrealDir, "Kinsel_P4935_A-601_Rocket.CDX1");
-        assertNotNull(cdx1 != null && cdx1.exists() ? cdx1 : null, "Kinsel CDX1 not found");
+        assumeTrue(cdx1 != null && cdx1.exists(), "Kinsel CDX1 not found (validation corpus not available)");
 
         GeneralRocketLoader loader = new GeneralRocketLoader(cdx1);
         OpenRocketDocument doc = loader.load();

@@ -354,8 +354,7 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
             }
         }
 
-        String path = SimVRealTestFiles.findPath("simvreal/Docs/Mesos/MESOS 293K Flight.CDX1");
-        assertNotNull(path, "CDX1 file not found: MESOS 293K Flight.CDX1");
+        String path = SimVRealTestFiles.require("simvreal/Docs/Mesos/MESOS 293K Flight.CDX1").getAbsolutePath();
         OpenRocketDocument doc = importCDX1(path);
         Rocket rocket = doc.getRocket();
 
@@ -441,10 +440,6 @@ public class CDX1ImportDiagnosticTest extends BaseTestCase {
      * Searches relative to the project root.
      */
     private String findSimvrealPath(String filename) {
-        File f = SimVRealTestFiles.findCdx1(filename);
-        if (f == null) {
-            fail("Could not find CDX1 file: " + filename);
-        }
-        return f.getAbsolutePath();
+        return SimVRealTestFiles.requireCdx1(filename).getAbsolutePath();
     }
 }

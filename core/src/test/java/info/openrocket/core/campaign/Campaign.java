@@ -126,6 +126,40 @@ public final class Campaign {
 		return p;
 	}
 
+	/**
+	 * Directory that contains the external validation corpus ({@code simvreal/}), or null. Same
+	 * search order as TestRepo#validationDataRoot (ORP_VALIDATION_DATA property or environment
+	 * variable, the repository root, then a sibling {@code openrocket-plus-private} checkout);
+	 * repeated here so this harness keeps compiling against upstream, which has no TestRepo.
+	 */
+	public static Path validationDataRoot() {
+		String configured = System.getProperty("ORP_VALIDATION_DATA");
+		if (configured == null || configured.isBlank()) {
+			configured = System.getenv("ORP_VALIDATION_DATA");
+		}
+		if (configured != null && !configured.isBlank()) {
+			Path p = Paths.get(configured.trim()).toAbsolutePath().normalize();
+			return Files.isDirectory(p.resolve("simvreal")) ? p : null;
+		}
+		Path root = repoRoot();
+		if (Files.isDirectory(root.resolve("simvreal"))) {
+			return root;
+		}
+		Path sibling = root.getParent() == null ? null : root.getParent().resolve("openrocket-plus-private");
+		return sibling != null && Files.isDirectory(sibling.resolve("simvreal")) ? sibling : null;
+	}
+
+	/** A repository-relative path, with {@code simvreal/...} resolved in the validation corpus. */
+	public static File repoFile(String relative) {
+		if (relative.startsWith("simvreal")) {
+			Path data = validationDataRoot();
+			if (data != null) {
+				return data.resolve(relative).toFile();
+			}
+		}
+		return repoRoot().resolve(relative).toFile();
+	}
+
 	public static File outDir() {
 		File d = repoRoot().resolve("core/build/test-output/campaign").toFile();
 		d.mkdirs();

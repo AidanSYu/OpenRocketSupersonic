@@ -128,8 +128,7 @@ public class FinCanMotorMountRegressionTest extends BaseTestCase {
     }
 
     private OpenRocketDocument importCdx1(String filename) throws Exception {
-        File file = SimVRealTestFiles.findCdx1(filename);
-        assertNotNull(file, "CDX1 file not found: " + filename);
+        File file = SimVRealTestFiles.requireCdx1(filename);
 
         OpenRocketDocument doc = OpenRocketDocumentFactory.createEmptyRocket();
         DocumentLoadingContext context = new DocumentLoadingContext();

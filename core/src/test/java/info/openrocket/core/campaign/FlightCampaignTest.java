@@ -88,7 +88,7 @@ public class FlightCampaignTest {
 	}
 
 	static List<File> list(String dir, String... exts) {
-		File d = new File(root(), dir);
+		File d = Campaign.repoFile(dir);
 		File[] fs = d.listFiles();
 		List<File> out = new ArrayList<>();
 		if (fs == null) {
@@ -137,7 +137,7 @@ public class FlightCampaignTest {
 	static ThrustCurveMotorSetDatabase corpusDb() throws Exception {
 		ThrustCurveMotorSetDatabase out = new ThrustCurveMotorSetDatabase();
 		List<File> engs = new ArrayList<>();
-		engs.add(new File(root(), "simvreal/rasp.eng"));
+		engs.add(Campaign.repoFile("simvreal/rasp.eng"));
 		engs.addAll(list("simvreal/TwoToTango", ".eng"));
 		engs.addAll(list("simvreal/Docs/Mesos", ".eng"));
 		for (File f : engs) {

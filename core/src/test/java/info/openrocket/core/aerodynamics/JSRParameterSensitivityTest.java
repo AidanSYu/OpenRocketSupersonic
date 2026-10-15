@@ -1,6 +1,7 @@
 package info.openrocket.core.aerodynamics;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -223,6 +224,8 @@ public class JSRParameterSensitivityTest extends BaseTestCase {
 				TestLog.println("SKIP flight " + fc.id + " (file missing: " + src + ")");
 			}
 		}
+		assumeTrue(avail.size() >= 4 || TestRepo.hasValidationData(),
+				"validation corpus (simvreal/) not available: too few flights for the sensitivity sweep");
 		assertTrue(avail.size() >= 4,
 				"Need at least 4 flights for the sensitivity sweep; have " + avail.size());
 

@@ -57,9 +57,9 @@ import info.openrocket.core.util.TestRepo;
  * 36 flights, "Average Error = 3.47%, 80.6% of Flights Error &lt; 10%, 41.7% of Flights Error &lt; 5%").
  *
  * <p>The flight list, the measured apogees and RASAero's published predictions are tabulated in
- * {@value #METADATA} (transcribed from the public web page, which a copy of is in
- * {@code simvreal/Docs/RASAero II Comparisons with Altitude Data.pdf}). Each flight is flown in
- * ORP from a published RASAero rocket file already in the {@code simvreal/} validation tree:
+ * {@value #METADATA} (transcribed from the public web page). Each flight is flown in ORP from a
+ * published RASAero rocket file in the {@code simvreal/} validation corpus, which is not
+ * distributed with the source (see {@link TestRepo#validationDataRoot()}):
  * <ul>
  * <li>CDX1 (RASAero II) files are imported with ORP's own RASAero importer, exactly as
  * {@link SimVRealBenchmarkTest} does (same loader, step, step angle, max time, seed, and the

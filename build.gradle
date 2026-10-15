@@ -68,6 +68,37 @@ jacoco {
     toolVersion = "0.8.11"
 }
 
+// External validation corpus (simvreal/). The SimVReal flight corpus (third-party RASAero
+// rocket files, motor files and reports) is not distributed with the source. The tests look for
+// a directory containing simvreal/: -PvalidationData=<dir>, -DORP_VALIDATION_DATA=<dir> or the
+// ORP_VALIDATION_DATA environment variable; else simvreal/ in this checkout; else a sibling
+// ../openrocket-plus-private checkout. Without it the corpus tests are skipped, not failed.
+// See README.md, "Validation data".
+def locateValidationData = { ->
+    def configured = (project.findProperty('validationData') ?: System.getProperty('ORP_VALIDATION_DATA')
+            ?: System.getenv('ORP_VALIDATION_DATA'))?.toString()?.trim()
+    if (configured) {
+        File d = file(configured)
+        if (new File(d, 'simvreal').isDirectory()) return d
+        if (d.name == 'simvreal' && d.isDirectory()) return d.parentFile
+        return null
+    }
+    if (new File(rootDir, 'simvreal').isDirectory()) return rootDir
+    File sibling = new File(rootDir.parentFile, 'openrocket-plus-private')
+    return new File(sibling, 'simvreal').isDirectory() ? sibling : null
+}
+ext.validationDataDir = locateValidationData()
+gradle.taskGraph.whenReady { graph ->
+    if (graph.allTasks.any { it instanceof Test }) {
+        if (validationDataDir != null) {
+            logger.lifecycle("Validation corpus: ${new File(validationDataDir, 'simvreal')}")
+        } else {
+            logger.lifecycle("Validation corpus (simvreal/) not found: the SimVReal corpus tests will be skipped. "
+                    + "Set ORP_VALIDATION_DATA to a directory containing simvreal/ to run them (see README.md).")
+        }
+    }
+}
+
 // Common project configuration
 allprojects {
     repositories {
@@ -170,6 +201,10 @@ subprojects {
         // whose purpose is regenerating paper/data, writes into the repository tree.
         if (project.hasProperty('sweeps')) {
             systemProperty 'orp.test.writePaperData', 'true'
+        }
+        // Hand the located validation corpus to the test JVMs (TestRepo resolves simvreal/ paths in it)
+        if (rootProject.validationDataDir != null) {
+            systemProperty 'ORP_VALIDATION_DATA', rootProject.validationDataDir.absolutePath
         }
         // Diagnostic tables printed by benchmark tests are silent unless -Pverbose
         // (Gradle does not forward -D properties to the test JVMs; see TestLog).

@@ -31,8 +31,7 @@ public class CDX1StabilityDiagnosticTest extends BaseTestCase {
     private OpenRocketDocument importCDX1(String filename) throws IOException, RocketLoadException {
         RASAeroLoader loader = new RASAeroLoader();
 
-        File file = SimVRealTestFiles.findCdx1(filename);
-        assertNotNull(file, "CDX1 file not found: " + filename);
+        File file = SimVRealTestFiles.requireCdx1(filename);
 
         OpenRocketDocument doc = OpenRocketDocumentFactory.createEmptyRocket();
         DocumentLoadingContext context = new DocumentLoadingContext();

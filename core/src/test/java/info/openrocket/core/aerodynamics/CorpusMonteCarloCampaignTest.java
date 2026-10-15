@@ -18,6 +18,7 @@ import info.openrocket.core.simulation.SimulationOptions;
 import info.openrocket.core.simulation.SimulationStatus;
 import info.openrocket.core.simulation.listeners.AbstractSimulationListener;
 import info.openrocket.core.simulation.perf.PerfCorpus;
+import info.openrocket.core.util.TestRepo;
 
 /**
  * Campaign 3: Monte Carlo over the launch inputs of every SimVReal corpus flight, to separate
@@ -112,6 +113,7 @@ public class CorpusMonteCarloCampaignTest {
 	@Test
 	void corpusMonteCarlo() throws Exception {
 		int n = Campaign.envInt("CAMPAIGN_MC_N", 200);
+		TestRepo.assumeValidationData();
 		List<SimVRealBenchmarkTest.ValidationCase> cases = SimVRealBenchmarkTest.getValidationCases();
 		List<PerfCorpus.FlightCase> flights = new ArrayList<>();
 		for (SimVRealBenchmarkTest.ValidationCase vc : cases) {
