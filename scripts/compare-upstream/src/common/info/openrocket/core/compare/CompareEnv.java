@@ -47,8 +47,7 @@ public final class CompareEnv {
 		candidates.add(setting("data", null));
 		candidates.add(System.getProperty("ORP_VALIDATION_DATA"));
 		candidates.add(System.getenv("ORP_VALIDATION_DATA"));
-		candidates.add(System.getProperty("user.home") + "/orp/private-data");
-		candidates.add(System.getProperty("user.home") + "/code/openrocket-plus-private");
+		candidates.add(new File(System.getProperty("user.dir"), "../openrocket-plus-private").getPath());
 		for (String c : candidates) {
 			if (c != null && new File(c, "simvreal").isDirectory()) {
 				return new File(c);

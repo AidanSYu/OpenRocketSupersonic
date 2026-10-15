@@ -73,7 +73,7 @@ The harness is not compiled into this repository's build.
 
 | Property | Meaning | Default |
 |---|---|---|
-| `-PcompareData` | directory containing `simvreal/` | `~/orp/private-data`, then `~/code/openrocket-plus-private` |
+| `-PcompareData` | directory containing `simvreal/` | `ORP_VALIDATION_DATA`, then `../openrocket-plus-private` next to the checkout |
 | `-PcompareModes` | `bench` (the program's unit-test preferences, with OpenRocket Plus's RASAero launch-site atmosphere set through public API) and/or `defaults` (a fresh installation's preferences, the program's own handling) | `bench,defaults` |
 | `-PcompareThreads` | flights or rockets run concurrently | 1 |
 | `-PcompareTimingPasses` | passes of the timing test | 3 |
