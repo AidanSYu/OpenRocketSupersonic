@@ -36,11 +36,11 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestRockets;
 
 /**
- * Focused regression tests for the drag-lane fixes in
+ * Focused regression tests for the drag fixes in
  * {@link BarrowmanDragCalculator} (items D1-D12). Each test pins the corrected
  * behaviour and would have failed on the previous implementation.
  */
-public class DragLaneFixesTest {
+public class DragFixesRegressionTest {
 
 	private static final double T_SL = 288.15;
 

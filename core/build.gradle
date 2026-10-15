@@ -244,7 +244,7 @@ processResources {
 }
 
 // Binary test results go to a directory unique per Gradle run, so concurrent test runs
-// (e.g. from parallel agents) cannot collide on a shared output.bin. It lives under
+// (e.g. from parallel Gradle runs) cannot collide on a shared output.bin. It lives under
 // build/tmp so `clean` removes it; directories left by earlier runs are pruned once they
 // are a day old (a run that is still writing one is never that old).
 tasks.withType(Test).configureEach { Test t ->

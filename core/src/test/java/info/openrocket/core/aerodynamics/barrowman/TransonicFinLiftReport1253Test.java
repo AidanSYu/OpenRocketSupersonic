@@ -31,7 +31,7 @@ import info.openrocket.core.util.TestLog;
  * curves of (t/c)^(1/3) dC_L/d alpha (per deg) against K = (M^2 - 1) / (t/c)^(2/3) for
  * A (t/c)^(1/3) = 0.25, 0.5, 0.75 and 1.0, from the Ames wind-tunnel data on 22 rectangular wings
  * with NACA 63A0xx sections (A 0.5-6, t/c 0.02-0.10), M 0.6-1.1. Digitized at the grid of the
- * figure (lane P, scratchpad r1253cmp.py; reading uncertainty about 0.0003 per deg, 1-4 %).
+ * figure (reading uncertainty about 0.0003 per deg, 1-4 %).
  * <p>
  * The wings of the test are the report's own: aspect ratio A (two panels) and thickness ratio
  * t/c with A (t/c)^(1/3) between 0.25 and 1.0. Each is evaluated at the Mach numbers of the

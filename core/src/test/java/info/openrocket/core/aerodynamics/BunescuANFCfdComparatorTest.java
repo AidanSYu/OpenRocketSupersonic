@@ -26,7 +26,7 @@ import info.openrocket.core.util.TestLog;
  * Published-CFD comparator: ORP vs Bunescu et al. 2025 URANS k-epsilon CFD
  * on the Army-Navy Basic Finner (ANF).
  * <p>
- * Source paper (verified from title page of paper/data/pdf/aerospace-12-00371-v2.pdf):
+ * Source paper (verified from its title page):
  *   Bunescu, I.; Hothazie, M.-V.; Stoican, M.-G.; Pricop, M.-V.; Onel, A.-I.;
  *   Afilipoae, T.-P. "Numerical Study of the Basic Finner Model in Rolling Motion."
  *   Aerospace 2025, 12, 371. MDPI, open-access (CC BY 4.0).

@@ -74,7 +74,7 @@ public class EdgeSonicAttachmentBandTest extends BaseTestCase {
 		}
 
 		void print(String name) {
-			TestLog.printf("%-26s n %2d: lane G band mean |error| %.3f (bias %+.3f), attachment band %.3f (bias %+.3f)%n",
+			TestLog.printf("%-26s n %2d: transonic band mean |error| %.3f (bias %+.3f), attachment band %.3f (bias %+.3f)%n",
 					name, n, maeOff(), sumOff / n, maeOn(), biasOn());
 		}
 	}
@@ -129,7 +129,7 @@ public class EdgeSonicAttachmentBandTest extends BaseTestCase {
 					double off = deltaWaveDrag(false, lambda, ridge, tau, mach);
 					double on = deltaWaveDrag(true, lambda, ridge, tau, mach);
 					double machNormal = mach * Math.cos(Math.toRadians(lambda));
-					TestLog.printf("%s wing %2d Lambda %.1f M %.2f M_n %.3f: wave %.4f, lane G band %.4f (%+.0f %%), "
+					TestLog.printf("%s wing %2d Lambda %.1f M %.2f M_n %.3f: wave %.4f, transonic band %.4f (%+.0f %%), "
 							+ "attachment band %.4f (%+.0f %%)%n", set == 0 ? "R1238 " : "L55D13", i + 1, lambda, mach,
 							machNormal, measured, off, 100 * (off / measured - 1), on, 100 * (on / measured - 1));
 					(set == 0 ? love : henderson).add(measured, off, on);
@@ -149,13 +149,13 @@ public class EdgeSonicAttachmentBandTest extends BaseTestCase {
 			bands[b].print("  " + bandName[b]);
 		}
 
-		// Love's thick wings: lane G's averaging 19 % off (bias +13 %), the attachment band 6 %
+		// Love's thick wings: the transonic-band averaging 19 % off (bias +13 %), the attachment band 6 %
 		assertTrue(love.maeOn() < 0.08, "Report 1238 mean error " + love.maeOn());
 		assertTrue(love.maeOn() < 0.5 * love.maeOff(), "Report 1238 " + love.maeOn() + " vs " + love.maeOff());
 		// Henderson's thinner wings, on which the averaging was validated, do not get worse
 		assertTrue(henderson.maeOn() < henderson.maeOff(), "L55D13 " + henderson.maeOn() + " vs " + henderson.maeOff());
 		assertTrue(henderson.maeOn() < 0.08, "L55D13 mean error " + henderson.maeOn());
-		// The sonic-edge band itself, M_n 0.9-1.4 (lane G's averaging 19-23 % high there)
+		// The sonic-edge band itself, M_n 0.9-1.4 (the transonic-band averaging 19-23 % high there)
 		for (int b = 2; b <= 3; b++) {
 			assertTrue(bands[b].maeOn() < 0.08, bandName[b] + " mean error " + bands[b].maeOn());
 			assertTrue(Math.abs(bands[b].biasOn()) < 0.05, bandName[b] + " bias " + bands[b].biasOn());

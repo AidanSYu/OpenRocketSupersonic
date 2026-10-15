@@ -172,7 +172,7 @@ public class SoundingRocketCorpusV2Test {
         // HEROS 3 (Tier A): 80 deg QE Esrange, 32,300 m apogee, GPS-confirmed.
         // Passive rail launcher (MRL, EUCASS 2017-346 Table 2). No launch spin: the
         // former 8 rps injection compensated propellant lumped at the aft motor; the
-        // 70 kg N2O now sits in the mid-body tank (lane M audit, _build_v2_orks.py).
+        // 70 kg N2O now sits in the mid-body tank (2026-10 input audit, _build_v2_orks.py).
         // The measured roll peaks at 0.5 Hz (Kobald 2018 p.316).
         SOUNDING.add(new Spec("heros3.ork",
                 "HEROS 3",
@@ -283,7 +283,7 @@ public class SoundingRocketCorpusV2Test {
         // testV2HistoricalSolids() below.
 
         // -------- Nike-Apache 1965 (X-721-67-103) --------
-        // launch angles per agent extraction of Table 1 p.10; converted to
+        // launch angles from Table 1 p.10; converted to
         // OpenRocket "from vertical" convention. All flights at sea-level
         // Wallops Island except 14.78 UA at White Sands (1219 m).
         HISTORICAL.add(new Spec("nike_apache_1965_14_75_gr.ork",
@@ -460,7 +460,7 @@ public class SoundingRocketCorpusV2Test {
     /**
      * Known failures of the sounding-rocket set, with the reason. They must still fly (finite
      * apogee) and stay within {@link #KNOWN_FAILURE_CEILING_PCT}, but are exempt from the
-     * per-vehicle ceiling. Every other vehicle must meet it. Empty since the lane M input audit
+     * per-vehicle ceiling. Every other vehicle must meet it. Empty since the sounding-corpus input audit
      * (2026-10-15): HEROS 3 was -58.7 % with 146 kg of propellant lumped at the aft motor (the
      * tank holds about 70 kg of N2O), and the secant Arcas -50 % with round-nosed fin drag on its
      * double-wedge fins and no boattail.
@@ -481,7 +481,7 @@ public class SoundingRocketCorpusV2Test {
     private static final double SOUNDING_ROW_CEILING_PCT = 25.0;
     /**
      * Mean |error| ceiling over the seven sounding rockets, known failures included: 17.3 % since
-     * the harness flies the standard atmosphere from the launch site (the 12.6 % after the lane M
+     * the harness flies the standard atmosphere from the launch site (the 12.6 % after the input
      * audit was measured at sea-level pressure at every launch altitude), 31.7 % before the audit.
      */
     private static final double SOUNDING_MEAN_CEILING_PCT = 18.0;
@@ -495,8 +495,8 @@ public class SoundingRocketCorpusV2Test {
      */
     private static final double HISTORICAL_ROW_CEILING_PCT = 20.0;
     /**
-     * Mean |error| ceiling over the scored historical solids (4.7 % now, 13.1 % before the lane M
-     * audit, about 25 % at round 1). The Hurricane rocket's calculated reference is not scored.
+     * Mean |error| ceiling over the scored historical solids (4.7 % now, 13.1 % before the input
+     * audit of 2026-10, about 25 % when the set was first scored). The Hurricane rocket's calculated reference is not scored.
      */
     private static final double HISTORICAL_MEAN_CEILING_PCT = 7.0;
     /** Ceiling for a known failure: beyond it the failure has got materially worse. */

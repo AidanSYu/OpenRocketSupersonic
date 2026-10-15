@@ -369,7 +369,7 @@ public class Phase4HypersonicTest {
 	}
 
 	/**
-	 * Since commit 98d22bad8 the HIGH_AOA / HIGH_AOA_VORTEX advisories are raised by
+	 * Since 2026-08 the HIGH_AOA / HIGH_AOA_VORTEX advisories are raised by
 	 * BasicEventSimulationEngine, which can inhibit them under a deployed recovery
 	 * device or on the ground. The aerodynamic calculator, evaluated for every RK4
 	 * sub-step and blind to that state, must no longer raise them itself.

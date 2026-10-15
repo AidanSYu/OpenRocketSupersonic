@@ -25,7 +25,7 @@ import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestRockets;
 
 /**
- * Power-on thrust state from the release-fix review: both Runge-Kutta steppers fill it in,
+ * Power-on thrust state from the pre-release review: both Runge-Kutta steppers fill it in,
  * the thrust level is 1 whenever the jet is present, and only core motors count.
  */
 public class ThrustStateReviewFixesTest extends BaseTestCase {

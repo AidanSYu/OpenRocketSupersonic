@@ -18,7 +18,7 @@ import info.openrocket.core.util.MathUtil;
  * ("faired out smoothly in the transonic range"). The afterbody parameter is limited to the
  * charted f_A / f_N &lt;= 2, beyond which the charts change little.
  * <p>
- * The tables are read from the DATCOM figures (paper/data/pdf, Section 4); CN_alpha is based
+ * The tables are read from the DATCOM figures (USAF DATCOM, Section 4); CN_alpha is based
  * on the cylinder cross-section area, and the center of pressure is a fraction of the length
  * l_N + l_A measured from the nose tip.
  */

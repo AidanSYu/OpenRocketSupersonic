@@ -89,7 +89,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         // List with no dedup; getMotorFromRASAero returns the FIRST designation match.
         // If a prior test class (e.g. TwoToTango stubs) already appended same-named
         // motors, this benchmark would bind the wrong thrust curve and the corpus
-        // avg|error| inflates (observed 7.79% in suite runs vs [earlier figure] in isolation).
+        // avg|error| inflates (by about 3 points when the suite ran in that order).
         // Clearing here makes the binding order-independent and reproducible.
         RASAeroMotorsLoader.clearAllMotors();
         // Preload the RASAero motor database that SimVReal CDX1 files reference by name.
@@ -437,11 +437,11 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         TestLog.println("=".repeat(120));
 
         // ==================== Headline gates (re-frozen 2026-10-14) ====================
-        // The May 1 frozen numbers (avg |error| [earlier figure], 100 % within +-10 %, 58.3 % within +-5 %)
-        // were measured in an atmosphere 8-14 % too dense (the test preferences' sea-level pressure
-        // at 700-1200 m sites) with every barometric record compared as a geometric apogee. Since
+        // Earlier gates were measured in an atmosphere 8-14 % too dense (the test preferences'
+        // sea-level pressure at 700-1200 m sites) with every barometric record compared as a
+        // geometric apogee. Since
         // the RASAero launch-site atmosphere became the import default and Baro records are compared
-        // as altimeter readings, the honest corpus numbers are: avg |error| 6.25 %, 83.3 % within
+        // as altimeter readings, the corrected corpus numbers are: avg |error| 6.25 %, 83.3 % within
         // +-10 %, 41.7 % within +-5 % (RASAero II on the same records: 5.55 %, 95.8 %, 50.0 %).
         // Ratcheted 2026-10-15 after the skin-temperature friction (Van Driest II at the transient
         // wall temperature, NACA TN 3391) and the 2-D fin trailing-edge base: 5.49 %, 87.5 %, 50.0 %.
@@ -531,7 +531,7 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
      * were once measured with, against the default. "legacy" is the test preferences' atmosphere
      * (file temperature at sea-level pressure at the site elevation, 8-14% too dense) with fin
      * friction at the body Reynolds number, every record compared as a geometric apogee: the
-     * configuration behind the old [earlier figure] MAE. Each row prints both comparisons of a Baro record.
+     * configuration the earlier, invalid headline figures were measured with. Each row prints both comparisons of a Baro record.
      */
     @Test
     void testSimVRealSiteAtmosphere() throws Exception {

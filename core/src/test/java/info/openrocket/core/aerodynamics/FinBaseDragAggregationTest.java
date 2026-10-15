@@ -22,7 +22,7 @@ import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.util.BaseTestCase;
 
 /**
- * Cross-lane contract: FinSetCalc returns the square-fin trailing-edge base drag of one fin (F3), and
+ * Cross-class contract: FinSetCalc returns the square-fin trailing-edge base drag of one fin (F3), and
  * BarrowmanDragCalculator multiplies it by the fin set's instance count, so the rocket total carries
  * exactly N times the per-fin value (the two-dimensional base coefficient times span * t / Sref per fin;
  * upstream OpenRocket used the axisymmetric baseCD).

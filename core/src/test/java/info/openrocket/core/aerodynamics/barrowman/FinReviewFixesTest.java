@@ -26,7 +26,7 @@ import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestRockets;
 
 /**
- * Fin-model regressions from the release-fix review: hexagonal leading-edge drag across
+ * Fin-model regressions from the pre-release review: hexagonal leading-edge drag across
  * shock detachment (F10), fin CNa behind a flare (local q), the transonic-similarity
  * thickness fade and the transonic Hermite slope at nonzero alpha.
  */

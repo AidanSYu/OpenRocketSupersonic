@@ -40,8 +40,7 @@ import info.openrocket.core.util.TestRepo;
  * DREV-TM-9703, Defence Research Establishment Valcartier, August 1997.
  * DTIC Accession Number: ADA636861.
  * <p>
- * Data digitized from the PDF at
- * {@code paper/data/pdf/ADA636861.pdf}, Tables VII, VIII and IX (pages 42-48).
+ * Data digitized from DREV-TM-9703 (DTIC ADA636861), Tables VII, VIII and IX (pages 42-48).
  * CSV: {@code paper/data/csv/ada636861_basic_finner_cmq.csv}.
  * <p>
  * <b>Data type.</b> Free-flight range data give the <b>combined</b> pitch-damping coefficient
@@ -61,7 +60,7 @@ import info.openrocket.core.util.TestRepo;
  * at the yaw sqrt(DBSQ) of each shot or group (Murphy's quasi-linear theory, BRL Report 1216); the
  * zero-yaw value is printed alongside and differs by under 2 % except at the 10 deg^2 groups.
  *
- * <h2>Measured (2026-10-15, lane P)</h2>
+ * <h2>Measured (2026-10-15)</h2>
  * MAPE over the 47 quality-filtered points: <b>20.2 %</b> at the range yaw (19.8 % at zero yaw);
  * it was 34.3 % with the strip sum and Cm_alpha-dot = 0.4 Cmq at every Mach, and 69.1 % with the
  * former transonic Gaussian. Table IX groups: +66 % (M 1.08), +18 % (1.29), +0.6 (1.83), +0.3

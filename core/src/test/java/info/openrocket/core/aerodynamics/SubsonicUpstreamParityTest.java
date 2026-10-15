@@ -63,7 +63,7 @@ import info.openrocket.core.startup.Application;
  * A failure prints one line per (check, component type|quantity) with the case count, rockets and
  * largest delta, followed by the first individual rows.
  * <p>
- * <b>Maintenance rule.</b> A lane that deliberately changes a subsonic drag term must, in the same commit,
+ * <b>Maintenance rule.</b> A change that deliberately alters a subsonic drag term must, in the same commit,
  * (a) add or edit a {@link #DRAG_ALLOWLIST} entry whose reason cites the literature, and (b) regenerate
  * the pinned deltas by running this test with the environment variable
  * {@code PARITY_WRITE_DELTAS=<absolute path to core/src/test/resources/upstream-golden/subsonic_fork_deltas.csv>}

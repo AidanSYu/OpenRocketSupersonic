@@ -212,11 +212,11 @@ public class RavenThickBLAuditTest {
         }
 
         // --- "What multiplier would close Raven to +15%" target ---
-        // Raven is +24.3% post-P13. Target is +15 to +20%.
+        // Raven was +24.3% after the Hart re-anchor (April 2026). Target is +15 to +20%.
         // On a gravity-dominated coast ~21 s, d(apogee)/apogee ~ -0.5 * d(Cd*A/m)/(Cd*A/m)
         // (rough first-order linearization). So to shave 9.3 pp apogee (24.3 → 15),
         // we need d(Cd*A/m)/(Cd*A/m) ~ +19 pp. Coast-avg Cd = 0.857 -> +0.16 Cd needed.
-        // Raven's body Cdb at peak = 0.57 (post-P13). Current THICK_BL adds
+        // Raven's body Cdb at peak = 0.57 (April 2026). Current THICK_BL adds
         // (mulAtPeak - 1.0) * raw_base_cd where raw_base_cd ≈ 0.57 / mulAtPeak
         // (assuming all of the "above DA" portion is this multiplier).
         // Total Cd attributable to THICK_BL ≈ raw_base_cd * (mul - 1).
@@ -229,7 +229,7 @@ public class RavenThickBLAuditTest {
         TestLog.println();
         TestLog.println("--- Gap-to-target Analysis ---");
         TestLog.printf(Locale.US,
-                "Raven post-P13 apogee error: +24.3%% (target per AST roadmap: +15 to +20%%)%n");
+                "Raven apogee error (April 2026): +24.3%% (target +15 to +20%%)%n");
         TestLog.printf(Locale.US,
                 "Raven body Cdb at peak Mach (observed in component-cd.csv): 0.5087%n");
         TestLog.printf(Locale.US,

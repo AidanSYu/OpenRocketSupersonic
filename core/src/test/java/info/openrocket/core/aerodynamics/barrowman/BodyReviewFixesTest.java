@@ -21,7 +21,7 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
 
 /**
- * Body-model regressions from the release-fix review: clipped transition profiles (B3/B10),
+ * Body-model regressions from the pre-release review: clipped transition profiles (B3/B10),
  * ogive pressure drag continuous in the shape parameter (B2) and the rail-button supersonic
  * reference area (B7).
  */

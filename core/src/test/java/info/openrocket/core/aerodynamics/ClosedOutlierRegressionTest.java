@@ -21,32 +21,28 @@ import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRepo;
 
 /**
- * Prompt 20 regression lock: closed-outlier single-case guards for the
- * Raven and Kinsel ascent overshoots partially closed by Prompts 12 + 13.
+ * Regression lock: single-case guards for the Raven and A-601 Kinsel ascent
+ * overshoots that two April 2026 drag fixes reduced.
  * <p>
- * Both outliers moved monotonically in the predicted direction:
+ * Both outliers moved in the predicted direction:
  * <ul>
- *   <li>Raven: +27.45 % (pre-P12) → +24.22 % (post-P13), −3.23 pp closed by
- *       Prompt 13 (Hart L52E06 transonic base-drag polynomial widening).</li>
- *   <li>A-601 Kinsel: +35.13 % (pre-P12) → +28.14 % (post-P13), −6.99 pp
- *       closed by Prompt 12 (Lamb-Oberkampf Re correction removal) +
- *       Prompt 13 (Hart polynomial widening).</li>
+ *   <li>Raven: +27.45 % → +24.22 %, closed by the Hart RM L52E06 re-anchor of
+ *       the transonic base-drag polynomial (2026-04-17).</li>
+ *   <li>A-601 Kinsel: +35.13 % → +28.14 %, closed by the removal of the
+ *       Lamb-Oberkampf Reynolds correction (2026-04) and the same Hart
+ *       re-anchor.</li>
  * </ul>
  * <p>
- * Both cases remain OPEN in the AST-readiness campaign — they are not
- * closed to the ±10 % band. The gates here protect the gains made by
- * Prompts 12 + 13 so that a later change which regresses past the
- * post-P13 values by a material margin will trip.
+ * Those values were measured in the test atmosphere that was later found to
+ * be 8-14 % too dense (see SimVRealBenchmarkTest); in the corrected launch-site
+ * atmosphere both flights sit well below the gates. The gates are kept as
+ * coarse guards: a change that pushes either flight back above them has
+ * re-introduced the transonic or supersonic base-drag errors these fixes
+ * removed.
  * <p>
- * Gate policy: post-P13 value + 2 pp headroom (digitization scatter plus
- * small simulation noise). A failure of one of these gates means one of
- * the accepted fixes (Re-correction removal or Hart polynomial) was
- * partially or fully reverted, and the AST campaign needs to rerun the
- * corpus audit.
- * <p>
- * Frozen values: see paper/data/corpus_summary_2026_04_17.md and
- * paper/data/csv/corpus_summary_frozen_2026_04_17.csv (git SHA
- * 4fe8a4101, 2026-04-17).
+ * Gate policy: the April 2026 value plus a few points of headroom
+ * (digitization scatter plus small simulation noise). The April 2026 values
+ * are in paper/data/csv/corpus_summary_frozen_2026_04_17.csv.
  * <p>
  * Runtime: each test runs a single rocket simulation, ~30–60 s.
  */
@@ -56,14 +52,14 @@ public class ClosedOutlierRegressionTest extends BaseTestCase {
     private static final String SIMVREAL_DIR = "simvreal/RasAero Sims";
     private static final double FT_PER_METER = 3.28084;
 
-    /** Raven post-Prompt-13 audited value is +24.22 %. Gate at +27 %
-     *  (≈ +2.8 pp headroom over post-P13) so a P12 or P13 revert trips. */
+    /** Raven value after the Hart re-anchor (April 2026) was +24.22 %. Gate at +27 %
+     *  (≈ +2.8 pp headroom) so a revert of either fix trips. */
     private static final double RAVEN_GATE_PCT = 27.0;
     private static final double RAVEN_REAL_FT = 8815.0;
 
-    /** Kinsel post-Prompt-13 audited value is +28.14 %. Gate at +33 %
-     *  (≈ +4.9 pp headroom; tighter than the pre-P12 +35.13 % so any
-     *  partial revert of P12 or P13 that pushes above +33 % trips). */
+    /** Kinsel value after both fixes (April 2026) was +28.14 %. Gate at +33 %
+     *  (≈ +4.9 pp headroom; tighter than the earlier +35.13 % so any
+     *  partial revert of either fix that pushes above +33 % trips). */
     private static final double KINSEL_GATE_PCT = 33.0;
     private static final double KINSEL_REAL_FT = 42771.0;
 
@@ -77,8 +73,8 @@ public class ClosedOutlierRegressionTest extends BaseTestCase {
 
     /**
      * Raven (Baro truth 8,815 ft, RASAero 9,332 ft, transonic min-dia,
-     * peak Mach 1.108). Prompt 13 closed it from +27.5 % to +24.2 % via
-     * Hart L52E06 transonic base-drag polynomial widening.
+     * peak Mach 1.108). The Hart RM L52E06 re-anchor of the transonic
+     * base-drag polynomial (2026-04-17) closed it from +27.5 % to +24.2 %.
      * <p>
      * This gate protects that closure. Reverting BASE_BLEND_HIGH to 1.30
      * or removing the M=1.30 Hart mid anchor would push Raven back past
@@ -88,37 +84,35 @@ public class ClosedOutlierRegressionTest extends BaseTestCase {
     void ravenStaysBelowGate() throws Exception {
         double errPct = simulateApogeeErrorPct("Raven.CDX1", RAVEN_REAL_FT);
         assertTrue(errPct <= RAVEN_GATE_PCT,
-                String.format("Raven apogee error %+.2f %% exceeds Prompt-20 gate +%.1f %%. "
-                                + "Post-P13 frozen value = +24.22 %% (see "
-                                + "paper/data/corpus_summary_2026_04_17.md). A failure here "
-                                + "implies the Prompt-13 Hart-anchored transonic polynomial "
+                String.format("Raven apogee error %+.2f %% exceeds the gate +%.1f %%. "
+                                + "The April 2026 value was +24.22 %%. A failure here "
+                                + "implies the Hart-anchored transonic base-drag polynomial "
                                 + "was partially reverted.",
                         errPct, RAVEN_GATE_PCT));
     }
 
     /**
      * A-601 Kinsel (GPS truth 42,771 ft, RASAero 41,098 ft, supersonic
-     * fin-can, peak Mach 2.29). Prompt 12 closed it from +35.1 % to
-     * +33.0 % via Lamb-Oberkampf Re correction removal, then Prompt 13
+     * fin-can, peak Mach 2.29). Removing the Lamb-Oberkampf Reynolds
+     * correction closed it from +35.1 % to +33.0 %, then the Hart re-anchor
      * closed another 1.7 pp to +31.3 % (diagnostic harness) / +28.1 %
-     * (benchmark harness). Both harnesses are correct; see Prompt 19
-     * session log.
+     * (benchmark harness). The two harnesses differ in their simulation
+     * settings; both are correct.
      * <p>
      * This gate protects both fixes. Reverting either would push Kinsel
      * past +33 % and trip this test. Gate also guards the MAXTIME margin:
-     * pre-P12 ground hit was 1198 s (2-second slack against 1200 s cap);
-     * post-P12+P13 ground hit is 1166 s (safer).
+     * the ground hit before both fixes was 1198 s (2-second slack against the
+     * 1200 s cap); after them it is 1166 s (safer).
      */
     @Test
     void kinselStaysBelowGate() throws Exception {
         double errPct = simulateApogeeErrorPct("Kinsel_P4935_A-601_Rocket.CDX1", KINSEL_REAL_FT);
         assertTrue(errPct <= KINSEL_GATE_PCT,
-                String.format("Kinsel apogee error %+.2f %% exceeds Prompt-20 gate +%.1f %%. "
-                                + "Post-P13 frozen value (benchmark harness) = +28.14 %% (see "
-                                + "paper/data/corpus_summary_2026_04_17.md). A failure here "
-                                + "implies either the Prompt-12 Re-correction removal or the "
-                                + "Prompt-13 Hart polynomial was partially reverted, or a new "
-                                + "code path re-introduced a supersonic base-drag reduction.",
+                String.format("Kinsel apogee error %+.2f %% exceeds the gate +%.1f %%. "
+                                + "The April 2026 value (benchmark harness) was +28.14 %%. "
+                                + "A failure here implies either the Reynolds-correction "
+                                + "removal or the Hart polynomial was partially reverted, or a "
+                                + "new code path re-introduced a supersonic base-drag reduction.",
                         errPct, KINSEL_GATE_PCT));
     }
 

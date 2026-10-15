@@ -84,7 +84,7 @@ public class BaseDragModelTest {
 	/**
 	 * Verify C1 continuity at the upper blend boundary (M=1.5).
 	 * <p>
-	 * Moved from M=1.3 to M=1.5 after the Prompt 13 re-anchor widened the
+	 * Moved from M=1.3 to M=1.5 after the Hart RM L52E06 re-anchor widened the
 	 * polynomial plateau on the supersonic side so the polynomial meets
 	 * the Devan-Ashwood asymptote where it is actually calibrated (M > 2.7
 	 * on NACA TN 3393), not where it over-extrapolates (M=1.3 gave CDB 0.174
@@ -391,18 +391,17 @@ public class BaseDragModelTest {
 	 * Figure 8 Configuration A (finless).
 	 * Digitized data: paper/data/csv/naca_rm_l52e06_base_drag.csv
 	 * <p>
-	 * Tolerance: max(±0.025 absolute, ±8% relative) per the Prompt 13
+	 * Tolerance: max(±0.025 absolute, ±8% relative) per the re-anchor's
 	 * acceptance gate, chosen to allow for Hart's own digitization and
 	 * measurement scatter (±0.013 at M=1.25 per the CSV header) while
-	 * still flagging any regression that re-introduces the pre-Prompt-13
+	 * still flagging any regression that re-introduces the earlier
 	 * polynomial pathology (which had −0.076 gap at M=1.30).
 	 * <p>
 	 * The M=0.85 and M=0.90 subsonic-side points are intentionally excluded
 	 * from the polynomial regression because the polynomial is C1-constrained
 	 * to match the inherited subsonic stub (0.12 + 0.13*M^2) at M=0.85, and
-	 * Hart reads 0.170 there vs ORP stub 0.214.  Fixing the subsonic stub
-	 * is out of Prompt 13 scope (see
-	 * paper/data/transonic_base_drag_source_hunt.md §4).
+	 * Hart reads 0.170 there vs ORP stub 0.214.  The subsonic stub is
+	 * outside the scope of the re-anchor.
 	 */
 	@ParameterizedTest(name = "Hart L52E06 anchor at M{0} within tolerance of {1}")
 	@CsvSource({
@@ -436,9 +435,8 @@ public class BaseDragModelTest {
 	 * <p>
 	 * The gate is set to 12% — loose enough to leave room for digitization
 	 * uncertainty in Hart's faired curve (±0.01) while tight enough to
-	 * flag any future change that re-introduces the pre-Prompt-13 decay
-	 * pathology (which gave MAPE ≈ 20% on these 9 points: see
-	 * paper/data/transonic_base_drag_source_hunt.md §2).
+	 * flag any future change that re-introduces the earlier decay
+	 * pathology (which gave MAPE ≈ 20% on these 9 points).
 	 */
 	@Test
 	public void testHartL52E06MAPE() {
@@ -464,7 +462,7 @@ public class BaseDragModelTest {
 	 * Pin the polynomial exit value at M=BASE_BLEND_HIGH (currently 1.50).
 	 * This ensures the polynomial meets Devan-Ashwood exactly at the
 	 * handoff point. If BASE_BLEND_HIGH is ever changed, this pin will
-	 * fail and force the author to re-read the Prompt 13 session log.
+	 * fail, and the Hart anchors above must be re-checked.
 	 */
 	@Test
 	public void testExitsToDevanAshwoodAtBlendHigh() {
@@ -482,8 +480,8 @@ public class BaseDragModelTest {
 
 	/**
 	 * Pin the interior Hart anchor value at M=1.30.  This is the key
-	 * physics anchor introduced by Prompt 13: Hart reads 0.250 at M=1.30,
-	 * the pre-Prompt-13 polynomial extrapolated Devan-Ashwood to 0.174
+	 * physics anchor introduced by the Hart re-anchor: Hart reads 0.250 at M=1.30,
+	 * the earlier polynomial extrapolated Devan-Ashwood to 0.174
 	 * (−30%), and the new polynomial holds 0.230 at M=1.30 (within Hart's
 	 * ±0.013 digitization uncertainty of 0.250, chosen to keep the peak
 	 * inside the Hart/Peck scatter band).

@@ -133,7 +133,7 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 	@Test
 	public void deltaWingsOfReport1238AndRmL55D13() {
 		// The premise (the area rule alone low well inside the Mach cone) as the face drag was derived,
-		// with lane G's edge-sonic band. With the band extended to shock attachment
+		// with the transonic edge-sonic band. With the band extended to shock attachment
 		// (AblationConfig.finWaveDragAttachmentBand, EdgeSonicAttachmentBandTest) the averaging carries part
 		// of that drag and the area rule alone is about 10 % low there.
 		AblationConfig.finWaveDragAttachmentBand = false;
@@ -220,7 +220,7 @@ public class SubsonicEdgeWedgeFaceDragTest extends BaseTestCase {
 		assertEquals(53.6, Math.toDegrees(Math.acos(cosLE)), 0.1, "premise: leading-edge sweep");
 
 		// At M 1.3 (M_n 0.77) the 45 deg bevel (59 deg in the normal plane) carries nearly its full
-		// modified-Newtonian face drag Cp_max(M_n) sin^2(theta_n) cos^2(Lambda): with lane G's edge-sonic
+		// modified-Newtonian face drag Cp_max(M_n) sin^2(theta_n) cos^2(Lambda): with the transonic edge-sonic
 		// band the averaging has barely lifted the leading share yet. (With the leading-edge bound at the
 		// edge-normal Mach number, AblationConfig.finLeadingEdgeCapNormalMach, that bound, 0.85 Cp_max(M_n)
 		// cos^2(Lambda), takes over before the full face drag is reached; it is off for this check.)

@@ -21,8 +21,8 @@ import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestLog;
 
 /**
- * External sources for the laws that replace the corpus-sized constants of the 2026-10 audit (lane C;
- * the switches are in {@link AblationConfig}).
+ * External sources for the laws that replace the corpus-sized constants of the 2026-10 audit (the
+ * switches are in {@link AblationConfig}).
  * <ul>
  * <li>Finned-body base drag below M 1.3: Hart, NACA RM L52E06 (1952), Figs. 7-8, sting-free free
  * flights of the same fineness-11 ogive-cylinder without (configuration A) and with (configuration C)
@@ -77,7 +77,7 @@ public class CorpusSizedConstantSourcesTest extends BaseTestCase {
 			double baseA = BaseDragForebodyViscousTest.bodyBaseCd(a, m);
 			double rSquare = BaseDragForebodyViscousTest.bodyBaseCd(square, m) / baseA;
 			double rRounded = BaseDragForebodyViscousTest.bodyBaseCd(rounded, m) / baseA;
-			// The model as of commit 233a38d89, for the printout.
+			// The model with the corpus-sized constants on, for the printout.
 			AblationConfig.finnedBaseSubsonicAugmentation = true;
 			AblationConfig.finnedBaseRoundedFinScale = true;
 			AblationConfig.finnedBaseRoundedFinRamp = true;

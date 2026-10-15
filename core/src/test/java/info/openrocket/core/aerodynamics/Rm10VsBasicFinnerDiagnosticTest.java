@@ -39,10 +39,9 @@ import info.openrocket.core.util.TestRepo;
  * NACA RM-10 (NACA TN 3320) vs. Basic Finner (ADA636861) side by side at
  * a handful of supersonic Mach points, and emits a CSV under
  * {@code core/build/reports/} to support root-cause analysis of the
- * +80.5 % MAPE RM-10 overshoot noted in Prompt 14.
+ * +80.5 % MAPE RM-10 overshoot found in April 2026.
  *
- * <p>This test MODIFIES NO CALCULATOR CODE and MODIFIES NO EXISTING TEST.
- * It rebuilds the two geometries from scratch using the exact construction
+ * <p>The test only reads the calculators. It rebuilds the two geometries from scratch using the exact construction
  * used by the primary benchmarks (RM-10 geometry verbatim from
  * {@code NacaRm10FinnedBodyDragBenchmarkTest#makeNacaRm10FullScale()};
  * Basic Finner from {@code SupersonicTestRockets#makeBasicFinner()}) and
@@ -53,9 +52,6 @@ import info.openrocket.core.util.TestRepo;
  *   mach,case,component,friction,pressure,base,total
  * </pre>
  * One row per component + a rocket-total row per Mach per case.
- *
- * <p>See {@code paper/data/rm10_vs_basic_finner_diagnostic.md} for the
- * ranked root-cause analysis that consumes this CSV.
  */
 @Tag("diagnostic")
 public class Rm10VsBasicFinnerDiagnosticTest {

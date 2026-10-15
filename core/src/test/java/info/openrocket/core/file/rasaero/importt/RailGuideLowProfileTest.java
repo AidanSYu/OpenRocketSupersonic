@@ -16,7 +16,7 @@ import info.openrocket.core.util.BaseTestCase;
  * Low-profile RASAero rail guides (height/diameter below about 0.55) used to be imported with a
  * zero CD override, on an untested claim that RASAero gives them no drag. The RASAero manual
  * describes a single rail-guide drag model, so the override was removed: every imported guide
- * uses OpenRocket's rail-button drag model. The RASAero black-box probe (case F1) will show
+ * uses OpenRocket's rail-button drag model. A comparison against RASAero II output will show
  * whether RASAero itself treats low guides differently.
  */
 public class RailGuideLowProfileTest extends BaseTestCase {

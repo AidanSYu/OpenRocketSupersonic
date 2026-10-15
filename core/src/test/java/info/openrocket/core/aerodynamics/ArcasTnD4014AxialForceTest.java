@@ -152,7 +152,7 @@ public class ArcasTnD4014AxialForceTest extends BaseTestCase {
 	}
 
 	/**
-	 * The corpus Arcas carried AIRFOIL fins until lane M's audit (the sources say double wedge). With
+	 * The corpus Arcas carried AIRFOIL fins until the sounding-corpus input audit of 2026-10 (the sources say double wedge). With
 	 * upstream's round-edge cylinder those fins put the model 30-130 % above the measured C_A; with the
 	 * four-digit nose of {@link AblationConfig#airfoilNoseRadius} -7 to +27 %.
 	 */

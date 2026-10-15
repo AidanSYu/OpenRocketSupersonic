@@ -47,7 +47,7 @@ public final class AblationConfig {
 	/** Disable DATCOM 4.1.5.1 supersonic fin wave drag (returns 0). */
 	public static volatile boolean disableDatcomFinWaveDrag = false;
 
-	// ---- Drag build-up model choices (drag lane, 2026-10) --------------------------------
+	// ---- Drag build-up model choices (2026-10) -------------------------------------------
 	// Each is a physically motivated alternative whose production default is chosen by the
 	// DEFAULT_* constant beside it; anyActive() compares against that constant, so flipping a
 	// default is a one-line change and a knob away from it still raises ABLATION_ACTIVE.
@@ -58,8 +58,8 @@ public final class AblationConfig {
 	 * free flights (NACA RM L52E06), instead of the 0.12 + 0.13 M^2 curve times the finned-body
 	 * augmentation. OFF by default: it reproduces Hart's finless and finned bases to 3% and 9%
 	 * (the old model over-predicts the finned base by 60-110%), but it raises SimVReal MAE from
-	 * 5.6% to 11.6%, so the corpus flights carry drag the external data do not support. The owner
-	 * decides; see BaseDragForebodyViscousTest.
+	 * 5.6% to 11.6%, so the corpus flights carry drag the external data do not support. See
+	 * BaseDragForebodyViscousTest.
 	 */
 	public static final boolean DEFAULT_FOREBODY_VISCOUS_BASE_DRAG = false;
 	/** See {@link #DEFAULT_FOREBODY_VISCOUS_BASE_DRAG}. */
@@ -99,8 +99,8 @@ public final class AblationConfig {
 	 * importer leaves the ISA flag and pressure to the application preferences: the app then flies
 	 * pure ISA (the file temperature is ignored), and the test preferences fly the file temperature
 	 * at sea-level pressure (101325 Pa) at the site elevation, 8-14% too dense at the 700-1200 m
-	 * corpus sites. The SimVReal headline numbers measured under that dense atmosphere (MAE [earlier figure])
-	 * were an artefact of it; see SimVRealBenchmarkTest.
+	 * corpus sites. Accuracy figures measured under that dense atmosphere are not valid; see
+	 * SimVRealBenchmarkTest.
 	 */
 	public static final boolean DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE = true;
 	/** See {@link #DEFAULT_RASAERO_LAUNCH_SITE_ATMOSPHERE}. Read when a .CDX1 file is loaded. */
@@ -131,8 +131,8 @@ public final class AblationConfig {
 	public static volatile boolean finnedBaseTrailingEdgeLaw = DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW;
 	/** See {@link #DEFAULT_SKIN_TEMPERATURE_FRICTION}. */
 	public static volatile boolean skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
-	// ---- Corpus-sized constants audit (lane C, 2026-10) ----------------------------------
-	// Each switch ON keeps a constant that commit 233a38d89 ("Better then RasAero") or 27d5d74c5
+	// ---- Corpus-sized constants audit (2026-10) -----------------------------------------
+	// Each switch ON keeps a constant that an earlier version of the model
 	// sized against SimVReal residuals while the corpus flew 8-14% too dense air and compared
 	// barometric records as geometric apogees. OFF falls back to the underlying law.
 
@@ -154,7 +154,7 @@ public final class AblationConfig {
 	/**
 	 * Production default of {@link #finnedBaseRoundedFinScale}: rounded fins scale the finned-base
 	 * augmentation by 1.00 (0.70 on an expanding fin-can sleeve) instead of 0.55, handed back to 0.55
-	 * over M 1.2-1.4. Sized on the SimVReal rounded-fin flights (233a38d89); Hart's fins (square
+	 * over M 1.2-1.4. Sized on the SimVReal rounded-fin flights; Hart's fins (square
 	 * section, rounded leading edge, RM L52E06 p. 3) are the rounded-fin case and lower the base drag.
 	 */
 	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE = true;
@@ -164,7 +164,7 @@ public final class AblationConfig {
 	/**
 	 * Production default of {@link #finnedBaseRoundedFinRamp}: the rounded-fin subsonic Mach ramp
 	 * (0.95 at M 0.8, and a 1.15 low-subsonic boost between M 0.2 and 0.8). Sized on the SimVReal
-	 * subsonic flights (233a38d89); no external source.
+	 * subsonic flights; no external source.
 	 */
 	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP = true;
 	/** See {@link #DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP}. */
@@ -172,7 +172,7 @@ public final class AblationConfig {
 
 	/**
 	 * Production default of {@link #finnedBaseFourFinRamp}: the four-fin subsonic Mach ramp (0.38 at
-	 * M 0.8 instead of 0.30). OFF: sized on the SimVReal subsonic flights (233a38d89), no external
+	 * M 0.8 instead of 0.30). OFF: sized on the SimVReal subsonic flights, no external
 	 * source, and contradicted by Hart's four-fin free flights (see
 	 * {@link #DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION}). SimVReal MAE 6.25% -> 6.18% alone.
 	 */
@@ -183,7 +183,7 @@ public final class AblationConfig {
 	/**
 	 * Production default of {@link #finnedBaseSleeveScale}: four or more fins on an expanding
 	 * fin-can sleeve scale the finned-base augmentation by 1.35 instead of 0.55, at every Mach. Sized
-	 * on A-601 Kinsel (233a38d89, paper/data/outlier_closure/kinsel_closure.md); no external source.
+	 * on A-601 Kinsel; no external source.
 	 */
 	public static final boolean DEFAULT_FINNED_BASE_SLEEVE_SCALE = true;
 	/** See {@link #DEFAULT_FINNED_BASE_SLEEVE_SCALE}. */
@@ -191,8 +191,8 @@ public final class AblationConfig {
 
 	/**
 	 * Production default of {@link #finnedBaseFinCountSaturation}: fin-count factor
-	 * (1 - exp(-N/1.4)) normalised to 1 at N = 4, capped at 1.25, "while 3-fin HPR airframes are not
-	 * under-counted" (233a38d89). OFF: the earlier N/4, capped at 1.5. Neither is externally sourced.
+	 * (1 - exp(-N/1.4)) normalised to 1 at N = 4, capped at 1.25, introduced so that 3-fin HPR
+	 * airframes are not under-counted. OFF: the earlier N/4, capped at 1.5. Neither is externally sourced.
 	 */
 	public static final boolean DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION = true;
 	/** See {@link #DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION}. */
@@ -200,8 +200,8 @@ public final class AblationConfig {
 
 	/**
 	 * Production default of {@link #laminarRunHaircut}: friction of non-perfect-finish rockets times
-	 * 1 - 0.6 min(f_lam, 0.05), with f_lam the Michel laminar run (27d5d74c5, cap chosen against "the
-	 * SimVReal benchmark overshoot cluster"). OFF: fully turbulent, as upstream OpenRocket (Niskanen
+	 * 1 - 0.6 min(f_lam, 0.05), with f_lam the Michel laminar run (cap chosen against the
+	 * SimVReal benchmark overshoot cluster). OFF: fully turbulent, as upstream OpenRocket (Niskanen
 	 * 2009, Sec. 3.4.1: a nose joint or a paint flaw above the 0.05 mm critical protrusion height at
 	 * 60 m/s, Schlichting p. 348, trips the layer, "the boundary layer is assumed fully turbulent").
 	 */
@@ -211,8 +211,8 @@ public final class AblationConfig {
 
 	/**
 	 * Production default of {@link #rasaeroSmoothAsOptimumPaint}: a RASAero "Smooth (Zero Roughness)"
-	 * finish imports as Optimum paint (5 um), as commit 200d66c63 ("Going to tune it more") set it
-	 * against a "friction shortfall on every subsonic benchmark rocket". OFF: as published, zero
+	 * finish imports as Optimum paint (5 um), as an earlier version set it to make up a friction
+	 * shortfall on every subsonic benchmark rocket. OFF: as published, zero
 	 * roughness (RASAero II Users Manual p. 53, Table 1: equivalent sand roughness 0.0 in), i.e. the
 	 * smooth-wall turbulent Cf, which is also upstream OpenRocket's mapping (MIRROR). Read on import.
 	 * SimVReal MAE 6.25% -> 6.19% alone.
@@ -265,7 +265,7 @@ public final class AblationConfig {
 	 * Production default of {@link #secondOrderFinThicknessLift}: a fin section that opens from
 	 * a sharp leading edge to a blunt trailing edge gains the second-order (Busemann) supersonic
 	 * lift slope 4 K2 (t_TE - t_LE) / (2 c) ({@code FinSetCalc.supersonicCNa1}). ON. K2 is
-	 * Busemann's ((gamma + 1) M^4 - 4 beta^2) / (2 beta^4); until round 4 it was Barrowman's
+	 * Busemann's ((gamma + 1) M^4 - 4 beta^2) / (2 beta^4); until 2026-10 it was Barrowman's
 	 * half value, which gave half the shock-expansion thickness lift of the Basic Finner's
 	 * wedge section ({@code BusemannThicknessLiftTest}).
 	 */
@@ -352,7 +352,7 @@ public final class AblationConfig {
 	 * as the fin's other swept leading-edge terms do. OFF (Cp_stag at the freestream Mach number): the
 	 * independence principle is exact for inviscid flow past an infinite swept edge, but no measured
 	 * drag of thin swept bevel strips at M_n 0.8-1.4 confirms or contradicts the bound, and ON raises
-	 * SimVReal MAE 5.47% -> 5.57% (A-601 Kinsel +2 points). The owner decides; see lane J's report.
+	 * SimVReal MAE 5.47% -> 5.57% (A-601 Kinsel +2 points).
 	 */
 	public static final boolean DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH = false;
 	/** See {@link #DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH}. */
@@ -384,7 +384,7 @@ public final class AblationConfig {
 	 * drag (Nike-Apache 1965 flights +9 to +21 %, Nike-Apache 14.210 GI 8.3 -> 21.0 % against the 20 %
 	 * ceiling, Nike-Cajun UM 16.8 -> 48.0 %). Those fins are not subsonic airfoils: NACA RM L57D26
 	 * (pp. 4, 9-10) describes the Cajun's as blunt edges capped with Inconel against heating, and the
-	 * Apache's carry steel leading-edge cuffs (NASA X-721-66-568). The owner decides; see lane N's report.
+	 * Apache's carry steel leading-edge cuffs (NASA X-721-66-568).
 	 */
 	public static final boolean DEFAULT_AIRFOIL_NOSE_RADIUS = false;
 	/** See {@link #DEFAULT_AIRFOIL_NOSE_RADIUS}. */
@@ -410,7 +410,7 @@ public final class AblationConfig {
 	 * a curve holds the pressure thrust at its own test stand's pressure, which motor files do not
 	 * record, and on SimVReal ON raises MAE 5.47 -> 6.01 % (above the 5.75 % gate): every flight with
 	 * a stated nozzle exit flies higher, the supersonic ones from Black Rock most (AeroPac 104K +3.6 ->
-	 * +8.8, Qu8k +10.5 -> +15.5, Proteus 6 +3.3 -> +7.2, Kinsel +13.1 -> +15.6). The owner decides.
+	 * +8.8, Qu8k +10.5 -> +15.5, Proteus 6 +3.3 -> +7.2, Kinsel +13.1 -> +15.6).
 	 */
 	public static final boolean DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE = false;
 	/** See {@link #DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE}. */

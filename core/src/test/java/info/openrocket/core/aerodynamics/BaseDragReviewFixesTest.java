@@ -27,7 +27,7 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
 
 /**
- * Base-drag regressions from the release-fix review: one boattail model for
+ * Base-drag regressions from the pre-release review: one boattail model for
  * both topologies (D3), the boundary-layer factor applied to the turbulent part
  * only (D11), the production base-drag path matching its test wrapper, and the
  * plume base tied to the aft-most core component (D6).

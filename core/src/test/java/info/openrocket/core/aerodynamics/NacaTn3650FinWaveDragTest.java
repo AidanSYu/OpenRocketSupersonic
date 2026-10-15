@@ -105,12 +105,12 @@ public class NacaTn3650FinWaveDragTest {
 
 		// The edge-sonic band extended to shock attachment (AblationConfig.finWaveDragAttachmentBand, checked
 		// against NACA Report 1238 and RM L55D13 in EdgeSonicAttachmentBandTest) must not make these
-		// independent free-flight data worse than lane G's transonic band did
+		// independent free-flight data worse than the transonic band alone did
 		AblationConfig.finWaveDragAttachmentBand = false;
 		try {
-			double laneG = sixPercentFaceError();
-			TestLog.printf("TN 3650 6 %% wings with face drag: lane G band %.3f, attachment band %.3f%n", laneG, faceError);
-			assertTrue(faceError <= laneG, "attachment band " + faceError + " vs lane G band " + laneG);
+			double transonicBand = sixPercentFaceError();
+			TestLog.printf("TN 3650 6 %% wings with face drag: transonic band %.3f, attachment band %.3f%n", transonicBand, faceError);
+			assertTrue(faceError <= transonicBand, "attachment band " + faceError + " vs transonic band " + transonicBand);
 		} finally {
 			AblationConfig.reset();
 		}

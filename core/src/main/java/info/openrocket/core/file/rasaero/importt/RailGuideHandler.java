@@ -87,10 +87,10 @@ public abstract class RailGuideHandler {
         // "low-profile" guides as dragless. Nothing supported that claim: the RASAero II manual
         // (pp.4, 19-20) describes one rail guide model, based on the diameter and the height to
         // the top of the screw head, and calls it "particularly accurate". In the SimVReal
-        // corpus the only guide below the threshold is Proteus 6 (1.5 in x 0.7 in). The
-        // RASAero black-box probe (case F1 in the RASAero deconstruction study: d = 0.375 in,
-        // h = 0.17 in, read the Protuberance column) will settle what RASAero does; until
-        // then the guide gets OpenRocket's rail-button drag like any other.
+        // corpus the only guide below the threshold is Proteus 6 (1.5 in x 0.7 in). A RASAero II
+        // run on a test file with such a guide (d = 0.375 in, h = 0.17 in), compared through its
+        // published output, can show what RASAero II does; until then the guide gets
+        // OpenRocket's rail-button drag like any other.
 
         // Add the second rail guide instance
         button.setInstanceCount(2);

@@ -194,7 +194,7 @@ public class ExampleFilesTest extends BaseTestCase {
 		// unpowered pods pass 15 deg the same way before they tumble (informative=1). With fin
 		// friction at the fin chord Reynolds number (2026-10) the powered pods pass 20 deg before
 		// the tumble (normal=1, Warning.HIGH_AOA_VORTEX). With the fins' blunt trailing edges charged as
-		// two-dimensional bases (round 4) they tumble before passing 20 deg again (normal=0).
+		// two-dimensional bases (2026-10) they tumble before passing 20 deg again (normal=0).
 		EXPECTATIONS.put("Pods--powered with recovery deployment.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
 				.simulationWarnings("BoosterOnly [Turn off Sustainer]", 0, 0, 0)

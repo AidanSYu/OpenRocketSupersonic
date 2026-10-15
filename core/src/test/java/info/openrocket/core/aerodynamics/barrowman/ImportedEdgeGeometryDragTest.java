@@ -18,8 +18,8 @@ import info.openrocket.core.util.BaseTestCase;
 
 /**
  * The edge geometry the RASAero importer supplies (FX3, LE radius, sharp biconvex, nose tip
- * radius) against the closed-form theory each term implements. RASAero II reproduces the same
- * laws on its black-box probe cases (A1, D6, D7, D14-D16, B13-B14) within a few percent.
+ * radius) against the closed-form theory each term implements. RASAero II's outputs on comparison
+ * cases (A1, D6, D7, D14-D16, B13-B14) agree with the same laws within a few percent.
  */
 public class ImportedEdgeGeometryDragTest extends BaseTestCase {
 

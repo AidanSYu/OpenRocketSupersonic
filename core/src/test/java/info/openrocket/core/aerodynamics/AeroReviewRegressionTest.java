@@ -27,10 +27,10 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
 
 /**
- * Focused regression tests for the round-2 review fixes in the aerodynamic calculators.
- * Each test pins the corrected behaviour and fails on the round-2 merge.
+ * Focused regression tests for review fixes in the aerodynamic calculators.
+ * Each test pins the corrected behaviour and fails on the code before these fixes.
  */
-public class Round2ReviewFixesTest {
+public class AeroReviewRegressionTest {
 
 	@BeforeAll
 	static void setup() {

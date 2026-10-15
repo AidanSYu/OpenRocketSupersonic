@@ -19,7 +19,7 @@ import info.openrocket.core.util.TestLog;
  * 4.2.3.1, Method 1 (Fraenkel, RAE Aero 2420): Fig. 4.2.3.1-28 (conical) and Fig. 4.2.3.1-27
  * (parabolic), C_D (2l/d)^2 against (a/d)^2 for 2l/(beta d) = 1 to 20, for an afterbody behind a
  * semi-infinite cylinder, on its maximum frontal area. The chart values were read from the scanned
- * DATCOM pages (paper/data/pdf/DATCOM_Section_4_Characteristics_at_Angle_of_Attack.pdf, pp. 505-506)
+ * DATCOM pages (USAF DATCOM Section 4, Characteristics at Angle of Attack, pp. 505-506)
  * column by column; the ten curves are ordered 1, 2, 3, 4, 5, 6, 8, 10, 15 (16 on Fig. 27), 20
  * from the bottom.
  */

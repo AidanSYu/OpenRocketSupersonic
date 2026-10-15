@@ -1252,7 +1252,7 @@ public class FinSetCalc extends RocketComponentCalc {
 	 * {@link #leadingEdgeLiftRatio}) and the panel otherwise carried the two-dimensional 4 / beta
 	 * over its whole area. That is exact only for a delta panel; for beta A below about 1 it was
 	 * 3-7 times the slender-wing lift and the transonic fin CNa fell steeply from it onto the
-	 * similarity value (fuzz round 4, lane D: seeds 9003766, 5028244, 5020622).
+	 * similarity value (fuzz round 4, seeds 9003766, 5028244, 5020622).
 	 */
 	private double k1Effective(double mach) {
 		double k1 = busemannK1(mach);

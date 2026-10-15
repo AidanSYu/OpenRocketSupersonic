@@ -193,7 +193,7 @@ public class CampaignFoundRegressionTest {
 	/**
 	 * Fuzz round 6: the fins behind a blunt-truncated nose (a 39 deg equivalent cone) stepped by
 	 * 1.3-3.2 % in CNa and up to 4.6 % in Cmq at the Mach number where the nose shock detaches (seeds 13029003 at M
-	 * 1.66, 19030287 at M 1.71; the same as lane D's open seeds 5022553, 5012090 and 5032844).
+	 * 1.66, 19030287 at M 1.71; the same as the open fuzz round 4 seeds 5022553, 5012090 and 5032844).
 	 * ShockGeometry put the surface stream through the full normal shock past detachment, so
 	 * the total pressure of the recovered stream along the body jumped there. It is now carried
 	 * continuously from the attached cone shock to the normal shock of a 90 deg face, with the
@@ -233,7 +233,7 @@ public class CampaignFoundRegressionTest {
 	}
 
 	/**
-	 * Fuzz round 8 (144,000 rockets, after the linear-theory pitch damping of lane P): free-form
+	 * Fuzz round 8 (144,000 rockets, after the linear-theory pitch damping): free-form
 	 * and elliptical fin sets that straddle the CG anti-damped near M 1.1 (seed 25003295: Cmq -0.69
 	 * at M 1.076, +1.76 at M 1.100, -2.1 at M 1.112, with a kink at M 1.1). The linear-theory
 	 * pitch-rate terms (SupersonicFinDamping) are a quadratic in the pitch centre that is negative
@@ -285,7 +285,7 @@ public class CampaignFoundRegressionTest {
 	}
 
 	/**
-	 * Fuzz round 5: the afterbody wave drag (AfterbodyWaveDrag, round 4) gave contracting
+	 * Fuzz round 5: the afterbody wave drag (AfterbodyWaveDrag, 2026-10) gave contracting
 	 * transitions with a near-vertical end (power, Haack, ellipsoid shapes of small parameter)
 	 * pressure drag coefficients of 1-50 and made the rocket's CD step by 3-9 % per 0.002 of Mach
 	 * (167 findings on 15 of 48,000 rockets, all Transition pressure). Linear theory had been

@@ -25,10 +25,11 @@ import info.openrocket.core.rocketcomponent.RocketComponent;
 import info.openrocket.core.rocketcomponent.Transition;
 
 /**
- * ORP side of the RASAero II black-box probe: imports every probe case CDX1 (one-change-at-a-time
- * variants of a baseline rocket) with ORP's own importer and tabulates ORP's alpha-0 drag
- * breakdown in RASAero's Run Test terms, so the two codes can be compared term by term on
- * identical inputs. RASAERO_PROBE_DIR names the folder of case CDX1 files; output
+ * ORP side of an input/output comparison with RASAero II: imports every comparison-case CDX1
+ * (one-change-at-a-time variants of a baseline rocket) with ORP's own importer and tabulates
+ * ORP's alpha-0 drag breakdown in RASAero's Run Test terms, so the two codes can be compared
+ * term by term on identical inputs. RASAero II itself is only run through its user interface;
+ * only its displayed outputs are compared. RASAERO_PROBE_DIR names the folder of case CDX1 files; output
  * {@code rasaero-probe-orp.tsv}. ORP_CAMPAIGN-gated.
  * <p>
  * Term mapping (ORP component term -> RASAero column): nose-cone + body + transition friction ->

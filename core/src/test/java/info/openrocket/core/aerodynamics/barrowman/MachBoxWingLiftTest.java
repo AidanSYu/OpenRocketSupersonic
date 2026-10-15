@@ -62,7 +62,7 @@ public class MachBoxWingLiftTest {
 
 	/**
 	 * Theoretical normal-force-curve slopes read from DATCOM figures 4.1.3.2-56 in the sample
-	 * problems of Section 4.1.3.2 (USAF Stability and Control DATCOM, Finck 1978; paper/data/pdf,
+	 * problems of Section 4.1.3.2 (USAF Stability and Control DATCOM, Finck 1978,
 	 * Section 4): pages 4.1.3.2-15 (rectangular A 4 at M 1.4), 4.1.3.2-17 (A 2.67, taper 0.2,
 	 * 45 deg at M 1.4), 4.1.3.2-30 (A 3.5, taper 0.2, 51.63 deg at M 2.01), 4.1.3.2-35 (A 2.73,
 	 * taper 0.4, 32.16 deg at M 1.4), page 4.3.2.2-22 (A 0.463, taper 0.374, 70.67 deg and A 3.13,

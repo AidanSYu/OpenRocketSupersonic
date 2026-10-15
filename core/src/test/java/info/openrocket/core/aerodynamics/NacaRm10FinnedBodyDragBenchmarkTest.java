@@ -32,8 +32,7 @@ import info.openrocket.core.util.TestLog;
  * <p>
  * Source: Jackson, H.H., Rumsey, C.B., and Chauvin, L.T., "Flight Measurements of Drag and Base
  * Pressure of a Fin-Stabilized Parabolic Body of Revolution (NACA RM-10) at Different Reynolds
- * Numbers and at Mach Numbers from 0.9 to 3.3," NACA TN 3320, 1954 (NTRS 19930084086;
- * paper/data/pdf/NACA_TN_3320.pdf). Full-scale models, Doppler radar and telemeter, decelerating
+ * Numbers and at Mach Numbers from 0.9 to 3.3," NACA TN 3320, 1954 (NTRS 19930084086). Full-scale models, Doppler radar and telemeter, decelerating
  * flight after burnout; CDT on the body's maximum frontal area (0.785 sq ft).
  * <p>
  * <b>Geometry, TN 3320 Fig. 1 (full scale).</b> Parabolic-arc body Y = 6.000 - 0.0007407 X^2 in, X

@@ -154,7 +154,7 @@ public class SimVRealModelMechanismAblationTest extends BaseTestCase {
 		// Validation gate 1: baseline must be sensible.
 		Aggregate baseline = aggregates.get(Mutation.BASELINE);
 		assertTrue(baseline.avgAbsErr <= 6.0,
-				"Baseline avg |err| drift: " + baseline.avgAbsErr + "% (May 1 frozen [earlier figure])");
+				"Baseline avg |err| drift: " + baseline.avgAbsErr + "% (gate 6.0%)");
 		assertTrue(baseline.abnormalCount == 0,
 				"Baseline must have zero abnormal endings; got " + baseline.abnormalCount);
 

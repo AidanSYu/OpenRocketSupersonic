@@ -35,7 +35,7 @@ import info.openrocket.core.util.TestLog;
 
 /**
  * Diagnostic (no gates): the SimVReal corpus and the subsonic total drag of the parity rockets under
- * each switch of the corpus-sized-constant audit ({@link AblationConfig}, lane C), one switch at a
+ * each switch of the corpus-sized-constant audit ({@link AblationConfig}, 2026-10), one switch at a
  * time and combined. Each flight is scored exactly as {@link SimVRealBenchmarkTest#testSimVRealBenchmark}
  * scores it (barometric records as standard-atmosphere altimeter readings). The table is also written
  * to build/corpus-constant-audit.txt. Environment variable AUDIT_CONFIGS (comma-separated names)

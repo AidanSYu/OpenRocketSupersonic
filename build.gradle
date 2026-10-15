@@ -153,8 +153,7 @@ subprojects {
     test {
         useJUnitPlatform {
             // Tiered execution keeps day-to-day runs fast without losing coverage: the
-            // excluded tiers are one flag away and CI runs everything. See agent memory
-            // / docs for which tag means what.
+            // excluded tiers are one flag away and CI runs everything. Tags:
             //   default   -> fast unit + analytical correctness tests only
             //   -Pslow    -> ALSO heavy validation benchmarks (corpus accuracy, Mach
             //                sweeps); run when changing aerodynamic models

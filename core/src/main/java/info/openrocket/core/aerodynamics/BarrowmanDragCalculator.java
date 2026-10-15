@@ -55,7 +55,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	/**
 	 * Upper edge of transonic base drag blend region (Mach).
 	 * <p>
-	 * Moved from 1.30 → 1.50 (Prompt 13 implementation, 2026-04-17) so the
+	 * Moved from 1.30 → 1.50 (Hart RM L52E06 re-anchor, 2026-04-17) so the
 	 * polynomial holds the plateau through M ≈ 1.30 before joining the
 	 * Devan-Ashwood M > 2.7 asymptote, matching Hart NACA RM L52E06 free-flight
 	 * finless free-flight data (CDB ≈ 0.250 at M=1.30).  See
@@ -269,7 +269,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		axialDragPoly2 = interpolator.interpolator(1.3, 0, 0, 0, 0);
 
 		// C1-continuous base drag blend through the transonic region.
-		// Prompt 13 re-anchor (2026-04-17): widened the polynomial plateau on
+		// Hart RM L52E06 re-anchor (2026-04-17): widened the polynomial plateau on
 		// the supersonic side using Hart NACA RM L52E06 free-flight finless
 		// ConfigA data (paper/data/csv/naca_rm_l52e06_base_drag.csv) as the
 		// primary anchor.  BASE_BLEND_HIGH moved 1.30 → 1.50 so the polynomial
@@ -282,8 +282,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// agreement.
 		//
 		// Matches value and derivative of the subsonic model (0.12 + 0.13*M^2)
-		// at BASE_BLEND_LOW (unchanged — subsonic stub is out of scope for
-		// Prompt 13 per paper/data/transonic_base_drag_source_hunt.md §4.2) and
+		// at BASE_BLEND_LOW (unchanged: the re-anchor did not revise the subsonic
+		// model) and
 		// value and derivative of the Devan-Ashwood supersonic model
 		// (A + B/M^2) at BASE_BLEND_HIGH (1.50).  Peak BASE_CD_PEAK = 0.25 at
 		// M = BASE_PEAK_MACH = 1.05 is within Hart ±0.01 scatter.

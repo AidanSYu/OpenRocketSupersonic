@@ -215,7 +215,7 @@ public class HypersonicConeDragBenchmarkTest {
 		// between M=8 and M=14. The base cannot follow: its drag is bounded by the vacuum value
 		// 2/(gamma M^2) (Hoerner p. 16-6), 0.022 at M 8 and 0.007 at M 14. This test used to
 		// assert the flattening on the total, which held only because the base drag exceeded
-		// that bound (0.051 at M 9 for the 8 deg cone; vacuum base bound, round 2, R1). The
+		// that bound (0.051 at M 9 for the 8 deg cone, before the vacuum bound was applied). The
 		// total-drag trend is kept as a known shortfall in totalDragFlattensAboveMach8.
 		for (double theta : new double[]{8, 12, 16}) {
 			CdBreakdown cd8 = computeCd(theta, 8.0);

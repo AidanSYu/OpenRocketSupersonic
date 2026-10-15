@@ -27,8 +27,7 @@ import info.openrocket.core.util.TestLog;
 /**
  * Transonic drag rise of thin swept fins against Welsh, "Results of a Flight Investigation to
  * Determine the Zero-Lift Drag Characteristics of a 60 deg Delta Wing with NACA 65-006 Airfoil
- * Section and Various Double-Wedge Sections at Mach Numbers from 0.7 to 1.6", NACA TN 3650 (1956)
- * (paper/data/pdf/Full-body hypersonic drag validation/NACA TN 3650.pdf).
+ * Section and Various Double-Wedge Sections at Mach Numbers from 0.7 to 1.6", NACA TN 3650 (1956).
  * <p>
  * Geometry, TN 3650 Fig. 1: body 5.00 in in diameter, ogival nose to station 17.5, base at
  * station 55.06; two delta panels with 60 deg leading-edge sweep, unswept trailing edge at

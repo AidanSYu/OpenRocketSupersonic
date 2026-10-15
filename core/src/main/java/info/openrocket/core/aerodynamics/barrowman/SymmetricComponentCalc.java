@@ -1350,7 +1350,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * total pressure of the surface stream then jumped between the normal-shock and the
 	 * cone-shock values, and with it the Mach number of the recovered stream along the body
 	 * (blunt-truncated noses of 35-40 deg: 1.57 to 1.61 at M 1.66) and the CNa of the fins
-	 * behind (fuzz round 6, seeds 13029003 and 19030287; round 4, 5022553 and 5037339). The
+	 * behind (fuzz round 6, seeds 13029003 and 19030287; fuzz round 4, 5022553 and 5037339). The
 	 * detached shock grows from the attached one continuously, and so does its entropy layer,
 	 * so the surface pressure is continuous through detachment (Vincenti &amp; Wagoner, NACA
 	 * Report 1095, 1952, for the wedge), as the drag of this class already has it.
