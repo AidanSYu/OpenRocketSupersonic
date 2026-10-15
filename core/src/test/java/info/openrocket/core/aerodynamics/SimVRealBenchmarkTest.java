@@ -432,7 +432,10 @@ public class SimVRealBenchmarkTest extends BaseTestCase {
         TestLog.printf("  %-20s  %10.1f%%   %10.1f%%%n", "Within ±5%:",
                 100.0 * rasUnder5 / total, 100.0 * orpUnder5 / total);
         TestLog.println();
-        TestLog.println("TARGET: Match RASAero II accuracy (avg ~3.5%, 80% within ±10%)");
+        // Like-for-like reference: RASAero II's own predictions embedded in the same .CDX1 files.
+        // (The 3.47% "Average Error" RASAero publishes for its 36-flight set is a signed mean;
+        // its mean |error| there is 6.24%, see RASAeroPublishedComparisonTest.)
+        TestLog.printf("REFERENCE: RASAero II on the same %d flights: %.2f%% mean |error|%n", total, avgRasError);
         printSplits(signedErrors);
         TestLog.println("=".repeat(120));
 
