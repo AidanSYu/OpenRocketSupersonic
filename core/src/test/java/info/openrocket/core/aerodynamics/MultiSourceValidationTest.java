@@ -40,11 +40,6 @@ import com.google.inject.Module;
  * - Taylor-Maccoll (supersonic cone) exact solutions
  * - NASA TR-R-100 transonic experimental data
  * - Shock-expansion theory (ogive supersonic)
- *
- * Placeholder directories for future data sources:
- * - validation/arl/       — ARL wind tunnel data
- * - validation/datcom/    — USAF DATCOM component tables
- * - validation/nasa_tmr/  — NASA Technical Reports
  */
 public class MultiSourceValidationTest {
 
