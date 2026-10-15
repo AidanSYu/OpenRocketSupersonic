@@ -120,12 +120,30 @@ docs/build
 **/GEMINI.md
 **/.claude
 
-# Large third-party reference scans are kept outside the repository
+# Third-party reference documents and scans are kept outside the repository
 **/USAF STABILITY AND CONTROL DATCOM*.pdf
-paper/data/pdf/**/*.pdf
-paper/data/png/*_figs/
-paper/data/ork/sounding_rockets/_extraction_tmp/
-simvreal/Docs/*.pdf
+/paper/data/pdf/
+/paper/data/png/*_figs/
+/paper/data/txt/
+/paper/data/ork/sounding_rockets/_extraction_tmp/
+
+# Third-party validation corpus (RASAero rocket files, motor files, reports). It is not
+# redistributed; tests find a local copy through ORP_VALIDATION_DATA (README, "Validation data").
+/simvreal/
+
+# Manuscripts, letters and internal notes live in a separate private repository
+/paper/*.pdf
+/paper/1_research_jsr/
+/paper/3_data_dib/
+/paper/5_basedrag/
+/paper/Thesis/
+/paper/_archive/
+/paper/_shared/
+/paper/_build/templates/
+/paper/data/legacy/
+/paper/data/outlier_closure/
+/paper/data/diagnostics/
+/paper/data/snapshots/
 
 # Local tooling output
 /build-remote/

@@ -17,8 +17,7 @@ changed because of it.
 ## Source
 
 - RASAero II, "Comparisons with Altitude Data": https://www.rasaero.com/comparisons-alt.htm,
-  fetched 2026-10-15. The table is identical to the copy printed 2026-04-10 in
-  `simvreal/Docs/RASAero II Comparisons with Altitude Data.pdf`. It has 36 flights, flown on
+  fetched 2026-10-15. The table is identical to a copy printed 2026-04-10. It has 36 flights, flown on
   barometric, GPS, optical-track, integrated-accelerometer and on-board-video data.
 - Announcement: https://www.rocketryforum.com/threads/updated-rasaero-ii-flight-simulation-apogee-altitude-accuracy-plot-on-rasaero-web-site.178878/
   (returns HTTP 403 to automated fetches, so it was not read).
@@ -283,7 +282,7 @@ independent of the measured flight for either tool.
 # sensitivities: add -Pdiagnostics
 ```
 
-The class skips when the metadata CSV or `simvreal/` is absent. A fetched copy of the web page is
-kept outside the repository, in `~/orp-validation-data/rasaero-published/raw/`. No third-party
-file was added to the repository for this report. The ALX1, CDX1 and .eng inputs are the ones
-already under `simvreal/`.
+The class skips when the metadata CSV or the validation corpus (`simvreal/`) is absent. The
+ALX1, CDX1 and .eng inputs are the third-party files of that corpus, which is not redistributed
+with this repository; point `ORP_VALIDATION_DATA` at a copy to run the class (see README.md,
+"Validation data"). No third-party file is part of this report.

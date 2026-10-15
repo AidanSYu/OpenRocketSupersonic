@@ -1549,6 +1549,7 @@ public class PublicationAnalyticalDataExportTest {
 				+ "2. Close at least one exact-geometry external Cd(M) benchmark with documented uncertainty.\n"
 				+ "3. Close at least one external Cn(alpha) / CP / stability benchmark before claiming predictive static stability.\n"
 				+ "4. Keep 6-DOF trajectory replay and RASAero comparisons as supporting evidence, not primary proof.\n\n"
+				+ "## Source documents\n\nProvenance comments in the CSV headers, the digitizer scripts and the sounding-rocket YAML files give the primary reference of each dataset (report number, figure, table). Where they name a local file (`paper/data/pdf/...`, `paper/data/png/*_figs/...`), that file is the author's copy of the cited report or a page scan of it and is not distributed with this repository; obtain the report from the cited source (NTRS, DTIC, the publisher).\n\n"
 				+ "## Artifacts in this directory\n\n"
 				+ "| Stem | Contents |\n"
 				+ "|------|----------|\n"

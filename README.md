@@ -8,7 +8,7 @@ sounding-rocket work, where upstream OpenRocket's subsonic Barrowman theory and 
 around Mach 2 to 3.6) stop being reliable.
 
 OpenRocket Plus is **not** an official OpenRocket release and is not endorsed by the OpenRocket project. Please
-report problems with this fork [here](https://github.com/AidanSYu/openrocket-plus/issues), not to the
+report problems with this fork [here](https://github.com/AidanSYu/OpenRocket-Plus/issues), not to the
 upstream developers.
 
 ## How it differs from OpenRocket
@@ -63,6 +63,42 @@ The current numbers and known gaps are listed in SUPERSONIC_MODELING.md under "C
 results". Treat supersonic predictions from this build as research-grade, and check them against other tools
 before relying on them.
 
+### Validation data
+
+The flight benchmarks fly third-party files that this repository does not redistribute: the RASAero II rocket
+files (`.CDX1`, and original-RASAero `.alx1`) written by other people for the SimVReal flights and the MESOS
+flight, the motor files they reference (an aggregated RASP `rasp.eng` and two KIP motor files), and the
+TwoToTango project's rocket files. RASAero II's author distributes most of the rocket files with the RASAero II
+software download. What the repository does contain:
+
+- [`paper/data/csv/simvreal_flight_corpus.csv`](paper/data/csv/simvreal_flight_corpus.csv): the flight table of
+  the 24-flight benchmark and MESOS (flight, rocket file name, motors, record type, measured apogee, the RASAero II
+  prediction the benchmark compares against, RASAero's published prediction, sources). `SimVRealFlightTableTest`
+  checks that it matches the benchmark's case table.
+- [`paper/data/csv/rasaero_published_altitude_2026_10_15.csv`](paper/data/csv/rasaero_published_altitude_2026_10_15.csv):
+  our transcription of RASAero II's published apogee-accuracy table (36 flights), with the ORP results of the
+  hold-out comparison next to it and a write-up in
+  [`paper/data/rasaero_published_comparison_2026_10_15.md`](paper/data/rasaero_published_comparison_2026_10_15.md).
+
+How the numbers were produced: each rocket file is imported with OpenRocket Plus's own RASAero importer and flown
+with its motor from the RASP file, in the launch-site atmosphere the file defines, with a 0.05 s step and a fixed
+random seed; barometric records are compared as the reading of a standard-atmosphere altimeter
+(`SimVRealBenchmarkTest`, `RASAeroPublishedComparisonTest`, `SimVRealValidationTest` for MESOS).
+
+To reproduce them with your own copy of the files, put them in a directory laid out as `simvreal/RasAero Sims/`
+(rocket files), `simvreal/rasp.eng`, `simvreal/Docs/Mesos/` (MESOS rocket and motor files) and
+`simvreal/TwoToTango/`, with the file names listed in the flight table, and point the build at the directory
+that contains `simvreal/`:
+
+```sh
+ORP_VALIDATION_DATA=/path/to/data ./gradlew test -Pslow      # or -PvalidationData=/path/to/data
+```
+
+The build also finds the files in a git-ignored `simvreal/` inside the checkout, or in a sibling directory
+named `openrocket-plus-private`. When they are absent, the build prints one line saying the validation corpus
+was not found, the corpus tests are skipped (not failed), and every other test, including the sounding-rocket
+corpus, the wind-tunnel and range benchmarks and the non-corpus golden-output fingerprints, still runs.
+
 ## Installing alongside OpenRocket
 
 OpenRocket Plus can be installed next to upstream OpenRocket without conflicts:
@@ -86,7 +122,7 @@ You need JDK 17.
 
 ```sh
 ./gradlew build          # compile and run the default test tier
-./gradlew test -Pslow    # also run the slow validation benchmarks
+./gradlew test -Pslow    # also run the slow validation benchmarks (flight corpus: see "Validation data")
 ./gradlew shadowJar      # build the runnable jar build/libs/OpenRocketPlus-<version>.jar
 java -jar build/libs/OpenRocketPlus-*.jar
 ```
