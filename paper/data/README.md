@@ -45,6 +45,7 @@ Provenance comments in the CSV headers, the digitizer scripts and the sounding-r
 | `guard_tuned_invariance` | CSV + MD |
 | `transonic_cmq_augmentation` | PNG |
 | `vortex_sideforce_ramp` | PNG |
+| `upstream_comparison_*_2026_10_15` | CSV: OpenRocket Plus vs stock OpenRocket 24.12 (scripts/compare-upstream; docs/comparison-with-openrocket-24.12.md) |
 
 ## Reviewer-facing companion docs
 
