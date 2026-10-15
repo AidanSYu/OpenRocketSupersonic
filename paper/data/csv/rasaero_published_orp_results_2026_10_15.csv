@@ -1,0 +1,37 @@
+idx,flight,set,record,real_apogee_ft,rasaero_published_ft,rasaero_published_err_pct,orp_geometric_apogee_ft,orp_compared_apogee_ft,orp_err_pct,orp_max_mach,rasaero2_cdx1_err_pct,status
+1,MESOS 293K ft Flight,new,GPS,293488,289789,-1.26,287752,287752,-1.95,4.19,-1.26,ok
+2,ThreeCarbYen 2018,skip,GPS,175000,185018,5.72,,,,,,SKIPPED: No rocket file and no published geometry/mass/staging found; the apogee is itself an extrapolation (last ascent GPS fix at 160000 ft)
+3,AeroPac 104K ft Two-Stage Rocket,overlap,GPS,104659,113786,8.72,108463,108463,3.63,3.07,8.72,ok
+4,Qu8k,overlap,Accel,121478,116254,-4.30,134272,134272,10.53,3.62,-1.48,ok
+5,Our Project R Rocket,skip,Video,94000,102402,8.94,,,,,,SKIPPED: No rocket file and no published geometry/mass found (source is HPR magazine July 1997); RASAero sim also used a 3.5 deg coning angle
+6,Proteus 6,overlap,Accel,85067,86799,2.04,87839,87839,3.26,2.89,-4.19,ok
+7,Proteus 6.5,skip,GPS+Accel,72233,76639,6.10,,,,,,SKIPPED: No Proteus 6.5 rocket file or published geometry/mass; Proteus 6 is a different vehicle and flight
+8,Don't Debate This,overlap,Baro,56573,62308,10.14,58556,57415,1.49,3.15,9.56,ok
+9,A-601,overlap,GPS,42771,41086,-3.94,48358,48358,13.06,2.27,-3.91,ok
+10,Full Metal Jacket - BALLS 005,overlap,Optical,37981,38820,2.21,39662,39662,4.42,2.34,2.08,ok
+11,Full Metal Jacket - Black Rock-6,overlap,Optical,30038,32646,8.68,31991,31991,6.50,2.51,8.36,ok
+12,Kline-Rogers L500 Rocket,overlap,Optical,24771,26485,6.92,24296,24296,-1.92,2.01,7.02,ok
+13,Violent Agreement SS Sustainer,skip,Baro,22874,25602,11.93,,,,,,SKIPPED: No rocket file and no published geometry/mass found
+14,Violent Agreement,skip,Baro,18495,19256,4.11,,,,,,SKIPPED: No rocket file and no published geometry/mass found
+15,Laser/LOC-2.1 (Tim Brown),new,Optical,15818,14868,-6.01,15705,15705,-0.71,1.02,,ok
+16,Laser/LOC-2.1 (Bill Barber),new,Optical,13219,14616,10.57,15312,15312,15.83,0.97,,ok
+17,Torrent,overlap,Baro,12807,13852,8.16,12596,12022,-6.13,1.24,7.11,ok
+18,Rabia,overlap,Baro,12745,12777,0.25,12618,12059,-5.39,1.18,-4.30,ok
+19,Hubbub,new,Baro,10750,10883,1.24,10401,9770,-9.12,0.95,,ok
+20,Rabia - Short Fin Can,overlap,Baro,10584,10376,-1.97,10256,9633,-8.99,0.88,-3.39,ok
+21,Blister,overlap,Baro,9026,8347,-7.52,8403,8000,-11.37,0.84,-8.03,ok
+22,Raven,overlap,Baro,8815,9288,5.37,10297,9497,7.74,1.13,5.87,ok
+23,EZI-65 J125,new,Optical,8068,7436,-7.83,7864,7864,-2.53,0.60,,ok
+24,Ion Drive,overlap,Baro,8027,8642,7.66,7963,7315,-8.86,0.80,7.66,ok
+25,Cancer Descending,overlap,Baro,6188,6328,2.26,6328,5800,-6.27,0.57,2.26,ok
+26,Byrum,overlap,Baro,5732,5280,-7.89,6278,5754,0.38,0.76,-7.87,ok
+27,EZI-65 J100,new,Optical,5671,6472,14.12,6928,6928,22.17,0.57,,ok
+28,Caliber Isp 05 ARO-414 (Team Columbia),overlap,Baro,5085,4842,-4.78,4841,4724,-7.10,0.85,-4.68,ok
+29,Caliber Isp 05 ARO-414 (Team Discovery),overlap,Baro,4930,4831,-2.01,4828,4695,-4.76,0.81,-1.91,ok
+30,McGarvey,new,Baro,4246,4862,14.51,4815,4404,3.72,0.61,,ok
+31,EZI-65,overlap,Baro,3965,4214,6.28,4314,4153,4.74,0.61,6.28,ok
+32,Caliber Isp 04 AVTC Team 3,overlap,Baro,3964,3871,-2.35,3871,3693,-6.84,0.64,-2.22,ok
+33,Gibb,overlap,Baro,3913,4310,10.15,4113,3761,-3.88,0.56,7.46,ok
+34,Caliber Isp 04 AVTC Team 1,overlap,Baro,3837,3943,2.76,3943,3756,-2.10,0.66,2.89,ok
+35,Caliber Isp 04 AVTC Team 2,overlap,Baro,3710,3871,4.34,3872,3701,-0.25,0.64,4.47,ok
+36,Thunder & Lightning,overlap,Baro,3577,3989,11.52,3961,3623,1.30,0.55,11.52,ok
