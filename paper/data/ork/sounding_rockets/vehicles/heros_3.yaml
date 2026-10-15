@@ -8,7 +8,7 @@
 # Local PDF: paper/data/pdf/Kobald2018A Record Flight of the Hybrid Sounding
 #            Rocket HEROS 3_JSASS.pdf
 #
-# Citation hygiene (CLAUDE.md): every value below cites a specific page or
+# Citation policy: every value below cites a specific page or
 # figure of the Kobald 2018 paper. Values that could not be located in the
 # source are tagged MISSING_FROM_SOURCE; do NOT fill them from training data
 # or HyEnD wiki content.
@@ -396,7 +396,7 @@ provenance:
   extraction_date: "2026-05-02"
   primary_source: "Kobald et al. 2018, JSASS, DOI 10.2322/tastj.16.312"
   citation_policy: "All values cite specific page or figure of the source PDF.
-                    Per CLAUDE.md NACA/NASA citation policy: NO values were
+                    Per the NACA/NASA citation policy: NO values were
                     pulled from training-data knowledge of HEROS 3 or HyEnD
                     wiki content. MISSING_FROM_SOURCE fields are explicitly
                     flagged rather than guessed."

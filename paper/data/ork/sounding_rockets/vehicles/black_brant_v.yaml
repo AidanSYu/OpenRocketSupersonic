@@ -127,7 +127,7 @@ motor:
   average_thrust_cite: >-
     Not given. The '20000' suffix in '26KS20000' is the conventional
     Bristol average thrust label (~20000 lbf approx) but stating that as
-    fact would violate CLAUDE.md citation policy without ER 67533 access.
+    fact would violate the citation policy (every value must cite a page) without ER 67533 access.
   max_thrust_N: MISSING_FROM_SOURCE
   thrust_curve: MISSING_FROM_SOURCE
   thrust_curve_cite: >-
@@ -319,7 +319,7 @@ missing_from_source_summary:
     three-fin stabilizer, both of which are documented in Bristol
     Aerospace Engineering Report No. 67533, Part II (cited in
     AD0733141 p.2) but that report is not in our local PDF set. Per
-    CLAUDE.md citation hygiene, these fields are flagged rather than
+    the citation policy, these fields are flagged rather than
     filled from training-data recall. Canonical Wikipedia-style values
     (e.g. 26 s action time, ~20,000 lbf average thrust, ~410 kN-s total
     impulse) align with the '26KS20000' designation but require

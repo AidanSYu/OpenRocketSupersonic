@@ -19,7 +19,7 @@
 #   NTRS 19930084525. PDF at paper/data/pdf/NACA_TN_3739_Nike_Deacon_Heitkotter_1956.pdf
 #   [hereafter "TN 3739"]
 #
-# CITATION HYGIENE (per CLAUDE.md): every numeric below cites a specific
+# CITATION POLICY: every numeric below cites a specific
 # page or figure in TN 3739 directly inspected. Values not directly
 # given (e.g., individual cone-section lengths derived from station
 # callouts in Fig 2) are flagged "derived" with the inference path.

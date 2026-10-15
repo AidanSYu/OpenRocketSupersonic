@@ -42,7 +42,7 @@
 #   The M5-E1 input is a flat 42,500 lbf for 3.5 s (Apx A p.64).
 #   [hereafter "NikeApacheHandbook"]
 #
-# CITATION HYGIENE (per CLAUDE.md): every numeric value below cites a
+# CITATION POLICY: every numeric value below cites a
 # specific page / figure / table directly inspected in the PDFs above.
 # Values not directly given are flagged with confidence "derived" or
 # "low" with the derivation path shown in the comment.

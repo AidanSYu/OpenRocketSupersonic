@@ -51,7 +51,7 @@ notes: |
         motor case).
   Fin geometry, body diameter, and launch procedure are unchanged.
 
-  Per CLAUDE.md citation hygiene, every dimension below cites the
+  Citation policy: every dimension below cites the
   source page/table/figure. Inferred values are flagged.
 
 # ---------------------------------------------------------------------
@@ -87,7 +87,7 @@ nose:
   shape_orp: ogive                      # OpenRocket has no native secant
                                         # ogive distinct from tangent;
                                         # use shape=ogive,
-                                        # shapeparameter=1.0 per CLAUDE.md
+                                        # shapeparameter=1.0 per the
                                         # schema note. Comment the .ork
                                         # that the cone is a 4-caliber
                                         # secant ogive per source.

@@ -32,7 +32,7 @@ Each .ork zip embeds its motors at thrustcurves/<digest>.rse so that
 MotorHandler.loadMotorFromZip resolves them without needing a populated
 MotorDatabase (see paper/data/v2_orp_runs_2026_05_02.md for why).
 
-Per CLAUDE.md citation hygiene: where YAML flags MISSING_FROM_SOURCE we
+Citation policy: where YAML flags MISSING_FROM_SOURCE we
 must either (a) use the YAML's own *_inferred_* value (which carries an
 auditable inference basis) or (b) synthesize from documented physical
 constants and flag in a comment. No values pulled from training-data.

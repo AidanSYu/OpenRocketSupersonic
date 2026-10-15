@@ -181,7 +181,7 @@ profile. ORP may want to validate against the Fig 2 drag curve and adjust.
 
 ## Citation Hygiene Note
 
-Per `CLAUDE.md` policy: every dimension in this build script is sourced from a
+Citation policy: every dimension in this build script is sourced from a
 specific table or figure I directly inspected in the PDFs above (Table
 3.1 / 3.3 / 4.1 / 4.2 / 4.3 of AFCRL-TR-73-0412; Figures 3.4, 4.1; Table I,
 Figures 1, 5 of AD-235341). No NACA/NASA report was cited from training memory.

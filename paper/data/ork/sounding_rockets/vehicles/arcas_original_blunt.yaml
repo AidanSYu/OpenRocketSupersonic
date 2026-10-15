@@ -45,7 +45,7 @@ notes: |
   lbf-s, action time 25.0 s" (PDF p.3-4).
   All Performance Flights 1-3 carried no parachute and the parachute
   containers were permanently attached to the motors (PDF p.15).
-  Per CLAUDE.md citation hygiene, every dimension below cites the
+  Citation policy: every dimension below cites the
   source page/table/figure. Inferred values are flagged.
 
 # ---------------------------------------------------------------------
@@ -70,7 +70,7 @@ nose:
   shape_orp: ogive                      # OpenRocket has no native secant
                                         # ogive; use shape=ogive,
                                         # shapeparameter=1.0 (tangent) per
-                                        # CLAUDE.md "schema" note. Comment
+                                        # the schema note. Comment
                                         # the .ork that the original cone
                                         # is a 1.5-caliber secant ogive.
   shape_parameter: 1.0
