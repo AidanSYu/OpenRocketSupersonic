@@ -1,0 +1,51 @@
+metric,orp_seeds_1000000_1001999,stock_24_12_seeds_1000000_1001999,orp_seeds_9000000_9001999,stock_24_12_seeds_9000000_9001999
+rockets,2000,2000,2000,2000
+crashes (rocket aborted),0,1,0,0
+exception: rockets,0,0,0,0
+exception: points,0,0,0,0
+non-finite output: rockets,0,0,0,0
+non-finite output: points,0,0,0,0
+clamped by sanitiser (ORP only): rockets,0,0,0,0
+clamped by sanitiser (ORP only): points,0,0,0,0
+CD<=0: rockets,0,0,0,0
+CD<=0: points,0,0,0,0
+sign CNa<0 (alpha 0-20): rockets,1,1,1,1
+sign CNa<0 (alpha 0-20): points,3,17,444,5035
+sign CN<0 (0<alpha<90): rockets,0,0,0,0
+sign CN<0 (0<alpha<90): points,0,0,0,0
+sign Cmq>0: rockets,0,0,0,0
+sign Cmq>0: points,0,0,0,0
+"CP bounds (xCP outside -0.25L..1.25L, CNa>=1): rockets",50,206,53,181
+"CP bounds (xCP outside -0.25L..1.25L, CNa>=1): points",5098,123236,6852,121256
+monotonic CN(alpha) decreasing: rockets,0,0,0,0
+monotonic CN(alpha) decreasing: points,0,0,0,0
+monotonic CD(alpha) decreasing: rockets,0,0,0,0
+monotonic CD(alpha) decreasing: points,0,0,0,0
+monotonic CNa(M10)>1.1 CNa(M2): rockets,45,0,34,0
+monotonic CNa(M10)>1.1 CNa(M2): points,45,0,34,0
+determinism (any): rockets,0,1888,0,1910
+determinism (any): points,0,15426,0,15551
+continuity CD STEP,0,0,0,0
+continuity CD STEEP,0,0,0,0
+rockets with >=1 STEP in CD,0,0,0,0
+rockets with >=1 STEEP in CD,0,0,0,0
+continuity CNa STEP,0,0,0,0
+continuity CNa STEEP,0,0,0,0
+rockets with >=1 STEP in CNa,0,0,0,0
+rockets with >=1 STEEP in CNa,0,0,0,0
+continuity xCP STEP,0,861,0,699
+continuity xCP STEEP,0,5702,0,4843
+rockets with >=1 STEP in xCP,0,181,0,159
+rockets with >=1 STEEP in xCP,0,124,0,100
+continuity Cmq STEP,0,0,0,0
+continuity Cmq STEEP,0,0,0,0
+rockets with >=1 STEP in Cmq,0,0,0,0
+rockets with >=1 STEEP in Cmq,0,0,0,0
+"rockets with >=1 STEP in CD, CNa or xCP",0,181,0,159
+rockets with >=1 STEP (any quantity),0,181,0,159
+rockets with substitution,0,714,0,765
+evaluations,12638000,12631681,12638000,12638000
+evaluations per eval-CPU second,7143,6843,6996,9811
+eval CPU s per rocket (mean),0.885,0.923,0.903,0.644
+total CPU s per rocket incl. attribution (mean),0.885,0.925,0.904,0.646
+"wall s per rocket (mean, per thread)",0.891,1.006,0.915,0.662

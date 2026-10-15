@@ -59,6 +59,9 @@ full run (2026-10-15):
   thrust curve and propellant load reconstructed), Nike-Cajun UM (+17%) and Black Brant V (-11%; fin
   section unknown).
 
+A side-by-side comparison with stock OpenRocket 24.12 on the same inputs and scoring is in
+[docs/comparison-with-openrocket-24.12.md](docs/comparison-with-openrocket-24.12.md).
+
 The current numbers and known gaps are listed in SUPERSONIC_MODELING.md under "Current status" and "Corpus
 results". Treat supersonic predictions from this build as research-grade, and check them against other tools
 before relying on them.

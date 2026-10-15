@@ -1,0 +1,1123 @@
+benchmark,source,quantity,case,mach,alpha_deg,condition,reference_value,program,option,value,err_pct,err_kind,in_metric,notes
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.07700,0.00000,default atmosphere,0.863000,openrocket-plus,orp-exact,0.925079,7.19334,rel,true,fric 0.0852 press 0.3080 base 0.5319
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.29300,0.00000,default atmosphere,0.731000,openrocket-plus,orp-exact,0.829609,13.4895,rel,true,fric 0.0851 press 0.2409 base 0.5036
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.83200,0.00000,default atmosphere,0.585000,openrocket-plus,orp-exact,0.539493,-7.77902,rel,true,fric 0.0800 press 0.1725 base 0.2870
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.37500,0.00000,default atmosphere,0.484000,openrocket-plus,orp-exact,0.443939,-8.27708,rel,true,fric 0.0726 press 0.1565 base 0.2148
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.71800,0.00000,default atmosphere,0.435000,openrocket-plus,orp-exact,0.405213,-6.84761,rel,true,fric 0.0678 press 0.1501 base 0.1874
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.14700,0.00000,default atmosphere,0.373000,openrocket-plus,orp-exact,0.369255,-1.00395,rel,true,fric 0.0627 press 0.1440 base 0.1626
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.73400,0.00000,default atmosphere,0.309000,openrocket-plus,orp-exact,0.332828,7.71121,rel,true,fric 0.0592 press 0.1381 base 0.1355
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,4.30000,0.00000,default atmosphere,0.271000,openrocket-plus,orp-exact,0.291129,7.42766,rel,true,fric 0.0550 press 0.1339 base 0.1022
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,2.73000,0.00000,Re_L 4.00e+06,0.118800,openrocket-plus,native,0.0889567,-25.1206,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,2.73000,0.00000,Re_L 4.00e+06,0.115000,openrocket-plus,native,0.125455,9.09089,rel,true,ChapmanKorstBaseDrag.laminarBaseDragCoefficient
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,3.49000,0.00000,Re_L 5.00e+06,0.0798000,openrocket-plus,native,0.0792708,-0.663145,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,3.49000,0.00000,Re_L 5.00e+06,0.0680000,openrocket-plus,native,0.0686603,0.971042,rel,true,ChapmanKorstBaseDrag.laminarBaseDragCoefficient
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,4.03000,0.00000,Re_L 6.00e+06,0.0660000,openrocket-plus,native,0.0754526,14.3221,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,4.03000,0.00000,Re_L 6.00e+06,0.0493000,openrocket-plus,native,0.0470063,-4.65257,rel,true,ChapmanKorstBaseDrag.laminarBaseDragCoefficient
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,4.48000,0.00000,Re_L 6.00e+06,0.0584000,openrocket-plus,native,0.0732674,25.4578,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,4.48000,0.00000,Re_L 6.00e+06,0.0391000,openrocket-plus,native,0.0380373,-2.71784,rel,true,ChapmanKorstBaseDrag.laminarBaseDragCoefficient
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,2.73000,0.00000,Re_L 4.00e+06,0.115000,openrocket-plus,native,0.109350,-4.91327,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,2.73000,0.00000,Re_L 4.00e+06,0.118800,openrocket-plus,native,0.0887160,-25.3232,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,3.49000,0.00000,Re_L 5.00e+06,0.0680000,openrocket-plus,native,0.0751585,10.5272,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,3.49000,0.00000,Re_L 5.00e+06,0.0798000,openrocket-plus,native,0.0792708,-0.663145,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,4.03000,0.00000,Re_L 6.00e+06,0.0493000,openrocket-plus,native,0.0672351,36.3795,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,4.03000,0.00000,Re_L 6.00e+06,0.0660000,openrocket-plus,native,0.0754526,14.3221,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,4.48000,0.00000,Re_L 6.00e+06,0.0391000,openrocket-plus,native,0.0640117,63.7129,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,4.48000,0.00000,Re_L 6.00e+06,0.0584000,openrocket-plus,native,0.0711780,21.8802,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.400000,0.00000,default atmosphere,0.460000,openrocket-plus,orp-exact,0.363023,-21.0820,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.950000,0.00000,default atmosphere,0.910000,openrocket-plus,orp-exact,0.706415,-22.3719,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,1.60000,0.00000,default atmosphere,0.780000,openrocket-plus,orp-exact,0.597489,-23.3989,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,2.50000,0.00000,default atmosphere,0.550000,openrocket-plus,orp-exact,0.428234,-22.1393,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,3.50000,0.00000,default atmosphere,0.390000,openrocket-plus,orp-exact,0.346504,-11.1528,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_N,alpha10,1.60000,10.0000,default atmosphere,3.40000,openrocket-plus,orp-exact,2.60490,-23.3853,rel,true,
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.50000,0.00000,Re 9.84e6/m T0 339.0,0.536000,openrocket-plus,orp-exact,0.478674,-10.6952,ratio,true,blunt tip 0.0015748 m; forced turbulent
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.80000,0.00000,Re 9.84e6/m T0 339.0,0.471000,openrocket-plus,orp-exact,0.406336,-13.7292,ratio,true,blunt tip 0.0015748 m; forced turbulent
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.30000,0.00000,Re 9.84e6/m T0 339.0,0.382000,openrocket-plus,orp-exact,0.338215,-11.4621,ratio,true,blunt tip 0.0015748 m; forced turbulent
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.96000,0.00000,Re 9.84e6/m T0 339.0,0.305000,openrocket-plus,orp-exact,0.293312,-3.83203,ratio,true,blunt tip 0.0015748 m; forced turbulent
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,3.96000,0.00000,Re 9.84e6/m T0 352.0,0.235000,openrocket-plus,orp-exact,0.253062,7.68607,ratio,true,blunt tip 0.0015748 m; forced turbulent
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,4.63000,0.00000,Re 9.84e6/m T0 352.0,0.202000,openrocket-plus,orp-exact,0.230303,14.0116,ratio,true,blunt tip 0.0015748 m; forced turbulent
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.200000,0.00000,default atmosphere,0.0256000,openrocket-plus,native,0.0204843,-19.9831,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.500000,0.00000,default atmosphere,0.0260000,openrocket-plus,native,0.0253519,-2.49281,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.800000,0.00000,default atmosphere,0.0280000,openrocket-plus,native,0.0337390,20.4963,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.900000,0.00000,default atmosphere,0.0282000,openrocket-plus,native,0.0381646,35.3356,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.950000,0.00000,default atmosphere,0.0297000,openrocket-plus,native,0.0401028,35.0262,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,1.00000,0.00000,default atmosphere,0.0390000,openrocket-plus,native,0.0433073,11.0445,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group1,1.07700,0.00000,288.15 K 101325 Pa,18.4700,openrocket-plus,orp-exact,17.9518,-2.80567,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group1,1.07700,0.948683,288.15 K 101325 Pa,18.4700,openrocket-plus,orp-exact,18.4296,-0.218687,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group2,1.29300,0.00000,288.15 K 101325 Pa,18.2700,openrocket-plus,orp-exact,18.8373,3.10534,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group2,1.29300,1.22474,288.15 K 101325 Pa,18.2700,openrocket-plus,orp-exact,19.0918,4.49814,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group3,1.83200,0.00000,288.15 K 101325 Pa,11.7800,openrocket-plus,orp-exact,11.4773,-2.56931,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group3,1.83200,0.836660,288.15 K 101325 Pa,11.7800,openrocket-plus,orp-exact,11.6090,-1.45162,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group4,2.37500,0.00000,288.15 K 101325 Pa,10.5200,openrocket-plus,orp-exact,9.52433,-9.46452,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group4,2.37500,1.00000,288.15 K 101325 Pa,10.5200,openrocket-plus,orp-exact,9.68158,-7.96976,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group5,2.71800,0.00000,288.15 K 101325 Pa,9.01000,openrocket-plus,orp-exact,8.76033,-2.77101,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group5,2.71800,1.37840,288.15 K 101325 Pa,9.01000,openrocket-plus,orp-exact,8.97823,-0.352651,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group6,3.14700,0.00000,288.15 K 101325 Pa,8.69000,openrocket-plus,orp-exact,8.05365,-7.32281,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group6,3.14700,1.14018,288.15 K 101325 Pa,8.69000,openrocket-plus,orp-exact,8.23376,-5.25017,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group7,3.73400,0.00000,288.15 K 101325 Pa,8.32000,openrocket-plus,orp-exact,7.38923,-11.1872,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group7,3.73400,3.17805,288.15 K 101325 Pa,8.32000,openrocket-plus,orp-exact,7.90883,-4.94196,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group8,4.30000,0.00000,288.15 K 101325 Pa,7.74000,openrocket-plus,orp-exact,6.92502,-10.5294,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group8,4.30000,3.19374,288.15 K 101325 Pa,7.74000,openrocket-plus,orp-exact,7.45170,-3.72475,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05600,0.00000,288.15 K 101325 Pa,18.7300,openrocket-plus,orp-exact,17.2310,-8.00300,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05800,0.00000,288.15 K 101325 Pa,18.0200,openrocket-plus,orp-exact,17.3012,-3.98883,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.11600,0.00000,288.15 K 101325 Pa,18.5000,openrocket-plus,orp-exact,19.1062,3.27658,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.25400,0.00000,288.15 K 101325 Pa,18.8100,openrocket-plus,orp-exact,19.2356,2.26270,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.33200,0.00000,288.15 K 101325 Pa,16.2900,openrocket-plus,orp-exact,18.4370,13.1800,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.37700,0.00000,288.15 K 101325 Pa,16.3700,openrocket-plus,orp-exact,17.9897,9.89417,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,0.950000,0.00000,Re_L 4.28e+07,0.158000,openrocket-plus,orp-exact,0.129592,-17.9800,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,0.950000,0.00000,Re_L 4.28e+07,0.180000,openrocket-plus,orp-exact,0.205638,14.2435,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,0.950000,0.00000,Re_L 4.28e+07,0.0220000,openrocket-plus,orp-exact,0.0760467,245.667,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.00000,0.00000,Re_L 4.60e+07,0.200400,openrocket-plus,orp-exact,0.190025,-5.17716,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.00000,0.00000,Re_L 4.60e+07,0.250000,openrocket-plus,orp-exact,0.270321,8.12859,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.00000,0.00000,Re_L 4.60e+07,0.0496000,openrocket-plus,orp-exact,0.0802965,61.8881,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.04000,0.00000,Re_L 4.88e+07,0.214900,openrocket-plus,orp-exact,0.210356,-2.11452,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.04000,0.00000,Re_L 4.88e+07,0.260000,openrocket-plus,orp-exact,0.293977,13.0679,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.04000,0.00000,Re_L 4.88e+07,0.0451000,openrocket-plus,orp-exact,0.0836207,85.4118,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.10000,0.00000,Re_L 5.30e+07,0.218300,openrocket-plus,orp-exact,0.212688,-2.57086,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.10000,0.00000,Re_L 5.30e+07,0.255000,openrocket-plus,orp-exact,0.301306,18.1594,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.10000,0.00000,Re_L 5.30e+07,0.0367000,openrocket-plus,orp-exact,0.0886187,141.468,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.20000,0.00000,Re_L 6.00e+07,0.215600,openrocket-plus,orp-exact,0.203009,-5.83989,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.20000,0.00000,Re_L 6.00e+07,0.245000,openrocket-plus,orp-exact,0.296601,21.0618,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.20000,0.00000,Re_L 6.00e+07,0.0294000,openrocket-plus,orp-exact,0.0935922,218.341,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.30000,0.00000,Re_L 6.80e+07,0.210600,openrocket-plus,orp-exact,0.204311,-2.98636,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.30000,0.00000,Re_L 6.80e+07,0.240000,openrocket-plus,orp-exact,0.293153,22.1470,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.30000,0.00000,Re_L 6.80e+07,0.0294000,openrocket-plus,orp-exact,0.0888421,202.184,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.40000,0.00000,Re_L 7.60e+07,0.205600,openrocket-plus,orp-exact,0.205646,0.0221767,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.40000,0.00000,Re_L 7.60e+07,0.235000,openrocket-plus,orp-exact,0.276577,17.6922,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.40000,0.00000,Re_L 7.60e+07,0.0294000,openrocket-plus,orp-exact,0.0709312,141.263,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.50000,0.00000,Re_L 8.45e+07,0.200600,openrocket-plus,orp-exact,0.208358,3.86752,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.50000,0.00000,Re_L 8.45e+07,0.230000,openrocket-plus,orp-exact,0.265244,15.3236,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.50000,0.00000,Re_L 8.45e+07,0.0294000,openrocket-plus,orp-exact,0.0568860,93.4898,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.60000,0.00000,Re_L 9.30e+07,0.197600,openrocket-plus,orp-exact,0.210442,6.49877,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.60000,0.00000,Re_L 9.30e+07,0.227000,openrocket-plus,orp-exact,0.263479,16.0702,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.60000,0.00000,Re_L 9.30e+07,0.0294000,openrocket-plus,orp-exact,0.0530377,80.4005,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.80000,0.00000,Re_L 1.12e+08,0.188800,openrocket-plus,orp-exact,0.210053,11.2570,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.80000,0.00000,Re_L 1.12e+08,0.220000,openrocket-plus,orp-exact,0.257198,16.9081,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.80000,0.00000,Re_L 1.12e+08,0.0312000,openrocket-plus,orp-exact,0.0471447,51.1048,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.00000,0.00000,Re_L 1.33e+08,0.182000,openrocket-plus,orp-exact,0.207718,14.1309,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.00000,0.00000,Re_L 1.33e+08,0.215000,openrocket-plus,orp-exact,0.250642,16.5776,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.00000,0.00000,Re_L 1.33e+08,0.0330000,openrocket-plus,orp-exact,0.0429237,30.0719,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.20000,0.00000,Re_L 1.55e+08,0.180000,openrocket-plus,orp-exact,0.203959,13.3107,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.20000,0.00000,Re_L 1.55e+08,0.213000,openrocket-plus,orp-exact,0.243780,14.4507,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.20000,0.00000,Re_L 1.55e+08,0.0330000,openrocket-plus,orp-exact,0.0398207,20.6688,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.50000,0.00000,Re_L 1.93e+08,0.177000,openrocket-plus,orp-exact,0.183512,3.67933,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.50000,0.00000,Re_L 1.93e+08,0.210000,openrocket-plus,orp-exact,0.220082,4.80090,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.50000,0.00000,Re_L 1.93e+08,0.0330000,openrocket-plus,orp-exact,0.0365695,10.8166,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.70000,0.00000,Re_L 1.04e+08,0.172000,openrocket-plus,orp-exact,0.176432,2.57676,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.70000,0.00000,Re_L 1.04e+08,0.205000,openrocket-plus,orp-exact,0.210844,2.85081,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.70000,0.00000,Re_L 1.04e+08,0.0330000,openrocket-plus,orp-exact,0.0344121,4.27921,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.90000,0.00000,Re_L 1.27e+08,0.162000,openrocket-plus,orp-exact,0.164901,1.79097,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.90000,0.00000,Re_L 1.27e+08,0.195000,openrocket-plus,orp-exact,0.198182,1.63187,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.90000,0.00000,Re_L 1.27e+08,0.0330000,openrocket-plus,orp-exact,0.0332808,0.850818,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,3.00000,0.00000,Re_L 1.38e+08,0.157000,openrocket-plus,orp-exact,0.160670,2.33728,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,3.00000,0.00000,Re_L 1.38e+08,0.190000,openrocket-plus,orp-exact,0.193462,1.82233,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,3.00000,0.00000,Re_L 1.38e+08,0.0330000,openrocket-plus,orp-exact,0.0327929,-0.627560,rel,true,
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,1.24000,0.00000,default atmosphere,0.0857890,openrocket-plus,native,0.0990237,15.4271,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,1.44000,0.00000,default atmosphere,0.0989470,openrocket-plus,native,0.107283,8.42497,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,1.99000,0.00000,default atmosphere,0.0868420,openrocket-plus,native,0.104995,20.9032,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,3.06000,0.00000,default atmosphere,0.0821050,openrocket-plus,native,0.100003,21.7989,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,3.67000,0.00000,default atmosphere,0.0826320,openrocket-plus,native,0.105559,27.7462,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,1.24000,0.00000,default atmosphere,0.116316,openrocket-plus,native,0.121321,4.30270,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,1.44000,0.00000,default atmosphere,0.118947,openrocket-plus,native,0.135731,14.1107,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,1.99000,0.00000,default atmosphere,0.112105,openrocket-plus,native,0.136805,22.0330,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,2.86000,0.00000,default atmosphere,0.0994740,openrocket-plus,native,0.115620,16.2311,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,3.06000,0.00000,default atmosphere,0.0989470,openrocket-plus,native,0.113834,15.0455,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,3.67000,0.00000,default atmosphere,0.0952630,openrocket-plus,native,0.108812,14.2228,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,1.24000,0.00000,default atmosphere,0.127970,openrocket-plus,native,0.190201,48.6292,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,1.44000,0.00000,default atmosphere,0.114931,openrocket-plus,native,0.134923,17.3950,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,1.99000,0.00000,default atmosphere,0.0927180,openrocket-plus,native,0.111331,20.0749,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,3.06000,0.00000,default atmosphere,0.0820940,openrocket-plus,native,0.0934480,13.8304,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,1.24000,0.00000,default atmosphere,0.0724360,openrocket-plus,native,0.0977958,35.0099,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,1.44000,0.00000,default atmosphere,0.0888550,openrocket-plus,native,0.101658,14.4084,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,1.99000,0.00000,default atmosphere,0.0922350,openrocket-plus,native,0.103444,12.1526,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,3.06000,0.00000,default atmosphere,0.0835430,openrocket-plus,native,0.100948,20.8336,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,3.67000,0.00000,default atmosphere,0.0830600,openrocket-plus,native,0.100764,21.3143,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,1.24000,0.00000,default atmosphere,0.137628,openrocket-plus,native,0.165238,20.0612,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,1.44000,0.00000,default atmosphere,0.164671,openrocket-plus,native,0.220463,33.8810,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,1.99000,0.00000,default atmosphere,0.203786,openrocket-plus,native,0.253363,24.3281,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,3.06000,0.00000,default atmosphere,0.234692,openrocket-plus,native,0.279971,19.2929,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,3.67000,0.00000,default atmosphere,0.236624,openrocket-plus,native,0.283781,19.9293,rel,true,pressure + friction
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,1.36000,0.00000,288.15 K 101325 Pa,1.79000,openrocket-plus,native,1.94940,8.90509,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.24,1.36000,0.00000,288.15 K 101325 Pa,1.95000,openrocket-plus,native,2.04866,5.05972,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.50,1.36000,0.00000,288.15 K 101325 Pa,2.17000,openrocket-plus,native,2.15620,-0.635956,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.75,1.36000,0.00000,288.15 K 101325 Pa,2.34000,openrocket-plus,native,2.25960,-3.43594,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,1.36000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-plus,native,2.48260,-3.77527,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 2.00,1.36000,0.00000,288.15 K 101325 Pa,2.60000,openrocket-plus,native,2.52370,-2.93449,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 3.00,1.36000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-plus,native,2.59828,0.708446,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 4.00,1.36000,0.00000,288.15 K 101325 Pa,2.45000,openrocket-plus,native,2.62918,7.31334,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,1.72000,0.00000,288.15 K 101325 Pa,1.78000,openrocket-plus,native,1.91267,7.45341,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.50,1.72000,0.00000,288.15 K 101325 Pa,2.22000,openrocket-plus,native,2.20258,-0.784869,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.75,1.72000,0.00000,288.15 K 101325 Pa,2.38000,openrocket-plus,native,2.34753,-1.36435,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,1.72000,0.00000,288.15 K 101325 Pa,2.61000,openrocket-plus,native,2.66697,2.18274,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 3.00,1.72000,0.00000,288.15 K 101325 Pa,2.60000,openrocket-plus,native,2.84467,9.41038,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 5.00,1.72000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-plus,native,2.91273,12.8963,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,3.02000,0.00000,288.15 K 101325 Pa,1.83000,openrocket-plus,native,1.84000,0.546448,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,3.02000,0.00000,288.15 K 101325 Pa,2.75000,openrocket-plus,native,2.55812,-6.97730,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 5.00,3.02000,0.00000,288.15 K 101325 Pa,3.27000,openrocket-plus,native,3.19453,-2.30799,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 7.00,3.02000,0.00000,288.15 K 101325 Pa,3.27000,openrocket-plus,native,3.25000,-0.611621,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 9.00,3.02000,0.00000,288.15 K 101325 Pa,3.20000,openrocket-plus,native,3.25000,1.56250,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,3.55000,0.00000,288.15 K 101325 Pa,1.91000,openrocket-plus,native,1.84000,-3.66492,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.24,3.55000,0.00000,288.15 K 101325 Pa,1.99000,openrocket-plus,native,1.94533,-2.24488,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,3.55000,0.00000,288.15 K 101325 Pa,2.76000,openrocket-plus,native,2.52834,-8.39358,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 4.00,3.55000,0.00000,288.15 K 101325 Pa,3.19000,openrocket-plus,native,3.10440,-2.68335,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 5.00,3.55000,0.00000,288.15 K 101325 Pa,3.28000,openrocket-plus,native,3.19875,-2.47718,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 7.00,3.55000,0.00000,288.15 K 101325 Pa,3.43000,openrocket-plus,native,3.26290,-4.87159,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 9.00,3.55000,0.00000,288.15 K 101325 Pa,3.50000,openrocket-plus,native,3.26290,-6.77416,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,4.00000,0.00000,288.15 K 101325 Pa,1.83000,openrocket-plus,native,1.84000,0.546448,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.75,4.00000,0.00000,288.15 K 101325 Pa,2.23000,openrocket-plus,native,2.16350,-2.98190,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 2.00,4.00000,0.00000,288.15 K 101325 Pa,2.69000,openrocket-plus,native,2.64944,-1.50793,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 3.00,4.00000,0.00000,288.15 K 101325 Pa,2.98000,openrocket-plus,native,2.93421,-1.53671,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 7.00,4.00000,0.00000,288.15 K 101325 Pa,3.32000,openrocket-plus,native,3.28128,-1.16630,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 2.00,3.01000,0.00000,288.15 K 101325 Pa,2.82000,openrocket-plus,native,2.66134,-5.62622,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 4.00,3.01000,0.00000,288.15 K 101325 Pa,2.89000,openrocket-plus,native,3.09921,7.23903,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,3.01000,0.00000,288.15 K 101325 Pa,3.10000,openrocket-plus,native,3.24890,4.80333,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 0.00,3.01000,0.00000,288.15 K 101325 Pa,1.89000,openrocket-plus,native,1.88466,-0.282640,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 2.00,3.01000,0.00000,288.15 K 101325 Pa,2.42000,openrocket-plus,native,2.55466,5.56438,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 5.00,3.01000,0.00000,288.15 K 101325 Pa,2.48000,openrocket-plus,native,2.85623,15.1707,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 0.00,3.01000,0.00000,288.15 K 101325 Pa,1.89000,openrocket-plus,native,1.93677,2.47460,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,3.01000,0.00000,288.15 K 101325 Pa,2.65000,openrocket-plus,native,2.53617,-4.29564,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,3.49000,0.00000,288.15 K 101325 Pa,3.32000,openrocket-plus,native,3.25512,-1.95411,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 5.00,3.49000,0.00000,288.15 K 101325 Pa,2.93000,openrocket-plus,native,2.89156,-1.31206,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,3.49000,0.00000,288.15 K 101325 Pa,2.73000,openrocket-plus,native,2.58871,-5.17561,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 4.00,4.24000,0.00000,288.15 K 101325 Pa,2.80000,openrocket-plus,native,3.07738,9.90654,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,4.24000,0.00000,288.15 K 101325 Pa,3.27000,openrocket-plus,native,3.28174,0.359163,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 2.00,4.24000,0.00000,288.15 K 101325 Pa,2.40000,openrocket-plus,native,2.46037,2.51537,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 6.00,4.24000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-plus,native,3.04222,17.9156,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 0.00,4.24000,0.00000,288.15 K 101325 Pa,1.95000,openrocket-plus,native,1.87841,-3.67118,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,4.24000,0.00000,288.15 K 101325 Pa,2.29000,openrocket-plus,native,2.56594,12.0500,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 2.00,5.04000,0.00000,288.15 K 101325 Pa,2.70000,openrocket-plus,native,2.61117,-3.28991,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 4.00,5.04000,0.00000,288.15 K 101325 Pa,2.66000,openrocket-plus,native,3.06031,15.0493,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,5.04000,0.00000,288.15 K 101325 Pa,3.28000,openrocket-plus,native,3.29703,0.519357,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 0.00,5.04000,0.00000,288.15 K 101325 Pa,2.09000,openrocket-plus,native,1.84000,-11.9617,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 2.00,5.04000,0.00000,288.15 K 101325 Pa,2.70000,openrocket-plus,native,2.38102,-11.8141,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 5.00,5.04000,0.00000,288.15 K 101325 Pa,2.93000,openrocket-plus,native,2.92241,-0.259109,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 0.00,5.04000,0.00000,288.15 K 101325 Pa,1.94000,openrocket-plus,native,1.84886,-4.69779,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,5.04000,0.00000,288.15 K 101325 Pa,2.26000,openrocket-plus,native,2.52940,11.9203,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 4.00 fA 10.00,4.00000,0.00000,288.15 K 101325 Pa,3.37000,openrocket-plus,native,3.25000,-3.56083,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,1.60000,2.00000,288.15 K 101325 Pa,0.0821500,openrocket-plus,native,0.103786,26.3376,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,1.60000,4.00000,288.15 K 101325 Pa,0.172700,openrocket-plus,native,0.219667,27.1955,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,1.60000,4.00000,288.15 K 101325 Pa,0.0511260,openrocket-plus,native,0.0582641,0.00713810,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,2.30000,2.00000,288.15 K 101325 Pa,0.0986000,openrocket-plus,native,0.110606,12.1766,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,2.30000,4.00000,288.15 K 101325 Pa,0.205850,openrocket-plus,native,0.233298,13.3340,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,2.30000,4.00000,288.15 K 101325 Pa,0.0438641,openrocket-plus,native,0.0546340,0.0107699,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,2.96000,2.00000,288.15 K 101325 Pa,0.102800,openrocket-plus,native,0.113286,10.2007,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,2.96000,4.00000,288.15 K 101325 Pa,0.222400,openrocket-plus,native,0.238655,7.30894,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,2.96000,4.00000,288.15 K 101325 Pa,0.0817121,openrocket-plus,native,0.0533271,-0.0283850,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,4.63000,2.00000,288.15 K 101325 Pa,0.110950,openrocket-plus,native,0.111905,0.860538,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,4.63000,4.00000,288.15 K 101325 Pa,0.230550,openrocket-plus,native,0.235894,2.31779,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,4.63000,4.00000,288.15 K 101325 Pa,0.0389815,openrocket-plus,native,0.0539930,0.0150114,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,6.50000,0.00000,Re_L 1.11e+06,0.0720000,openrocket-plus,native,0.0907940,26.1028,rel,true,press 0.0474 fric 0.0095 base 0.0338
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,6.50000,0.00000,Re_L 1.81e+06,0.0850000,openrocket-plus,native,0.0916157,7.78320,rel,true,press 0.0474 fric 0.0104 base 0.0338
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,9.00000,0.00000,Re_L 2.15e+06,0.0800000,openrocket-plus,native,0.0713785,-10.7769,rel,true,press 0.0446 fric 0.0091 base 0.0176
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,14.3000,0.00000,Re_L 6.28e+05,0.0900000,openrocket-plus,native,0.0604827,-32.7970,rel,true,press 0.0440 fric 0.0095 base 0.0070
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 12 deg,6.50000,0.00000,Re_L 1.17e+06,0.125000,openrocket-plus,native,0.141620,13.2961,rel,true,press 0.0987 fric 0.0092 base 0.0338
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 12 deg,9.00000,0.00000,Re_L 1.44e+06,0.128000,openrocket-plus,native,0.121807,-4.83793,rel,true,press 0.0950 fric 0.0092 base 0.0176
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 12 deg,17.2000,0.00000,Re_L 2.15e+05,0.150000,openrocket-plus,native,0.111767,-25.4889,rel,true,press 0.0942 fric 0.0127 base 0.0048
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,6.50000,0.00000,Re_L 5.83e+05,0.205000,openrocket-plus,native,0.215172,4.96176,rel,true,press 0.1679 fric 0.0134 base 0.0338
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,9.00000,0.00000,Re_L 4.40e+05,0.198000,openrocket-plus,native,0.194998,-1.51641,rel,true,press 0.1638 fric 0.0135 base 0.0176
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,14.3000,0.00000,Re_L 2.15e+05,0.222000,openrocket-plus,native,0.185655,-16.3718,rel,true,press 0.1629 fric 0.0157 base 0.0070
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,17.2000,0.00000,Re_L 1.43e+05,0.227000,openrocket-plus,native,0.185439,-18.3087,rel,true,press 0.1629 fric 0.0177 base 0.0048
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.50000,4.00000,288.15 K 101325 Pa,0.243000,openrocket-plus,orp-exact,0.295881,21.7615,rel,false,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.50000,1.00000,288.15 K 101325 Pa,78.2000,openrocket-plus,orp-exact,81.6256,3.42559,abs,false,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.80000,4.00000,288.15 K 101325 Pa,0.216000,openrocket-plus,orp-exact,0.236538,9.50851,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.80000,1.00000,288.15 K 101325 Pa,76.3000,openrocket-plus,orp-exact,77.1916,0.891648,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.30000,4.00000,288.15 K 101325 Pa,0.184000,openrocket-plus,orp-exact,0.199517,8.43294,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.30000,1.00000,288.15 K 101325 Pa,72.1000,openrocket-plus,orp-exact,72.0541,-0.0458540,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.96000,4.00000,288.15 K 101325 Pa,0.165000,openrocket-plus,orp-exact,0.171421,3.89155,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.96000,1.00000,288.15 K 101325 Pa,67.2000,openrocket-plus,orp-exact,66.9937,-0.206273,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,3.96000,4.00000,288.15 K 101325 Pa,0.145000,openrocket-plus,orp-exact,0.148880,2.67617,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,3.96000,1.00000,288.15 K 101325 Pa,61.2000,openrocket-plus,orp-exact,61.2959,0.0958835,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,4.63000,4.00000,288.15 K 101325 Pa,0.140000,openrocket-plus,orp-exact,0.139661,-0.242432,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,4.63000,1.00000,288.15 K 101325 Pa,56.6000,openrocket-plus,orp-exact,58.6493,2.04935,abs,true,error in % of body length
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.158000,openrocket-plus,native,0.183700,16.2658,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.121000,openrocket-plus,native,0.208959,72.6932,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.158000,openrocket-plus,native,0.203200,28.6076,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.121000,openrocket-plus,native,0.236728,95.6430,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.850000,0.00000,Re_L 2.25e7 x M/0.8,0.158000,openrocket-plus,native,0.213925,35.3956,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.850000,0.00000,Re_L 2.25e7 x M/0.8,0.121000,openrocket-plus,native,0.257459,112.776,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.160000,openrocket-plus,native,0.223900,39.9373,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.125000,openrocket-plus,native,0.278083,122.467,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.172000,openrocket-plus,native,0.231613,34.6590,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.140000,openrocket-plus,native,0.296581,111.844,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.00000,0.00000,Re_L 2.25e7 x M/0.8,0.222000,openrocket-plus,native,0.237448,6.95860,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,1.00000,0.00000,Re_L 2.25e7 x M/0.8,0.180000,openrocket-plus,native,0.313194,73.9967,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.247000,openrocket-plus,native,0.242605,-1.77931,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.218000,openrocket-plus,native,0.329336,51.0718,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.236000,openrocket-plus,native,0.247457,4.85480,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.212000,openrocket-plus,native,0.345450,62.9483,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.15000,0.00000,Re_L 2.25e7 x M/0.8,0.229000,openrocket-plus,native,0.250084,9.20712,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.20000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-plus,native,0.247522,8.56238,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.25000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-plus,native,0.238627,4.66109,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-plus,native,0.282883,24.0715,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.335000,openrocket-plus,native,0.445126,32.8736,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-plus,native,0.298853,31.0759,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.335000,openrocket-plus,native,0.470535,40.4581,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.232000,openrocket-plus,native,0.316161,36.2763,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.340000,openrocket-plus,native,0.509993,49.9980,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.250000,openrocket-plus,native,0.329491,31.7963,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.370000,openrocket-plus,native,0.535623,44.7630,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.385000,openrocket-plus,native,0.385284,0.0737619,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.505000,openrocket-plus,native,0.630838,24.9184,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.385000,openrocket-plus,native,0.404856,5.15743,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.500000,openrocket-plus,native,0.668809,33.7618,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.20000,0.00000,Re_L 2.25e7 x M/0.8,0.378000,openrocket-plus,native,0.416089,10.0766,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.20000,0.00000,Re_L 2.25e7 x M/0.8,0.465000,openrocket-plus,native,0.708125,52.2848,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.30000,0.00000,Re_L 2.25e7 x M/0.8,0.370000,openrocket-plus,native,0.395150,6.79739,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.30000,0.00000,Re_L 2.25e7 x M/0.8,0.440000,openrocket-plus,native,0.691442,57.1460,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,0.950000,0.00000,,0.215000,openrocket-plus,native,0.232971,8.35845,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.00000,0.00000,,0.255000,openrocket-plus,native,0.241842,-5.15994,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.05000,0.00000,,0.265000,openrocket-plus,native,0.250000,-5.66038,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.08000,0.00000,,0.267000,openrocket-plus,native,0.254028,-4.85857,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.10000,0.00000,,0.265000,openrocket-plus,native,0.256134,-3.34563,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.15000,0.00000,,0.260000,openrocket-plus,native,0.258560,-0.553789,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.20000,0.00000,,0.255000,openrocket-plus,native,0.255642,0.251767,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.25000,0.00000,,0.250000,openrocket-plus,native,0.246213,-1.51465,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.30000,0.00000,,0.250000,openrocket-plus,native,0.230000,-8.00000,rel,true,BarrowmanCalculator.calculateBaseCD
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,1.50000,0.00000,,0.00911056,openrocket-plus,orp-exact,0.00915132,0.447366,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,2.00000,0.00000,,0.00588084,openrocket-plus,orp-exact,0.00590625,0.432003,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,3.00000,0.00000,,0.00360127,openrocket-plus,orp-exact,0.00361646,0.421884,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,5.00000,0.00000,,0.00207919,openrocket-plus,orp-exact,0.00208787,0.417271,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.025,2.00000,0.00000,,0.00147021,openrocket-plus,orp-exact,0.00147656,0.432003,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.100,2.00000,0.00000,,0.0235234,openrocket-plus,orp-exact,0.0230679,-1.93610,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022010,1.05600,0.632456,CG 5.50 cal,-319.400,openrocket-plus,orp-exact,-517.354,61.9769,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022219,1.05700,1.44914,CG 5.50 cal,-333.300,openrocket-plus,orp-exact,-533.097,59.9450,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022230,1.11600,0.316228,CG 5.50 cal,-289.200,openrocket-plus,orp-exact,-538.163,86.0869,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030613,1.25400,1.54919,CG 5.50 cal,-416.100,openrocket-plus,orp-exact,-580.367,39.4778,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022009,1.33200,0.836660,CG 5.50 cal,-475.100,openrocket-plus,orp-exact,-568.481,19.6550,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030622,1.38000,4.23084,CG 5.50 cal,418.700,openrocket-plus,orp-exact,-573.744,-237.030,rel,false, quality outlier
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021318,1.79900,0.707107,CG 5.50 cal,-331.700,openrocket-plus,orp-exact,-385.851,16.3252,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021529,1.84600,0.774597,CG 5.50 cal,-277.200,openrocket-plus,orp-exact,-377.224,36.0836,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021308,1.85000,0.948683,CG 5.50 cal,-330.300,openrocket-plus,orp-exact,-376.681,14.0422,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021328,2.34800,0.547723,CG 5.50 cal,-338.200,openrocket-plus,orp-exact,-309.785,-8.40188,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020907,2.36400,0.632456,CG 5.50 cal,-360.200,openrocket-plus,orp-exact,-308.224,-14.4299,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021317,2.41300,1.41421,CG 5.50 cal,-278.800,openrocket-plus,orp-exact,-304.037,9.05206,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020927,2.66300,1.84391,CG 5.50 cal,-307.300,openrocket-plus,orp-exact,-281.565,-8.37447,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020906,2.74100,1.37840,CG 5.50 cal,-242.100,openrocket-plus,orp-exact,-274.954,13.5706,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020916,2.74900,0.316228,CG 5.50 cal,-89.7000,openrocket-plus,orp-exact,-273.352,204.740,rel,false, quality outlier
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030603,2.96900,0.316228,CG 5.50 cal,-319.300,openrocket-plus,orp-exact,-258.071,-19.1760,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022205,2.97000,1.26491,CG 5.50 cal,-250.800,openrocket-plus,orp-exact,-258.896,3.22810,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022215,3.31200,1.67332,CG 5.50 cal,-263.600,openrocket-plus,orp-exact,-239.353,-9.19844,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022726,3.33700,0.632456,CG 5.50 cal,-205.700,openrocket-plus,orp-exact,-237.020,15.2260,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022702,3.68100,2.82843,CG 5.50 cal,-209.000,openrocket-plus,orp-exact,-224.073,7.21193,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030121,3.74100,4.12311,CG 5.50 cal,-244.400,openrocket-plus,orp-exact,-223.612,-8.50591,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022712,3.77400,2.16795,CG 5.50 cal,-228.200,openrocket-plus,orp-exact,-219.775,-3.69182,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95031523,4.12700,1.61245,CG 5.50 cal,-195.300,openrocket-plus,orp-exact,-207.405,6.19841,rel,true,
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030101,4.42200,6.73053,CG 5.50 cal,-261.000,openrocket-plus,orp-exact,-207.870,-20.3564,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030111,4.47100,4.03733,CG 5.50 cal,-214.100,openrocket-plus,orp-exact,-201.642,-5.81866,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022010,1.05600,0.632456,CG 5.50 cal,-332.000,openrocket-plus,orp-exact,-517.354,55.8296,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022219,1.05800,1.41421,CG 5.50 cal,-349.600,openrocket-plus,orp-exact,-532.769,52.3939,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022230,1.11600,0.316228,CG 5.50 cal,-320.000,openrocket-plus,orp-exact,-538.163,68.1760,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030613,1.25400,1.51658,CG 5.50 cal,-386.000,openrocket-plus,orp-exact,-580.151,50.2983,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022009,1.33200,0.894427,CG 5.50 cal,-505.500,openrocket-plus,orp-exact,-568.615,12.4857,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030622,1.37700,3.97492,CG 5.50 cal,-500.000,openrocket-plus,orp-exact,-573.112,14.6224,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021318,1.79900,0.774597,CG 5.50 cal,-385.800,openrocket-plus,orp-exact,-385.917,0.0304094,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021529,1.84600,0.774597,CG 5.50 cal,-370.000,openrocket-plus,orp-exact,-377.224,1.95236,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021308,1.85000,1.00000,CG 5.50 cal,-416.300,openrocket-plus,orp-exact,-376.733,-9.50440,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021328,2.34800,0.632456,CG 5.50 cal,-294.800,openrocket-plus,orp-exact,-309.863,5.10970,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020907,2.36400,0.707107,CG 5.50 cal,-330.000,openrocket-plus,orp-exact,-308.293,-6.57774,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021317,2.41400,1.44914,CG 5.50 cal,-298.600,openrocket-plus,orp-exact,-303.973,1.79953,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020927,2.66300,1.92354,CG 5.50 cal,-397.900,openrocket-plus,orp-exact,-281.651,-29.2157,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020906,2.74100,1.44914,CG 5.50 cal,-254.300,openrocket-plus,orp-exact,-275.026,8.15035,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020916,2.74900,0.00000,CG 5.50 cal,-300.000,openrocket-plus,orp-exact,-273.079,-8.97368,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030603,2.96900,0.316228,CG 5.50 cal,-250.000,openrocket-plus,orp-exact,-258.071,3.22838,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022205,2.97000,1.30384,CG 5.50 cal,-275.400,openrocket-plus,orp-exact,-258.935,-5.97852,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022215,3.31200,1.73205,CG 5.50 cal,-231.900,openrocket-plus,orp-exact,-239.416,3.24098,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022726,3.33800,0.632456,CG 5.50 cal,-250.000,openrocket-plus,orp-exact,-236.968,-5.21279,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022702,3.68200,2.91548,CG 5.50 cal,-210.700,openrocket-plus,orp-exact,-224.146,6.38179,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030121,3.74500,4.19524,CG 5.50 cal,-277.100,openrocket-plus,orp-exact,-223.572,-19.3171,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022712,3.77500,2.23607,CG 5.50 cal,-204.700,openrocket-plus,orp-exact,-219.819,7.38583,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95031523,4.12700,1.64317,CG 5.50 cal,-152.400,openrocket-plus,orp-exact,-207.439,36.1150,rel,true,
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030101,4.42500,6.82642,CG 5.50 cal,-155.400,openrocket-plus,orp-exact,-208.027,33.8656,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030111,4.47300,4.20714,CG 5.50 cal,-247.200,openrocket-plus,orp-exact,-201.879,-18.3336,rel,false, quality low_confidence
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP1,1.07700,0.948683,CG 5.50 cal,-322.400,openrocket-plus,orp-exact,-533.545,65.4917,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP1,1.07700,0.948683,CG 5.50 cal,-322.400,openrocket-plus,orp-exact,-533.545,65.4917,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP2,1.29300,1.22474,CG 5.50 cal,-487.400,openrocket-plus,orp-exact,-575.310,18.0365,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP2,1.29300,1.22474,CG 5.50 cal,-487.400,openrocket-plus,orp-exact,-575.310,18.0365,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP3,1.83200,0.836660,CG 5.50 cal,-377.700,openrocket-plus,orp-exact,-379.810,0.558719,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP3,1.83200,0.836660,CG 5.50 cal,-377.700,openrocket-plus,orp-exact,-379.810,0.558719,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP4,2.37500,1.00000,CG 5.50 cal,-306.500,openrocket-plus,orp-exact,-307.449,0.309520,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP4,2.37500,1.00000,CG 5.50 cal,-306.500,openrocket-plus,orp-exact,-307.449,0.309520,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP5,2.71800,1.37840,CG 5.50 cal,-335.500,openrocket-plus,orp-exact,-276.684,-17.5307,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP5,2.71800,1.37840,CG 5.50 cal,-335.500,openrocket-plus,orp-exact,-276.684,-17.5307,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP6,3.14700,1.14018,CG 5.50 cal,-260.100,openrocket-plus,orp-exact,-247.847,-4.71094,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP6,3.14700,1.14018,CG 5.50 cal,-260.100,openrocket-plus,orp-exact,-247.847,-4.71094,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP7,3.73400,3.17805,CG 5.50 cal,-239.800,openrocket-plus,orp-exact,-222.528,-7.20278,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP7,3.73400,3.17805,CG 5.50 cal,-239.800,openrocket-plus,orp-exact,-222.528,-7.20278,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP8,4.30000,3.19374,CG 5.50 cal,-247.000,openrocket-plus,orp-exact,-204.561,-17.1818,rel,true,
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP8,4.30000,3.19374,CG 5.50 cal,-247.000,openrocket-plus,orp-exact,-204.561,-17.1818,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,0.500000,0.00000,CG 5.50 cal,-427.810,openrocket-plus,orp-exact,-434.466,1.55578,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,0.770000,0.00000,CG 5.50 cal,-480.280,openrocket-plus,orp-exact,-466.361,-2.89800,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,0.930000,0.00000,CG 5.50 cal,-494.300,openrocket-plus,orp-exact,-480.134,-2.86592,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.08000,0.00000,CG 5.50 cal,-478.350,openrocket-plus,orp-exact,-526.014,9.96422,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.11000,0.00000,CG 5.50 cal,-454.430,openrocket-plus,orp-exact,-538.090,18.4099,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.29000,0.00000,CG 5.50 cal,-440.190,openrocket-plus,orp-exact,-572.708,30.1046,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.50000,0.00000,CG 5.50 cal,-419.520,openrocket-plus,orp-exact,-499.400,19.0407,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,2.00000,0.00000,CG 5.50 cal,-341.930,openrocket-plus,orp-exact,-351.605,2.82953,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,2.50000,0.00000,CG 5.50 cal,-288.890,openrocket-plus,orp-exact,-294.305,1.87427,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,3.00000,0.00000,CG 5.50 cal,-249.340,openrocket-plus,orp-exact,-255.813,2.59622,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,3.50000,0.00000,CG 5.50 cal,-219.920,openrocket-plus,orp-exact,-228.374,3.84430,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,4.00000,0.00000,CG 5.50 cal,-192.520,openrocket-plus,orp-exact,-209.829,8.99062,rel,true,
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,4.50000,0.00000,CG 5.50 cal,-173.530,openrocket-plus,orp-exact,-196.185,13.0552,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.600000,0.00000,CG 4.8 cal,-297.420,openrocket-plus,orp-exact,-230.685,-22.4380,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.700000,0.00000,CG 4.8 cal,-307.850,openrocket-plus,orp-exact,-233.204,-24.2475,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.800000,0.00000,CG 4.8 cal,-323.720,openrocket-plus,orp-exact,-236.413,-26.9699,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.900000,0.00000,CG 4.8 cal,-355.210,openrocket-plus,orp-exact,-268.810,-24.3235,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.950000,0.00000,CG 4.8 cal,-337.550,openrocket-plus,orp-exact,-298.120,-11.6813,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.00000,0.00000,CG 4.8 cal,-338.090,openrocket-plus,orp-exact,-329.432,-2.56094,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.05000,0.00000,CG 4.8 cal,-339.050,openrocket-plus,orp-exact,-360.033,6.18870,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.10000,0.00000,CG 4.8 cal,-331.430,openrocket-plus,orp-exact,-387.898,17.0376,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.30000,0.00000,CG 4.8 cal,-339.940,openrocket-plus,orp-exact,-406.307,19.5231,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.50000,0.00000,CG 4.8 cal,-342.180,openrocket-plus,orp-exact,-395.811,15.6734,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.75000,0.00000,CG 4.8 cal,-333.020,openrocket-plus,orp-exact,-372.383,11.8201,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,2.00000,0.00000,CG 4.8 cal,-319.020,openrocket-plus,orp-exact,-321.449,0.761502,rel,true,
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,2.50000,0.00000,CG 4.8 cal,-288.640,openrocket-plus,orp-exact,-268.464,-6.98988,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.49000,0.00000,"R 30e6, T0 300 K",0.0930000,openrocket-plus,orp-exact,0.0825821,-11.2021,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0780000,openrocket-plus,orp-exact,0.0721986,-7.43764,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-plus,orp-exact,0.0365656,7.54576,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-plus,orp-exact,0.0481595,7.02107,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.155000,openrocket-plus,orp-exact,0.156924,1.24108,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.255000,openrocket-plus,orp-exact,0.259561,1.78882,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.0410000,openrocket-plus,orp-exact,0.0566213,38.1007,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.59000,0.00000,"R 30e6, T0 300 K",0.0960000,openrocket-plus,orp-exact,0.0883135,-8.00676,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0770000,openrocket-plus,orp-exact,0.0710726,-7.69791,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-plus,orp-exact,0.0339509,-0.144289,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-plus,orp-exact,0.0468658,4.14613,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.153000,openrocket-plus,orp-exact,0.151889,-0.725942,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.254000,openrocket-plus,orp-exact,0.258807,1.89233,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.0390000,openrocket-plus,orp-exact,0.0525546,34.7555,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.78000,0.00000,"R 30e6, T0 300 K",0.100000,openrocket-plus,orp-exact,0.0941939,-5.80613,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0750000,openrocket-plus,orp-exact,0.0689144,-8.11410,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-plus,orp-exact,0.0301877,-11.2128,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0430000,openrocket-plus,orp-exact,0.0452868,5.31813,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.150000,openrocket-plus,orp-exact,0.144389,-3.74075,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.253000,openrocket-plus,orp-exact,0.255106,0.832587,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.0370000,openrocket-plus,orp-exact,0.0467114,26.2469,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.98000,0.00000,"R 30e6, T0 300 K",0.101000,openrocket-plus,orp-exact,0.0981658,-2.80612,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0730000,openrocket-plus,orp-exact,0.0666491,-8.69980,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-plus,orp-exact,0.0272183,-19.9461,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0420000,openrocket-plus,orp-exact,0.0439307,4.59687,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.148000,openrocket-plus,orp-exact,0.137798,-6.89315,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.251000,openrocket-plus,orp-exact,0.250873,-0.0506341,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.0360000,openrocket-plus,orp-exact,0.0421273,17.0202,rel,true,
+TMX653,"NASA TM X-653 Figs. 3(a), 11(a)",fin_CNa_increment,N_B C F_S - N_B C,4.06000,0.00000,288.15 K 101325 Pa,1.47000,openrocket-plus,native,1.72607,17.4196,rel,true,per rad
+TMX653,"NASA TM X-653 Figs. 3(a), 11(a)",fin_CNa_increment,N_B C F_S - N_B C,5.82000,0.00000,288.15 K 101325 Pa,1.15000,openrocket-plus,native,1.27717,11.0580,rel,true,per rad
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.900000,0.00000,Re_MAC per Fig. 3,0.00750000,openrocket-plus,orp-exact,0.00560004,-25.3328,rel,true,wing pressure CD 0.0022
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.950000,0.00000,Re_MAC per Fig. 3,0.00950000,openrocket-plus,orp-exact,0.0101410,6.74737,rel,true,wing pressure CD 0.0066
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.975000,0.00000,Re_MAC per Fig. 3,0.0130000,openrocket-plus,orp-exact,0.0141021,8.47746,rel,true,wing pressure CD 0.0104
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.00000,0.00000,Re_MAC per Fig. 3,0.0190000,openrocket-plus,orp-exact,0.0174907,-7.94380,rel,true,wing pressure CD 0.0137
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.05000,0.00000,Re_MAC per Fig. 3,0.0200000,openrocket-plus,orp-exact,0.0178846,-10.5769,rel,true,wing pressure CD 0.0140
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.20000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-plus,orp-exact,0.0178476,-8.47382,rel,true,wing pressure CD 0.0137
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.40000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-plus,orp-exact,0.0156009,-19.9952,rel,true,wing pressure CD 0.0114
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.60000,0.00000,Re_MAC per Fig. 3,0.0210000,openrocket-plus,orp-exact,0.0147761,-29.6376,rel,true,wing pressure CD 0.0106
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.06,1.00000,0.00000,,NaN,openrocket-plus,orp-exact,1.00000,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.06,0.900000,0.00000,,NaN,openrocket-plus,orp-exact,0.156938,,rel,false,ORP gate: <= 0.3
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.03,1.00000,0.00000,,NaN,openrocket-plus,orp-exact,1.00000,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.03,0.900000,0.00000,,NaN,openrocket-plus,orp-exact,0.0252757,,rel,false,ORP gate: <= 0.3
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.07700,0.00000,default atmosphere,0.863000,openrocket-24.12,SQUARE,1.15673,34.0358,rel,true,fric 0.1295 press 0.7951 base 0.2321
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.29300,0.00000,default atmosphere,0.731000,openrocket-24.12,SQUARE,1.07243,46.7073,rel,true,fric 0.1280 press 0.7511 base 0.1933
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.83200,0.00000,default atmosphere,0.585000,openrocket-24.12,SQUARE,0.996968,70.4219,rel,true,fric 0.1211 press 0.7394 base 0.1365
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.37500,0.00000,default atmosphere,0.484000,openrocket-24.12,SQUARE,0.958885,98.1168,rel,true,fric 0.1149 press 0.7387 base 0.1053
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.71800,0.00000,default atmosphere,0.435000,openrocket-24.12,SQUARE,0.940908,116.301,rel,true,fric 0.1113 press 0.7376 base 0.0920
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.14700,0.00000,default atmosphere,0.373000,openrocket-24.12,SQUARE,0.922367,147.283,rel,true,fric 0.1071 press 0.7358 base 0.0794
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.73400,0.00000,default atmosphere,0.309000,openrocket-24.12,SQUARE,0.901893,191.875,rel,true,fric 0.1018 press 0.7332 base 0.0670
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,4.30000,0.00000,default atmosphere,0.271000,openrocket-24.12,SQUARE,0.887678,227.557,rel,true,fric 0.0970 press 0.7325 base 0.0581
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.07700,0.00000,default atmosphere,0.863000,openrocket-24.12,ROUNDED,1.00008,15.8845,rel,true,fric 0.1295 press 0.6385 base 0.2321
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.29300,0.00000,default atmosphere,0.731000,openrocket-24.12,ROUNDED,0.918332,25.6268,rel,true,fric 0.1280 press 0.5970 base 0.1933
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.83200,0.00000,default atmosphere,0.585000,openrocket-24.12,ROUNDED,0.842583,44.0313,rel,true,fric 0.1211 press 0.5851 base 0.1365
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.37500,0.00000,default atmosphere,0.484000,openrocket-24.12,ROUNDED,0.804768,66.2743,rel,true,fric 0.1149 press 0.5846 base 0.1053
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.71800,0.00000,default atmosphere,0.435000,openrocket-24.12,ROUNDED,0.787244,80.9755,rel,true,fric 0.1113 press 0.5839 base 0.0920
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.14700,0.00000,default atmosphere,0.373000,openrocket-24.12,ROUNDED,0.769361,106.263,rel,true,fric 0.1071 press 0.5828 base 0.0794
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.73400,0.00000,default atmosphere,0.309000,openrocket-24.12,ROUNDED,0.749788,142.650,rel,true,fric 0.1018 press 0.5811 base 0.0670
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,4.30000,0.00000,default atmosphere,0.271000,openrocket-24.12,ROUNDED,0.736365,171.721,rel,true,fric 0.0970 press 0.5812 base 0.0581
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.07700,0.00000,default atmosphere,0.863000,openrocket-24.12,AIRFOIL,0.952795,10.4050,rel,true,fric 0.1295 press 0.5912 base 0.2321
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.29300,0.00000,default atmosphere,0.731000,openrocket-24.12,AIRFOIL,0.878943,20.2385,rel,true,fric 0.1280 press 0.5576 base 0.1933
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,1.83200,0.00000,default atmosphere,0.585000,openrocket-24.12,AIRFOIL,0.814783,39.2791,rel,true,fric 0.1211 press 0.5573 base 0.1365
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.37500,0.00000,default atmosphere,0.484000,openrocket-24.12,AIRFOIL,0.783324,61.8437,rel,true,fric 0.1149 press 0.5631 base 0.1053
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,2.71800,0.00000,default atmosphere,0.435000,openrocket-24.12,AIRFOIL,0.768506,76.6680,rel,true,fric 0.1113 press 0.5652 base 0.0920
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.14700,0.00000,default atmosphere,0.373000,openrocket-24.12,AIRFOIL,0.753177,101.924,rel,true,fric 0.1071 press 0.5666 base 0.0794
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,3.73400,0.00000,default atmosphere,0.309000,openrocket-24.12,AIRFOIL,0.736148,138.236,rel,true,fric 0.1018 press 0.5674 base 0.0670
+BF_CD,ADA636861 multiple-fit CX0,CD,alpha0,4.30000,0.00000,default atmosphere,0.271000,openrocket-24.12,AIRFOIL,0.724521,167.351,rel,true,fric 0.0970 press 0.5693 base 0.0581
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,2.73000,0.00000,Re_L 4.00e+06,0.118800,openrocket-24.12,native,0.0915751,-22.9166,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,2.73000,0.00000,Re_L 4.00e+06,0.115000,openrocket-24.12,native,0.0915751,-20.3695,rel,true,stock has no laminar base model; BarrowmanCalculator.calculateBaseCD (BL-independent)
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,3.49000,0.00000,Re_L 5.00e+06,0.0798000,openrocket-24.12,native,0.0716332,-10.2340,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,3.49000,0.00000,Re_L 5.00e+06,0.0680000,openrocket-24.12,native,0.0716332,5.34300,rel,true,stock has no laminar base model; BarrowmanCalculator.calculateBaseCD (BL-independent)
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,4.03000,0.00000,Re_L 6.00e+06,0.0660000,openrocket-24.12,native,0.0620347,-6.00797,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,4.03000,0.00000,Re_L 6.00e+06,0.0493000,openrocket-24.12,native,0.0620347,25.8311,rel,true,stock has no laminar base model; BarrowmanCalculator.calculateBaseCD (BL-independent)
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/10(b)/16,Cpb_turbulent_function,base CD function,4.48000,0.00000,Re_L 6.00e+06,0.0584000,openrocket-24.12,native,0.0558036,-4.44594,rel,true,BarrowmanCalculator.calculateBaseCD
+TN3393_BASE,NACA TN 3393 Figs. 9(b)/16,Cpb_laminar_function,laminar base function,4.48000,0.00000,Re_L 6.00e+06,0.0391000,openrocket-24.12,native,0.0558036,42.7201,rel,true,stock has no laminar base model; BarrowmanCalculator.calculateBaseCD (BL-independent)
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,2.73000,0.00000,Re_L 4.00e+06,0.115000,openrocket-24.12,native,0.0915751,-20.3695,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,2.73000,0.00000,Re_L 4.00e+06,0.118800,openrocket-24.12,native,0.0915751,-22.9166,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,3.49000,0.00000,Re_L 5.00e+06,0.0680000,openrocket-24.12,native,0.0716332,5.34300,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,3.49000,0.00000,Re_L 5.00e+06,0.0798000,openrocket-24.12,native,0.0716332,-10.2340,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,4.03000,0.00000,Re_L 6.00e+06,0.0493000,openrocket-24.12,native,0.0620347,25.8311,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,4.03000,0.00000,Re_L 6.00e+06,0.0660000,openrocket-24.12,native,0.0620347,-6.00797,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_laminar_vehicle,perfect finish,4.48000,0.00000,Re_L 6.00e+06,0.0391000,openrocket-24.12,native,0.0558036,42.7201,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+TN3393_BASE,NACA TN 3393,Cpb_turbulent_vehicle,normal finish,4.48000,0.00000,Re_L 6.00e+06,0.0584000,openrocket-24.12,native,0.0558036,-4.44594,rel,true,whole-vehicle base CD of the l/d 5 ogive-cylinder (PublicationAnalyticalDataExportTest geometry)
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.400000,0.00000,default atmosphere,0.460000,openrocket-24.12,SQUARE,0.721684,56.8879,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.950000,0.00000,default atmosphere,0.910000,openrocket-24.12,SQUARE,1.00888,10.8655,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,1.60000,0.00000,default atmosphere,0.780000,openrocket-24.12,SQUARE,1.02028,30.8047,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,2.50000,0.00000,default atmosphere,0.550000,openrocket-24.12,SQUARE,0.951937,73.0794,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,3.50000,0.00000,default atmosphere,0.390000,openrocket-24.12,SQUARE,0.909497,133.204,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_N,alpha10,1.60000,10.0000,default atmosphere,3.40000,openrocket-24.12,SQUARE,1.81383,-46.6521,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.400000,0.00000,default atmosphere,0.460000,openrocket-24.12,ROUNDED,0.363331,-21.0149,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.950000,0.00000,default atmosphere,0.910000,openrocket-24.12,ROUNDED,0.900089,-1.08908,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,1.60000,0.00000,default atmosphere,0.780000,openrocket-24.12,ROUNDED,0.866074,11.0351,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,2.50000,0.00000,default atmosphere,0.550000,openrocket-24.12,ROUNDED,0.797970,45.0855,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,3.50000,0.00000,default atmosphere,0.390000,openrocket-24.12,ROUNDED,0.757040,94.1127,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_N,alpha10,1.60000,10.0000,default atmosphere,3.40000,openrocket-24.12,ROUNDED,1.81383,-46.6521,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.400000,0.00000,default atmosphere,0.460000,openrocket-24.12,AIRFOIL,0.334648,-27.2505,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,0.950000,0.00000,default atmosphere,0.910000,openrocket-24.12,AIRFOIL,0.851742,-6.40198,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,1.60000,0.00000,default atmosphere,0.780000,openrocket-24.12,AIRFOIL,0.834243,6.95422,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,2.50000,0.00000,default atmosphere,0.550000,openrocket-24.12,AIRFOIL,0.777598,41.3815,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_X,alpha0,3.50000,0.00000,default atmosphere,0.390000,openrocket-24.12,AIRFOIL,0.742488,90.3816,rel,true,
+BUNESCU_CFD,Bunescu et al. 2025 Fig. 10,C_N,alpha10,1.60000,10.0000,default atmosphere,3.40000,openrocket-24.12,AIRFOIL,1.81383,-46.6521,rel,true,
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.50000,0.00000,Re 9.84e6/m T0 339.0,0.536000,openrocket-24.12,SQUARE,0.632353,17.9763,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.80000,0.00000,Re 9.84e6/m T0 339.0,0.471000,openrocket-24.12,SQUARE,0.593683,26.0474,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.30000,0.00000,Re 9.84e6/m T0 339.0,0.382000,openrocket-24.12,SQUARE,0.556754,45.7471,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.96000,0.00000,Re 9.84e6/m T0 339.0,0.305000,openrocket-24.12,SQUARE,0.519027,70.1728,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,3.96000,0.00000,Re 9.84e6/m T0 352.0,0.235000,openrocket-24.12,SQUARE,0.476951,102.958,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,4.63000,0.00000,Re 9.84e6/m T0 352.0,0.202000,openrocket-24.12,SQUARE,0.456844,126.161,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.50000,0.00000,Re 9.84e6/m T0 339.0,0.536000,openrocket-24.12,ROUNDED,0.553121,3.19427,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.80000,0.00000,Re 9.84e6/m T0 339.0,0.471000,openrocket-24.12,ROUNDED,0.515219,9.38829,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.30000,0.00000,Re 9.84e6/m T0 339.0,0.382000,openrocket-24.12,ROUNDED,0.479355,25.4857,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.96000,0.00000,Re 9.84e6/m T0 339.0,0.305000,openrocket-24.12,ROUNDED,0.442847,45.1959,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,3.96000,0.00000,Re 9.84e6/m T0 352.0,0.235000,openrocket-24.12,ROUNDED,0.402193,71.1459,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,4.63000,0.00000,Re 9.84e6/m T0 352.0,0.202000,openrocket-24.12,ROUNDED,0.382807,89.5082,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.50000,0.00000,Re 9.84e6/m T0 339.0,0.536000,openrocket-24.12,AIRFOIL,0.531436,-0.851524,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,1.80000,0.00000,Re 9.84e6/m T0 339.0,0.471000,openrocket-24.12,AIRFOIL,0.497148,5.55151,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.30000,0.00000,Re 9.84e6/m T0 339.0,0.382000,openrocket-24.12,AIRFOIL,0.465213,21.7834,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,2.96000,0.00000,Re 9.84e6/m T0 339.0,0.305000,openrocket-24.12,AIRFOIL,0.431858,41.5928,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,3.96000,0.00000,Re 9.84e6/m T0 352.0,0.235000,openrocket-24.12,AIRFOIL,0.393979,67.6505,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+ARCAS_CA,NASA TN D-4014 Fig. 5(b),CA_alpha0,config1,4.63000,0.00000,Re 9.84e6/m T0 352.0,0.202000,openrocket-24.12,AIRFOIL,0.375781,86.0302,ratio,true,blunt tip not available in stock (sharp tip); forced turbulence not available in stock (turbulent correlation by default)
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.200000,0.00000,default atmosphere,0.0256000,openrocket-24.12,native,0.0287279,12.2185,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.500000,0.00000,default atmosphere,0.0260000,openrocket-24.12,native,0.0317858,22.2531,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.800000,0.00000,default atmosphere,0.0280000,openrocket-24.12,native,0.0383205,36.8591,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.900000,0.00000,default atmosphere,0.0282000,openrocket-24.12,native,0.0425427,50.8606,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,0.950000,0.00000,default atmosphere,0.0297000,openrocket-24.12,native,0.0436050,46.8183,rel,true,
+AGARD_B,AEDC-TR-70-100,CD_wing_ref,alpha0,1.00000,0.00000,default atmosphere,0.0390000,openrocket-24.12,native,0.0447933,14.8547,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group1,1.07700,0.00000,288.15 K 101325 Pa,18.4700,openrocket-24.12,SQUARE,12.6259,-31.6410,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group1,1.07700,0.948683,288.15 K 101325 Pa,18.4700,openrocket-24.12,SQUARE,12.8303,-30.5344,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group2,1.29300,0.00000,288.15 K 101325 Pa,18.2700,openrocket-24.12,SQUARE,10.8906,-40.3907,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group2,1.29300,1.22474,288.15 K 101325 Pa,18.2700,openrocket-24.12,SQUARE,11.1993,-38.7010,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group3,1.83200,0.00000,288.15 K 101325 Pa,11.7800,openrocket-24.12,SQUARE,6.43032,-45.4132,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group3,1.83200,0.836660,288.15 K 101325 Pa,11.7800,openrocket-24.12,SQUARE,6.64616,-43.5810,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group4,2.37500,0.00000,288.15 K 101325 Pa,10.5200,openrocket-24.12,SQUARE,5.15399,-51.0077,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group4,2.37500,1.00000,288.15 K 101325 Pa,10.5200,openrocket-24.12,SQUARE,5.40437,-48.6276,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group5,2.71800,0.00000,288.15 K 101325 Pa,9.01000,openrocket-24.12,SQUARE,4.68759,-47.9735,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group5,2.71800,1.37840,288.15 K 101325 Pa,9.01000,openrocket-24.12,SQUARE,5.03124,-44.1594,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group6,3.14700,0.00000,288.15 K 101325 Pa,8.69000,openrocket-24.12,SQUARE,4.27650,-50.7883,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group6,3.14700,1.14018,288.15 K 101325 Pa,8.69000,openrocket-24.12,SQUARE,4.55962,-47.5302,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group7,3.73400,0.00000,288.15 K 101325 Pa,8.32000,openrocket-24.12,SQUARE,3.88790,-53.2704,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group7,3.73400,3.17805,288.15 K 101325 Pa,8.32000,openrocket-24.12,SQUARE,4.68402,-43.7016,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group8,4.30000,0.00000,288.15 K 101325 Pa,7.74000,openrocket-24.12,SQUARE,3.62373,-53.1818,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group8,4.30000,3.19374,288.15 K 101325 Pa,7.74000,openrocket-24.12,SQUARE,4.42521,-42.8267,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05600,0.00000,288.15 K 101325 Pa,18.7300,openrocket-24.12,SQUARE,12.6396,-32.5166,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05800,0.00000,288.15 K 101325 Pa,18.0200,openrocket-24.12,SQUARE,12.6394,-29.8591,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.11600,0.00000,288.15 K 101325 Pa,18.5000,openrocket-24.12,SQUARE,12.5308,-32.2660,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.25400,0.00000,288.15 K 101325 Pa,18.8100,openrocket-24.12,SQUARE,11.4078,-39.3525,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.33200,0.00000,288.15 K 101325 Pa,16.2900,openrocket-24.12,SQUARE,10.3166,-36.6694,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.37700,0.00000,288.15 K 101325 Pa,16.3700,openrocket-24.12,SQUARE,9.62246,-41.2189,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group1,1.07700,0.00000,288.15 K 101325 Pa,18.4700,openrocket-24.12,ROUNDED,12.6259,-31.6410,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group1,1.07700,0.948683,288.15 K 101325 Pa,18.4700,openrocket-24.12,ROUNDED,12.8303,-30.5344,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group2,1.29300,0.00000,288.15 K 101325 Pa,18.2700,openrocket-24.12,ROUNDED,10.8906,-40.3907,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group2,1.29300,1.22474,288.15 K 101325 Pa,18.2700,openrocket-24.12,ROUNDED,11.1993,-38.7010,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group3,1.83200,0.00000,288.15 K 101325 Pa,11.7800,openrocket-24.12,ROUNDED,6.43032,-45.4132,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group3,1.83200,0.836660,288.15 K 101325 Pa,11.7800,openrocket-24.12,ROUNDED,6.64616,-43.5810,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group4,2.37500,0.00000,288.15 K 101325 Pa,10.5200,openrocket-24.12,ROUNDED,5.15399,-51.0077,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group4,2.37500,1.00000,288.15 K 101325 Pa,10.5200,openrocket-24.12,ROUNDED,5.40437,-48.6276,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group5,2.71800,0.00000,288.15 K 101325 Pa,9.01000,openrocket-24.12,ROUNDED,4.68759,-47.9735,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group5,2.71800,1.37840,288.15 K 101325 Pa,9.01000,openrocket-24.12,ROUNDED,5.03124,-44.1594,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group6,3.14700,0.00000,288.15 K 101325 Pa,8.69000,openrocket-24.12,ROUNDED,4.27650,-50.7883,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group6,3.14700,1.14018,288.15 K 101325 Pa,8.69000,openrocket-24.12,ROUNDED,4.55962,-47.5302,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group7,3.73400,0.00000,288.15 K 101325 Pa,8.32000,openrocket-24.12,ROUNDED,3.88790,-53.2704,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group7,3.73400,3.17805,288.15 K 101325 Pa,8.32000,openrocket-24.12,ROUNDED,4.68402,-43.7016,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group8,4.30000,0.00000,288.15 K 101325 Pa,7.74000,openrocket-24.12,ROUNDED,3.62373,-53.1818,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group8,4.30000,3.19374,288.15 K 101325 Pa,7.74000,openrocket-24.12,ROUNDED,4.42521,-42.8267,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05600,0.00000,288.15 K 101325 Pa,18.7300,openrocket-24.12,ROUNDED,12.6396,-32.5166,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05800,0.00000,288.15 K 101325 Pa,18.0200,openrocket-24.12,ROUNDED,12.6394,-29.8591,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.11600,0.00000,288.15 K 101325 Pa,18.5000,openrocket-24.12,ROUNDED,12.5308,-32.2660,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.25400,0.00000,288.15 K 101325 Pa,18.8100,openrocket-24.12,ROUNDED,11.4078,-39.3525,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.33200,0.00000,288.15 K 101325 Pa,16.2900,openrocket-24.12,ROUNDED,10.3166,-36.6694,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.37700,0.00000,288.15 K 101325 Pa,16.3700,openrocket-24.12,ROUNDED,9.62246,-41.2189,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group1,1.07700,0.00000,288.15 K 101325 Pa,18.4700,openrocket-24.12,AIRFOIL,12.6259,-31.6410,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group1,1.07700,0.948683,288.15 K 101325 Pa,18.4700,openrocket-24.12,AIRFOIL,12.8303,-30.5344,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group2,1.29300,0.00000,288.15 K 101325 Pa,18.2700,openrocket-24.12,AIRFOIL,10.8906,-40.3907,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group2,1.29300,1.22474,288.15 K 101325 Pa,18.2700,openrocket-24.12,AIRFOIL,11.1993,-38.7010,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group3,1.83200,0.00000,288.15 K 101325 Pa,11.7800,openrocket-24.12,AIRFOIL,6.43032,-45.4132,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group3,1.83200,0.836660,288.15 K 101325 Pa,11.7800,openrocket-24.12,AIRFOIL,6.64616,-43.5810,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group4,2.37500,0.00000,288.15 K 101325 Pa,10.5200,openrocket-24.12,AIRFOIL,5.15399,-51.0077,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group4,2.37500,1.00000,288.15 K 101325 Pa,10.5200,openrocket-24.12,AIRFOIL,5.40437,-48.6276,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group5,2.71800,0.00000,288.15 K 101325 Pa,9.01000,openrocket-24.12,AIRFOIL,4.68759,-47.9735,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group5,2.71800,1.37840,288.15 K 101325 Pa,9.01000,openrocket-24.12,AIRFOIL,5.03124,-44.1594,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group6,3.14700,0.00000,288.15 K 101325 Pa,8.69000,openrocket-24.12,AIRFOIL,4.27650,-50.7883,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group6,3.14700,1.14018,288.15 K 101325 Pa,8.69000,openrocket-24.12,AIRFOIL,4.55962,-47.5302,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group7,3.73400,0.00000,288.15 K 101325 Pa,8.32000,openrocket-24.12,AIRFOIL,3.88790,-53.2704,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group7,3.73400,3.17805,288.15 K 101325 Pa,8.32000,openrocket-24.12,AIRFOIL,4.68402,-43.7016,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 Table IX,CNa_zero_alpha,group8,4.30000,0.00000,288.15 K 101325 Pa,7.74000,openrocket-24.12,AIRFOIL,3.62373,-53.1818,rel,true,
+BF_CNA,ADA636861 Table IX,CNa_at_range_yaw,group8,4.30000,3.19374,288.15 K 101325 Pa,7.74000,openrocket-24.12,AIRFOIL,4.42521,-42.8267,rel,true,secant CN/alpha at sqrt(DBSQ)
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05600,0.00000,288.15 K 101325 Pa,18.7300,openrocket-24.12,AIRFOIL,12.6396,-32.5166,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.05800,0.00000,288.15 K 101325 Pa,18.0200,openrocket-24.12,AIRFOIL,12.6394,-29.8591,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.11600,0.00000,288.15 K 101325 Pa,18.5000,openrocket-24.12,AIRFOIL,12.5308,-32.2660,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.25400,0.00000,288.15 K 101325 Pa,18.8100,openrocket-24.12,AIRFOIL,11.4078,-39.3525,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.33200,0.00000,288.15 K 101325 Pa,16.2900,openrocket-24.12,AIRFOIL,10.3166,-36.6694,rel,true,
+BF_CNA,ADA636861 single shots,CNa_transonic_shot,shot,1.37700,0.00000,288.15 K 101325 Pa,16.3700,openrocket-24.12,AIRFOIL,9.62246,-41.2189,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,0.950000,0.00000,Re_L 4.28e+07,0.158000,openrocket-24.12,SQUARE,0.366104,131.711,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,0.950000,0.00000,Re_L 4.28e+07,0.180000,openrocket-24.12,SQUARE,0.453258,151.810,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,0.950000,0.00000,Re_L 4.28e+07,0.0220000,openrocket-24.12,SQUARE,0.0871543,296.156,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.00000,0.00000,Re_L 4.60e+07,0.200400,openrocket-24.12,SQUARE,0.382756,90.9962,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.00000,0.00000,Re_L 4.60e+07,0.250000,openrocket-24.12,SQUARE,0.474565,89.8262,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.00000,0.00000,Re_L 4.60e+07,0.0496000,openrocket-24.12,SQUARE,0.0918090,85.0988,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.04000,0.00000,Re_L 4.88e+07,0.214900,openrocket-24.12,SQUARE,0.396242,84.3845,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.04000,0.00000,Re_L 4.88e+07,0.260000,openrocket-24.12,SQUARE,0.484520,86.3539,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.04000,0.00000,Re_L 4.88e+07,0.0451000,openrocket-24.12,SQUARE,0.0882779,95.7381,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.10000,0.00000,Re_L 5.30e+07,0.218300,openrocket-24.12,SQUARE,0.406636,86.2741,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.10000,0.00000,Re_L 5.30e+07,0.255000,openrocket-24.12,SQUARE,0.490099,92.1957,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.10000,0.00000,Re_L 5.30e+07,0.0367000,openrocket-24.12,SQUARE,0.0834627,127.419,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.20000,0.00000,Re_L 6.00e+07,0.215600,openrocket-24.12,SQUARE,0.405796,88.2172,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.20000,0.00000,Re_L 6.00e+07,0.245000,openrocket-24.12,SQUARE,0.482304,96.8587,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.20000,0.00000,Re_L 6.00e+07,0.0294000,openrocket-24.12,SQUARE,0.0765075,160.230,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.30000,0.00000,Re_L 6.80e+07,0.210600,openrocket-24.12,SQUARE,0.400029,89.9475,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.30000,0.00000,Re_L 6.80e+07,0.240000,openrocket-24.12,SQUARE,0.470652,96.1049,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.30000,0.00000,Re_L 6.80e+07,0.0294000,openrocket-24.12,SQUARE,0.0706223,140.212,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.40000,0.00000,Re_L 7.60e+07,0.205600,openrocket-24.12,SQUARE,0.394749,91.9987,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.40000,0.00000,Re_L 7.60e+07,0.235000,openrocket-24.12,SQUARE,0.460327,95.8839,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.40000,0.00000,Re_L 7.60e+07,0.0294000,openrocket-24.12,SQUARE,0.0655779,123.054,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.50000,0.00000,Re_L 8.45e+07,0.200600,openrocket-24.12,SQUARE,0.390551,94.6914,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.50000,0.00000,Re_L 8.45e+07,0.230000,openrocket-24.12,SQUARE,0.451757,96.4160,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.50000,0.00000,Re_L 8.45e+07,0.0294000,openrocket-24.12,SQUARE,0.0612060,108.184,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.60000,0.00000,Re_L 9.30e+07,0.197600,openrocket-24.12,SQUARE,0.386590,95.6427,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.60000,0.00000,Re_L 9.30e+07,0.227000,openrocket-24.12,SQUARE,0.443971,95.5817,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.60000,0.00000,Re_L 9.30e+07,0.0294000,openrocket-24.12,SQUARE,0.0573806,95.1722,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.80000,0.00000,Re_L 1.12e+08,0.188800,openrocket-24.12,SQUARE,0.379926,101.232,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.80000,0.00000,Re_L 1.12e+08,0.220000,openrocket-24.12,SQUARE,0.430931,95.8777,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.80000,0.00000,Re_L 1.12e+08,0.0312000,openrocket-24.12,SQUARE,0.0510050,63.4776,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.00000,0.00000,Re_L 1.33e+08,0.182000,openrocket-24.12,SQUARE,0.374655,105.854,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.00000,0.00000,Re_L 1.33e+08,0.215000,openrocket-24.12,SQUARE,0.420559,95.6089,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.00000,0.00000,Re_L 1.33e+08,0.0330000,openrocket-24.12,SQUARE,0.0459045,39.1045,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.20000,0.00000,Re_L 1.55e+08,0.180000,openrocket-24.12,SQUARE,0.369822,105.457,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.20000,0.00000,Re_L 1.55e+08,0.213000,openrocket-24.12,SQUARE,0.411554,93.2177,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.20000,0.00000,Re_L 1.55e+08,0.0330000,openrocket-24.12,SQUARE,0.0417314,26.4587,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.50000,0.00000,Re_L 1.93e+08,0.177000,openrocket-24.12,SQUARE,0.363081,105.130,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.50000,0.00000,Re_L 1.93e+08,0.210000,openrocket-24.12,SQUARE,0.399804,90.3829,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.50000,0.00000,Re_L 1.93e+08,0.0330000,openrocket-24.12,SQUARE,0.0367236,11.2836,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.70000,0.00000,Re_L 1.04e+08,0.172000,openrocket-24.12,SQUARE,0.368674,114.345,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.70000,0.00000,Re_L 1.04e+08,0.205000,openrocket-24.12,SQUARE,0.402677,96.4278,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.70000,0.00000,Re_L 1.04e+08,0.0330000,openrocket-24.12,SQUARE,0.0340033,3.04040,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.90000,0.00000,Re_L 1.27e+08,0.162000,openrocket-24.12,SQUARE,0.363515,124.392,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.90000,0.00000,Re_L 1.27e+08,0.195000,openrocket-24.12,SQUARE,0.395174,102.653,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.90000,0.00000,Re_L 1.27e+08,0.0330000,openrocket-24.12,SQUARE,0.0316583,-4.06583,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,3.00000,0.00000,Re_L 1.38e+08,0.157000,openrocket-24.12,SQUARE,0.361195,130.061,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,3.00000,0.00000,Re_L 1.38e+08,0.190000,openrocket-24.12,SQUARE,0.391798,106.210,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,3.00000,0.00000,Re_L 1.38e+08,0.0330000,openrocket-24.12,SQUARE,0.0306030,-7.26364,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,0.950000,0.00000,Re_L 4.28e+07,0.158000,openrocket-24.12,ROUNDED,0.292373,85.0459,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,0.950000,0.00000,Re_L 4.28e+07,0.180000,openrocket-24.12,ROUNDED,0.379527,110.848,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,0.950000,0.00000,Re_L 4.28e+07,0.0220000,openrocket-24.12,ROUNDED,0.0871543,296.156,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.00000,0.00000,Re_L 4.60e+07,0.200400,openrocket-24.12,ROUNDED,0.291312,45.3653,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.00000,0.00000,Re_L 4.60e+07,0.250000,openrocket-24.12,ROUNDED,0.383121,53.2484,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.00000,0.00000,Re_L 4.60e+07,0.0496000,openrocket-24.12,ROUNDED,0.0918090,85.0988,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.04000,0.00000,Re_L 4.88e+07,0.214900,openrocket-24.12,ROUNDED,0.306336,42.5482,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.04000,0.00000,Re_L 4.88e+07,0.260000,openrocket-24.12,ROUNDED,0.394614,51.7746,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.04000,0.00000,Re_L 4.88e+07,0.0451000,openrocket-24.12,ROUNDED,0.0882779,95.7381,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.10000,0.00000,Re_L 5.30e+07,0.218300,openrocket-24.12,ROUNDED,0.319481,46.3496,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.10000,0.00000,Re_L 5.30e+07,0.255000,openrocket-24.12,ROUNDED,0.402944,58.0172,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.10000,0.00000,Re_L 5.30e+07,0.0367000,openrocket-24.12,ROUNDED,0.0834627,127.419,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.20000,0.00000,Re_L 6.00e+07,0.215600,openrocket-24.12,ROUNDED,0.322228,49.4565,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.20000,0.00000,Re_L 6.00e+07,0.245000,openrocket-24.12,ROUNDED,0.398736,62.7493,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.20000,0.00000,Re_L 6.00e+07,0.0294000,openrocket-24.12,ROUNDED,0.0765075,160.230,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.30000,0.00000,Re_L 6.80e+07,0.210600,openrocket-24.12,ROUNDED,0.319252,51.5917,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.30000,0.00000,Re_L 6.80e+07,0.240000,openrocket-24.12,ROUNDED,0.389874,62.4477,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.30000,0.00000,Re_L 6.80e+07,0.0294000,openrocket-24.12,ROUNDED,0.0706223,140.212,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.40000,0.00000,Re_L 7.60e+07,0.205600,openrocket-24.12,ROUNDED,0.316254,53.8202,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.40000,0.00000,Re_L 7.60e+07,0.235000,openrocket-24.12,ROUNDED,0.381832,62.4818,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.40000,0.00000,Re_L 7.60e+07,0.0294000,openrocket-24.12,ROUNDED,0.0655779,123.054,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.50000,0.00000,Re_L 8.45e+07,0.200600,openrocket-24.12,ROUNDED,0.313989,56.5247,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.50000,0.00000,Re_L 8.45e+07,0.230000,openrocket-24.12,ROUNDED,0.375195,63.1281,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.50000,0.00000,Re_L 8.45e+07,0.0294000,openrocket-24.12,ROUNDED,0.0612060,108.184,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.60000,0.00000,Re_L 9.30e+07,0.197600,openrocket-24.12,ROUNDED,0.311704,57.7448,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.60000,0.00000,Re_L 9.30e+07,0.227000,openrocket-24.12,ROUNDED,0.369084,62.5922,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.60000,0.00000,Re_L 9.30e+07,0.0294000,openrocket-24.12,ROUNDED,0.0573806,95.1722,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.80000,0.00000,Re_L 1.12e+08,0.188800,openrocket-24.12,ROUNDED,0.307841,63.0513,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.80000,0.00000,Re_L 1.12e+08,0.220000,openrocket-24.12,ROUNDED,0.358846,63.1118,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.80000,0.00000,Re_L 1.12e+08,0.0312000,openrocket-24.12,ROUNDED,0.0510050,63.4776,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.00000,0.00000,Re_L 1.33e+08,0.182000,openrocket-24.12,ROUNDED,0.304847,67.4981,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.00000,0.00000,Re_L 1.33e+08,0.215000,openrocket-24.12,ROUNDED,0.350751,63.1400,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.00000,0.00000,Re_L 1.33e+08,0.0330000,openrocket-24.12,ROUNDED,0.0459045,39.1045,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.20000,0.00000,Re_L 1.55e+08,0.180000,openrocket-24.12,ROUNDED,0.301917,67.7317,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.20000,0.00000,Re_L 1.55e+08,0.213000,openrocket-24.12,ROUNDED,0.343648,61.3373,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.20000,0.00000,Re_L 1.55e+08,0.0330000,openrocket-24.12,ROUNDED,0.0417314,26.4587,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.50000,0.00000,Re_L 1.93e+08,0.177000,openrocket-24.12,ROUNDED,0.297520,68.0904,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.50000,0.00000,Re_L 1.93e+08,0.210000,openrocket-24.12,ROUNDED,0.334244,59.1636,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.50000,0.00000,Re_L 1.93e+08,0.0330000,openrocket-24.12,ROUNDED,0.0367236,11.2836,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.70000,0.00000,Re_L 1.04e+08,0.172000,openrocket-24.12,ROUNDED,0.304419,76.9879,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.70000,0.00000,Re_L 1.04e+08,0.205000,openrocket-24.12,ROUNDED,0.338422,65.0841,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.70000,0.00000,Re_L 1.04e+08,0.0330000,openrocket-24.12,ROUNDED,0.0340033,3.04040,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.90000,0.00000,Re_L 1.27e+08,0.162000,openrocket-24.12,ROUNDED,0.300407,85.4362,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.90000,0.00000,Re_L 1.27e+08,0.195000,openrocket-24.12,ROUNDED,0.332065,70.2897,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.90000,0.00000,Re_L 1.27e+08,0.0330000,openrocket-24.12,ROUNDED,0.0316583,-4.06583,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,3.00000,0.00000,Re_L 1.38e+08,0.157000,openrocket-24.12,ROUNDED,0.298608,90.1965,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,3.00000,0.00000,Re_L 1.38e+08,0.190000,openrocket-24.12,ROUNDED,0.329211,73.2692,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,3.00000,0.00000,Re_L 1.38e+08,0.0330000,openrocket-24.12,ROUNDED,0.0306030,-7.26364,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,0.950000,0.00000,Re_L 4.28e+07,0.158000,openrocket-24.12,AIRFOIL,0.237922,50.5833,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,0.950000,0.00000,Re_L 4.28e+07,0.180000,openrocket-24.12,AIRFOIL,0.325076,80.5977,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,0.950000,0.00000,Re_L 4.28e+07,0.0220000,openrocket-24.12,AIRFOIL,0.0871543,296.156,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.00000,0.00000,Re_L 4.60e+07,0.200400,openrocket-24.12,AIRFOIL,0.233953,16.7430,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.00000,0.00000,Re_L 4.60e+07,0.250000,openrocket-24.12,AIRFOIL,0.325762,30.3048,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.00000,0.00000,Re_L 4.60e+07,0.0496000,openrocket-24.12,AIRFOIL,0.0918090,85.0988,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.04000,0.00000,Re_L 4.88e+07,0.214900,openrocket-24.12,AIRFOIL,0.251183,16.8838,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.04000,0.00000,Re_L 4.88e+07,0.260000,openrocket-24.12,AIRFOIL,0.339461,30.5620,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.04000,0.00000,Re_L 4.88e+07,0.0451000,openrocket-24.12,AIRFOIL,0.0882779,95.7381,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.10000,0.00000,Re_L 5.30e+07,0.218300,openrocket-24.12,AIRFOIL,0.267337,22.4629,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.10000,0.00000,Re_L 5.30e+07,0.255000,openrocket-24.12,AIRFOIL,0.350799,37.5684,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.10000,0.00000,Re_L 5.30e+07,0.0367000,openrocket-24.12,AIRFOIL,0.0834627,127.419,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.20000,0.00000,Re_L 6.00e+07,0.215600,openrocket-24.12,AIRFOIL,0.274429,27.2862,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.20000,0.00000,Re_L 6.00e+07,0.245000,openrocket-24.12,AIRFOIL,0.350937,43.2394,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.20000,0.00000,Re_L 6.00e+07,0.0294000,openrocket-24.12,AIRFOIL,0.0765075,160.230,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.30000,0.00000,Re_L 6.80e+07,0.210600,openrocket-24.12,AIRFOIL,0.275130,30.6409,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.30000,0.00000,Re_L 6.80e+07,0.240000,openrocket-24.12,AIRFOIL,0.345752,44.0634,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.30000,0.00000,Re_L 6.80e+07,0.0294000,openrocket-24.12,AIRFOIL,0.0706223,140.212,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.40000,0.00000,Re_L 7.60e+07,0.205600,openrocket-24.12,AIRFOIL,0.275284,33.8928,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.40000,0.00000,Re_L 7.60e+07,0.235000,openrocket-24.12,AIRFOIL,0.340862,45.0475,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.40000,0.00000,Re_L 7.60e+07,0.0294000,openrocket-24.12,AIRFOIL,0.0655779,123.054,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.50000,0.00000,Re_L 8.45e+07,0.200600,openrocket-24.12,AIRFOIL,0.275749,37.4622,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.50000,0.00000,Re_L 8.45e+07,0.230000,openrocket-24.12,AIRFOIL,0.336955,46.5023,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.50000,0.00000,Re_L 8.45e+07,0.0294000,openrocket-24.12,AIRFOIL,0.0612060,108.184,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.60000,0.00000,Re_L 9.30e+07,0.197600,openrocket-24.12,AIRFOIL,0.275854,39.6024,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.60000,0.00000,Re_L 9.30e+07,0.227000,openrocket-24.12,AIRFOIL,0.333235,46.7996,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.60000,0.00000,Re_L 9.30e+07,0.0294000,openrocket-24.12,AIRFOIL,0.0573806,95.1722,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,1.80000,0.00000,Re_L 1.12e+08,0.188800,openrocket-24.12,AIRFOIL,0.275975,46.1731,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,1.80000,0.00000,Re_L 1.12e+08,0.220000,openrocket-24.12,AIRFOIL,0.326980,48.6272,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,1.80000,0.00000,Re_L 1.12e+08,0.0312000,openrocket-24.12,AIRFOIL,0.0510050,63.4776,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.00000,0.00000,Re_L 1.33e+08,0.182000,openrocket-24.12,AIRFOIL,0.276167,51.7401,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.00000,0.00000,Re_L 1.33e+08,0.215000,openrocket-24.12,AIRFOIL,0.322072,49.8007,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.00000,0.00000,Re_L 1.33e+08,0.0330000,openrocket-24.12,AIRFOIL,0.0459045,39.1045,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.20000,0.00000,Re_L 1.55e+08,0.180000,openrocket-24.12,AIRFOIL,0.275845,53.2471,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.20000,0.00000,Re_L 1.55e+08,0.213000,openrocket-24.12,AIRFOIL,0.317576,49.0968,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.20000,0.00000,Re_L 1.55e+08,0.0330000,openrocket-24.12,AIRFOIL,0.0417314,26.4587,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.50000,0.00000,Re_L 1.93e+08,0.177000,openrocket-24.12,AIRFOIL,0.274576,55.1279,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.50000,0.00000,Re_L 1.93e+08,0.210000,openrocket-24.12,AIRFOIL,0.311300,48.2381,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.50000,0.00000,Re_L 1.93e+08,0.0330000,openrocket-24.12,AIRFOIL,0.0367236,11.2836,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.70000,0.00000,Re_L 1.04e+08,0.172000,openrocket-24.12,AIRFOIL,0.283175,64.6367,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.70000,0.00000,Re_L 1.04e+08,0.205000,openrocket-24.12,AIRFOIL,0.317178,54.7212,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.70000,0.00000,Re_L 1.04e+08,0.0330000,openrocket-24.12,AIRFOIL,0.0340033,3.04040,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,2.90000,0.00000,Re_L 1.27e+08,0.162000,openrocket-24.12,AIRFOIL,0.280628,73.2270,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,2.90000,0.00000,Re_L 1.27e+08,0.195000,openrocket-24.12,AIRFOIL,0.312286,60.1466,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,2.90000,0.00000,Re_L 1.27e+08,0.0330000,openrocket-24.12,AIRFOIL,0.0316583,-4.06583,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 7/9,CD_fore,full scale,3.00000,0.00000,Re_L 1.38e+08,0.157000,openrocket-24.12,AIRFOIL,0.279489,78.0184,rel,true,fore = total - base
+RM10_TN3320,NACA TN 3320 Fig. 7,CD_total,full scale,3.00000,0.00000,Re_L 1.38e+08,0.190000,openrocket-24.12,AIRFOIL,0.310092,63.2062,rel,true,
+RM10_TN3320,NACA TN 3320 Fig. 9,CD_base,full scale,3.00000,0.00000,Re_L 1.38e+08,0.0330000,openrocket-24.12,AIRFOIL,0.0306030,-7.26364,rel,true,
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,1.24000,0.00000,default atmosphere,0.0857890,openrocket-24.12,native,0.108733,26.7442,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,1.44000,0.00000,default atmosphere,0.0989470,openrocket-24.12,native,0.119988,21.2649,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,1.99000,0.00000,default atmosphere,0.0868420,openrocket-24.12,native,0.114704,32.0831,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,3.06000,0.00000,default atmosphere,0.0821050,openrocket-24.12,native,0.104555,27.3436,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LD-Haack,3.67000,0.00000,default atmosphere,0.0826320,openrocket-24.12,native,0.103495,25.2485,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,1.24000,0.00000,default atmosphere,0.116316,openrocket-24.12,native,0.0423143,-63.6212,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,1.44000,0.00000,default atmosphere,0.118947,openrocket-24.12,native,0.0256498,-78.4359,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,1.99000,0.00000,default atmosphere,0.112105,openrocket-24.12,native,0.0242997,-78.3241,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,2.86000,0.00000,default atmosphere,0.0994740,openrocket-24.12,native,0.0224825,-77.3986,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,3.06000,0.00000,default atmosphere,0.0989470,openrocket-24.12,native,0.0220950,-77.6699,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,LV-Ogive,3.67000,0.00000,default atmosphere,0.0952630,openrocket-24.12,native,0.0209738,-77.9832,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,1.24000,0.00000,default atmosphere,0.127970,openrocket-24.12,native,0.197671,54.4669,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,1.44000,0.00000,default atmosphere,0.114931,openrocket-24.12,native,0.155038,34.8965,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,1.99000,0.00000,default atmosphere,0.0927180,openrocket-24.12,native,0.122688,32.3237,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Cone,3.06000,0.00000,default atmosphere,0.0820940,openrocket-24.12,native,0.101792,23.9945,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,1.24000,0.00000,default atmosphere,0.0724360,openrocket-24.12,native,0.107716,48.7057,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,1.44000,0.00000,default atmosphere,0.0888550,openrocket-24.12,native,0.109514,23.2500,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,1.99000,0.00000,default atmosphere,0.0922350,openrocket-24.12,native,0.102339,10.9541,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,3.06000,0.00000,default atmosphere,0.0835430,openrocket-24.12,native,0.100060,19.7710,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Paraboloid,3.67000,0.00000,default atmosphere,0.0830600,openrocket-24.12,native,0.0989754,19.1613,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,1.24000,0.00000,default atmosphere,0.137628,openrocket-24.12,native,0.177221,28.7679,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,1.44000,0.00000,default atmosphere,0.164671,openrocket-24.12,native,0.203995,23.8802,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,1.99000,0.00000,default atmosphere,0.203786,openrocket-24.12,native,0.245091,20.2689,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,3.06000,0.00000,default atmosphere,0.234692,openrocket-24.12,native,0.275946,17.5780,rel,true,pressure + friction
+A52H28,NACA RM A52H28,CD_fore,Power-Quarter,3.67000,0.00000,default atmosphere,0.236624,openrocket-24.12,native,0.277336,17.2052,rel,true,pressure + friction
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,1.36000,0.00000,288.15 K 101325 Pa,1.79000,openrocket-24.12,native,2.00000,11.7318,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.24,1.36000,0.00000,288.15 K 101325 Pa,1.95000,openrocket-24.12,native,2.00000,2.56410,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.50,1.36000,0.00000,288.15 K 101325 Pa,2.17000,openrocket-24.12,native,2.00000,-7.83410,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.75,1.36000,0.00000,288.15 K 101325 Pa,2.34000,openrocket-24.12,native,2.00000,-14.5299,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,1.36000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-24.12,native,2.00000,-22.4806,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 2.00,1.36000,0.00000,288.15 K 101325 Pa,2.60000,openrocket-24.12,native,2.00000,-23.0769,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 3.00,1.36000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-24.12,native,2.00000,-22.4806,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 4.00,1.36000,0.00000,288.15 K 101325 Pa,2.45000,openrocket-24.12,native,2.00000,-18.3673,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,1.72000,0.00000,288.15 K 101325 Pa,1.78000,openrocket-24.12,native,2.00000,12.3596,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.50,1.72000,0.00000,288.15 K 101325 Pa,2.22000,openrocket-24.12,native,2.00000,-9.90991,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.75,1.72000,0.00000,288.15 K 101325 Pa,2.38000,openrocket-24.12,native,2.00000,-15.9664,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,1.72000,0.00000,288.15 K 101325 Pa,2.61000,openrocket-24.12,native,2.00000,-23.3716,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 3.00,1.72000,0.00000,288.15 K 101325 Pa,2.60000,openrocket-24.12,native,2.00000,-23.0769,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 5.00,1.72000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-24.12,native,2.00000,-22.4806,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,3.02000,0.00000,288.15 K 101325 Pa,1.83000,openrocket-24.12,native,2.00000,9.28962,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,3.02000,0.00000,288.15 K 101325 Pa,2.75000,openrocket-24.12,native,2.00000,-27.2727,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 5.00,3.02000,0.00000,288.15 K 101325 Pa,3.27000,openrocket-24.12,native,2.00000,-38.8379,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 7.00,3.02000,0.00000,288.15 K 101325 Pa,3.27000,openrocket-24.12,native,2.00000,-38.8379,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 9.00,3.02000,0.00000,288.15 K 101325 Pa,3.20000,openrocket-24.12,native,2.00000,-37.5000,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,3.55000,0.00000,288.15 K 101325 Pa,1.91000,openrocket-24.12,native,2.00000,4.71204,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.24,3.55000,0.00000,288.15 K 101325 Pa,1.99000,openrocket-24.12,native,2.00000,0.502513,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 1.66,3.55000,0.00000,288.15 K 101325 Pa,2.76000,openrocket-24.12,native,2.00000,-27.5362,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 4.00,3.55000,0.00000,288.15 K 101325 Pa,3.19000,openrocket-24.12,native,2.00000,-37.3041,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 5.00,3.55000,0.00000,288.15 K 101325 Pa,3.28000,openrocket-24.12,native,2.00000,-39.0244,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 7.00,3.55000,0.00000,288.15 K 101325 Pa,3.43000,openrocket-24.12,native,2.00000,-41.6910,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 9.00,3.55000,0.00000,288.15 K 101325 Pa,3.50000,openrocket-24.12,native,2.00000,-42.8571,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.00,4.00000,0.00000,288.15 K 101325 Pa,1.83000,openrocket-24.12,native,2.00000,9.28962,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 0.75,4.00000,0.00000,288.15 K 101325 Pa,2.23000,openrocket-24.12,native,2.00000,-10.3139,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 2.00,4.00000,0.00000,288.15 K 101325 Pa,2.69000,openrocket-24.12,native,2.00000,-25.6506,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 3.00,4.00000,0.00000,288.15 K 101325 Pa,2.98000,openrocket-24.12,native,2.00000,-32.8859,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 2.84 fA 7.00,4.00000,0.00000,288.15 K 101325 Pa,3.32000,openrocket-24.12,native,2.00000,-39.7590,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 2.00,3.01000,0.00000,288.15 K 101325 Pa,2.82000,openrocket-24.12,native,2.00000,-29.0780,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 4.00,3.01000,0.00000,288.15 K 101325 Pa,2.89000,openrocket-24.12,native,2.00000,-30.7958,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,3.01000,0.00000,288.15 K 101325 Pa,3.10000,openrocket-24.12,native,2.00000,-35.4839,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 0.00,3.01000,0.00000,288.15 K 101325 Pa,1.89000,openrocket-24.12,native,2.00000,5.82011,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 2.00,3.01000,0.00000,288.15 K 101325 Pa,2.42000,openrocket-24.12,native,2.00000,-17.3554,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 5.00,3.01000,0.00000,288.15 K 101325 Pa,2.48000,openrocket-24.12,native,2.00000,-19.3548,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 0.00,3.01000,0.00000,288.15 K 101325 Pa,1.89000,openrocket-24.12,native,2.00000,5.82011,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,3.01000,0.00000,288.15 K 101325 Pa,2.65000,openrocket-24.12,native,2.00000,-24.5283,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,3.49000,0.00000,288.15 K 101325 Pa,3.32000,openrocket-24.12,native,2.00000,-39.7590,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 5.00,3.49000,0.00000,288.15 K 101325 Pa,2.93000,openrocket-24.12,native,2.00000,-31.7406,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,3.49000,0.00000,288.15 K 101325 Pa,2.73000,openrocket-24.12,native,2.00000,-26.7399,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 4.00,4.24000,0.00000,288.15 K 101325 Pa,2.80000,openrocket-24.12,native,2.00000,-28.5714,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,4.24000,0.00000,288.15 K 101325 Pa,3.27000,openrocket-24.12,native,2.00000,-38.8379,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 2.00,4.24000,0.00000,288.15 K 101325 Pa,2.40000,openrocket-24.12,native,2.00000,-16.6667,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 6.00,4.24000,0.00000,288.15 K 101325 Pa,2.58000,openrocket-24.12,native,2.00000,-22.4806,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 0.00,4.24000,0.00000,288.15 K 101325 Pa,1.95000,openrocket-24.12,native,2.00000,2.56410,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,4.24000,0.00000,288.15 K 101325 Pa,2.29000,openrocket-24.12,native,2.00000,-12.6638,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 2.00,5.04000,0.00000,288.15 K 101325 Pa,2.70000,openrocket-24.12,native,2.00000,-25.9259,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 4.00,5.04000,0.00000,288.15 K 101325 Pa,2.66000,openrocket-24.12,native,2.00000,-24.8120,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 3.00 fA 7.00,5.04000,0.00000,288.15 K 101325 Pa,3.28000,openrocket-24.12,native,2.00000,-39.0244,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 0.00,5.04000,0.00000,288.15 K 101325 Pa,2.09000,openrocket-24.12,native,2.00000,-4.30622,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 2.00,5.04000,0.00000,288.15 K 101325 Pa,2.70000,openrocket-24.12,native,2.00000,-25.9259,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 5.00 fA 5.00,5.04000,0.00000,288.15 K 101325 Pa,2.93000,openrocket-24.12,native,2.00000,-31.7406,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 0.00,5.04000,0.00000,288.15 K 101325 Pa,1.94000,openrocket-24.12,native,2.00000,3.09278,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 7.00 fA 3.00,5.04000,0.00000,288.15 K 101325 Pa,2.26000,openrocket-24.12,native,2.00000,-11.5044,rel,true,
+BODY_CNA,DATCOM Table 4.2.1.1-B test data,CNa_cone_cylinder,fN 4.00 fA 10.00,4.00000,0.00000,288.15 K 101325 Pa,3.37000,openrocket-24.12,native,2.00000,-40.6528,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,1.60000,2.00000,288.15 K 101325 Pa,0.0821500,openrocket-24.12,native,0.0786126,-4.30608,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,1.60000,4.00000,288.15 K 101325 Pa,0.172700,openrocket-24.12,native,0.174724,1.17213,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,1.60000,4.00000,288.15 K 101325 Pa,0.0511260,openrocket-24.12,native,0.111300,0.0601740,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,2.30000,2.00000,288.15 K 101325 Pa,0.0986000,openrocket-24.12,native,0.0786126,-20.2712,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,2.30000,4.00000,288.15 K 101325 Pa,0.205850,openrocket-24.12,native,0.174724,-15.1206,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,2.30000,4.00000,288.15 K 101325 Pa,0.0438641,openrocket-24.12,native,0.111300,0.0674359,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,2.96000,2.00000,288.15 K 101325 Pa,0.102800,openrocket-24.12,native,0.0786126,-23.5286,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,2.96000,4.00000,288.15 K 101325 Pa,0.222400,openrocket-24.12,native,0.174724,-21.4369,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,2.96000,4.00000,288.15 K 101325 Pa,0.0817121,openrocket-24.12,native,0.111300,0.0295879,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_2deg,fN 3 fA 3.67,4.63000,2.00000,288.15 K 101325 Pa,0.110950,openrocket-24.12,native,0.0786126,-29.1460,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_CN_4deg,fN 3 fA 3.67,4.63000,4.00000,288.15 K 101325 Pa,0.230550,openrocket-24.12,native,0.174724,-24.2142,rel,true,
+BODY_CNA,NASA TM-78813 Table I,Landrum_growth_2_to_4,fN 3 fA 3.67,4.63000,4.00000,288.15 K 101325 Pa,0.0389815,openrocket-24.12,native,0.111300,0.0723184,abs,true,CN(4)/(2 CN(2)) - 1; ORP gate |diff| <= 0.03
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,6.50000,0.00000,Re_L 1.11e+06,0.0720000,openrocket-24.12,native,0.118313,64.3234,rel,true,press 0.0587 fric 0.0211 base 0.0385
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,6.50000,0.00000,Re_L 1.81e+06,0.0850000,openrocket-24.12,native,0.118033,38.8624,rel,true,press 0.0587 fric 0.0208 base 0.0385
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,9.00000,0.00000,Re_L 2.15e+06,0.0800000,openrocket-24.12,native,0.105473,31.8409,rel,true,press 0.0587 fric 0.0190 base 0.0278
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 8 deg,14.3000,0.00000,Re_L 6.28e+05,0.0900000,openrocket-24.12,native,0.0925325,2.81386,rel,true,press 0.0587 fric 0.0163 base 0.0175
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 12 deg,6.50000,0.00000,Re_L 1.17e+06,0.125000,openrocket-24.12,native,0.170983,36.7866,rel,true,press 0.1178 fric 0.0148 base 0.0385
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 12 deg,9.00000,0.00000,Re_L 1.44e+06,0.128000,openrocket-24.12,native,0.160073,25.0572,rel,true,press 0.1178 fric 0.0145 base 0.0278
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 12 deg,17.2000,0.00000,Re_L 2.15e+05,0.150000,openrocket-24.12,native,0.147776,-1.48244,rel,true,press 0.1178 fric 0.0155 base 0.0145
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,6.50000,0.00000,Re_L 5.83e+05,0.205000,openrocket-24.12,native,0.242103,18.0991,rel,true,press 0.1953 fric 0.0083 base 0.0385
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,9.00000,0.00000,Re_L 4.40e+05,0.198000,openrocket-24.12,native,0.231577,16.9582,rel,true,press 0.1953 fric 0.0085 base 0.0278
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,14.3000,0.00000,Re_L 2.15e+05,0.222000,openrocket-24.12,native,0.224931,1.32019,rel,true,press 0.1953 fric 0.0121 base 0.0175
+HYPER_CONE,DTIC AD0487365 Table II,CD,cone 16 deg,17.2000,0.00000,Re_L 1.43e+05,0.227000,openrocket-24.12,native,0.224725,-1.00214,rel,true,press 0.1953 fric 0.0149 base 0.0145
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.50000,4.00000,288.15 K 101325 Pa,0.243000,openrocket-24.12,SQUARE,0.174020,-28.3867,rel,false,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.50000,1.00000,288.15 K 101325 Pa,78.2000,openrocket-24.12,SQUARE,72.9738,-5.22620,abs,false,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.80000,4.00000,288.15 K 101325 Pa,0.216000,openrocket-24.12,SQUARE,0.139959,-35.2040,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.80000,1.00000,288.15 K 101325 Pa,76.3000,openrocket-24.12,SQUARE,66.8834,-9.41662,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.30000,4.00000,288.15 K 101325 Pa,0.184000,openrocket-24.12,SQUARE,0.113557,-38.2841,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.30000,1.00000,288.15 K 101325 Pa,72.1000,openrocket-24.12,SQUARE,58.7026,-13.3974,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.96000,4.00000,288.15 K 101325 Pa,0.165000,openrocket-24.12,SQUARE,0.0963150,-41.6273,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.96000,1.00000,288.15 K 101325 Pa,67.2000,openrocket-24.12,SQUARE,49.9961,-17.2039,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,3.96000,4.00000,288.15 K 101325 Pa,0.145000,openrocket-24.12,SQUARE,0.0828171,-42.8847,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,3.96000,1.00000,288.15 K 101325 Pa,61.2000,openrocket-24.12,SQUARE,39.4879,-21.7121,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,4.63000,4.00000,288.15 K 101325 Pa,0.140000,openrocket-24.12,SQUARE,0.0773895,-44.7218,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,4.63000,1.00000,288.15 K 101325 Pa,56.6000,openrocket-24.12,SQUARE,33.6969,-22.9031,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.50000,4.00000,288.15 K 101325 Pa,0.243000,openrocket-24.12,ROUNDED,0.174020,-28.3867,rel,false,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.50000,1.00000,288.15 K 101325 Pa,78.2000,openrocket-24.12,ROUNDED,72.9738,-5.22620,abs,false,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.80000,4.00000,288.15 K 101325 Pa,0.216000,openrocket-24.12,ROUNDED,0.139959,-35.2040,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.80000,1.00000,288.15 K 101325 Pa,76.3000,openrocket-24.12,ROUNDED,66.8834,-9.41662,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.30000,4.00000,288.15 K 101325 Pa,0.184000,openrocket-24.12,ROUNDED,0.113557,-38.2841,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.30000,1.00000,288.15 K 101325 Pa,72.1000,openrocket-24.12,ROUNDED,58.7026,-13.3974,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.96000,4.00000,288.15 K 101325 Pa,0.165000,openrocket-24.12,ROUNDED,0.0963150,-41.6273,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.96000,1.00000,288.15 K 101325 Pa,67.2000,openrocket-24.12,ROUNDED,49.9961,-17.2039,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,3.96000,4.00000,288.15 K 101325 Pa,0.145000,openrocket-24.12,ROUNDED,0.0828171,-42.8847,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,3.96000,1.00000,288.15 K 101325 Pa,61.2000,openrocket-24.12,ROUNDED,39.4879,-21.7121,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,4.63000,4.00000,288.15 K 101325 Pa,0.140000,openrocket-24.12,ROUNDED,0.0773895,-44.7218,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,4.63000,1.00000,288.15 K 101325 Pa,56.6000,openrocket-24.12,ROUNDED,33.6969,-22.9031,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.50000,4.00000,288.15 K 101325 Pa,0.243000,openrocket-24.12,AIRFOIL,0.174020,-28.3867,rel,false,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.50000,1.00000,288.15 K 101325 Pa,78.2000,openrocket-24.12,AIRFOIL,72.9738,-5.22620,abs,false,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,1.80000,4.00000,288.15 K 101325 Pa,0.216000,openrocket-24.12,AIRFOIL,0.139959,-35.2040,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,1.80000,1.00000,288.15 K 101325 Pa,76.3000,openrocket-24.12,AIRFOIL,66.8834,-9.41662,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.30000,4.00000,288.15 K 101325 Pa,0.184000,openrocket-24.12,AIRFOIL,0.113557,-38.2841,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.30000,1.00000,288.15 K 101325 Pa,72.1000,openrocket-24.12,AIRFOIL,58.7026,-13.3974,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,2.96000,4.00000,288.15 K 101325 Pa,0.165000,openrocket-24.12,AIRFOIL,0.0963150,-41.6273,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,2.96000,1.00000,288.15 K 101325 Pa,67.2000,openrocket-24.12,AIRFOIL,49.9961,-17.2039,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,3.96000,4.00000,288.15 K 101325 Pa,0.145000,openrocket-24.12,AIRFOIL,0.0828171,-42.8847,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,3.96000,1.00000,288.15 K 101325 Pa,61.2000,openrocket-24.12,AIRFOIL,39.4879,-21.7121,abs,true,error in % of body length
+ARCAS_STAB,NASA TN D-4014 Fig. 5(b),CNa_per_deg,config1,4.63000,4.00000,288.15 K 101325 Pa,0.140000,openrocket-24.12,AIRFOIL,0.0773895,-44.7218,rel,true,secant 0-4 deg
+ARCAS_STAB,NASA TN D-4014 Fig. 7,xCP_pct_length,config1,4.63000,1.00000,288.15 K 101325 Pa,56.6000,openrocket-24.12,AIRFOIL,33.6969,-22.9031,abs,true,error in % of body length
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.158000,openrocket-24.12,native,0.183700,16.2658,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.121000,openrocket-24.12,native,0.183700,51.8182,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.158000,openrocket-24.12,native,0.203200,28.6076,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.121000,openrocket-24.12,native,0.203200,67.9339,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.850000,0.00000,Re_L 2.25e7 x M/0.8,0.158000,openrocket-24.12,native,0.213925,35.3956,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.850000,0.00000,Re_L 2.25e7 x M/0.8,0.121000,openrocket-24.12,native,0.213925,76.7975,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.160000,openrocket-24.12,native,0.225300,40.8125,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.125000,openrocket-24.12,native,0.225300,80.2400,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.172000,openrocket-24.12,native,0.237325,37.9797,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.140000,openrocket-24.12,native,0.237325,69.5179,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.00000,0.00000,Re_L 2.25e7 x M/0.8,0.222000,openrocket-24.12,native,0.250000,12.6126,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,1.00000,0.00000,Re_L 2.25e7 x M/0.8,0.180000,openrocket-24.12,native,0.250000,38.8889,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.247000,openrocket-24.12,native,0.238095,-3.60517,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.218000,openrocket-24.12,native,0.238095,9.21800,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.236000,openrocket-24.12,native,0.227273,-3.69800,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configC,4 swept fins,1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.212000,openrocket-24.12,native,0.227273,7.20412,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.15000,0.00000,Re_L 2.25e7 x M/0.8,0.229000,openrocket-24.12,native,0.217391,-5.06930,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.20000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-24.12,native,0.208333,-8.62573,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 8,CDB_configA,finless,1.25000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-24.12,native,0.200000,-12.2807,rel,true,
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-24.12,native,0.285040,25.0176,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.700000,0.00000,Re_L 2.25e7 x M/0.8,0.335000,openrocket-24.12,native,0.406339,21.2952,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.228000,openrocket-24.12,native,0.300983,32.0102,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.800000,0.00000,Re_L 2.25e7 x M/0.8,0.335000,openrocket-24.12,native,0.425838,27.1159,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.232000,openrocket-24.12,native,0.319666,37.7869,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.900000,0.00000,Re_L 2.25e7 x M/0.8,0.340000,openrocket-24.12,native,0.448844,32.0129,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.250000,openrocket-24.12,native,0.330495,32.1980,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),0.950000,0.00000,Re_L 2.25e7 x M/0.8,0.370000,openrocket-24.12,native,0.462294,24.9444,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.385000,openrocket-24.12,native,0.386296,0.336649,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.05000,0.00000,Re_L 2.25e7 x M/0.8,0.505000,openrocket-24.12,native,0.521212,3.21038,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.385000,openrocket-24.12,native,0.391712,1.74340,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.10000,0.00000,Re_L 2.25e7 x M/0.8,0.500000,openrocket-24.12,native,0.526719,5.34385,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.20000,0.00000,Re_L 2.25e7 x M/0.8,0.378000,openrocket-24.12,native,0.332937,-11.9214,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.20000,0.00000,Re_L 2.25e7 x M/0.8,0.465000,openrocket-24.12,native,0.467816,0.605532,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 9,CD_total_configA,finless,1.30000,0.00000,Re_L 2.25e7 x M/0.8,0.370000,openrocket-24.12,native,0.277183,-25.0855,rel,true,"printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 Fig. 10,CD_total_configE,4 swept fins (+tail nut),1.30000,0.00000,Re_L 2.25e7 x M/0.8,0.440000,openrocket-24.12,native,0.411942,-6.37690,rel,true,"model is configuration C; printed, not gated in ORP"
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,0.950000,0.00000,,0.215000,openrocket-24.12,native,0.237325,10.3837,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.00000,0.00000,,0.255000,openrocket-24.12,native,0.250000,-1.96078,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.05000,0.00000,,0.265000,openrocket-24.12,native,0.238095,-10.1527,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.08000,0.00000,,0.267000,openrocket-24.12,native,0.231481,-13.3028,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.10000,0.00000,,0.265000,openrocket-24.12,native,0.227273,-14.2367,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.15000,0.00000,,0.260000,openrocket-24.12,native,0.217391,-16.3880,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.20000,0.00000,,0.255000,openrocket-24.12,native,0.208333,-18.3007,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.25000,0.00000,,0.250000,openrocket-24.12,native,0.200000,-20.0000,rel,true,BarrowmanCalculator.calculateBaseCD
+HART_L52E06,NACA RM L52E06 (csv anchors),CDB_function_anchor,base CD function,1.30000,0.00000,,0.250000,openrocket-24.12,native,0.192308,-23.0769,rel,true,BarrowmanCalculator.calculateBaseCD
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,1.50000,0.00000,,0.00911056,openrocket-24.12,SQUARE,0.0750722,724.013,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,1.50000,0.00000,,0.00911056,openrocket-24.12,ROUNDED,0.0558113,512.600,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,1.50000,0.00000,,0.00911056,openrocket-24.12,AIRFOIL,0.0515671,466.015,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,2.00000,0.00000,,0.00588084,openrocket-24.12,SQUARE,0.0782677,1230.89,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,2.00000,0.00000,,0.00588084,openrocket-24.12,ROUNDED,0.0589685,902.722,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,2.00000,0.00000,,0.00588084,openrocket-24.12,AIRFOIL,0.0557854,848.596,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,3.00000,0.00000,,0.00360127,openrocket-24.12,SQUARE,0.0803332,2130.69,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,3.00000,0.00000,,0.00360127,openrocket-24.12,ROUNDED,0.0611787,1598.81,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,3.00000,0.00000,,0.00360127,openrocket-24.12,AIRFOIL,0.0590566,1539.89,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,5.00000,0.00000,,0.00207919,openrocket-24.12,SQUARE,0.0808959,3790.74,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,5.00000,0.00000,,0.00207919,openrocket-24.12,ROUNDED,0.0620880,2886.16,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.050,5.00000,0.00000,,0.00207919,openrocket-24.12,AIRFOIL,0.0608148,2824.92,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.025,2.00000,0.00000,,0.00147021,openrocket-24.12,SQUARE,0.0391339,2561.79,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.025,2.00000,0.00000,,0.00147021,openrocket-24.12,ROUNDED,0.0294842,1905.44,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.025,2.00000,0.00000,,0.00147021,openrocket-24.12,AIRFOIL,0.0278927,1797.19,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.100,2.00000,0.00000,,0.0235234,openrocket-24.12,SQUARE,0.156535,565.447,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.100,2.00000,0.00000,,0.0235234,openrocket-24.12,ROUNDED,0.117937,401.361,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+ACKERET,Ackeret (1925) linear theory,fin_pressure_CD,tau 0.100,2.00000,0.00000,,0.0235234,openrocket-24.12,AIRFOIL,0.111571,374.298,rel,true,"analytic reference, FinSetCalc.calculatePressureCD, body reference area"
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022010,1.05600,0.632456,CG 5.50 cal,-319.400,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022219,1.05700,1.44914,CG 5.50 cal,-333.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022230,1.11600,0.316228,CG 5.50 cal,-289.200,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030613,1.25400,1.54919,CG 5.50 cal,-416.100,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022009,1.33200,0.836660,CG 5.50 cal,-475.100,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030622,1.38000,4.23084,CG 5.50 cal,418.700,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality outlier
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021318,1.79900,0.707107,CG 5.50 cal,-331.700,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021529,1.84600,0.774597,CG 5.50 cal,-277.200,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021308,1.85000,0.948683,CG 5.50 cal,-330.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021328,2.34800,0.547723,CG 5.50 cal,-338.200,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020907,2.36400,0.632456,CG 5.50 cal,-360.200,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95021317,2.41300,1.41421,CG 5.50 cal,-278.800,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020927,2.66300,1.84391,CG 5.50 cal,-307.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020906,2.74100,1.37840,CG 5.50 cal,-242.100,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95020916,2.74900,0.316228,CG 5.50 cal,-89.7000,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality outlier
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030603,2.96900,0.316228,CG 5.50 cal,-319.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022205,2.97000,1.26491,CG 5.50 cal,-250.800,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022215,3.31200,1.67332,CG 5.50 cal,-263.600,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022726,3.33700,0.632456,CG 5.50 cal,-205.700,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022702,3.68100,2.82843,CG 5.50 cal,-209.000,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030121,3.74100,4.12311,CG 5.50 cal,-244.400,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95022712,3.77400,2.16795,CG 5.50 cal,-228.200,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95031523,4.12700,1.61245,CG 5.50 cal,-195.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030101,4.42200,6.73053,CG 5.50 cal,-261.000,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VII,Cmq_range_shot,DA95030111,4.47100,4.03733,CG 5.50 cal,-214.100,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022010,1.05600,0.632456,CG 5.50 cal,-332.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022219,1.05800,1.41421,CG 5.50 cal,-349.600,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022230,1.11600,0.316228,CG 5.50 cal,-320.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030613,1.25400,1.51658,CG 5.50 cal,-386.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022009,1.33200,0.894427,CG 5.50 cal,-505.500,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030622,1.37700,3.97492,CG 5.50 cal,-500.000,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021318,1.79900,0.774597,CG 5.50 cal,-385.800,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021529,1.84600,0.774597,CG 5.50 cal,-370.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021308,1.85000,1.00000,CG 5.50 cal,-416.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021328,2.34800,0.632456,CG 5.50 cal,-294.800,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020907,2.36400,0.707107,CG 5.50 cal,-330.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95021317,2.41400,1.44914,CG 5.50 cal,-298.600,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020927,2.66300,1.92354,CG 5.50 cal,-397.900,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020906,2.74100,1.44914,CG 5.50 cal,-254.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95020916,2.74900,0.00000,CG 5.50 cal,-300.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030603,2.96900,0.316228,CG 5.50 cal,-250.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022205,2.97000,1.30384,CG 5.50 cal,-275.400,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022215,3.31200,1.73205,CG 5.50 cal,-231.900,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022726,3.33800,0.632456,CG 5.50 cal,-250.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022702,3.68200,2.91548,CG 5.50 cal,-210.700,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030121,3.74500,4.19524,CG 5.50 cal,-277.100,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95022712,3.77500,2.23607,CG 5.50 cal,-204.700,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95031523,4.12700,1.64317,CG 5.50 cal,-152.400,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030101,4.42500,6.82642,CG 5.50 cal,-155.400,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table VIII,Cmq_range_shot,DA95030111,4.47300,4.20714,CG 5.50 cal,-247.200,openrocket-24.12,SQUARE,NaN,NaN,rel,false,not available in stock quality low_confidence
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP1,1.07700,0.948683,CG 5.50 cal,-322.400,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP1,1.07700,0.948683,CG 5.50 cal,-322.400,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP2,1.29300,1.22474,CG 5.50 cal,-487.400,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP2,1.29300,1.22474,CG 5.50 cal,-487.400,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP3,1.83200,0.836660,CG 5.50 cal,-377.700,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP3,1.83200,0.836660,CG 5.50 cal,-377.700,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP4,2.37500,1.00000,CG 5.50 cal,-306.500,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP4,2.37500,1.00000,CG 5.50 cal,-306.500,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP5,2.71800,1.37840,CG 5.50 cal,-335.500,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP5,2.71800,1.37840,CG 5.50 cal,-335.500,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP6,3.14700,1.14018,CG 5.50 cal,-260.100,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP6,3.14700,1.14018,CG 5.50 cal,-260.100,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP7,3.73400,3.17805,CG 5.50 cal,-239.800,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP7,3.73400,3.17805,CG 5.50 cal,-239.800,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_groupIX,GROUP8,4.30000,3.19374,CG 5.50 cal,-247.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ADA636861 Table IX,Cmq_range_shot,GROUP8,4.30000,3.19374,CG 5.50 cal,-247.000,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,0.500000,0.00000,CG 5.50 cal,-427.810,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,0.770000,0.00000,CG 5.50 cal,-480.280,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,0.930000,0.00000,CG 5.50 cal,-494.300,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.08000,0.00000,CG 5.50 cal,-478.350,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.11000,0.00000,CG 5.50 cal,-454.430,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.29000,0.00000,CG 5.50 cal,-440.190,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,1.50000,0.00000,CG 5.50 cal,-419.520,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,2.00000,0.00000,CG 5.50 cal,-341.930,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,2.50000,0.00000,CG 5.50 cal,-288.890,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,3.00000,0.00000,CG 5.50 cal,-249.340,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,3.50000,0.00000,CG 5.50 cal,-219.920,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,4.00000,0.00000,CG 5.50 cal,-192.520,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+BF_CMQ,ARL-TR-6725 Table A-1 planar,Cmq_planar_CFD,ANF,4.50000,0.00000,CG 5.50 cal,-173.530,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.600000,0.00000,CG 4.8 cal,-297.420,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.700000,0.00000,CG 4.8 cal,-307.850,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.800000,0.00000,CG 4.8 cal,-323.720,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.900000,0.00000,CG 4.8 cal,-355.210,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,0.950000,0.00000,CG 4.8 cal,-337.550,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.00000,0.00000,CG 4.8 cal,-338.090,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.05000,0.00000,CG 4.8 cal,-339.050,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.10000,0.00000,CG 4.8 cal,-331.430,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.30000,0.00000,CG 4.8 cal,-339.940,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.50000,0.00000,CG 4.8 cal,-342.180,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,1.75000,0.00000,CG 4.8 cal,-333.020,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,2.00000,0.00000,CG 4.8 cal,-319.020,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+AFF_CMQ,ARL-TR-6725 Table A-2 planar,Cmq_planar_CFD,AFF,2.50000,0.00000,CG 4.8 cal,-288.640,openrocket-24.12,SQUARE,NaN,NaN,rel,true,not available in stock
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.49000,0.00000,"R 30e6, T0 300 K",0.0930000,openrocket-24.12,SQUARE,0.291317,213.244,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0780000,openrocket-24.12,SQUARE,0.0866445,11.0827,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,SQUARE,0.0616168,81.2258,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-24.12,SQUARE,0.0293572,-34.7617,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.155000,openrocket-24.12,SQUARE,0.177619,14.5926,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.255000,openrocket-24.12,SQUARE,0.468936,83.8964,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.0410000,openrocket-24.12,SQUARE,0.0616168,50.2848,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.59000,0.00000,"R 30e6, T0 300 K",0.0960000,openrocket-24.12,SQUARE,0.289977,202.059,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0770000,openrocket-24.12,SQUARE,0.0863737,12.1736,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,SQUARE,0.0577415,69.8280,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-24.12,SQUARE,0.0283578,-36.9827,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.153000,openrocket-24.12,SQUARE,0.172473,12.7274,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.254000,openrocket-24.12,SQUARE,0.462450,82.0669,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.0390000,openrocket-24.12,SQUARE,0.0577415,48.0552,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.78000,0.00000,"R 30e6, T0 300 K",0.100000,openrocket-24.12,SQUARE,0.287543,187.543,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0750000,openrocket-24.12,SQUARE,0.0858239,14.4319,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,SQUARE,0.0515781,51.7003,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0430000,openrocket-24.12,SQUARE,0.0272584,-36.6084,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.150000,openrocket-24.12,SQUARE,0.164660,9.77360,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.253000,openrocket-24.12,SQUARE,0.452203,78.7365,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.0370000,openrocket-24.12,SQUARE,0.0515781,39.4002,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.98000,0.00000,"R 30e6, T0 300 K",0.101000,openrocket-24.12,SQUARE,0.285103,182.280,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0730000,openrocket-24.12,SQUARE,0.0852000,16.7123,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,SQUARE,0.0463682,36.3770,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0420000,openrocket-24.12,SQUARE,0.0272584,-35.0991,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.148000,openrocket-24.12,SQUARE,0.158827,7.31523,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.251000,openrocket-24.12,SQUARE,0.443929,76.8642,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.0360000,openrocket-24.12,SQUARE,0.0463682,28.8005,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.49000,0.00000,"R 30e6, T0 300 K",0.0930000,openrocket-24.12,ROUNDED,0.214574,130.725,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0780000,openrocket-24.12,ROUNDED,0.0866445,11.0827,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,ROUNDED,0.0616168,81.2258,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-24.12,ROUNDED,0.0293572,-34.7617,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.155000,openrocket-24.12,ROUNDED,0.177619,14.5926,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.255000,openrocket-24.12,ROUNDED,0.392193,53.8011,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.0410000,openrocket-24.12,ROUNDED,0.0616168,50.2848,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.59000,0.00000,"R 30e6, T0 300 K",0.0960000,openrocket-24.12,ROUNDED,0.214933,123.888,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0770000,openrocket-24.12,ROUNDED,0.0863737,12.1736,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,ROUNDED,0.0577415,69.8280,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-24.12,ROUNDED,0.0283578,-36.9827,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.153000,openrocket-24.12,ROUNDED,0.172473,12.7274,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.254000,openrocket-24.12,ROUNDED,0.387406,52.5220,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.0390000,openrocket-24.12,ROUNDED,0.0577415,48.0552,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.78000,0.00000,"R 30e6, T0 300 K",0.100000,openrocket-24.12,ROUNDED,0.215205,115.205,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0750000,openrocket-24.12,ROUNDED,0.0858239,14.4319,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,ROUNDED,0.0515781,51.7003,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0430000,openrocket-24.12,ROUNDED,0.0272584,-36.6084,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.150000,openrocket-24.12,ROUNDED,0.164660,9.77360,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.253000,openrocket-24.12,ROUNDED,0.379865,50.1443,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.0370000,openrocket-24.12,ROUNDED,0.0515781,39.4002,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.98000,0.00000,"R 30e6, T0 300 K",0.101000,openrocket-24.12,ROUNDED,0.215085,112.956,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0730000,openrocket-24.12,ROUNDED,0.0852000,16.7123,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,ROUNDED,0.0463682,36.3770,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0420000,openrocket-24.12,ROUNDED,0.0272584,-35.0991,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.148000,openrocket-24.12,ROUNDED,0.158827,7.31523,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.251000,openrocket-24.12,ROUNDED,0.373912,48.9689,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.0360000,openrocket-24.12,ROUNDED,0.0463682,28.8005,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.49000,0.00000,"R 30e6, T0 300 K",0.0930000,openrocket-24.12,AIRFOIL,0.176078,89.3315,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0780000,openrocket-24.12,AIRFOIL,0.0866445,11.0827,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,AIRFOIL,0.0616168,81.2258,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-24.12,AIRFOIL,0.0293572,-34.7617,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.49000,0.00000,"R 30e6, T0 300 K",0.155000,openrocket-24.12,AIRFOIL,0.177619,14.5926,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.255000,openrocket-24.12,AIRFOIL,0.353697,38.7046,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.49000,0.00000,"R 30e6, T0 300 K",0.0410000,openrocket-24.12,AIRFOIL,0.0616168,50.2848,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.59000,0.00000,"R 30e6, T0 300 K",0.0960000,openrocket-24.12,AIRFOIL,0.178858,86.3105,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0770000,openrocket-24.12,AIRFOIL,0.0863737,12.1736,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,AIRFOIL,0.0577415,69.8280,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.0450000,openrocket-24.12,AIRFOIL,0.0283578,-36.9827,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.59000,0.00000,"R 30e6, T0 300 K",0.153000,openrocket-24.12,AIRFOIL,0.172473,12.7274,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.254000,openrocket-24.12,AIRFOIL,0.351331,38.3193,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.59000,0.00000,"R 30e6, T0 300 K",0.0390000,openrocket-24.12,AIRFOIL,0.0577415,48.0552,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.78000,0.00000,"R 30e6, T0 300 K",0.100000,openrocket-24.12,AIRFOIL,0.182980,82.9804,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0750000,openrocket-24.12,AIRFOIL,0.0858239,14.4319,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,AIRFOIL,0.0515781,51.7003,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.0430000,openrocket-24.12,AIRFOIL,0.0272584,-36.6084,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.78000,0.00000,"R 30e6, T0 300 K",0.150000,openrocket-24.12,AIRFOIL,0.164660,9.77360,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.253000,openrocket-24.12,AIRFOIL,0.347641,37.4074,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.78000,0.00000,"R 30e6, T0 300 K",0.0370000,openrocket-24.12,AIRFOIL,0.0515781,39.4002,rel,true,
+RM10_R1160,"NACA Report 1160 Figs. 6, 8",fin_foredrag_increment,half scale,1.98000,0.00000,"R 30e6, T0 300 K",0.101000,openrocket-24.12,AIRFOIL,0.186116,84.2735,rel,true,(finned fore) - (body fore)
+RM10_R1160,NACA Report 1160 Fig. 6,body_friction,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0730000,openrocket-24.12,AIRFOIL,0.0852000,16.7123,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_base,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0340000,openrocket-24.12,AIRFOIL,0.0463682,36.3770,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 6,body_pressure,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.0420000,openrocket-24.12,AIRFOIL,0.0272584,-35.0991,rel,true,forebody pressure drag
+RM10_R1160,NACA Report 1160 Fig. 6,body_total,body alone,1.98000,0.00000,"R 30e6, T0 300 K",0.148000,openrocket-24.12,AIRFOIL,0.158827,7.31523,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_total,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.251000,openrocket-24.12,AIRFOIL,0.344943,37.4274,rel,true,
+RM10_R1160,NACA Report 1160 Fig. 8,finned_base,with fins,1.98000,0.00000,"R 30e6, T0 300 K",0.0360000,openrocket-24.12,AIRFOIL,0.0463682,28.8005,rel,true,
+TMX653,"NASA TM X-653 Figs. 3(a), 11(a)",fin_CNa_increment,N_B C F_S - N_B C,4.06000,0.00000,288.15 K 101325 Pa,1.47000,openrocket-24.12,native,0.665059,-54.7579,rel,true,per rad
+TMX653,"NASA TM X-653 Figs. 3(a), 11(a)",fin_CNa_increment,N_B C F_S - N_B C,5.82000,0.00000,288.15 K 101325 Pa,1.15000,openrocket-24.12,native,0.545461,-52.5686,rel,true,per rad
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.900000,0.00000,Re_MAC per Fig. 3,0.00750000,openrocket-24.12,SQUARE,0.0438330,484.441,rel,true,wing pressure CD 0.0387
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.950000,0.00000,Re_MAC per Fig. 3,0.00950000,openrocket-24.12,SQUARE,0.0452683,376.509,rel,true,wing pressure CD 0.0402
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.975000,0.00000,Re_MAC per Fig. 3,0.0130000,openrocket-24.12,SQUARE,0.0460263,254.049,rel,true,wing pressure CD 0.0409
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.00000,0.00000,Re_MAC per Fig. 3,0.0190000,openrocket-24.12,SQUARE,0.0468116,146.377,rel,true,wing pressure CD 0.0417
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.05000,0.00000,Re_MAC per Fig. 3,0.0200000,openrocket-24.12,SQUARE,0.0465718,132.859,rel,true,wing pressure CD 0.0414
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.20000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-24.12,SQUARE,0.0457316,134.521,rel,true,wing pressure CD 0.0405
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.40000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-24.12,SQUARE,0.0448320,129.908,rel,true,wing pressure CD 0.0398
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.60000,0.00000,Re_MAC per Fig. 3,0.0210000,openrocket-24.12,SQUARE,0.0441109,110.052,rel,true,wing pressure CD 0.0392
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.06,1.00000,0.00000,,NaN,openrocket-24.12,SQUARE,1.02813,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.06,0.900000,0.00000,,NaN,openrocket-24.12,SQUARE,0.955854,,rel,false,ORP gate: <= 0.3
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.03,1.00000,0.00000,,NaN,openrocket-24.12,SQUARE,1.02813,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.03,0.900000,0.00000,,NaN,openrocket-24.12,SQUARE,0.955854,,rel,false,ORP gate: <= 0.3
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.900000,0.00000,Re_MAC per Fig. 3,0.00750000,openrocket-24.12,ROUNDED,0.0341014,354.685,rel,true,wing pressure CD 0.0290
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.950000,0.00000,Re_MAC per Fig. 3,0.00950000,openrocket-24.12,ROUNDED,0.0328105,245.374,rel,true,wing pressure CD 0.0277
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.975000,0.00000,Re_MAC per Fig. 3,0.0130000,openrocket-24.12,ROUNDED,0.0321835,147.566,rel,true,wing pressure CD 0.0271
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.00000,0.00000,Re_MAC per Fig. 3,0.0190000,openrocket-24.12,ROUNDED,0.0315689,66.1523,rel,true,wing pressure CD 0.0264
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.05000,0.00000,Re_MAC per Fig. 3,0.0200000,openrocket-24.12,ROUNDED,0.0316985,58.4927,rel,true,wing pressure CD 0.0265
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.20000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-24.12,ROUNDED,0.0318963,63.5707,rel,true,wing pressure CD 0.0267
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.40000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-24.12,ROUNDED,0.0319169,63.6764,rel,true,wing pressure CD 0.0269
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.60000,0.00000,Re_MAC per Fig. 3,0.0210000,openrocket-24.12,ROUNDED,0.0318557,51.6940,rel,true,wing pressure CD 0.0269
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.06,1.00000,0.00000,,NaN,openrocket-24.12,ROUNDED,0.989985,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.06,0.900000,0.00000,,NaN,openrocket-24.12,ROUNDED,1.08670,,rel,false,ORP gate: <= 0.3
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.03,1.00000,0.00000,,NaN,openrocket-24.12,ROUNDED,0.989985,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.03,0.900000,0.00000,,NaN,openrocket-24.12,ROUNDED,1.08670,,rel,false,ORP gate: <= 0.3
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.900000,0.00000,Re_MAC per Fig. 3,0.00750000,openrocket-24.12,AIRFOIL,0.0250910,234.546,rel,true,wing pressure CD 0.0200
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.950000,0.00000,Re_MAC per Fig. 3,0.00950000,openrocket-24.12,AIRFOIL,0.0233192,145.465,rel,true,wing pressure CD 0.0182
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,0.975000,0.00000,Re_MAC per Fig. 3,0.0130000,openrocket-24.12,AIRFOIL,0.0224420,72.6308,rel,true,wing pressure CD 0.0173
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.00000,0.00000,Re_MAC per Fig. 3,0.0190000,openrocket-24.12,AIRFOIL,0.0215707,13.5301,rel,true,wing pressure CD 0.0164
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.05000,0.00000,Re_MAC per Fig. 3,0.0200000,openrocket-24.12,AIRFOIL,0.0221764,10.8821,rel,true,wing pressure CD 0.0170
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.20000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-24.12,AIRFOIL,0.0235644,20.8432,rel,true,wing pressure CD 0.0184
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.40000,0.00000,Re_MAC per Fig. 3,0.0195000,openrocket-24.12,AIRFOIL,0.0247753,27.0529,rel,true,wing pressure CD 0.0197
+TN3650_WING,NACA TN 3650 Fig. 6(a),wing_CD_6pct,6% double wedge,1.60000,0.00000,Re_MAC per Fig. 3,0.0210000,openrocket-24.12,AIRFOIL,0.0256069,21.9374,rel,true,wing pressure CD 0.0207
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.06,1.00000,0.00000,,NaN,openrocket-24.12,AIRFOIL,0.894690,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.06,0.900000,0.00000,,NaN,openrocket-24.12,AIRFOIL,1.08909,,rel,false,ORP gate: <= 0.3
+TN3650_WING,NACA TN 3650 shape,wave_M1.0_over_M1.2,t/c 0.03,1.00000,0.00000,,NaN,openrocket-24.12,AIRFOIL,0.894690,,rel,false,ORP gate: >= 0.9
+TN3650_WING,NACA TN 3650 shape,wave_M0.9_over_M1.2,t/c 0.03,0.900000,0.00000,,NaN,openrocket-24.12,AIRFOIL,1.08909,,rel,false,ORP gate: <= 0.3
