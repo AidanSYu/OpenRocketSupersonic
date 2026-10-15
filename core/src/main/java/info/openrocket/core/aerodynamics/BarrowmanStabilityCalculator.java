@@ -14,9 +14,12 @@ import java.util.Queue;
 import info.openrocket.core.aerodynamics.barrowman.FinSetCalc;
 import info.openrocket.core.masscalc.MassCalculator;
 import info.openrocket.core.aerodynamics.barrowman.RocketComponentCalc;
+import info.openrocket.core.aerodynamics.barrowman.SupersonicFinDamping;
+import info.openrocket.core.aerodynamics.barrowman.SymmetricComponentCalc;
 import info.openrocket.core.logging.Warning;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.rocketcomponent.AxialStage;
+import info.openrocket.core.rocketcomponent.BodyTube;
 import info.openrocket.core.rocketcomponent.ComponentAssembly;
 import info.openrocket.core.rocketcomponent.FinSet;
 import info.openrocket.core.rocketcomponent.FlightConfiguration;
@@ -128,6 +131,7 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		AerodynamicForces assemblyForces = new AerodynamicForces().zero();
 		Map<RocketComponent, AerodynamicForces> symmetricForces = new IdentityHashMap<>();
 		double cmq = 0;
+		double cmAlphaDot = 0;
 
 		for (Map.Entry<RocketComponent, ArrayList<InstanceContext>> entry : imap.entrySet()) {
 			RocketComponent comp = entry.getKey();
@@ -146,18 +150,21 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 			lastForces.put(comp, componentForces);
 			assemblyForces.merge(componentForces);
 			cmq += componentForces.getCmq();
+			cmAlphaDot += componentForces.getCmAlphaDot();
 			if (comp instanceof SymmetricComponent) {
 				symmetricForces.put(comp, componentForces);
 			}
 		}
 
 		// Pitch damping derivatives from the per-component lift already computed above,
-		// so that they cost nothing extra per aerodynamic evaluation. The strip-theory sum
-		// is used as is through the transonic range: the component CNa already carries the
-		// transonic lift, and the former 3.5x Gaussian augmentation at M 1 (unsourced) put
-		// the Basic Finner Cmq at 4-6x the ADA636861 range data at M 1.05-1.12.
+		// so that they cost nothing extra per aerodynamic evaluation. Subsonically the
+		// strip-theory sum with the heuristic Cm_alpha-dot = 0.4 Cmq; above M 1.1 supersonic
+		// linear theory (fins) and slender-body apparent mass (bodies), blended over M 0.8-1.1
+		// (calculateComponentNonAxialForces). The former 3.5x Gaussian augmentation at M 1
+		// (unsourced) put the Basic Finner Cmq at 4-6x the ADA636861 range data at M 1.05-1.12.
 		assemblyForces.setCmq(cmq);
-		assemblyForces.setCmAlphaDot(CM_ALPHA_DOT_OVER_CMQ * cmq);
+		assemblyForces.setCmAlphaDot(linearTheoryDampingWeight(conditions.getMach()) > 0 ? cmAlphaDot
+				: CM_ALPHA_DOT_OVER_CMQ * cmq);
 
 		setForebodyNormalForce(configuration, conditions, symmetricForces, assemblyForces);
 
@@ -532,6 +539,13 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 		double refLength = conditions.getRefLength();
 		double xPitch = conditions.getPitchCenter().getX();
 		double cmq = 0;
+		// Supersonic linear-theory terms (see linearTheoryDampingWeight): the chord-scale terms of
+		// fins and the slender-body apparent mass of bodies, weighted in over the transonic band
+		double wLinear = linearTheoryDampingWeight(conditions.getMach());
+		double stripCmq = 0;
+		double linearCmq = 0;
+		double linearCmAlphaDot = 0;
+		boolean modelled = calcObj instanceof FinSetCalc || calcObj instanceof SymmetricComponentCalc;
 
 		for (InstanceContext context : contextList) {
 			AerodynamicForces instanceForces = new AerodynamicForces().zero();
@@ -554,15 +568,81 @@ public class BarrowmanStabilityCalculator implements StabilityCalculator {
 			if (cna > 0 && Double.isFinite(cpAbs.getX())) {
 				double arm = cpAbs.getX() - xPitch;
 				cmq += -2.0 * cna * arm * arm / (refLength * refLength);
+				if (wLinear > 0 && calcObj instanceof FinSetCalc) {
+					double[] p = ((FinSetCalc) calcObj).getPitchDampingPlanform();
+					if (p != null) {
+						// Chord-scale fin terms, SupersonicFinDamping: 2 CNa (c_r / d)^2 times the
+						// q and alpha-dot functions at the pitch centre in root chords
+						double xRootLE = context.transform.transform(new Coordinate(p[0], 0, 0)).getX();
+						double chord = p[1];
+						double[] terms = SupersonicFinDamping.chordTerms(p[2], p[3], p[4], p[5],
+								(xPitch - xRootLE) / chord);
+						double scale = 2.0 * cna * chord * chord / (refLength * refLength);
+						linearCmq += scale * terms[0];
+						linearCmAlphaDot += scale * terms[1];
+					}
+				}
+			}
+			if (wLinear > 0 && calcObj instanceof SymmetricComponentCalc && comp instanceof BodyTube) {
+				// Slender-body apparent mass of the cylinders: a section of area S at x carries
+				// rho V S (d w / dt) per unit length, so both Cmq and Cm_alpha-dot gain
+				// -4 integral S (x - x_m) dx / (A_ref d^2) (Munk; Bryson, J. Aeronaut. Sci. 20,
+				// 1953). The strip term above is the lift on area changes; this is the part on
+				// every section. On a cylinder the incidence varies over the body length, slowly
+				// against beta r, so the quasi-cylindrical result is the slender one at any Mach;
+				// on a nose it is not: for cones the exact linear theory (Tobak & Wehrend, NACA TN
+				// 3788) falls from the slender value as beta tan(theta) grows (to 0.6 of it at
+				// beta tan(theta) = 0.4), so noses and transitions keep the strip term alone.
+				double[] vm = ((SymmetricComponentCalc) calcObj).getVolumeMoments();
+				if (vm[0] > 0) {
+					double xc = context.transform.transform(new Coordinate(vm[1] / vm[0], 0, 0)).getX();
+					double j = -4.0 * vm[0] * (xc - xPitch) / (conditions.getRefArea() * refLength * refLength);
+					linearCmq += j;
+					linearCmAlphaDot += j;
+				}
 			}
 
 			componentForces.merge(instanceForces);
 		}
 
 		componentForces.setComponent(comp);
+		if (wLinear > 0) {
+			stripCmq = cmq;
+			cmq = stripCmq + wLinear * linearCmq;
+			double heuristic = CM_ALPHA_DOT_OVER_CMQ * stripCmq;
+			componentForces.setCmAlphaDot(modelled ? (1 - wLinear) * heuristic + wLinear * linearCmAlphaDot
+					: heuristic);
+		}
 		componentForces.setCmq(cmq);
 
 		return componentForces;
+	}
+
+	/**
+	 * Mach number from which the supersonic linear-theory pitch damping is blended in. The band
+	 * M 0.8-1.1 spans the transonic range where neither model holds (the same lower end as the
+	 * fin-body interference blend). Over a narrower band the chord-scale pitch-rate term of fins
+	 * that straddle the CG, which the strip sum lacks, changed Cmq by more than 3 % per 0.002 of
+	 * Mach (campaign seed 9001031).
+	 */
+	static final double DAMPING_BLEND_START_MACH = 0.8;
+
+	/**
+	 * Weight of the supersonic linear-theory pitch damping against the subsonic model (the strip
+	 * sum with Cm_alpha-dot = 0.4 Cmq): 0 up to M 0.8, 1 from
+	 * {@link FinSetCalc#DAMPING_LINEAR_THEORY_MACH} (M 1.1), smoothstep between, so the derivative
+	 * is C1 in Mach.
+	 */
+	static double linearTheoryDampingWeight(double mach) {
+		if (!AblationConfig.linearTheoryPitchDamping || !(mach > DAMPING_BLEND_START_MACH)) {
+			return 0;
+		}
+		double t = (mach - DAMPING_BLEND_START_MACH)
+				/ (FinSetCalc.DAMPING_LINEAR_THEORY_MACH - DAMPING_BLEND_START_MACH);
+		if (t >= 1) {
+			return 1;
+		}
+		return t * t * (3 - 2 * t);
 	}
 
 	private AerodynamicForces calculateForceAnalysis(FlightConfiguration configuration, FlightConditions conds,

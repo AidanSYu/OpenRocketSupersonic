@@ -168,10 +168,43 @@ public class DynamicStabilityBenchmarkTest {
 	 * <pre>
 	 *   Cmq = &Sigma;_i [ &minus;2 &times; CN&alpha;_i &times; (x_CP_i &minus; x_CG)&sup2; / d&sup2; ]
 	 * </pre>
-	 * at every Mach (the former transonic k-factor is removed; k_transonic is reported as 1).
+	 * at every Mach (the former transonic k-factor is removed; k_transonic is reported as 1). The
+	 * supersonic linear-theory terms blended in from M 0.8 (AblationConfig.linearTheoryPitchDamping) are
+	 * switched off here, so the strip sum itself is checked at every Mach; with them on, the total
+	 * is checked to equal the sum of the component derivatives.
 	 */
 	@Test
 	void testCmqAccumulationMatchesComponentBreakdown() {
+		try {
+			AblationConfig.linearTheoryPitchDamping = false;
+			checkCmqAccumulation();
+		} finally {
+			AblationConfig.reset();
+		}
+		Rocket rocket = buildBenchmarkRocket();
+		FlightConfiguration config = rocket.getSelectedConfiguration();
+		for (double mach : new double[] { 1.05, 2.0, 3.0 }) {
+			FlightConditions conditions = new FlightConditions(config);
+			conditions.setMach(mach);
+			conditions.setAOA(AOA_RAD);
+			conditions.setPitchRate(0.1);
+			AerodynamicForces total = new BarrowmanCalculator().getAerodynamicForces(config, conditions,
+					new WarningSet());
+			BarrowmanStabilityCalculator stabCalc = new BarrowmanStabilityCalculator();
+			stabCalc.setShockGeometry(ShockGeometry.compute(config, conditions));
+			double sum = 0;
+			double sumAlphaDot = 0;
+			for (AerodynamicForces f : stabCalc.getForceAnalysis(config, conditions, new WarningSet())
+					.getComponentForces().values()) {
+				sum += f.getCmq();
+				sumAlphaDot += f.getCmAlphaDot();
+			}
+			assertEquals(sum, total.getCmq(), 1e-9 * Math.abs(sum), "Cmq at M=" + mach);
+			assertEquals(sumAlphaDot, total.getCmAlphaDot(), 1e-9 * Math.abs(sum), "Cm_alpha-dot at M=" + mach);
+		}
+	}
+
+	private void checkCmqAccumulation() {
 		Rocket rocket = buildBenchmarkRocket();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 		WarningSet warnings = new WarningSet();
@@ -354,10 +387,10 @@ public class DynamicStabilityBenchmarkTest {
 	// ======================== Test 5: CmAlphaDot ========================
 
 	/**
-	 * Verifies the downwash-lag derivative relationship:
-	 * <pre>
-	 *   Cm&alpha;_dot = 0.4 &times; Cmq
-	 * </pre>
+	 * Cm_alpha-dot: the heuristic 0.4 Cmq up to M 0.8 (unchanged subsonic model); from M 1.1 the
+	 * supersonic linear theory, in which an aft fin's lift lags the incidence (a positive,
+	 * destabilising Cm_alpha-dot that vanishes as 1 / beta^2, Garrick &amp; Rubinow, NACA Report 846)
+	 * and the body adds its apparent mass. It is then a small fraction of Cmq, not 0.4 of it.
 	 */
 	@Test
 	void testCmAlphaDotRelationship() {
@@ -374,8 +407,15 @@ public class DynamicStabilityBenchmarkTest {
 			WarningSet warnings = new WarningSet();
 			AerodynamicForces forces = calc.getAerodynamicForces(config, cond, warnings);
 
-			assertEquals(0.4 * forces.getCmq(), forces.getCmAlphaDot(), 1e-10,
-					String.format("M=%.1f: CmAlphaDot should be 0.4 × Cmq", mach));
+			if (mach <= 0.8) {
+				assertEquals(0.4 * forces.getCmq(), forces.getCmAlphaDot(), 1e-10,
+						String.format("M=%.1f: CmAlphaDot should be 0.4 × Cmq", mach));
+			} else if (mach >= 1.1) {
+				assertTrue(Math.abs(forces.getCmAlphaDot()) < 0.15 * Math.abs(forces.getCmq()),
+						String.format("M=%.1f: CmAlphaDot %.3f vs Cmq %.3f", mach, forces.getCmAlphaDot(),
+								forces.getCmq()));
+				assertTrue(forces.getPitchDampingDerivative() < 0, "damping at M=" + mach);
+			}
 		}
 	}
 

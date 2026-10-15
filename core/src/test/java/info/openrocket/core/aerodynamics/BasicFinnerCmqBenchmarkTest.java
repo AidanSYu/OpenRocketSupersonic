@@ -44,72 +44,47 @@ import info.openrocket.core.util.TestRepo;
  * {@code paper/data/pdf/ADA636861.pdf}, Tables VII, VIII and IX (pages 42-48).
  * CSV: {@code paper/data/csv/ada636861_basic_finner_cmq.csv}.
  * <p>
- * <b>Critical data-type caveat.</b> Free-flight aeroballistic range data
- * produces the <b>combined</b> pitch-damping coefficient
- * {@code (Cmq + CmAlphaDot)}. It cannot separate the pure pitch damping
- * derivative from the angle-of-attack rate derivative. ORP exposes
- * {@code getCmq()} and {@code getCmAlphaDot()} separately and
- * {@code BarrowmanStabilityCalculator} hard-codes
- * {@code CmAlphaDot = 0.4 * Cmq} (see lines 187-188). Therefore the
- * physically-meaningful ORP quantity for comparison against ADA636861 is
- * {@code ORP_damping_combined = Cmq + CmAlphaDot = 1.4 * Cmq}.
+ * <b>Data type.</b> Free-flight range data give the <b>combined</b> pitch-damping coefficient
+ * {@code (Cmq + CmAlphaDot)}; it is compared with ORP's {@code getCmq() + getCmAlphaDot()}:
+ * up to M 0.8 the strip sum with the heuristic Cm_alpha-dot = 0.4 Cmq, from M 1.1 supersonic
+ * linear theory (fin chord-scale pitch-rate and lift-lag terms, {@code SupersonicFinDamping};
+ * the cylinder's slender-body apparent mass), blended over M 0.8-1.1
+ * ({@code AblationConfig.linearTheoryPitchDamping}).
  * <p>
  * <b>Moment reference point.</b> ADA636861 Table I reports CG at 16.50 cm
  * from nose = 5.500 calibres (d = 30 mm). This test explicitly sets
  * {@code FlightConditions.pitchCenter} to that position so the ORP Cmq is
  * computed about the same reference as the experiment.
  * <p>
- * <b>No transonic augmentation.</b> The applied Cmq is the strip-theory sum at
- * every Mach. The former 3.5x Gaussian {@code k_transonic} at M 1 put the
- * M 1.05-1.12 points at 4-6x the data and was removed in the 2026-10 integration;
- * MAPE 89.3 % with it, 31.9 % without.
- * <p>
- * <b>Constants untouched.</b> This test DOES NOT modify
- * {@code DAMPING_MULTIPLIER} or any other
- * stability-calculator constant. Nor does it modify any A-level benchmark.
- * It is a pure comparison test: measure, export, document.
+ * <b>Yaw level.</b> The reductions fitted a linear Cmq (Cmq2 held at zero, Table IX) to motions
+ * of mean squared yaw DBSQ (deg^2, the CSV's dbsq column; 0-7 deg rms). The model is evaluated
+ * at the yaw sqrt(DBSQ) of each shot or group (Murphy's quasi-linear theory, BRL Report 1216); the
+ * zero-yaw value is printed alongside and differs by under 2 % except at the 10 deg^2 groups.
  *
- * <h2>Measured baseline (2026-04-17) and what it means for AST claims</h2>
- *
- * With unmodified ORP code, the quality-filtered MAPE against the 44 ok-flag
- * shots from ADA636861 Tables VII, VIII and IX is <b>69.1 %</b>. The gate
- * below is set to 75 % strictly as a regression guard (headroom above the
- * current baseline so future code changes that <i>worsen</i> disagreement
- * will be flagged). It is NOT tuned to claim closure and this benchmark does
- * NOT constitute closure of the finned-vehicle pitch-damping claim.
- *
- * <p>Per-band breakdown (diagnostic CSV in {@code build/reports/basic-finner-cmq/}):
+ * <h2>Measured (2026-10-15, lane P)</h2>
+ * MAPE over the 47 quality-filtered points: <b>20.2 %</b> at the range yaw (19.8 % at zero yaw);
+ * it was 34.3 % with the strip sum and Cm_alpha-dot = 0.4 Cmq at every Mach, and 69.1 % with the
+ * former transonic Gaussian. Table IX groups: +66 % (M 1.08), +18 % (1.29), +0.6 (1.83), +0.3
+ * (2.38), -17.5 (2.72), -4.7 (3.15), -7.2 (3.73), -17 % (4.30).
  * <ul>
- *   <li><b>Near-transonic M 1.05-1.12</b> (2026-04-17 figures, with the since-removed
- *       {@code k_transonic} Gaussian): ORP overpredicted |damping| by 170-353 %.
- *       Without it, +84 to +124 % (2026-10). This is not a fin CNa excess: the model's
- *       Basic Finner CNa is 14-17 % below the range data there. The excess comes from
- *       where the strip sum puts the lift (weighted by its arm squared) and from the fixed
- *       Cm_alpha-dot = 0.4 Cmq; not diagnosed further.</li>
- *   <li><b>Supersonic</b> (2026-10): +17 to +75 % at M 1.25-1.85, within -27 to
- *       +28 % from M 2.3 to 4.5. The sign is correct at every point. (The
- *       2026-04-17 figures, -20 to -50 % here, predate the two-face fin lift.)</li>
+ *   <li><b>M 1.05-1.25</b> remains +38 to +87 % above the range data. There the range data are
+ *       below every linear result: the planar-pitching CFD of Bhagwandin &amp; Sahu (ARL-TR-6725)
+ *       gives -478 at M 1.08 and -454 at M 1.11 against the range's -322 and -289 to -320, and only
+ *       their lunar-coning computation (-319 at M 1.08) reproduces the range level; the authors
+ *       call the transonic free-flight data uncertain, with another source at -600 near
+ *       M 1.1. The model is 10-19 % above the planar CFD there.</li>
+ *   <li><b>Supersonic</b> M 1.8-4.5: within -36 to +27 % per shot, the scatter of the shots.</li>
  * </ul>
- *
- * <p>Per AST roadmap rules: MAPE &ge; 40 % &rArr; document as a finding, do
- * not claim closure. This test IS the finding artifact.
  */
 @Tag("slow")  // heavy Cmq benchmark (~13 s); excluded by default, run with -Pslow
 public class BasicFinnerCmqBenchmarkTest {
 
 	/**
-	 * Regression guard, ratcheted after the transonic augmentation was removed: 40 %, above
-	 * the measured 31.9 % (2026-10). It was 75 % against the 69.1 % of 2026-04-17; a return
-	 * of the 4-6x transonic over-prediction would now fail. Changes that push it above 40 %
-	 * fail and require investigation.
+	 * Regression guard: 25 %, above the measured 20.2 % (2026-10-15, supersonic linear-theory
+	 * damping). It was 40 % against 34.3 % with the strip sum and Cm_alpha-dot = 0.4 Cmq, and 75 %
+	 * against the 69.1 % of 2026-04-17.
 	 */
-	private static final double MAPE_GATE_PCT = 40.0;
-
-	/** CmAlphaDot / Cmq ratio hard-coded in BarrowmanStabilityCalculator line 188. */
-	private static final double ORP_CMADOT_OVER_CMQ = 0.4;
-
-	/** Combined damping factor = (1 + CmAlphaDot/Cmq). */
-	private static final double ORP_COMBINED_FACTOR = 1.0 + ORP_CMADOT_OVER_CMQ;
+	private static final double MAPE_GATE_PCT = 25.0;
 
 	/** ADA636861 Table I: CG at 16.50 cm from nose (5.500 cal, d = 30 mm). */
 	private static final double CG_FROM_NOSE_M = 0.1650;
@@ -134,12 +109,15 @@ public class BasicFinnerCmqBenchmarkTest {
 		final double cmqExp;
 		final String sourceTable;
 		final String qualityFlag;
+		/** Mean squared yaw of the shot or group, deg^2 (ADA636861 column DBSQ). */
+		final double dbsq;
 
-		Point(String shot, double mach, double cmqExp, String sourceTable, String qualityFlag) {
+		Point(String shot, double mach, double cmqExp, String sourceTable, double dbsq, String qualityFlag) {
 			this.shot = shot;
 			this.mach = mach;
 			this.cmqExp = cmqExp;
 			this.sourceTable = sourceTable;
+			this.dbsq = dbsq;
 			this.qualityFlag = qualityFlag;
 		}
 	}
@@ -167,8 +145,9 @@ public class BasicFinnerCmqBenchmarkTest {
 				double mach = Double.parseDouble(f[1]);
 				double cmq = Double.parseDouble(f[2]);
 				String table = f[3];
+				double dbsq = Double.parseDouble(f[4]);
 				String quality = f[6];
-				out.add(new Point(shot, mach, cmq, table, quality));
+				out.add(new Point(shot, mach, cmq, table, dbsq, quality));
 			}
 		}
 		assertFalse(out.isEmpty(), "No digitized Cmq rows parsed from CSV");
@@ -179,14 +158,25 @@ public class BasicFinnerCmqBenchmarkTest {
 	// ORP Cmq at fixed Mach, with pitch centre at ADA636861 CG
 	// ------------------------------------------------------------------
 
-	/** Returns {ORP_cmq, ORP_cmAlphaDot, ORP_combined (= cmq + cmAlphaDot)}. */
+	/** Returns {ORP_cmq, ORP_cmAlphaDot, ORP_combined (= cmq + cmAlphaDot)} at zero yaw. */
 	private double[] orpDampingCoefficients(double mach) {
+		return orpDampingCoefficients(mach, 0.0);
+	}
+
+	/**
+	 * Returns {ORP_cmq, ORP_cmAlphaDot, ORP_combined} at the given total angle of attack. The
+	 * range reductions fitted a linear Cmq (Cmq2 held at zero, ADA636861 Table IX) to motions of
+	 * mean squared yaw DBSQ, so by quasi-linear theory (Murphy, BRL Report 1216) the comparable
+	 * model value is the one at the yaw level sqrt(DBSQ): the strip sum then uses the secant
+	 * normal-force slopes of the components there (as StaticMarginValidationTest does for CNa).
+	 */
+	private double[] orpDampingCoefficients(double mach, double aoaDeg) {
 		Rocket rocket = SupersonicTestRockets.makeBasicFinner();
 		FlightConfiguration config = rocket.getSelectedConfiguration();
 		BarrowmanCalculator calc = new BarrowmanCalculator();
 		FlightConditions conditions = new FlightConditions(config);
 		conditions.setMach(mach);
-		conditions.setAOA(0.0);
+		conditions.setAOA(Math.toRadians(aoaDeg));
 		// CG reference: ADA636861 Table I, 16.50 cm from nose.
 		conditions.setPitchCenter(new Coordinate(CG_FROM_NOSE_M, 0.0, 0.0, 0.0));
 		// A non-zero pitch rate is required for calculateDampingMoments to produce
@@ -212,13 +202,11 @@ public class BasicFinnerCmqBenchmarkTest {
 		table.append(String.format(
 				"CG reference: %.4f m from nose (%.3f cal)%n",
 				CG_FROM_NOSE_M, CG_FROM_NOSE_M / 0.030));
-		table.append(String.format(
-				"ORP combined = Cmq + CmAlphaDot = (1 + %.2f)*Cmq (hard-coded ratio)%n%n",
-				ORP_CMADOT_OVER_CMQ));
+		table.append("ORP combined = Cmq + CmAlphaDot at the shot's rms yaw sqrt(DBSQ); comb_0 at zero yaw\n\n");
 		table.append(String.format(Locale.US,
-				"%-12s %-8s %-5s %-10s %-10s %-10s %-10s %-10s%n",
-				"shot", "mach", "tbl", "cmq_exp", "cmq_orp", "cmadot_orp",
-				"comb_orp", "err_%"));
+				"%-12s %-8s %-5s %-6s %-10s %-10s %-10s %-10s %-10s %-10s%n",
+				"shot", "mach", "tbl", "yaw", "cmq_exp", "cmq_orp", "cmadot_orp",
+				"comb_orp", "err_%", "err0_%"));
 
 		List<String[]> csvRows = new ArrayList<>();
 		csvRows.add(new String[] { "shot", "mach", "source_table", "quality_flag",
@@ -226,6 +214,7 @@ public class BasicFinnerCmqBenchmarkTest {
 				"err_pct", "abs_err_pct", "included_in_mape" });
 
 		double sumAbsPct = 0.0;
+		double sumAbsPct0 = 0.0;
 		int included = 0;
 		double worstAbs = 0.0;
 		String worstShot = "";
@@ -236,13 +225,17 @@ public class BasicFinnerCmqBenchmarkTest {
 		java.util.Map<Double, double[]> cache = new java.util.LinkedHashMap<>();
 
 		for (Point p : points) {
-			double[] orp = cache.computeIfAbsent(p.mach, this::orpDampingCoefficients);
+			double[] orp0 = cache.computeIfAbsent(p.mach, this::orpDampingCoefficients);
+			double yawDeg = Math.sqrt(p.dbsq);
+			double[] orp = orpDampingCoefficients(p.mach, yawDeg);
 			double combined = orp[2];
 			double errPct = (combined - p.cmqExp) / p.cmqExp * 100.0;
+			double errPct0 = (orp0[2] - p.cmqExp) / p.cmqExp * 100.0;
 
 			boolean includeInMape = "ok".equalsIgnoreCase(p.qualityFlag);
 			if (includeInMape) {
 				sumAbsPct += Math.abs(errPct);
+				sumAbsPct0 += Math.abs(errPct0);
 				included++;
 				if (Math.abs(errPct) > worstAbs) {
 					worstAbs = Math.abs(errPct);
@@ -253,9 +246,9 @@ public class BasicFinnerCmqBenchmarkTest {
 			}
 
 			table.append(String.format(Locale.US,
-					"%-12s %-8.3f %-5s %-10.2f %-10.2f %-10.2f %-10.2f %+-9.1f%s%n",
-					p.shot, p.mach, p.sourceTable, p.cmqExp,
-					orp[0], orp[1], orp[2], errPct,
+					"%-12s %-8.3f %-5s %-6.2f %-10.2f %-10.2f %-10.2f %-10.2f %+-9.1f %+-9.1f%s%n",
+					p.shot, p.mach, p.sourceTable, yawDeg, p.cmqExp,
+					orp[0], orp[1], orp[2], errPct, errPct0,
 					includeInMape ? "" : " (" + p.qualityFlag + ")"));
 
 			csvRows.add(new String[] {
@@ -275,10 +268,12 @@ public class BasicFinnerCmqBenchmarkTest {
 
 		assertTrue(included > 0, "No quality_flag=ok rows available for MAPE");
 		double mape = sumAbsPct / included;
+		double mape0 = sumAbsPct0 / included;
 
 		table.append(String.format(Locale.US,
 				"%nQuality-filtered points (flag=ok) : %d of %d%n", included, points.size()));
-		table.append(String.format(Locale.US, "MAPE (|combined_ORP - Cmq_exp| / |Cmq_exp|) : %.1f %%%n", mape));
+		table.append(String.format(Locale.US, "MAPE (|combined_ORP - Cmq_exp| / |Cmq_exp|) : %.1f %%"
+				+ " at the range yaw, %.1f %% at zero yaw%n", mape, mape0));
 		table.append(String.format(Locale.US, "Worst point : shot=%s M=%.3f err=%+.1f %%%n",
 				worstShot, worstMach, worstErr));
 		table.append(String.format(Locale.US, "Gate        : %.0f %%%n", MAPE_GATE_PCT));
@@ -338,9 +333,9 @@ public class BasicFinnerCmqBenchmarkTest {
 	 * decade drift, unit scaling errors) while tolerating the current known
 	 * biases documented in the class Javadoc:
 	 * <ul>
-	 *   <li>Transonic (M&lt;=1.1): ORP overpredicts by about 2x (see the class
+	 *   <li>Transonic (M&lt;=1.1): ORP overpredicts by up to 1.9x (see the class
 	 *       Javadoc; not a fin CNa excess).</li>
-	 *   <li>Supersonic: within -27 to +75 %.</li>
+	 *   <li>Supersonic: within -36 to +27 %.</li>
 	 * </ul>
 	 * The envelope {@code 0.5 < ratio < 3.0} admits both biases while still
 	 * asserting the sign is correct; a reintroduced transonic augmentation

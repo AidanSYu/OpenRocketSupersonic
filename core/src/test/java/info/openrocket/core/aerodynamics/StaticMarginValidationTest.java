@@ -123,12 +123,14 @@ public class StaticMarginValidationTest {
 	}
 
 	/**
-	 * Transonic residual: from M 1.05 to 1.12 the model's Basic Finner CNa is 10-17 % below the
-	 * range shots (the cubic bridge from Diederich's M 0.9 value rises more slowly than the
-	 * measured 18-19 per rad; the shots are 0.90-1.02 times the finite-panel linear theory with
-	 * slender-body interference), close to them at M 1.25, and 8-9 % above them at M 1.33-1.38.
-	 * This tracks that residual so a change in it is seen; it is not a validation of the
-	 * transonic fin lift.
+	 * Transonic single shots (ADA636861). The cubic bridge from Diederich's M 0.9 value ends where
+	 * the fin section's transonic similarity parameter (M^2 - 1) / (t/c)^(2/3) reaches 2 (M 1.17
+	 * here; NACA Report 1253), and the Busemann thickness lift of the wedge section is faded in
+	 * from its shock attachment (M 1.12) to M 1.5 (FinSetCalc.thicknessLiftWeight). Measured:
+	 * -8.0 % and -4.0 % at M 1.056-1.058, +3.3 % at M 1.116, +2.3 % at M 1.254, +13.2 % and
+	 * +9.9 % at M 1.33-1.38 (the bridge onto M 1.5 gave -17.4, -13.9, -10.3, -5.7, +9.0 and
+	 * +7.8 %). The M 1.38 shot grew to 10 deg of yaw (a Magnus instability, ADA636861 section 7).
+	 * Gate 15 % per shot (was 25 % for the bridge onto M 1.5).
 	 */
 	@Test
 	void basicFinnerTransonicNormalForceSlopeResidual() {
@@ -138,7 +140,7 @@ public class StaticMarginValidationTest {
 			double cna = StaticMarginReferenceData.evaluate(rocket, r[0], 0.0)[0];
 			double err = 100 * (cna - r[1]) / r[1];
 			rows.append(String.format(" M%.3f %.2f/%.2f (%+.1f%%)", r[0], cna, r[1], err));
-			assertTrue(Math.abs(err) <= 25.0, String.format("Basic Finner transonic CNa:%s", rows));
+			assertTrue(Math.abs(err) <= 15.0, String.format("Basic Finner transonic CNa:%s", rows));
 		}
 		TestLog.println("Basic Finner transonic CNa model/data:" + rows);
 	}

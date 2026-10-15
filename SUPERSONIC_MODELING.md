@@ -14,7 +14,7 @@ OpenRocket Plus keeps OpenRocket's subsonic Barrowman calculator and adds physic
 
 - **Drag:** compressible skin friction (Van Driest II) on the transient skin temperature; Taylor-Maccoll and second-order shock-expansion nose and shoulder wave drag, modified Newtonian theory above M 4; linearized afterbody (boattail) wave drag; fin thickness wave drag by the supersonic area rule, with a transonic-similarity drag rise and nonlinear leading-edge terms; planar fin trailing-edge base drag; turbulent and laminar base drag bounded by the vacuum value; boundary-layer-immersed step and rail-button drag; power-on base drag.
 - **Stability:** a supersonic shock-expansion pre-pass that gives the local Mach number along the body; finite-panel supersonic fin lift (linear theory with tip relief) with Busemann second- and third-order terms; NACA Report 1307 fin-body interference; supersonic nose-cylinder lift; Jorgensen viscous crossflow.
-- **Dynamics:** linear pitch and yaw damping about the CG, roll damping, gyroscopic coupling, a Magnus heuristic and a forebody vortex side force.
+- **Dynamics:** linear pitch and yaw damping about the CG (supersonic linear theory of the fins, with the transonic lift lag, and the slender-body apparent mass of the body tubes above M 1.1), roll damping, gyroscopic coupling, a Magnus heuristic and a forebody vortex side force.
 - **Simulation:** pressure thrust with the nozzle exit area, a skin-temperature model, and RASAero II `.CDX1` import of the launch-site atmosphere and of edge geometry (bevels, leading-edge radius, nose tip radius, protuberances).
 
 Subsonic static stability matches upstream OpenRocket except where upstream has a defect (the tube-fin CP from M 0.5); subsonic drag differs on purpose in the terms listed under [Intentional subsonic differences from upstream](#intentional-subsonic-differences-from-upstream).
@@ -26,7 +26,7 @@ Subsonic static stability matches upstream OpenRocket except where upstream has 
   - Earlier, lower figures were measured in a test atmosphere 8-14% too dense and with barometric records scored as geometric heights. They are not comparable with the numbers above and do not describe this build.
 - **MESOS 293K** (two-stage, M 4.2, 293,488 ft): -1.95% (287,757 ft; RASAero II -1.26%).
 - **Sounding rockets:** the 12 scored historical solid-motor flights (Nike-Apache, Nike-Deacon, Nike-Cajun) average **4.7%**; the 7-flight sounding set averages **17.3%**, including the two blunt-nose Arcas flights (+39% and +43%, nose not dimensioned in the source), HEROS 3 (-17.9%) and Black Brant V (-10.7%). The secant-nose Arcas flights are +1.3% and +5.2%.
-- **Wind-tunnel and range data:** Basic Finner zero-yaw drag 7.5% mean error (M 1.08-4.30) and normal-force slope 4.8% at the range yaw level; Arcas (NASA TN D-4014) normal-force slope 5.0% and CP 0.69% of length, axial force 10.2%; fin thickness wave drag of NACA Report 1238's delta wings 5.8%; RM-10 fore drag 6.0% against TN 3320 flight data. The full list is under [Validation summary](#validation-summary).
+- **Wind-tunnel and range data:** Basic Finner zero-yaw drag 7.5% mean error (M 1.08-4.30), normal-force slope 3.6% at the range yaw level and pitch damping (Cmq + Cm_alpha-dot) 20.2% against the range data and 11.2% against planar-pitching CFD above M 1.1; Arcas (NASA TN D-4014) normal-force slope 5.0% and CP 0.69% of length, axial force 10.2%; fin thickness wave drag of NACA Report 1238's delta wings 5.8%; RM-10 fore drag 6.0% against TN 3320 flight data. The full list is under [Validation summary](#validation-summary).
 - **Input noise:** a Monte Carlo over launch inputs (motor impulse, mass, rod angle, wind) puts the spread of each SimVReal apogee at 1.3-7% (one sigma). Several subsonic flights sit 4-6 sigma below their records and A-601 Kinsel about 3 sigma above, so the remaining error is model or input bias, not launch scatter.
 
 ### What is not yet good
@@ -34,7 +34,7 @@ Subsonic static stability matches upstream OpenRocket except where upstream has 
 - **Supersonic flights still tend to fly high** (Qu8k +10.5%, A-601 Kinsel +13.1%, FMJ Black Rock +6.5%); no externally supported drag term closes them. For Kinsel the motor's delivered impulse is the leading explanation.
 - **Subsonic flights tend to fly low** (holdout mean -4.2%), while the flights used in development fly high (+5.1%). Several subsonic base-drag constants were sized against these flights and are still on.
 - **Several physically supported changes are off** because they worsen the corpus: see [Model switches](#model-switches).
-- **Transonic fin lift and pitch damping** are poor near M 1.05-1.3 (Basic Finner CNa -17% at M 1.06; Cmq + Cm_alpha-dot 34% mean error, up to +137% at M 1.1).
+- **Transonic pitch damping** is high near M 1.05-1.3 against the Basic Finner range data (+38..+87%; 10-30% above planar-pitching CFD, which is itself well above the range data there). Transonic fin CNa is within -8..+13% of the Basic Finner shots.
 - **Blunt-nose Arcas and HEROS 3** remain far off; both have undocumented inputs.
 
 Details are under [Known limitations](#known-limitations).
@@ -52,8 +52,12 @@ Each row is checked by the named test class (core module). "Error" is ORP minus 
 | Sounding set (7 flights) | Apogee | DTIC AD-235341, Kobald 2018 (HEROS 3), DTIC AD0733141 (BB V), NASA TM X-55700 | Mean 17.3%; blunt Arcas +39/+43%, HEROS 3 -17.9%, BB V -10.7%, secant Arcas +1.3/+5.2%, Nike-Apache 14.108 GI +3.2% | `SoundingRocketCorpusV2Test` |
 | Historical solids (12 scored) | Apogee | NASA X-721-67-103, NACA TN 3739, NACA RM L57D26 | Mean 4.7%; Nike-Cajun UM +16.8% | `SoundingRocketCorpusV2Test` |
 | Basic Finner (ADA636861) | Zero-yaw drag CX0, M 1.08-4.30 | Range data | MAPE 7.5% (+7/+14% at M 1.08/1.29, -8..+8% above) | `BasicFinnerDragBenchmarkTest` |
-| Basic Finner | CNa, Table IX | Range data | 4.8% at the reported rms yaw; 7.6% as a zero-alpha slope; transonic shots -17.4% (M 1.06) to +9.0% (M 1.33) | `StaticMarginValidationTest` |
-| Basic Finner | Cmq + Cm_alpha-dot | Range data, Tables VII-IX | MAPE 34.3% (gate 40%); +83..+137% at M 1.05-1.12 | `BasicFinnerCmqBenchmarkTest` |
+| Basic Finner | CNa, Table IX | Range data | 3.6% at the reported rms yaw; 6.2% as a zero-alpha slope; transonic shots -8.0% (M 1.06) to +13.2% (M 1.33) | `StaticMarginValidationTest` |
+| Rectangular wings (22) | Transonic CL_alpha, M 0.6-1.1 | NACA Report 1253 Fig. 4 | 13 wings, MAE 7.9%, worst -22% | `TransonicFinLiftReport1253Test` |
+| Basic Finner | Cmq + Cm_alpha-dot | Range data, Tables VII-IX | MAPE 20.2% at the range yaw (gate 25%); +38..+87% at M 1.05-1.25 | `BasicFinnerCmqBenchmarkTest` |
+| ANF, AFF | Cmq + Cm_alpha-dot | Planar-pitching CFD, ARL-TR-6725 | M >= 1.1: 11.2%, 11.8% | `BhagwandinSahuCmqComparatorTest` |
+| Basic Finner | Cm_alpha-dot | Forced-oscillation CFD, Sznajder 2025 Fig. 6 | +95/+44/+14 vs +118/+60/+10 at M 1.1/1.3/1.5 | `SznajderCmAlphaDotComparatorTest` |
+| Rectangular wings | Cmq, CZq, Cm_alpha-dot, CZ_alpha-dot | Harmon, NACA Report 925 Table II | Within 0.1% (Mach box), 2% (table) | `MachBoxWingDampingTest`, `SupersonicFinDampingTest` |
 | Arcas | CNa and xCP, M 1.8-4.63 | NASA TN D-4014 figs. 5b, 7 | CNa 5.0%, xCP 0.69% of length | `StaticMarginValidationTest` |
 | Arcas | Axial force C_A, M 1.5-4.63 | NASA TN D-4014 Fig. 5(b) | Mean 10.2% (-14% to +14%) | `ArcasTnD4014AxialForceTest` |
 | NASA TM X-653 | Fin CNa increment | figs. 11a, 3a | +17.4% (M 4.06), +11.1% (M 5.82) | `NasaTmX653K1FloorTest` |
@@ -77,7 +81,7 @@ Each row is checked by the named test class (core module). "Error" is ORP minus 
 | AGARD-B | Transonic drag | AEDC-TR-70-100 | 6 Mach points within gates | `AgardBDragBenchmarkTest` |
 | Sharp cones, M 6.5-17.2 | Total drag | DTIC AD0487365 (Grabow 1965) | MAPE 14.7% | `HypersonicConeDragBenchmarkTest` |
 | Apache coast | Cd | NASA X-721-66-568 Case 1 | Within 15% at M 2-3; 15-32% low at M 6-8 | `NikeApacheCoastCdDiagnosticTest` |
-| 10 deg cone | Cmq | Tobak & Wehrend, NACA TN 3788 | -30% (M 1.5) to +18% (M 5) | `TobakCmqBenchmarkTest` |
+| 10 deg cone | Cmq | Tobak & Wehrend, NACA TN 3788 | -29% (M 1.5) to +20% (M 5) | `TobakCmqBenchmarkTest` |
 | Forward step | Face drag | Hoerner 1965 figs. 20-34/35 | Cd 0.36 vs 0.14-0.75 measured | `BoundaryLayerImmersedDragTest` |
 | Busemann coefficients | K2, K3 | NACA Report 1135 exact pressures | Within 0.3%; flat plate within 0.15% at 5 deg | `BusemannThicknessLiftTest` |
 | Panel lift | Linear-theory CNa | Bonney, Puckett & Stewart, DATCOM 4.1.3.2 charts | Exact cases within 0.13%; charts within 2% on 7 of 8 | `MachBoxWingLiftTest`, `SupersonicFinLiftTest` |
@@ -86,7 +90,7 @@ Each row is checked by the named test class (core module). "Error" is ORP minus 
 
 **Checks without external data (numerical verification):** shock-geometry surface Mach against Taylor-Maccoll and Prandtl-Meyer (`ShockGeometryLocalFlowValidationTest`); Cmq accumulation against an independent strip-theory sum (`DynamicStabilityBenchmarkTest`); Mach continuity of drag, CNa, CP and Cmq (`DragMachContinuityTest`, `FinCNaMachContinuityTest`, `ShockGeometryContinuityTest`, `AfterbodyWaveDragBoundsTest`, and `CampaignFoundRegressionTest`, which pins every defect found by a random-geometry fuzz campaign); subsonic parity with upstream (`SubsonicUpstreamParityTest`); bit-identical corpus outputs (`SimulationGoldenOutputTest`).
 
-**Heuristics with no external validation:** the Magnus side force (order of magnitude and sign; Platou, BRL 1193, gives the body fraction range), the forebody vortex side force (Paul & Wedemeyer ratio), Cm_alpha-dot = 0.4 Cmq, and every entry in [Calibrated and corpus-sized constants](#calibrated-and-corpus-sized-constants).
+**Heuristics with no external validation:** the Magnus side force (order of magnitude and sign; Platou, BRL 1193, gives the body fraction range), the forebody vortex side force (Paul & Wedemeyer ratio), Cm_alpha-dot = 0.4 Cmq up to M 0.8, and every entry in [Calibrated and corpus-sized constants](#calibrated-and-corpus-sized-constants).
 
 ---
 
@@ -112,6 +116,8 @@ Model choices that have a physically motivated alternative are switches in `Abla
 | `planformStationMach` | ON | Fins average the body flow over their planform (Section 9b) | Whitham 1952 | No change |
 | `finitePanelSupersonicLift` | ON | Finite-panel linear-theory fin lift; no transonic universal-curve override (Section 9b) | Arcas CNa 11.5 → 5.0%; DATCOM charts | No change |
 | `secondOrderFinThicknessLift` | ON | Busemann thickness lift of blunt-based sections | Basic Finner CNa 11.2 → 9.0% | No change |
+| `transonicFinLiftAnchor` | ON | Transonic CNa bridge ends at (M^2-1)/(t/c)^(2/3) = 2; Busemann K2/K3 weighted by shock attachment (Section 9b) | Report 1253; Basic Finner transonic shots 10.7 → 6.8% | No change (with the next row: L500 +2 ft, AeroPac -5 ft) |
+| `linearTheoryPitchDamping` | ON | Supersonic linear-theory fin damping and body-tube apparent mass above M 1.1 (Section 10a) | Harmon NACA Report 925; Basic Finner range 34.3 → 20.2%; ARL-TR-6725 CFD | No change |
 
 **Off: physically supported, pending the owner's decision**
 
@@ -563,7 +569,9 @@ The linear part is Ackeret's 4/beta lift slope (NACA Report 1307; NASA TM X-653 
 
 Validation (`MachBoxWingLiftTest`, `SupersonicFinLiftTest`): Bonney's rectangular wing at beta A 1-5 exact; Puckett & Stewart deltas within 0.13%; slender-wing limit within 1%; DATCOM 4.1.3.2 sample-problem chart readings within 2% on 7 of 8 wings (+7% where three charts are interpolated), where the two-dimensional slope was off by -6% to +113%.
 
-**Transonic bridge (M 0.9-1.5):** cubic Hermite between the Barrowman subsonic value at M 0.9 and the supersonic value at M 1.5, matching value and slope (including the alpha terms). Below M 0.9 fin CNa is exactly Barrowman. With the finite-panel slope the transonic-similarity override of 9d is not applied: the finite-panel slope already has Spreiter's similarity form (NACA Report 1153) and tends to pi A/2 at M → 1.
+**Transonic bridge (M 0.9 to the linear-theory anchor; switch `transonicFinLiftAnchor`, ON):** cubic Hermite between the Barrowman subsonic value at M 0.9 and the supersonic value at the Mach number where the section's transonic similarity parameter K = (M^2 - 1)/(t/c)^(2/3) reaches 2, matching value and slope (including the alpha terms); t/c is floored at 0.02 and the anchor capped at M 1.5 (Barrowman's original end point; the switch off restores it). NACA Report 1253 (McDevitt; 22 rectangular wings, NACA 63A sections, A 0.5-6, t/c 0.02-0.10) correlates the measured lift-curve slopes in K and A (t/c)^(1/3): its curves end at K = 1, the transonic hump of the larger A (t/c)^(1/3) is over by K = 1-2, and at sonic speed slender-wing theory (the limit of both Barrowman's formula and the finite-panel table) holds for A (t/c)^(1/3) < 1. Anchor M 1.07 for t/c <= 0.02, 1.17 for the Basic Finner (t/c 0.08). Below M 0.9 fin CNa is exactly Barrowman. With the finite-panel slope the transonic-similarity override of 9d is not applied: the finite-panel slope already has Spreiter's similarity form (NACA Report 1153) and tends to pi A/2 at M → 1.
+
+**Validity of the Busemann terms near M 1** (same switch). Busemann's coefficients are the Taylor coefficients of the oblique-shock pressure in the deflection, and the shock polar has a square-root branch point at the detachment deflection delta_max(M) (NACA Report 1135), so the series converges only below it; K2 and K3 also grow as beta^-4 and beta^-7. The cubic term K3 alpha^2 is weighted by 1 - smoothstep(2 alpha/delta_max - 1) (full below half the detachment angle, zero at it). The second-order thickness lift needs an attached leading-edge shock: it is zero up to the shock-detachment Mach number of the section's face angle (M 1.12 for the Basic Finner's 2.3 deg wedge), faded in (smoothstep) to full at M 1.5, the end of Barrowman's transonic band, and also limited by the series weight. Validation: Basic Finner transonic range shots (`StaticMarginValidationTest`) -8.0/-4.0/+3.3/+2.3/+13.2/+9.9% at M 1.056/1.058/1.116/1.254/1.33/1.38 (bridge onto M 1.5: -17.4/-13.9/-10.3/-5.7/+9.0/+7.8%; mean 6.8% vs 10.7%), Table IX zero-alpha MAPE 7.6 → 6.2%, at the range yaw 4.8 → 3.6% (M 1.08: -13.1 → -0.2%); Report 1253 Fig. 4 single-fin slopes of 13 of its wings over K = -5.9..0.9 (`TransonicFinLiftReport1253Test`): MAE 7.9% (bridge onto M 1.5: 7.8%), worst -22% (the lowest aspect ratios, whose measured slope rises 10-20% above slender-wing theory near M 1 under both bridges).
 
 **Local flow.** CNa, SBLI and CP are evaluated at `M + w (M_panel - M)` with `w = smoothstep(|M_panel - M| / 0.1)`:
 - The panel Mach (switch `planformStationMach`, ON) carries the shock-geometry surface Mach over the planform along the Mach lines x = xi + beta y, with the axisymmetric decay (r_b/(r_b + y))^(1/2) (Whitham 1952, F(x - beta r)/sqrt(2 beta r); the axisymmetric term of the characteristic relations of NACA Report 1135), averaged by area over 12 span bands; each band's chord is integrated exactly over the piecewise-linear station Mach (`ShockGeometry.surfaceMachPerturbationIntegral`), so the result is continuous as body waves sweep the panel. At the root it returns the surface value. Fins on pods read the main-body station at their root (Known limitations).
@@ -575,7 +583,7 @@ Validation (`MachBoxWingLiftTest`, `SupersonicFinLiftTest`): Bonney's rectangula
 **Roll damping** uses the same two-face, finite-panel sum; the transonic value interpolates linearly between the subsonic branch at M 0.9 and the supersonic branch at M 1.5, so it is continuous at both ends. Mach-cone effective span `min(span, c_root sqrt(M^2 - 1))` supersonically.
 
 **Validation** (`StaticMarginValidationTest`, `NasaTmX653K1FloorTest`, `FinCNaMachContinuityTest`):
-- Basic Finner (ADA636861 Table IX, eight multiple-fit groups, M 1.08-4.30): MAPE 7.6% as a zero-alpha slope. The range reductions held the cubic normal force at zero, and the mean squared yaw is 0.7-1.9 deg^2 below M 3.2 but 10 deg^2 (3.2 deg rms) at M 3.73 and 4.30, so the like-for-like quantity is the secant CN(a)/a at a = sqrt(DBSQ) (Murphy, BRL Report 1216): MAPE **4.8%** (-13.1% at M 1.08, -8.0% at M 2.38, -5.3..-0.4% elsewhere). The six transonic single shots: -17.4/-13.9/-10.3/-5.7% at M 1.056/1.058/1.116/1.254, +9.0/+7.8% at M 1.33/1.38.
+- Basic Finner (ADA636861 Table IX, eight multiple-fit groups, M 1.08-4.30): MAPE 6.2% as a zero-alpha slope (7.6% before the transonic anchor). The range reductions held the cubic normal force at zero, and the mean squared yaw is 0.7-1.9 deg^2 below M 3.2 but 10 deg^2 (3.2 deg rms) at M 3.73 and 4.30, so the like-for-like quantity is the secant CN(a)/a at a = sqrt(DBSQ) (Murphy, BRL Report 1216): MAPE **3.6%** (-0.2% at M 1.08, +4.5% at M 1.29, -8.0% at M 2.38, -5.3..-0.4% elsewhere; 4.8% before the transonic anchor). The six transonic single shots: -8.0/-4.0/+3.3/+2.3% at M 1.056/1.058/1.116/1.254, +13.2/+9.9% at M 1.33/1.38 (before: -17.4/-13.9/-10.3/-5.7, +9.0/+7.8%).
 - Arcas (NASA TN D-4014 configuration 1, re-digitized from figs. 5b and 7), M 1.8-4.63: CNa MAPE **5.0%**, xCP MAE 0.69% of length (2-D slope: 11.5% and 2.06%). The repository CSV `paper/data/csv/arcas_wind_tunnel_combined_2026_05_02.csv` has supersonic CNa about half the plotted slopes and xCP off by up to 3% of length; `StaticMarginReferenceData` holds the re-digitization.
 - NASA TM X-653, sharp-fin increment `N_B C F_S - N_B C` (figs. 11a, 3a): 1.726 vs 1.47 /rad at M 4.06 (+17.4%, outside the ±15.6% reading uncertainty there), 1.277 vs 1.15 at M 5.82 (+11.1%, within ±19.9%); gate ±20%. The forebody is subtracted, so this does not check the nose-cylinder lift.
 - Continuity: 16 swept-fin configurations, M 0.1-8 in steps of 0.005, every step below 2% (gate).
@@ -608,12 +616,19 @@ Upstream Barrowman: quarter chord to M 0.5, polynomial to M 2, `(A beta - 0.67)/
 
 #### 10a. Pitch and yaw damping
 
-**Applied model:** linear strip-theory damping `Cm = (Cmq + Cm_alpha-dot) q d / (2V)` about the CG, for pitch and yaw (equal for an axisymmetric body), applied to the body angular rate as in the 6-DOF projectile model of McCoy, *Modern Exterior Ballistics*, Ch. 9:
+**Applied model:** linear damping `Cm = (Cmq + Cm_alpha-dot) q d / (2V)` about the CG, for pitch and yaw (equal for an axisymmetric body), applied to the body angular rate as in the 6-DOF projectile model of McCoy, *Modern Exterior Ballistics*, Ch. 9. Up to M 0.8 (unchanged):
 ```
 Cmq = Σ components: -2.0 CNa_comp arm^2 / d_ref^2,     arm = xCP_comp - xCG
-Cm_alpha-dot = 0.4 Cmq
+Cm_alpha-dot = 0.4 Cmq                                  (heuristic, no source)
 ```
-The strip-theory sum (Tobak & Wehrend, NACA TN 3788; DATCOM 7.4.1) is used at every Mach. An earlier transonic augmentation `1 + 2.5 exp(-((M-1)/0.15)^2)` (3.5x at M 1, no source) was removed: the Basic Finner range data show no such peak (-322 at M 1.08, -307 at M 2.38). The derivative is accumulated per instance in the normal-force pass. The arm is measured from the pitch centre, which the stepper sets to the current CG; upstream never set it, so its heuristic (and the linear model when first tried) measured arms from the nose tip, which made the linear model 2-5 times too strong and light separated stages stiff for the explicit stepper. Switching between the linear model and the heuristic moves the SimVReal MAE by less than 0.1 point.
+**Supersonic linear theory (switch `linearTheoryPitchDamping`, ON), fully from M 1.1, blended in by a smoothstep over M 0.8-1.1:**
+```
+fin instance:  Cmq          = -2 CNa (l/d)^2 + 2 CNa (c_r/d)^2 (T_q0 + P_L x_p)
+               Cm_alpha-dot =                  2 CNa (c_r/d)^2 (-P_M + A^2 G_M + (P_L - A^2 G_L) x_p)
+body tube:     Cmq and Cm_alpha-dot each gain  J = -4 ∫ S (x - xCG) dx / (A_ref d^2)
+noses, transitions, other components: the strip term; other components keep Cm_alpha-dot = 0.4 Cmq
+```
+x_p is the CG in root chords behind the fin root leading edge, CNa the fin's own slope (interference included), A the aspect ratio of the two panels. T_q0, P_L, P_M, G_L, G_M (`SupersonicFinDamping`) are lifting-surface integrals of linear theory tabulated on the lift table's grid (beta A, A tan(Lambda_LE), taper): the pitch-rate term is the steady solution for a downwash varying along the chord, the alpha-dot term the first-order frequency term of the unsteady potential equation, `phi = S[W] f + (M^2/(V beta^2)) (S[xW] - x S[W]) f'`, both from a Mach-box solver (`MachBoxWingDamping`, test sources). In two dimensions the alpha-dot term is the classical lift lag `C_L,alpha-dot = -2/beta^3` per alpha-dot c/V (Garrick & Rubinow, NACA Report 846): for an aft fin a destabilising Cm_alpha-dot that grows as M → 1 and is relieved by the tips. The fin terms are evaluated at max(freestream Mach, 1.1): the station-Mach correction of 9b can move a fin's local Mach several times faster than the freestream near M 1.05, and the lift-lag terms vary as 1/beta^2. The body-tube term is the slender-body apparent mass (Munk; Bryson 1953), the quasi-cylindrical result at any Mach where the incidence varies slowly against beta r; for noses exact cone theory (Tobak & Wehrend, NACA TN 3788) falls to 0.6 of the slender value by beta tan(theta) = 0.4, so noses keep the strip term alone. The former transonic augmentation `1 + 2.5 exp(-((M-1)/0.15)^2)` (3.5x at M 1, no source) stays removed. The derivative is accumulated per instance in the normal-force pass. The arm is measured from the pitch centre, which the stepper sets to the current CG; upstream never set it, so its heuristic (and the linear model when first tried) measured arms from the nose tip, which made the linear model 2-5 times too strong and light separated stages stiff for the explicit stepper. Switching between the linear model and the heuristic moves the SimVReal MAE by less than 0.1 point.
 
 **Fallback:** upstream's quadratic heuristic `3 mul (q/V)^2` is used only where no derivative is defined (no component has positive CNa away from the CG, or a listener supplied the forces). `mul = 0.275 d_mean (x_cg^4 + (L - x_cg)^4) + 0.6 Σ(min(N,4) A_fin |x_fin - x_cg|^3)`, divided by `A_ref d_ref`; the moment is limited to the static moment magnitude; yaw damping is limited by `hypot(Cm, Cyaw)`.
 
@@ -624,9 +639,12 @@ The strip-theory sum (Tobak & Wehrend, NACA TN 3788; DATCOM 7.4.1) is used at ev
 **Consequences:** the linear damping holds a trim angle of attack proportional to the gravity-turn rate, so the rocket lags its flight path slightly and turns over further at apogee. The pods of the example "Pods--powered with recovery deployment" are statically unstable on their own and now diverge after separation, as an unstable body must; a separated stage or pod set that tumbles under thrust tumbles with the warning "Stage began to tumble under thrust" instead of aborting (only the rocket's own branch aborts, as upstream).
 
 **Validation:**
-- `DynamicStabilityBenchmarkTest`, `BarrowmanCalculatorConsistencyTest`: the applied Cmq equals an independent strip-theory recomputation (including M 0.95-1.05).
-- `BasicFinnerCmqBenchmarkTest`: MAPE **34.3%** against ADA636861 Tables VII-IX (47 quality-filtered points, gate 40%). By band: +83..+137% at M 1.05-1.12, +10..+91% at M 1.25-1.85, -20..+40% from M 2.3 to 4.5. The M 1.05-1.12 excess is not a fin CNa excess (the model's CNa is 10-17% low there); it comes from where the strip sum puts the lift (each component weighted by its arm squared) and from the fixed Cm_alpha-dot = 0.4 Cmq. These range coefficients have not yet been compared at the reported yaw level, as the CNa now is.
-- `TobakCmqBenchmarkTest`: against Tobak & Wehrend's 10 deg cone, -30% at M 1.5, -17% at M 2, +2% at M 3, +18% at M 5 (gate ±35%). Tobak's derivatives are per q L / V with reference L; ORP's per q d / (2V) with reference d, so Cmq_d = 2 (L/d)^2 Cmq_L. Strip theory under-predicts at low supersonic Mach (no apparent-mass term: -1.0 against the exact -1.5 per q L / V for a slender cone) and over-predicts at high Mach (cone CNa held near 2). The stub body is 1 mm because Tobak's results are for an isolated cone.
+- `MachBoxWingDampingTest`: the Mach-box derivatives of rectangular wings against Harmon's closed forms (NACA Report 925, Table II: C_m,q, C_Z,q, C_m,alpha-dot, C_Z,alpha-dot about the midchord, A 1-4, B 0.5-2) within 0.1%; `SupersonicFinDampingTest`: the interpolated table against Harmon between nodes within 2% and against fresh Mach-box solutions within 1%.
+- `DynamicStabilityBenchmarkTest`, `BarrowmanCalculatorConsistencyTest`: up to M 0.8 the applied Cmq equals an independent strip-theory recomputation; from M 1.1 it equals the strip sum plus an independent recomputation of the fin and body-tube terms.
+- `BasicFinnerCmqBenchmarkTest`: MAPE **20.2%** against ADA636861 Tables VII-IX (47 quality-filtered points, evaluated at each shot's rms yaw sqrt(DBSQ); 19.8% at zero yaw; gate 25%), was 34.3%. Table IX groups +66% (M 1.08), +18% (1.29), +0.6, +0.3, -17.5, -4.7, -7.2, -17% (M 1.83-4.30). M 1.05-1.25 stays +38..+87% high; there the range data lie below every linear result, including the planar-pitching CFD (next item, -478 at M 1.08 against the range's -322), which only lunar-coning CFD (-319) reproduces.
+- `BhagwandinSahuCmqComparatorTest` (planar-pitching CFD, ARL-TR-6725, A = 0.25 deg): ANF at M >= 1.1 MAPE 11.2% (was 29.4%; +13..+30% at M 1.1-1.5, -8..+13% above), AFF 11.8% (was 9.8%; +16..+19% at M 1.1-1.5); all Mach ANF 9.1% (24.2%; +10% at M 1.08, was +38%), AFF 14.6% (15.7%; -22..-27% at M 0.6-0.8 as before).
+- `SznajderCmAlphaDotComparatorTest`: the split. Forced-oscillation CFD of the Basic Finner (Sznajder 2025, Fig. 6, CG 6.1 cal) has Cm_alpha-dot +118 / +60 / +10 at M 1.1 / 1.3 / 1.5 and -10..-25 above M 1.7; the model +95 / +44 / +14 and -4..-9 (the heuristic 0.4 Cmq gave -190..-60).
+- `TobakCmqBenchmarkTest`: against Tobak & Wehrend's 10 deg cone, -29% at M 1.5, -15% at M 2, +4% at M 3, +20% at M 5 (gate ±35%; noses carry the strip term only). Tobak's derivatives are per q L / V with reference L; ORP's per q d / (2V) with reference d, so Cmq_d = 2 (L/d)^2 Cmq_L. The stub body is 1 mm because Tobak's results are for an isolated cone.
 - `RotaryDampingTest`: flight damping is linear in the body rates and taken about the CG.
 
 #### 10b. Roll damping
@@ -759,7 +777,9 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Stated LE radius; nose tip radius | M_n 0.8-1.0; M 0.8-1.0 | Smoothstep |
 | AIRFOIL nose radius (off) | M 0.8-1.0 | Smoothstep from upstream's cylinder |
 | Afterbody wave drag | M 0.91-1.2 | Cubic from zero to DATCOM Fig. 4.2.3.1-26's M 1 value with its slope, then that chart's development to M 1.2 |
-| Fin CNa | M 0.9-1.5 | Cubic Hermite (value and slope) onto the finite-panel slope |
+| Fin CNa | M 0.9 to (M^2-1)/(t/c)^(2/3) = 2 (M 1.07-1.25) | Cubic Hermite (value and slope) onto the finite-panel slope |
+| Fin Busemann thickness lift | Shock attachment of the face angle to M 1.5 | Smoothstep; K3 by alpha/delta_max |
+| Pitch damping | M 0.8-1.1 | Smoothstep from strip sum + 0.4 Cmq to supersonic linear theory |
 | Fin-body interference | M 0.8-1.2 | Smoothstep from 1 + tau to K_W(B) + K_B(W) |
 | Supersonic carry-over | eq. 22 parameter 4-5; M 1.0-1.3 | Smoothstep weights |
 | Nose-cylinder supersonic lift | M 1.0-1.2 | Fade in, slender-body value at beta = 0 |
@@ -784,8 +804,8 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Model | Valid range | Confidence | Notes |
 |---|---|---|---|
 | Barrowman CNa/CP | M < 0.8 | High | Matches upstream exactly |
-| Supersonic fin CNa (finite panel, Busemann K1-K3) | M 1.5-8; data M 1.8-5.82 | High in M 1.8-5.82 | Arcas 5.0%, Basic Finner 4.8% at range yaw; TM X-653 +11..+17%; no data above M 5.82 |
-| Transonic fin CNa bridge | M 0.9-1.5 | Low-Moderate | Basic Finner -17% to +9%; Arcas about +22% at M 1.5 |
+| Supersonic fin CNa (finite panel, Busemann K1-K3) | M 1.5-8; data M 1.8-5.82 | High in M 1.8-5.82 | Arcas 5.0%, Basic Finner 3.6% at range yaw; TM X-653 +11..+17%; no data above M 5.82 |
+| Transonic fin CNa bridge | M 0.9-1.25 | Moderate | Basic Finner shots -8% to +13%; Report 1253 wings MAE 7.9% |
 | Fin-body interference | All Mach | Moderate | Report 1307 Table II 5.1% |
 | Nose-cylinder supersonic lift | M 1.2 up, charted afterbody lengths | Moderate-High | DATCOM 4.2.1.1-B test data 4.9% |
 | Taylor-Maccoll cone drag | M 1.3-10 | High | Exact for attached cones; curves held constant above M 10 |
@@ -804,7 +824,7 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Fin wave drag (area rule, attachment band, face drag) | M 1.2-8 | Moderate-High | C.P. 313 within 3%; Report 1238 5.8%; RM L55D13 6.0%; TN 3650 13%; M_n >= 1.4 on thick wings 14% |
 | Transonic fin wave drag | M 0.8-1.2 | Moderate | TN 3529 within 35%; TN 3650 and RM-10 rise timing |
 | Afterbody wave drag | M 1.2-10 attached boattails, slope <= 1/2; transonic by chart | Moderate | DATCOM Fig. 4.2.3.1-28 within 4%, -27 within 20%; Report 1160 within 8%; steep cones vacuum-bounded, Fig. 4.2.3.1-65 within 30% |
-| Pitch damping | All Mach | Low-Moderate | Tobak-Wehrend cone -30% (M 1.5) to +18% (M 5); Basic Finner 34% MAPE, about 2x at M 1.05-1.12 |
+| Pitch damping | M <= 0.8: heuristic; M >= 1.1: linear theory | Moderate supersonic, Low transonic | Basic Finner range 20% (+38..+87% at M 1.05-1.25); ARL-TR-6725 CFD 11% above M 1.1; Tobak cone -29..+20% |
 | Magnus, vortex side force | -- | Heuristic | Order of magnitude and sign |
 | Effective gamma | Stag. T 300-2500 K | Moderate | Used only in Newtonian Cp_max; no dissociation |
 | Aeroelastic, plume models | -- | Inactive | Not applied in production |
@@ -847,7 +867,9 @@ These constants were tuned to make the trajectory corpus (SimVReal, the sounding
 | Prandtl-Meyer temperature cut | 0.1 T_inf | Shock geometry | Nitrogen condensation, about 20-30 K |
 | Detached-nose entropy interpolation | ln p0 linear in the Newtonian fraction | Shock geometry | Modelling choice between two exact limits |
 | Boundary-layer immersion phase-in | M 1.3-1.5 | Shoulder and step face drag | Follows the shoulder-curve hand-over |
-| `CM_ALPHA_DOT_OVER_CMQ` | 0.4 | Damping derivative | Heuristic; range data resolve only the sum |
+| `CM_ALPHA_DOT_OVER_CMQ` | 0.4 | Damping derivative, up to M 0.8 | Heuristic; range data resolve only the sum |
+| `DAMPING_LINEAR_THEORY_MACH`, `DAMPING_BLEND_START_MACH` | 1.1, 0.8 | Damping blend; fin terms held below 1.1 | (M^2-1)/(t/c)^(2/3) = 1 at t/c 0.10 (Report 1253); 0.8 as the interference blend, and 3% per 0.002 Mach continuity (seed 9001031) |
+| `LINEAR_LIFT_SIMILARITY_K`, min t/c | 2, 0.02 | Transonic CNa anchor | Report 1253 Fig. 4 range; thinnest wing of the correlation |
 | `DAMPING_MULTIPLIER` | 3.0 | Fallback damping heuristic | Upstream OpenRocket's value |
 | `DAMPING_STEP_LIMIT` | 1.0 | Damping step bound | Numerical |
 | `MAGNUS_BODY_CNA_FRACTION` | 0.3 | Magnus heuristic | Lower end of BRL 1193 range |
@@ -970,8 +992,8 @@ The 103-flight regression corpus (24 SimVReal flights plus MESOS, 18 sounding-ro
 - **AIRFOIL leading edge for unknown sections.** AIRFOIL fins take upstream's round-edge cylinder, 2.7-2.9 times the measured pressure drag of a NACA 65-009 above M 1.6. The validated nose-radius law is off because the sounding corpus's Nike, Apache, Cajun and Deacon fins are AIRFOIL only for want of a stated section. Users with thin airfoil fins should expect too much supersonic fin drag.
 - **Pods read the main-body flow.** Fins on pods and side boosters take the shock-geometry station Mach of the main body at their root, which does not describe their flow.
 - **Over-expansion behind blunt shoulders.** The pre-pass starts the Prandtl-Meyer expansion from sonic flow at the first convex turn behind a detached shock. At low supersonic Mach this over-expands (fins mounted on an ellipsoid nose see about M 2.2 at every freestream Mach). The Newtonian-Prandtl-Meyer method (Kaufman 1963; Anderson, *Hypersonic and High-Temperature Gas Dynamics*) would replace it. The detached-nose total pressure between detachment and a 90 deg face is an interpolation between exact limits, not a stand-off/entropy-layer model (Moeckel, NACA TN 1921).
-- **Transonic fin lift.** The Basic Finner CNa is 10-17% low at M 1.06-1.12 and 8-9% high at M 1.33-1.38; the Arcas is about +22% at M 1.5. The Hermite bridge from M 0.9 rises more slowly than the data, and the Busemann K2 thickness term diverges as beta^-4 near M 1, so the bridge cannot simply be anchored lower.
-- **Pitch damping at M 1.05-1.3.** The Basic Finner Cmq + Cm_alpha-dot is +46..+137% of the range data there while its CNa is low: the arm-squared lift distribution and the fixed Cm_alpha-dot/Cmq ratio carry the excess.
+- **Transonic fin lift.** The Basic Finner CNa is -8..-4% at M 1.06 and +10..+13% at M 1.33-1.38 (the latter shots grew in yaw); the Report 1253 low-aspect-ratio wings rise 10-20% above slender-wing theory near M 1, which the bridge does not follow. The fade of the Busemann thickness lift from shock attachment to M 1.5 is a blend width, not a law.
+- **Pitch damping at M 1.05-1.3.** The Basic Finner Cmq + Cm_alpha-dot is +38..+87% of the range data there and 10-30% above planar-pitching CFD; the range data agree only with lunar-coning CFD, a motion dependence a linear derivative cannot carry. Subsonically Cm_alpha-dot is still the 0.4 Cmq heuristic; noses carry no apparent-mass term (exact cone theory gives part of the slender value at low supersonic Mach); the fin lift-lag terms are scaled by the fin's whole CNa including the body carry-over.
 - **Base pressure at high Mach.** The base drag is capped at the vacuum value, active from about M 2.6 (fin cans on an expanding sleeve), M 3.5 (four-fin bases) and M 4.41 (plain bases); measured base-drag ratios stay at or below 0.73 of vacuum at M 3 and 0.92 at M 5 (Hoerner 1965 fig. 16-6, upper fairing). Bounding the base by that fairing raised the Nike-Apache flights by 3.3 points and lowered the Apache coast Cd at M 3 further below the Handbook; not adopted.
 - **Hypersonic viscous interaction** (laminar, `M^3/sqrt(Re)` parameter) is not modelled. Slender cones at M 14-17 are 16-33% low on total drag (DTIC AD0487365), and the Apache coast Cd is 15-32% low at M 6-8 (X-721-66-568 Case 1; mean deficit 0.064 above M 5).
 - **Blunt-nose Arcas (+39/+43%) and HEROS 3 (-17.9%)** have undocumented inputs (the blunt nose shape; HEROS 3's thrust and propellant load, wind and rail).
@@ -986,8 +1008,8 @@ The 103-flight regression corpus (24 SimVReal flights plus MESOS, 18 sounding-ro
 
 ## Future work
 
-- **Transonic fin lift:** replace the M 0.9-1.5 bridge with a method that has the correct M → 1 behaviour and a validity limit on the Busemann thickness term, validated on the Basic Finner range data at M 1.05-1.4 (CNa and Cmq) and the Arcas at M 1.5.
-- **Pitch damping derivative:** replace the strip-theory Cmq and the fixed Cm_alpha-dot ratio with a method validated against range data (e.g. the DATCOM 7.4.1 body-plus-fin build-up with the apparent-mass term), compared at the reported yaw levels, holding out a second free-flight dataset.
+- **Transonic fin lift:** a transonic lifting-surface or similarity law for low aspect ratios near M 1 (Report 1253's slopes above slender-wing theory) and a sourced onset of the Busemann thickness lift.
+- **Pitch damping derivative:** a subsonic Cm_alpha-dot from lifting-surface theory to replace the 0.4 Cmq heuristic; exact supersonic nose damping (Tobak & Wehrend) in place of the strip term; a second free-flight damping dataset (e.g. Army-Navy Finner wind-tunnel damping, AEDC) as a holdout.
 - **Hypersonic viscous interaction:** laminar viscous-interaction induced pressure (Hayes & Probstein; `chi = M^3 sqrt(C/Re)`) for slender bodies above about M 6, validated against DTIC AD0487365 and the Apache Case 1 coast Cd. Hoerner Ch. 17 documents displacement-induced pressure drag on high-L/D bodies at all supersonic Mach; any calibrated term would be another constant. `NikeApacheCoastCdDiagnosticTest` (`-Pdiagnostics -Pverbose`) prints the comparison.
 - **Blunt-body flow:** Newtonian-Prandtl-Meyer expansion behind blunt shoulders; a Moeckel stand-off and entropy-layer model for detached nose shocks; the Whitham decay measured from the main axis for pod fins.
 - **Fin edges:** a shock-expansion front-wedge term above attachment for thick edges (Report 1238 wings at M_n >= 1.4); a sourced lower end of the edge-sonic band; the same edge-normal treatment for the SQUARE leading-edge branch (moves subsonic drag); sourced sections for the sounding corpus's fins so the AIRFOIL nose-radius law can be enabled.
