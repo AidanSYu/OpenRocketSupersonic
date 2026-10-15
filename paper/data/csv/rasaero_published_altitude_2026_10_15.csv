@@ -1,0 +1,37 @@
+idx,flight,motors,diameter_in,flight_data,record,real_apogee_ft,rasaero_published_ft,rasaero_published_pct,in_simvreal_corpus,set,orp_input,rasaero2_cdx1_ft,rasaero1_alx1_ft,notes
+1,MESOS 293K ft Flight,O4374 (KIP-EX) + M787 (KIP-EX),4.68/3.15,GPS (Note 1),GPS,293488,289789,-1.26,no,new,simvreal/Docs/Mesos/MESOS 293K Flight.CDX1,289789,,Postflight sim: RASAero adjusted the sustainer ignition delay and launch angle to the flight (Note 1); the CDX1 carries those settings
+2,ThreeCarbYen 2018,N5800 (CTI) + N1560 (CTI) + M1401 (CTI),4.28/4.1/3.17,GPS extrapolated (Note 2),GPS,175000,185018,5.72,no,skip,,,,No rocket file and no published geometry/mass/staging found; the apogee is itself an extrapolation (last ascent GPS fix at 160000 ft)
+3,AeroPac 104K ft Two-Stage Rocket,N1048 (AT) + M685W (AT),4.05/3.08,GPS (Note 3),GPS,104659,113786,8.72,yes,overlap,simvreal/RasAero Sims/AeroPac104KStageOne&Two-2.CDX1,113786,,Postflight sim: RASAero adjusted the launch angle to match the downrange distance (Note 3)
+4,Qu8k,Q18000 (Deville-EX),8.000,Integrated accelerometer (Note 4),Accel,121478,116254,-4.30,yes,overlap,simvreal/RasAero Sims/Qu8k.CDX1,119684,,
+5,Our Project R Rocket,R17971,10.500,Time to apogee from onboard video (Note 5),Video,94000,102402,8.94,no,skip,,,,No rocket file and no published geometry/mass found (source is HPR magazine July 1997); RASAero sim also used a 3.5 deg coning angle
+6,Proteus 6,P9381 (Loki-EX),6.000,Integrated accelerometer (Note 6),Accel,85067,86799,2.04,yes,overlap,simvreal/RasAero Sims/Proteus6.CDX1,81499,86799,
+7,Proteus 6.5,P9381 (Loki-EX),6.000,Average of GPS and integrated accelerometer,GPS+Accel,72233,76639,6.10,no,skip,,,,No Proteus 6.5 rocket file or published geometry/mass; Proteus 6 is a different vehicle and flight
+8,Don't Debate This,N5800 (CTI),3.9173,Barometric (Note 7),Baro,56573,62308,10.14,yes,overlap,simvreal/RasAero Sims/DontDebateThisN5800MinDia.CDX1,61982,,
+9,A-601,P4935,6.125,GPS (Note 8),GPS,42771,41086,-3.94,yes,overlap,simvreal/RasAero Sims/Kinsel_P4935_A-601_Rocket.CDX1,41098,,
+10,Full Metal Jacket - BALLS 005,O10000 (Kosdon),4.000,Optical track,Optical,37981,38820,2.21,yes,overlap,simvreal/RasAero Sims/Full Metal Jacket1.CDX1,38772,38820,
+11,Full Metal Jacket - Black Rock-6,O10000 (Kosdon),4.000,Optical track,Optical,30038,32646,8.68,yes,overlap,simvreal/RasAero Sims/Full Metal Jacket2.CDX1,32548,32646,
+12,Kline-Rogers L500 Rocket,L500 (Ace),2.260,Optical track,Optical,24771,26485,6.92,yes,overlap,simvreal/RasAero Sims/L500Roc.CDX1,26509,26485,
+13,Violent Agreement SS Sustainer,J530 (CTI),1.600,Barometric balloon-referenced (Note 9),Baro,22874,25602,11.93,no,skip,,,,No rocket file and no published geometry/mass found
+14,Violent Agreement,I216 (CTI),1.600,Barometric balloon-referenced (Note 9),Baro,18495,19256,4.11,no,skip,,,,No rocket file and no published geometry/mass found
+15,Laser/LOC-2.1 (Tim Brown),J125,2.260,Optical track,Optical,15818,14868,-6.01,no,new,simvreal/RasAero Sims/LOC2P1-1.alx1,,14868,Original-RASAero ALX1 file; J125 (Hist) motor masses in the .eng are ~2 g (see results note)
+16,Laser/LOC-2.1 (Bill Barber),J125,2.260,Optical track,Optical,13219,14616,10.57,no,new,simvreal/RasAero Sims/LOC2P1-2.alx1,,14616,Original-RASAero ALX1 file; J125 (Hist) motor masses in the .eng are ~2 g (see results note)
+17,Torrent,M1850GG (AMW),4.000,Barometric,Baro,12807,13852,8.16,yes,overlap,simvreal/RasAero Sims/Torrent.CDX1,13717,13852,
+18,Rabia,L1080BB (AMW),3.000,Barometric,Baro,12745,12777,0.25,yes,overlap,simvreal/RasAero Sims/Rabia.CDX1,12197,12777,
+19,Hubbub,L1080BB (AMW),4.024,Barometric,Baro,10750,10883,1.24,no,new,simvreal/RasAero Sims/Hubbub.alx1,,10883,Original-RASAero ALX1 file
+20,Rabia - Short Fin Can,L730 (CTI),3.126,Barometric,Baro,10584,10376,-1.97,yes,overlap,simvreal/RasAero Sims/Rabia-ShortFinCan.CDX1,10225,10376,
+21,Blister,K1075GG (AMW),3.000,Barometric,Baro,9026,8347,-7.52,yes,overlap,simvreal/RasAero Sims/Blister.CDX1,8301,8347,
+22,Raven,J570W (AT),1.750,Barometric,Baro,8815,9288,5.37,yes,overlap,simvreal/RasAero Sims/Raven.CDX1,9332,9288,
+23,EZI-65 J125,J125,3.998,Optical track,Optical,8068,7436,-7.83,no,new,simvreal/RasAero Sims/EZI65Hist-2.alx1,,7436,Original-RASAero ALX1 file; J125 (Hist) motor masses in the .eng are ~2 g (see results note)
+24,Ion Drive,K550W (AT),4.000,Barometric,Baro,8027,8642,7.66,yes,overlap,simvreal/RasAero Sims/IonDrive.CDX1,8642,8642,
+25,Cancer Descending,M1297W (AT),6.000,Barometric,Baro,6188,6328,2.26,yes,overlap,simvreal/RasAero Sims/CancerDescending.CDX1,6328,6328,
+26,Byrum,J570W (AT),3.000,Barometric,Baro,5732,5280,-7.89,yes,overlap,simvreal/RasAero Sims/Byrum.CDX1,5281,5280,
+27,EZI-65 J100,J100,3.998,Optical track,Optical,5671,6472,14.12,no,new,simvreal/RasAero Sims/EZI65Hist-1.alx1,,6472,Original-RASAero ALX1 file
+28,Caliber Isp 05 ARO-414 (Team Columbia),I285 (CTI),3.100,Barometric,Baro,5085,4842,-4.78,yes,overlap,simvreal/RasAero Sims/CalIsp4.CDX1,4847,4842,
+29,Caliber Isp 05 ARO-414 (Team Discovery),I285 (CTI),3.100,Barometric,Baro,4930,4831,-2.01,yes,overlap,simvreal/RasAero Sims/CalIsp5.CDX1,4836,4831,
+30,McGarvey,J350W-L (AT),3.000,Barometric,Baro,4246,4862,14.51,no,new,simvreal/RasAero Sims/McGarvey.alx1,,4862,Original-RASAero ALX1 file
+31,EZI-65,J450ST (AMW),4.000,Barometric,Baro,3965,4214,6.28,yes,overlap,simvreal/RasAero Sims/EZI65-1.CDX1,4214,4214,
+32,Caliber Isp 04 AVTC Team 3,I205 (CTI),3.100,Barometric,Baro,3964,3871,-2.35,yes,overlap,simvreal/RasAero Sims/CalIsp1.CDX1,3876,3871,
+33,Gibb,I284W (AT),3.000,Barometric,Baro,3913,4310,10.15,yes,overlap,simvreal/RasAero Sims/Gibb.CDX1,4205,4310,
+34,Caliber Isp 04 AVTC Team 1,I205 (CTI),3.100,Barometric,Baro,3837,3943,2.76,yes,overlap,simvreal/RasAero Sims/CalIsp2.CDX1,3948,3943,
+35,Caliber Isp 04 AVTC Team 2,I205 (CTI),3.100,Barometric,Baro,3710,3871,4.34,yes,overlap,simvreal/RasAero Sims/CalIsp3.CDX1,3876,3871,
+36,Thunder & Lightning,I284W (AT),3.100,Barometric,Baro,3577,3989,11.52,yes,overlap,simvreal/RasAero Sims/Thunder&Lightning.CDX1,3989,3989,
