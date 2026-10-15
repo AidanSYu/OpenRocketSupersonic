@@ -11,11 +11,11 @@ description: |
   physics-based supersonic and hypersonic aerodynamic models. It is not an
   official OpenRocket release. Based on OpenRocket (openrocket.info), GPLv3.
 source-code:
-  - https://github.com/AidanSYu/openrocketsupersonic
+  - https://github.com/AidanSYu/openrocket-plus
 website:
-  - https://github.com/AidanSYu/openrocketsupersonic
+  - https://github.com/AidanSYu/openrocket-plus
 issues:
-  - https://github.com/AidanSYu/openrocketsupersonic/issues
+  - https://github.com/AidanSYu/openrocket-plus/issues
 
 architectures:
   - build-on: [amd64]

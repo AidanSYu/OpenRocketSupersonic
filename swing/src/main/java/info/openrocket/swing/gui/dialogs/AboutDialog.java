@@ -130,7 +130,10 @@ public class AboutDialog extends JDialog {
 		sub.add(new StyledLabel(ProductInfo.PRODUCT_NAME, 20), "ax 50%, growy, wrap para");
 		sub.add(new StyledLabel(trans.get("lbl.version").trim() + " " + version, 3), "ax 50%, growy, wrap rel");
 		String copyright = String.format("Copyright %c 2007-%s Sampo Niskanen and others", Chars.COPY, copyrightYear);
-		sub.add(new StyledLabel(copyright), "ax 50%, growy, wrap para");
+		sub.add(new StyledLabel(copyright), "ax 50%, growy, wrap rel");
+		String forkYears = "2026".equals(copyrightYear) ? "2026" : "2026-" + copyrightYear;
+		String forkCopyright = String.format("OpenRocket Plus changes: Copyright %c %s Aidan Yu", Chars.COPY, forkYears);
+		sub.add(new StyledLabel(forkCopyright), "ax 50%, growy, wrap para");
 		
 		sub.add(new StyledLabel(ProductInfo.UPSTREAM_CREDIT), "ax 50%, growy, wrap rel");
 		sub.add(new URLLabel(ProductInfo.UPSTREAM_URL), "ax 50%, growy, wrap rel");

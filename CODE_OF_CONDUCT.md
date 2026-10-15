@@ -59,10 +59,9 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement by sending them a 
-private email, message on Slack, or any other communication method that you find 
-suitable. For OpenRocket Plus, email the maintainer, Aidan Yu, at
-[asy22@duke.edu](mailto:asy22@duke.edu).
+reported to the maintainer, Aidan Yu, at [asy22@duke.edu](mailto:asy22@duke.edu).
+Other questions about this project belong in its
+[GitHub issue tracker](https://github.com/AidanSYu/openrocket-plus/issues).
 All complaints will be reviewed and investigated promptly and fairly.
 
 All community leaders are obligated to respect the privacy and security of the

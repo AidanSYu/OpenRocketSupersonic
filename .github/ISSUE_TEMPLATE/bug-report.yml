@@ -48,7 +48,7 @@ body:
   attributes:
     label: OpenRocket Plus version
     description: In what version(s) of OpenRocket Plus does this bug happen?
-    placeholder: 1.0.0-beta.1, release-fixes...
+    placeholder: 1.0.0-beta.1, unstable...
   validations:
     required: true
 - type: dropdown

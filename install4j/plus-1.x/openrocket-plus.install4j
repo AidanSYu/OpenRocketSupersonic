@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <install4j version="12.0.3" transformSequenceNumber="12">
   <directoryPresets config="../../../remote/Windows-ork-Preview/src/OrkThumbnailHandler/bin/x64" />
-  <application name="OpenRocket Plus" applicationId="6672-6971-7263-4660" mediaDir="media" mediaFilePattern="${compiler:sys.shortName}_${compiler:sys.platform}" shortName="OpenRocketPlus" publisher="OpenRocket Plus" publisherWeb="https://github.com/AidanSYu/openrocketsupersonic" version="1.0.0-beta.1" allPathsRelative="true" convertDotsToUnderscores="false" macVolumeId="7c8778d7f1c97a20" javaMinVersion="17" javaMaxVersion="17" jdkMode="jdk" jdkName="JDK 17.0">
+  <application name="OpenRocket Plus" applicationId="6672-6971-7263-4660" mediaDir="media" mediaFilePattern="${compiler:sys.shortName}_${compiler:sys.platform}" shortName="OpenRocketPlus" publisher="OpenRocket Plus" publisherWeb="https://github.com/AidanSYu/openrocket-plus" version="1.0.0-beta.1" allPathsRelative="true" convertDotsToUnderscores="false" macVolumeId="7c8778d7f1c97a20" javaMinVersion="17" javaMaxVersion="17" jdkMode="jdk" jdkName="JDK 17.0">
     <variables>
       <variable name="ISSUER_ID" value="" hidden="true" />
       <variable name="KEY_ID" value="" hidden="true" />
@@ -37,7 +37,7 @@
   <launchers>
     <launcher name="OpenRocket Plus" id="59" customMacBundleIdentifier="true" macBundleIdentifier="io.github.aidansyu.openrocketplus" icnsFile="../../swing/build/resources/main/pix/icon/macos-squircle.icns">
       <executable name="OpenRocketPlus" iconSet="true" iconFile="../../swing/build/resources/main/pix/icon/icon-windows.ico" executableDir="." executableMode="gui">
-        <versionInfo include="true" fileDescription="OpenRocket Plus model rocket flight-trajectory simulator (based on OpenRocket)." legalCopyright="Copyright 2007-2026 Sampo Niskanen and others; OpenRocket Plus changes Aidan Yu. GPLv3." internalName="${compiler:sys.shortName} ${compiler:sys.version}" />
+        <versionInfo include="true" fileDescription="OpenRocket Plus model rocket flight-trajectory simulator (based on OpenRocket)." legalCopyright="Copyright 2007-2026 Sampo Niskanen and others; OpenRocket Plus changes Copyright 2026 Aidan Yu. GPLv3." internalName="${compiler:sys.shortName} ${compiler:sys.version}" />
       </executable>
       <splashScreen show="true" width="662" height="336" bitmapFile="../../swing/build/resources/main/pix/splashscreen.png">
         <text>

@@ -9,8 +9,8 @@ authors:
   affiliation: "Duke University, Department of Mechanical Engineering and Materials Science"
 version: "1.0.0-beta.1"
 license: GPL-3.0-or-later
-repository-code: "https://github.com/AidanSYu/openrocketsupersonic"
-url: "https://github.com/AidanSYu/openrocketsupersonic"
+repository-code: "https://github.com/AidanSYu/openrocket-plus"
+url: "https://github.com/AidanSYu/openrocket-plus"
 references:
 - type: software
   title: "OpenRocket"
@@ -18,8 +18,8 @@ references:
   - family-names: "Niskanen"
     given-names: "Sampo"
   - name: "The OpenRocket contributors"
-  version: "15.03"
-  date-released: 2015-03-28
+  version: "24.12"
+  date-released: 2025-07-27
   url: "https://openrocket.info/"
   repository-code: "https://github.com/openrocket/openrocket"
   license: GPL-3.0-or-later
