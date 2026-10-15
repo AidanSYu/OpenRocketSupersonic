@@ -2,6 +2,9 @@
 
 !! NOTE: This HTML formatting is required for the welcome info dialog.
 Always encapsulate each release with a <div> tag and the correct id.
+The welcome dialog shows the section whose id equals build.version exactly. OpenRocket Plus
+sections use the bare version (e.g. "1.0.0"); the inherited upstream OpenRocket sections are
+prefixed "openrocket-" so that they can never match an OpenRocket Plus version.
 
 -->
 
@@ -25,15 +28,17 @@ First pre-release of OpenRocket Plus, a fork of the OpenRocket development branc
 * **Side-by-side installation**: OpenRocket Plus uses its own preferences, user data directory and update channel, and does not take over the .ork file association, so it can be installed next to upstream OpenRocket. Designs are saved in the same .ork format.
 
 ### KNOWN ISSUES
-* This is a beta. On the 24-flight benchmark the mean apogee error is 5.46% (RASAero II: 5.55%), with 87.5% of flights within 10%; the supersonic flights still tend to fly high (A-601 Kinsel +13%, Qu8k +10%). The MESOS two-stage benchmark flight is within 2%, and the historical sounding rockets average 4.7%, but some records are still far off (blunt-nose Arcas +40%, HEROS 3 -18%). Check results against other tools before relying on them.
-* A RASAero II .CDX1 file now flies in the launch-site atmosphere it defines (the file's temperature, and the standard-day pressure at the site elevation, or the file's sea-level-reduced pressure), as RASAero II does. Earlier builds used the application's atmosphere settings for imported files.
-* Pitch and yaw damping are now taken about the CG. A separated stage or pod set that is unstable on its own diverges after separation; if it tumbles while its motor still has thrust, it is simulated as tumbling with the warning "Stage began to tumble under thrust" instead of aborting the simulation. The bundled example "Pods--powered with recovery deployment" shows this.
+* This is a beta. On the 24-flight benchmark the mean apogee error is 5.45% (RASAero II: 5.55%), with 87.5% of flights within 10%; the supersonic flights still tend to fly high (A-601 Kinsel +13%, Qu8k +10%). The MESOS two-stage benchmark flight is within 2%, and the 12 scored historical solid-motor sounding flights average 4.7% (the 7-flight sounding set averages 17.3%), but some records are still far off (blunt-nose Arcas +40%, HEROS 3 -18%). Check results against other tools before relying on them.
+
+### NOTES
+* A RASAero II .CDX1 file flies in the launch-site atmosphere it defines (the file's temperature, and the standard-day pressure at the site elevation, or the file's sea-level-reduced pressure), as RASAero II does.
+* Pitch and yaw damping are taken about the CG. A separated stage or pod set that is unstable on its own diverges after separation; if it tumbles while its motor still has thrust, it is simulated as tumbling with the warning "Stage began to tumble under thrust" instead of aborting the simulation. The bundled example "Pods--powered with recovery deployment" shows this.
 
 The upstream OpenRocket release notes below describe the features this build inherits.
 
 </div>
 
-<div id="24.12">
+<div id="openrocket-24.12">
 
 OpenRocket 24.12 (2025-07-27)
 -------------------------------------
@@ -191,7 +196,7 @@ _...and countless additional fixes and tweaks._
 
 </div>
 
-<div id="23.09">
+<div id="openrocket-23.09">
 
 OpenRocket 23.09 (2023-11-16)
 ------------------------
@@ -276,7 +281,7 @@ You can find a visual overview of what's new for this release on [our website](h
 ...along with numerous other minor fixes and enhancements.
 </div>
 
-<div id="22.02">
+<div id="openrocket-22.02">
 
 OpenRocket 22.02 (2023-02-08)
 ------------------------
@@ -355,7 +360,7 @@ _...plus about a billion bug fixes and so much more._
 Huge thanks to all the users who gave us feedback throughout the public beta period and helped us get to our first release in eight years!
 </div>
 
-<div id="22.02.RC.01">
+<div id="openrocket-22.02.RC.01">
 
 OpenRocket 22.02.RC.01 (2023-01-27)
 ------------------------
@@ -403,7 +408,7 @@ OpenRocket 22.02.RC.01 (2023-01-27)
 </div>
  
 
-<div id="22.02.beta.05">
+<div id="openrocket-22.02.beta.05">
 
 OpenRocket 22.02.beta.05 (2022-09-28)
 ------------------------
@@ -472,7 +477,7 @@ OpenRocket 22.02.beta.05 (2022-09-28)
 
 </div>
 
-<div id="22.02.beta.04">
+<div id="openrocket-22.02.beta.04">
 
 OpenRocket 22.02.beta.04 (2022-06-17)
 ------------------------
@@ -512,7 +517,7 @@ However, the JAR file will still allow Java 11 *or* 17, so if you want to keep e
 
 </div>
 
-<div id="22.02.beta.03">
+<div id="openrocket-22.02.beta.03">
 
 OpenRocket 22.02.beta.03 (2022-05-18)
 ------------------------
@@ -544,7 +549,7 @@ OpenRocket 22.02.beta.03 (2022-05-18)
 
 </div>
 
-<div id="22.02.beta.02">
+<div id="openrocket-22.02.beta.02">
 
 OpenRocket 22.02.beta.02 (2022-03-26)
 ------------------------
@@ -578,7 +583,7 @@ NOTE: Tube fin simulation is currently broken, and will be fixed in a future bet
 
 </div>
 
-<div id="22.02.beta.01">
+<div id="openrocket-22.02.beta.01">
 
 OpenRocket 22.02.beta.01 (2022-02-25)
 ------------------------
@@ -659,7 +664,7 @@ OpenRocket 22.02.beta.01 (2022-02-25)
 
 </div>
 
-<div id="15.03">
+<div id="openrocket-15.03">
 
 OpenRocket 15.03 (2015-03-28)
 -----------------------------
@@ -682,7 +687,7 @@ Bug Fixes
     
 </div>
 
-<div id="14.11">
+<div id="openrocket-14.11">
 
 OpenRocket 14.11 (2014-11-02)
 -----------------------------
@@ -697,7 +702,7 @@ Bug Fixes
 
 </div>
 
-<div id="14.06">
+<div id="openrocket-14.06">
 
 OpenRocket 14.06 (2014-06-25)
 -----------------------------
@@ -714,7 +719,7 @@ Bug Fixes
 
 </div>
 
-<div id="14.05">
+<div id="openrocket-14.05">
 
 OpenRocket 14.05 (2014-05-21)
 -----------------------------
@@ -732,7 +737,7 @@ Bug Fixes
 
 </div>
 
-<div id="14.03">
+<div id="openrocket-14.03">
 
 OpenRocket 14.03 (2014-03-20)
 -----------------------------
@@ -748,7 +753,7 @@ Bug Fixes
 
 </div>
 
-<div id="13.11.2">
+<div id="openrocket-13.11.2">
 
 OpenRocket 13.11.2 (2014-01-01)
 -------------------------------
@@ -762,7 +767,7 @@ Bug Fixes
 
 </div>
 
-<div id="13.11.1">
+<div id="openrocket-13.11.1">
 
 OpenRocket 13.11.1 (2013-11-15)
 -------------------------------
@@ -777,7 +782,7 @@ Bug Fixes
 
 </div>
 
-<div id="13.11">
+<div id="openrocket-13.11">
 
 OpenRocket 13.11  (2013-11-08)
 ------------------------------
@@ -795,7 +800,7 @@ Bug Fixes
 
 </div>
 
-<div id="13.09.1">
+<div id="openrocket-13.09.1">
 
 OpenRocket 13.09.1 (2013-10-05)
 -------------------------------
@@ -806,7 +811,7 @@ reloads.
 
 </div>
 
-<div id="13.09">
+<div id="openrocket-13.09">
 
 OpenRocket 13.09 (2013-09-08)
 -----------------------------
@@ -816,7 +821,7 @@ libraries, and separates simulation edit and plot dialogs.
 
 </div>
 
-<div id="13.05">
+<div id="openrocket-13.05">
 
 OpenRocket 13.05 (2013-05-04)
 -----------------------------
@@ -846,7 +851,7 @@ New Features
 
 </div>
 
-<div id="12.09.1">
+<div id="openrocket-12.09.1">
 
 OpenRocket 12.09.1 (2012-06-28)
 -------------------------------
@@ -857,7 +862,7 @@ the possiblity to automatically open the latest design file on startup
 
 </div>
 
-<div id="12.09">
+<div id="openrocket-12.09">
 
 OpenRocket 12.09  (2012-09-16)
 ------------------------------
@@ -879,7 +884,7 @@ Numerous new features by many contributors
 
 </div>
 
-<div id="12.03">
+<div id="openrocket-12.03">
 
 OpenRocket 12.03  (2012-03-17)
 ------------------------------
@@ -901,7 +906,7 @@ Ruland.
 
 </div>
 
-<div id="1.1.9">
+<div id="openrocket-1.1.9">
 
 OpenRocket 1.1.9  (2011-11-24)
 ------------------------------
@@ -914,7 +919,7 @@ It also contains some usability features and bug fixes.
 
 </div>
 
-<div id="1.1.8">
+<div id="openrocket-1.1.8">
 
 OpenRocket 1.1.8  (2011-08-25)
 ------------------------------
@@ -925,7 +930,7 @@ OpenRocket on Java 7.
 
 </div>
 
-<div id="1.1.7">
+<div id="openrocket-1.1.7">
 
 OpenRocket 1.1.7  (2011-08-12)
 ------------------------------
@@ -936,7 +941,7 @@ results with a grain of salt.
 
 </div>
 
-<div id="1.1.6">
+<div id="openrocket-1.1.6">
 
 OpenRocket 1.1.6  (2011-07-22)
 ------------------------------
@@ -948,7 +953,7 @@ and numerous bug fixes.
 
 </div>
 
-<div id="1.1.5">
+<div id="openrocket-1.1.5">
 
 OpenRocket 1.1.5  (2011-06-10)
 ------------------------------
@@ -959,7 +964,7 @@ bug-prone.
 
 </div>
 
-<div id="1.1.4">
+<div id="openrocket-1.1.4">
 
 OpenRocket 1.1.4  (2011-03-05)
 ------------------------------
@@ -968,7 +973,7 @@ Initial printing support by Doug Pedrick, and various bug fixes.
 
 </div>
 
-<div id="1.1.3">
+<div id="openrocket-1.1.3">
 
 OpenRocket 1.1.3  (2010-10-06)
 ------------------------------
@@ -978,7 +983,7 @@ severe bug in the undo system.
 
 </div>
 
-<div id="1.1.2">
+<div id="openrocket-1.1.2">
 
 OpenRocket 1.1.2  (2010-09-07)
 ------------------------------
@@ -987,7 +992,7 @@ Fixes a severe bug that prevented adding stages to rockets.
 
 </div>
 
-<div id="1.1.1">
+<div id="openrocket-1.1.1">
 
 OpenRocket 1.1.1  (2010-09-03)
 ------------------------------
@@ -999,7 +1004,7 @@ Old simulation listeners are incompatible with this release.
 
 </div>
 
-<div id="1.1.0">
+<div id="openrocket-1.1.0">
 
 OpenRocket 1.1.0  (2010-03-21)
 ------------------------------
@@ -1009,7 +1014,7 @@ Doug Pedrick.
 
 </div>
 
-<div id="1.0.0">
+<div id="openrocket-1.0.0">
 
 OpenRocket 1.0.0  (2010-03-10)
 ------------------------------
@@ -1019,7 +1024,7 @@ a few more bugs.
 
 </div>
 
-<div id="0.9.6">
+<div id="openrocket-0.9.6">
 
 OpenRocket 0.9.6  (2010-02-17)
 ------------------------------
@@ -1030,7 +1035,7 @@ numerous bugs.
 
 </div>
 
-<div id="0.9.5">
+<div id="openrocket-0.9.5">
 
 OpenRocket 0.9.5  (2009-11-28)
 ------------------------------
@@ -1040,7 +1045,7 @@ centering ring on the same body tube.  Other minor improvements.
 
 </div>
 
-<div id="0.9.4">
+<div id="openrocket-0.9.4">
 
 OpenRocket 0.9.4  (2009-11-24)
 ------------------------------
@@ -1051,7 +1056,7 @@ numerous of the most commonly occurring bugs.
 
 </div>
 
-<div id="0.9.3">
+<div id="openrocket-0.9.3">
 
 OpenRocket 0.9.3  (2009-09-01)
 ------------------------------
@@ -1062,7 +1067,7 @@ inner tubes and automated bug reporting.
 
 </div>
 
-<div id="0.9.2">
+<div id="openrocket-0.9.2">
 
 OpenRocket 0.9.2  (2009-07-13)
 ------------------------------
@@ -1073,7 +1078,7 @@ open/save.
 
 </div>
 
-<div id="0.9.1">
+<div id="openrocket-0.9.1">
 
 OpenRocket 0.9.1  (2009-06-09)
 ------------------------------
@@ -1083,7 +1088,7 @@ of simulations.
 
 </div>
 
-<div id="0.9.0">
+<div id="openrocket-0.9.0">
 
 OpenRocket 0.9.0  (2009-05-24)
 ------------------------------
