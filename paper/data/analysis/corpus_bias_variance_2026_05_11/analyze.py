@@ -9,11 +9,14 @@ Reproducibly produces all artifacts in this directory:
 - error_vs_mach.png
 - corpus_bias_variance_summary.md
 
-Source: rocket-flight-database/flight_comparison.csv (25 flights).
+Source: flight_comparison.csv from the separate AidanSYu/rocket-flight-database repository.
+Pass --source-csv /path/to/flight_comparison.csv; use the matching historical
+25-flight snapshot to reproduce the archived results.
 """
 
 from __future__ import annotations
 
+import argparse
 import math
 from pathlib import Path
 
@@ -28,8 +31,6 @@ from scipy import stats
 # ---------------------------------------------------------------------------
 
 HERE = Path(__file__).resolve().parent
-REPO_ROOT = HERE.parents[3]
-SOURCE_CSV = REPO_ROOT / "rocket-flight-database" / "flight_comparison.csv"
 
 # Mach band definitions (right-inclusive upper edges, left-inclusive except subsonic which is open)
 REGIMES = [
@@ -78,8 +79,8 @@ REGIME_LINE_COLOR = "#666666"
 # Data loading & enrichment
 # ---------------------------------------------------------------------------
 
-def load_corpus() -> pd.DataFrame:
-    df = pd.read_csv(SOURCE_CSV)
+def load_corpus(source_csv: Path) -> pd.DataFrame:
+    df = pd.read_csv(source_csv)
     # Recompute signed errors from the full-precision apogee columns so that
     # results do not inherit the 1-decimal rounding stored in the published
     # err_*_pct columns. The apogee columns are the single source of truth:
@@ -766,7 +767,8 @@ def write_summary(
     md = []
     md.append(f"# Corpus Bias-Variance Analysis — {n_total}-flight Validation Corpus")
     md.append("")
-    md.append("**Source:** `rocket-flight-database/flight_comparison.csv`  ")
+    md.append("**Source:** `flight_comparison.csv` from the separate "
+              "[Rocket Flight Database](https://github.com/AidanSYu/rocket-flight-database).  ")
     md.append("**Generated:** 2026-05-11  ")
     md.append(f"**Mach span:** {span_str} (peak)  ")
     md.append(f"**N flights:** {n_total} total — OpenRocket Plus n={s_orp['n']}, RASAero II n={s_ras['n']}")
@@ -966,8 +968,8 @@ def write_summary(
     md.append("- `paired_test_summary.csv`")
     md.append("- `corpus_bias_variance_summary.md` (this file)")
     md.append("")
-    md.append("Run `python analyze.py` from this directory to regenerate all artifacts from "
-              "the canonical `flight_comparison.csv`.")
+    md.append("Run `python analyze.py --source-csv /path/to/flight_comparison.csv` "
+              "with the matching historical database snapshot to regenerate these artifacts.")
     md.append("")
 
     out_path.write_text("\n".join(md), encoding="utf-8")
@@ -978,7 +980,13 @@ def write_summary(
 # ---------------------------------------------------------------------------
 
 def main() -> None:
-    df = load_corpus()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-csv", type=Path, required=True,
+                        help="Path to the external Rocket Flight Database comparison CSV")
+    args = parser.parse_args()
+    if not args.source_csv.is_file():
+        parser.error(f"CSV not found: {args.source_csv}")
+    df = load_corpus(args.source_csv)
 
     # 1. Per-regime breakdown
     regime_df = build_regime_table(df)

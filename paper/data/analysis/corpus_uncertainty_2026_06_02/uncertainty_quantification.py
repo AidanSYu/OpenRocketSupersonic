@@ -17,10 +17,14 @@ Outputs (this directory):
   - uncertainty_summary.md       : human-readable memo with pull quotes
   - bootstrap_distributions.png  : bootstrap sampling distributions
 
-Reproducible: fixed RNG seed. Run: python uncertainty_quantification.py
+Reproducible: fixed RNG seed. Run:
+python uncertainty_quantification.py --source-csv /path/to/flight_comparison.csv
+Use the matching historical 25-flight snapshot from the separate
+AidanSYu/rocket-flight-database repository to reproduce the archived results.
 """
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import numpy as np
@@ -31,8 +35,6 @@ import matplotlib as mpl
 import matplotlib.pyplot as plt
 
 HERE = Path(__file__).resolve().parent
-REPO_ROOT = HERE.parents[3]
-SOURCE_CSV = REPO_ROOT / "rocket-flight-database" / "flight_comparison.csv"
 
 N_BOOT = 20000
 SEED = 0x51A7EA  # same seed family as the SimVReal benchmark, for traceability
@@ -70,7 +72,13 @@ def within(frac):
 
 
 def main():
-    df = pd.read_csv(SOURCE_CSV)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--source-csv", type=Path, required=True,
+                        help="Path to the external Rocket Flight Database comparison CSV")
+    args = parser.parse_args()
+    if not args.source_csv.is_file():
+        parser.error(f"CSV not found: {args.source_csv}")
+    df = pd.read_csv(args.source_csv)
     # Recompute signed errors from the full-precision apogee columns (the published
     # err_*_pct columns are stored rounded to 1 decimal). Single source of truth.
     df["err_thiswork_pct"] = (df["apogee_thiswork_ft"] - df["apogee_real_ft"]) / df["apogee_real_ft"] * 100.0
@@ -150,7 +158,8 @@ def main():
     md.append(f"# Corpus uncertainty quantification ({n_orp}-flight) — 2026-06-02")
     md.append("")
     md.append(f"Non-parametric percentile bootstrap ({N_BOOT} resamples, seed 0x51A7EA) on "
-              "the reconstructed `rocket-flight-database/flight_comparison.csv`. Bootstrap is "
+              "the external [Rocket Flight Database](https://github.com/AidanSYu/rocket-flight-database) "
+              "`flight_comparison.csv`. Bootstrap is "
               "used because the ORP signed-error distribution fails Shapiro-Wilk (p=0.028, "
               "platykurtic), making normal-theory intervals anti-conservative.")
     md.append("")

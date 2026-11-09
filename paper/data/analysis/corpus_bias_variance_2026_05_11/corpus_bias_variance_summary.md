@@ -1,6 +1,6 @@
 # Corpus Bias-Variance Analysis — 25-flight Validation Corpus
 
-**Source:** `rocket-flight-database/flight_comparison.csv`  
+**Source:** `flight_comparison.csv` from the separate [Rocket Flight Database](https://github.com/AidanSYu/rocket-flight-database).
 **Generated:** 2026-05-11  
 **Mach span:** 0.54–4.33 (peak)  
 **N flights:** 25 total — OpenRocket Plus n=25, RASAero II n=25
@@ -112,4 +112,4 @@ The shaded bands mark ±5% and ±10% error envelopes; the dotted vertical lines 
 - `paired_test_summary.csv`
 - `corpus_bias_variance_summary.md` (this file)
 
-Run `python analyze.py` from this directory to regenerate all artifacts from the canonical `flight_comparison.csv`.
+Run `python analyze.py --source-csv /path/to/flight_comparison.csv` with the matching historical 25-flight database snapshot to regenerate these archived artifacts. These results describe an earlier model, not current OpenRocket Plus accuracy.

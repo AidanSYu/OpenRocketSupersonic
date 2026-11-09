@@ -1,6 +1,8 @@
 # Corpus uncertainty quantification (25-flight) — 2026-06-02
 
-Non-parametric percentile bootstrap (20000 resamples, seed 0x51A7EA) on the reconstructed `rocket-flight-database/flight_comparison.csv`. Bootstrap is used because the ORP signed-error distribution fails Shapiro-Wilk (p=0.028, platykurtic), making normal-theory intervals anti-conservative.
+Non-parametric percentile bootstrap (20000 resamples, seed 0x51A7EA) on `flight_comparison.csv` from the separate [Rocket Flight Database](https://github.com/AidanSYu/rocket-flight-database). Bootstrap is used because the ORP signed-error distribution fails Shapiro-Wilk (p=0.028, platykurtic), making normal-theory intervals anti-conservative.
+
+To reproduce these archived results, run `python uncertainty_quantification.py --source-csv /path/to/flight_comparison.csv` with the matching historical 25-flight database snapshot. These results describe an earlier model, not current OpenRocket Plus accuracy.
 
 ## 95% bootstrap CIs on headline statistics (ORP, n=25)
 

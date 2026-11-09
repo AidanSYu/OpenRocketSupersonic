@@ -131,6 +131,9 @@ docs/build
 # redistributed; tests find a local copy through ORP_VALIDATION_DATA (README, "Validation data").
 /simvreal/
 
+# The Rocket Flight Database is maintained in its own repository.
+/rocket-flight-database/
+
 # Manuscripts, letters and internal notes live in a separate private repository
 /paper/*.pdf
 /paper/1_research_jsr/

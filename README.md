@@ -68,6 +68,10 @@ before relying on them.
 
 ### Validation data
 
+The [Rocket Flight Database](https://github.com/AidanSYu/rocket-flight-database) is maintained in a
+separate repository. Its published tables are not vendored here; this repository keeps the inputs and
+results specific to OpenRocket Plus validation.
+
 The flight benchmarks fly third-party files that this repository does not redistribute: the RASAero II rocket
 files (`.CDX1`, and original-RASAero `.alx1`) written by other people for the SimVReal flights and the MESOS
 flight, the motor files they reference (an aggregated RASP `rasp.eng` and two KIP motor files), and the
