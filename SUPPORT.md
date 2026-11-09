@@ -3,7 +3,7 @@
 OpenRocket Plus is a fork of OpenRocket with supersonic and hypersonic aerodynamics.
 
 * Report bugs and ask questions about OpenRocket Plus in the
-  [issue tracker](https://github.com/AidanSYu/OpenRocket-Plus/issues). Please do not report
+  [issue tracker](https://github.com/AidanSYu/OpenRocketPlus/issues). Please do not report
   OpenRocket Plus problems to the upstream OpenRocket project.
 * For anything that does not belong in a public issue, contact the maintainer, Aidan Yu, at
   [asy22@duke.edu](mailto:asy22@duke.edu).

@@ -16,19 +16,19 @@ Release Notes
 
 </div>
 
-<div id="1.0.0-beta.1">
+<div id="1.0.0">
 
-OpenRocket Plus 1.0.0-beta.1
+OpenRocket Plus 1.0.0 (2026-11-09)
 -------------------------------------
 
-First pre-release of OpenRocket Plus, a fork of the OpenRocket development branch (after 24.12) with supersonic and hypersonic aerodynamic models. It is not an official OpenRocket release. Based on OpenRocket (openrocket.info), GPLv3.
+First release of OpenRocket Plus, a fork of the OpenRocket development branch (after 24.12) with supersonic and hypersonic aerodynamic models. It is not an official OpenRocket release. Based on OpenRocket (openrocket.info), GPLv3.
 
 ### HIGHLIGHTS
 * **Supersonic and hypersonic aerodynamics**: shock-expansion and Taylor-Maccoll nose wave drag, modified Newtonian theory at high Mach, compressible skin friction, supersonic base and fin drag, and supersonic stability corrections. See SUPERSONIC_MODELING.md for the models and their references.
 * **Side-by-side installation**: OpenRocket Plus uses its own preferences, user data directory and update channel, and does not take over the .ork file association, so it can be installed next to upstream OpenRocket. Designs are saved in the same .ork format.
 
 ### KNOWN ISSUES
-* This is a beta. No model constant is fitted to the flight benchmark. On the 24-flight benchmark the mean apogee error is 5.92% (RASAero II: 5.55%), with 83.3% of flights within 10%; subsonic flights are unbiased, but supersonic flights fly high (+7.8% on average; A-601 Kinsel +26%, Qu8k +10%). The MESOS two-stage benchmark flight is within 3.2%, and the 12 scored historical solid-motor sounding flights average 7.1% (the 7-flight sounding set averages 16.8%), but some records are still far off (blunt-nose Arcas +40%, HEROS 3 -17%). Check results against other tools before relying on them.
+* No model constant is fitted to the flight benchmark. On the 24-flight benchmark the mean apogee error is 5.92% (RASAero II: 5.55%), with 83.3% of flights within 10%; subsonic flights are unbiased, but supersonic flights fly high (+7.8% on average; A-601 Kinsel +26%, Qu8k +10%). The MESOS two-stage benchmark flight is within 3.2%, and the 12 scored historical solid-motor sounding flights average 7.1% (the 7-flight sounding set averages 16.8%), but some records are still far off (blunt-nose Arcas +40%, HEROS 3 -17%). Check results against other tools before relying on them.
 
 ### NOTES
 * Validation: every comparison with wind-tunnel, range and flight data is generated from the test run into docs/validation/README.md, with its gate and whether the data are independent of the model or were used to fit a constant. Base-drag and friction constants that earlier builds sized on the flight benchmark are switched off; cross-validation showed they did not improve out-of-sample accuracy.

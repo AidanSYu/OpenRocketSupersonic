@@ -41,9 +41,9 @@ public class WelcomeInfoTest extends BaseTestCase {
 	 */
 	@Test
 	public void testPlusVersionsSelectPlusSections() throws Exception {
-		String beta = WelcomeInfoRetriever.retrieveWelcomeInfo("1.0.0-beta.1");
-		assertNotNull(beta, "1.0.0-beta.1 must have release notes");
-		assertTrue(beta.contains("OpenRocket Plus 1.0.0-beta.1"), beta);
+		String release = WelcomeInfoRetriever.retrieveWelcomeInfo("1.0.0");
+		assertNotNull(release, "1.0.0 must have release notes");
+		assertTrue(release.contains("OpenRocket Plus 1.0.0"), release);
 
 		String[] plusVersions = { "1.0.0", "1.0.1", "1.1.0", "1.1.5", "1.1.9", "0.9.0", "0.9.6" };
 		for (String version : plusVersions) {

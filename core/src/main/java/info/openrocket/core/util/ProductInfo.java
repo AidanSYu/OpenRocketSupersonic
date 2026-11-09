@@ -41,7 +41,7 @@ public final class ProductInfo {
 	 * non-code copies: README.md, SUPPORT.md, CONTRIBUTING.md, CITATION.cff, snap/snapcraft.yaml and
 	 * install4j/plus-1.x (publisherWeb).
 	 */
-	public static final String GITHUB_REPOSITORY = "AidanSYu/OpenRocket-Plus";
+	public static final String GITHUB_REPOSITORY = "AidanSYu/OpenRocketPlus";
 
 	/** Project page of this distribution. */
 	public static final String PROJECT_URL = "https://github.com/" + GITHUB_REPOSITORY;

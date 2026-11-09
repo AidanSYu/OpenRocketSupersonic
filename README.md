@@ -8,7 +8,7 @@ sounding-rocket work, where upstream OpenRocket's subsonic Barrowman theory and 
 around Mach 2 to 3.6) stop being reliable.
 
 OpenRocket Plus is **not** an official OpenRocket release and is not endorsed by the OpenRocket project. Please
-report problems with this fork [here](https://github.com/AidanSYu/OpenRocket-Plus/issues), not to the
+report problems with this fork [here](https://github.com/AidanSYu/OpenRocketPlus/issues), not to the
 upstream developers.
 
 ## How it differs from OpenRocket
@@ -35,8 +35,8 @@ from upstream OpenRocket. Designs open in both applications.
 
 ## Validation status
 
-The models are validated against flight data and published wind-tunnel and range data. **This is a beta.** At the last
-full run (2026-11-09):
+The models are validated against flight data and published wind-tunnel and range data. At the last full run for
+version 1.0.0 (2026-11-09):
 
 - **No constant of the model is fitted to the flight benchmark.** Constants that earlier versions sized on these
   flights are off by default: refitted inside cross-validation they did not improve the out-of-sample error.

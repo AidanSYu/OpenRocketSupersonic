@@ -18,7 +18,7 @@ affiliations:
 date: 9 November 2026
 bibliography: paper.bib
 license: GPL-3.0
-repository-code: 'https://github.com/AidanSYu/OpenRocket-Plus'
+repository-code: 'https://github.com/AidanSYu/OpenRocketPlus'
 ---
 
 # Summary
