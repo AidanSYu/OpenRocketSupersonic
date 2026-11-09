@@ -374,14 +374,14 @@ Fins whose trailing edge lies at the base change the wake recompression:
 ```
 F_finned = 1 + K finFactor(N) spanFactor machFactor(M)
 ```
-- K = 0.55 (`FINNED_BASE_K`, the ~50% augmentation of the 4-fin Basic Finner at M 2, ADA636861); rounded fins 1.00 (0.70 with an expanding fin-can sleeve), handed back to 0.55 by a smoothstep over M 1.2-1.4; 4+ fins on an expanding sleeve 1.35.
-- finFactor = (1 - exp(-N/1.4)) normalised to 1 at N = 4, capped at 1.25.
+- K = 0.55 (`FINNED_BASE_K`, the ~50% augmentation of the 4-fin Basic Finner at M 2, ADA636861; the Basic Finner drag row of the validation table is therefore in-sample).
+- finFactor = N/4, capped at 1.5.
 - spanFactor = clamp(span/R, 0.3, 1).
-- machFactor: 0 below M 0.2, linear to 0.30 at M 0.8, linear to 1 at M 1.3, 1 to M 3, then 3/M (a larger subsonic ramp for rounded fins).
+- machFactor: 0 up to M 1.3 (Hart: fins lower the subsonic base drag), smoothstep to 1 at M 1.5 (Spahr & Dickey: they raise it there), 1 to M 3, then 3/M.
 
-CD is continuous but has slope kinks at M 0.8, 1.3 and 3. Except K = 0.55, these constants were sized against SimVReal (they are behind the corpus-sized switches of [Model switches](#model-switches)).
+The corpus-sized variants (a subsonic ramp to 0.30 at M 0.8, rounded-fin scale 1.00 and ramp, 1.35 for 4+ fins on an expanding sleeve, the saturating fin-count factor) are off by default since 2026-11 ([Model switches](#model-switches), [Cross-validation](#cross-validation-of-the-corpus-sized-constants)).
 
-**External evidence.** Hart's free flights of the same body with and without four fins (NACA RM L52E06, Figs. 7-8) show the fins *lowering* the base drag from M 0.7 to 1.3 (finned/finless 0.77 subsonic, 0.88-0.90 at M 1.05-1.1); Hoerner (1965) p. 16-11 gives about ±10%, either sign, for straight bodies; Spahr & Dickey (NACA TN 2360) measured fins raising base suction at M 1.5 and 2.0, where the augmentation is kept. The model gives Hart's rounded case 1.85-1.99 and his square case 1.17-1.41. The Basic Finner anchor was also set while that vehicle's blunt fin trailing edges were modelled as sharp, so it partly double-counts their base drag now that they are charged (Section 7j).
+**External evidence.** Hart's free flights of the same body with and without four fins (NACA RM L52E06, Figs. 7-8) show the fins *lowering* the base drag from M 0.7 to 1.3 (finned/finless 0.77 subsonic, 0.88-0.90 at M 1.05-1.1); Hoerner (1965) p. 16-11 gives about ±10%, either sign, for straight bodies; Spahr & Dickey (NACA TN 2360) measured fins raising base suction at M 1.5 and 2.0, where the augmentation is kept. With the corpus-sized variants on, the model gave Hart's rounded case 1.85-1.99 and his square case 1.17-1.41; by default it gives 1 below M 1.3. The Basic Finner anchor was also set while that vehicle's blunt fin trailing edges were modelled as sharp, so it partly double-counts their base drag now that they are charged (Section 7j).
 
 **Trailing-edge law (switch `finnedBaseTrailingEdgeLaw`, OFF).** A data-derived alternative for the supersonic increment: `-dCp_b = 0.87 theta_TE (n/4) cos^2(Lambda_TE) / (M^2 - 1)`, theta_TE the trailing-edge turning angle (2 t/c biconvex, atan(t/2 x3) for a bevel, the turn to the planar base pressure for a blunt edge), held at 0.2 rad. The 0.87 is a least-squares fit to Love, NACA RM L53C02 Fig. 33 (unswept circular-arc fins 0-10% thick, M 1.5-2.41, within 0.008), and the law reproduces the RM-10's swept fins (Fig. 34) within 0.006 and the Basic Finner drag at 8.3% unfitted (`FinnedBaseTrailingEdgeLawTest`). It takes over from the constant across M 1.3-1.5. It is off because it raises SimVReal MAE 5.49 → 6.38% (Kinsel +13.1 → +20.8%, Don't Debate This +2.5 → +10.9%, Qu8k +11.1 → +13.8%) and the Nike-Apache set by about 8 points: on fin-can rockets the constant and the sleeve scale stand in for drag the model does not otherwise carry.
 
@@ -440,9 +440,9 @@ The simulation integrates the skin temperature: every body component is a slab o
 
 #### 6c. Transition, form factor and the laminar-run haircut
 
-`laminarFraction()` uses the Michel transition Reynolds number `3e6 / (1 + 0.045 M^2)`. For non-perfect-finish rockets the laminar fraction is capped at 0.05 and friction is multiplied by `1 - 0.6 f_lam` (switch `laminarRunHaircut`, ON). Both numbers were chosen against SimVReal; upstream OpenRocket assumes a fully turbulent layer (Niskanen 2009, Sec. 3.4.1: a protrusion above the 0.05 mm critical height at 60 m/s trips it, Schlichting p. 348), reproduced exactly with the switch off (`CorpusSizedConstantSourcesTest`).
+`laminarFraction()` uses the Michel transition Reynolds number `3e6 / (1 + 0.045 M^2)`. Non-perfect-finish rockets are fully turbulent, as in upstream OpenRocket (Niskanen 2009, Sec. 3.4.1: a protrusion above the 0.05 mm critical height at 60 m/s trips the layer, Schlichting p. 348; `CorpusSizedConstantSourcesTest`). The corpus-sized laminar-run haircut, which capped the laminar fraction at 0.05 and multiplied friction by `1 - 0.6 f_lam`, is behind the switch `laminarRunHaircut` (OFF since 2026-11).
 
-Body friction is multiplied by Hoerner's streamlined-body form factor `1 + 1.5/(L/d)^1.5 + 7/(L/d)^3` (Hoerner 1965, Eq. 6-21) in place of upstream's `1 + 1/(2 L/R)`; L and d come from the overall body. For short, wide bodies this is much larger than upstream's factor (+93% body friction on the L/d ~ 1 "Base drag hack" example).
+Body friction is multiplied by Hoerner's streamlined-body form factor `1 + 1.5/(L/d)^1.5 + 7/(L/d)^3` (Hoerner 1965, Eq. 6-21) in place of upstream's `1 + 1/(2 L/R)`; L and d come from the overall body. For short, wide bodies this is much larger than upstream's factor (+99% body friction on the L/d ~ 1 "Base drag hack" example).
 
 #### 6d. Fin friction at the fin's own chord (switch `finFrictionAtMacReynolds`, ON)
 
@@ -777,34 +777,34 @@ Every field is written back on export (CDX1 → ORK → CDX1 round trip) and sav
 
 | Component term | Reason (allow-list) | Active from | Range over the parity cases |
 |---|---|---|---|
-| NoseCone / BodyTube / Transition CDfriction | Hoerner Eq. 6-21 body form factor; laminar-run haircut; Sutherland / ideal-gas Reynolds number | M 0 | -2.7% to -1.2% typical; +93% on the L/d ~ 1 "Base drag hack" rocket |
-| Trapezoid / Freeform / Elliptical FinSet CDfriction | Fin Cf and roughness cut-off at the fin's own chord (6d); Hoerner Eq. 8-12 junction drag, floored at 0; laminar haircut; Reynolds number | M 0 | +36% to +130% |
-| TubeFinSet CDfriction | Own-chord friction; laminar haircut; Reynolds number | M 0 | +45% |
+| NoseCone / BodyTube / Transition CDfriction | Hoerner Eq. 6-21 body form factor; Sutherland / ideal-gas Reynolds number | M 0 | +0.3% to +1% typical; +99% on the L/d ~ 1 "Base drag hack" rocket |
+| Trapezoid / Freeform / Elliptical FinSet CDfriction | Fin Cf and roughness cut-off at the fin's own chord (6d); Hoerner Eq. 8-12 junction drag, floored at 0; Reynolds number | M 0 | +49% to +137% |
+| TubeFinSet CDfriction | Own-chord friction; Reynolds number | M 0 | +50% |
 | LaunchLug / TubeFinSet CDpressure | Interior Darcy-Weisbach loss sees the new Reynolds number | M 0 | -0.1% to 0% |
 | RailButton CDpressure | Face immersed in the 1/7-power boundary layer (Hoerner p. 5-6 Eq. 9) instead of the linear-profile mean Mach; Reynolds number | M 0 | x4.6 to x21.7 |
-| BodyTube CDbase | Finned-base augmentation (5e) | M 0.2 | +2% to +98% |
-| Transition CDbase | Viswanath boattail factor (5d), times the finned-base augmentation above M 0.2 | M 0 | -33% to -23% |
-| Trapezoid / Freeform / Elliptical FinSet CDbase | Blunt trailing edge as a planar base (Hoerner Eq. 3-39, TN 3548; 7j) | M 0 | -19% to +161% |
+| BodyTube CDbase | Finned-base augmentation (5e); zero below M 1.3 by default | M 1.3 | 0% (identical to upstream subsonically) |
+| Transition CDbase | Viswanath boattail factor (5d) | M 0 | -33% |
+| Trapezoid / Freeform / Elliptical FinSet CDbase | Blunt trailing edge as a planar base (Hoerner Eq. 3-39, TN 3548; 7j) | M 0 | -13% to +94% |
 
 Resulting total CD at alpha = 0 (the same at every alpha, since no CN sin alpha term is added to CD):
 
 | Rocket | M 0.3 | M 0.8 |
 |---|---|---|
-| A simple model rocket | +14.1% | +27.6% |
-| Chute release | +20.4% | +35.8% |
-| Pods--airframes and winglets | +16.1% | +26.2% |
-| Three stage low power rocket | +22.5% | +22.1% |
-| Two stage high power rocket | +12.6% | +12.3% |
-| Clustered motors | +6.7% | +7.2% |
-| Parallel booster staging | +13.7% | +11.6% |
-| Simulation extensions | +8.4% | +9.1% |
-| Tube fin rocket | +4.1% | +3.6% |
-| Base drag hack (short-wide) | +34.3% | +40.0% |
-| prog: cone-cylinder, 4 square fins | +8.8% | +8.3% |
-| prog: ogive, 3 rounded fins | +18.1% | +29.7% |
-| prog: flare-step-boattail | 0.0% | -1.7% |
+| A simple model rocket | +10.8% | +6.8% |
+| Chute release | +16.1% | +11.7% |
+| Pods--airframes and winglets | +13.0% | +7.6% |
+| Three stage low power rocket | +22.1% | +12.8% |
+| Two stage high power rocket | +13.8% | +10.5% |
+| Clustered motors | +7.6% | +4.2% |
+| Parallel booster staging | +14.2% | +9.7% |
+| Simulation extensions | +9.9% | +6.2% |
+| Tube fin rocket | +5.3% | +4.7% |
+| Base drag hack (short-wide) | +21.7% | +8.7% |
+| prog: cone-cylinder, 4 square fins | +9.8% | +5.7% |
+| prog: ogive, 3 rounded fins | +13.4% | +7.0% |
+| prog: flare-step-boattail | +0.8% | -2.5% |
 
-The largest subsonic increases come from fin friction at the fin chord (6d), the finned-base augmentation (a corpus-sized term, 5e) and the planar fin base (7j), all largest on small model rockets with fins at the base.
+The largest subsonic increases come from fin friction at the fin chord (6d) and the planar fin base (7j), both largest on small model rockets with fins at the base. (Until 2026-11 the corpus-sized finned-base augmentation added up to +98% to the body base drag subsonically; it is off.)
 
 **Simulation-level differences that also act subsonically** (not covered by the parity table): power-on base drag during burn (5g), pressure thrust (15), linear pitch and yaw damping about the CG (10a), the gyroscopic term (10e), the forebody vortex side force above 20 deg alpha (10d), the Magnus heuristic, and the post-stall tumble criterion (15).
 
