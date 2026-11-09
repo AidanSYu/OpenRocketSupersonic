@@ -6,6 +6,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Map;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
@@ -165,7 +166,26 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 
 	// ============================================================
 	// 2. Finned base drag augmentation verification
+	//
+	// Production (2026-11): the generic augmentation 1 + 0.55 n(N) s M-factor, zero below M 1.3
+	// (Hart, NACA RM L52E06), with the fin-count factor N/4. The corpus-sized variants (subsonic
+	// ramp, rounded-fin scale and ramp, fin-can sleeve scale 1.35, fin-count saturation) are off;
+	// each test also checks that their switches still reproduce the values they were sized to.
 	// ============================================================
+
+	@AfterEach
+	void resetSwitches() {
+		AblationConfig.reset();
+	}
+
+	/** Switches every corpus-sized finned-base constant on, as production had them until 2026-11. */
+	private static void corpusSizedFinnedBase() {
+		AblationConfig.finnedBaseSubsonicAugmentation = true;
+		AblationConfig.finnedBaseRoundedFinScale = true;
+		AblationConfig.finnedBaseRoundedFinRamp = true;
+		AblationConfig.finnedBaseSleeveScale = true;
+		AblationConfig.finnedBaseFinCountSaturation = true;
+	}
 
 	@Test
 	void testKinselFinnedBaseAugmentationApplied() throws Exception {
@@ -181,19 +201,16 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		assertNotNull(finCanContexts, "Kinsel fin can not in instance map");
 		assertFalse(finCanContexts.isEmpty(), "Kinsel fin can has no instances");
 
-		// Test augmentation at supersonic Mach
+		// Production at M 2.4: 4 fins (N/4 = 1), span/radius > 1, Mach factor 1: 1 + 0.55 = 1.55.
 		double aug = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(
 				finCan, finCanContexts, imap, 2.4);
 		TestLog.printf("Kinsel Fin Can augmentation at M=2.4: %.4f%n", aug);
-		assertTrue(aug > 1.0, String.format(
-				"Kinsel fin can should have finned base augmentation > 1.0, got %.4f", aug));
+		assertEquals(1.55, aug, 1e-9, "Kinsel augmentation at M 2.4, production");
 
-		// Expected: 4 fins on an expanding fin-can sleeve, span/radius > 1,
-		// machFactor=1.0 at M=2.4. The sleeve-specific base scale is 1.35,
-		// preserving the global Basic Finner anchor while closing Kinsel's
-		// imported aft fin-can geometry.
-		assertEquals(2.35, aug, 0.05,
-				"Kinsel augmentation should be ~2.35 for 4 fins on an expanding sleeve at M=2.4");
+		// The corpus-sized sleeve scale 1.35 (sized on this flight) gives 2.35.
+		corpusSizedFinnedBase();
+		double sized = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(finCan, finCanContexts, imap, 2.4);
+		assertEquals(2.35, sized, 0.05, "Kinsel augmentation with the fin-can sleeve scale");
 	}
 
 	@Test
@@ -209,20 +226,19 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 		ArrayList<InstanceContext> bodyContexts = imap.get(body);
 		assertNotNull(bodyContexts, "Raven body not in instance map");
 
-		// Test at M=1.1 (Raven's peak Mach region)
+		// Test at M=1.1 (Raven's peak Mach region): production has no augmentation below M 1.3.
 		double aug = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(
 				body, bodyContexts, imap, 1.1);
 		TestLog.printf("Raven Body Tube augmentation at M=1.1: %.4f%n", aug);
+		assertEquals(1.0, aug, 1e-12, "Raven augmentation at M 1.1, production");
+		// Supersonic: 3 fins at N/4, Mach factor 1 at M 2.
+		double aug2 = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(body, bodyContexts, imap, 2.0);
+		assertTrue(aug2 > 1.0 && aug2 <= 1.55 + 1e-9, "Raven augmentation at M 2: " + aug2);
 
-		// Expected: Raven uses rounded fins near the aft base. The current
-		// model applies the rounded-fin subsonic/transonic ramp plus the
-		// saturating fin-count curve, so 3 fins produce nearly the 4-fin
-		// wake-disruption effect without changing the supersonic Basic Finner
-		// anchor.
-		assertTrue(aug > 1.0, String.format(
-				"Raven body tube should have finned base augmentation > 1.0, got %.4f", aug));
-		assertEquals(1.918, aug, 0.05,
-				"Raven augmentation should be ~1.92 for 3 rounded fins at M=1.1");
+		// The corpus-sized rounded-fin ramp and scale with fin-count saturation gave about 1.92.
+		corpusSizedFinnedBase();
+		double sized = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(body, bodyContexts, imap, 1.1);
+		assertEquals(1.918, sized, 0.05, "Raven augmentation with the rounded-fin constants at M 1.1");
 	}
 
 	@Test
@@ -243,11 +259,14 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 				body, bodyContexts, imap, 0.6);
 		TestLog.printf("EZI-65 Body Tube augmentation at M=0.6: %.4f%n", aug);
 
-		// Expected: 3 fins, machFactor at M=0.6 = 0.30 * (0.6-0.2)/0.6 = 0.20
-		// finFactor = 3/4 = 0.75, spanFactor = clamp(4.75/2.0, 0.3, 1.0) = 1.0
-		// aug = 1 + 0.55 * 0.75 * 1.0 * 0.20 = 1.0825
-		assertTrue(aug > 1.0, String.format(
-				"EZI-65 body tube should have finned base augmentation > 1.0, got %.4f", aug));
+		// Production: no augmentation below M 1.3.
+		assertEquals(1.0, aug, 1e-12, "EZI-65 augmentation at M 0.6, production");
+
+		// With the subsonic ramp (Mach factor 0.30 (0.6 - 0.2) / 0.6 = 0.20) and N/4 = 0.75:
+		// 1 + 0.55 * 0.75 * 1.0 * 0.20 = 1.0825.
+		AblationConfig.finnedBaseSubsonicAugmentation = true;
+		double sized = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(body, bodyContexts, imap, 0.6);
+		assertEquals(1.0825, sized, 1e-3, "EZI-65 augmentation with the subsonic ramp");
 	}
 
 	// ============================================================
@@ -324,9 +343,12 @@ public class BoattailFinCanGeometryReconciliationTest extends BaseTestCase {
 				body, imap.get(body), imap, 0.8);
 		TestLog.printf("CalIsp1 Body Tube augmentation at M=0.8: %.4f%n", aug);
 
-		// 4 fins, M=0.8: the four-fin low-subsonic wake ramp reaches
-		// machFactor=0.38, so augmentation is about 1.21.
-		assertTrue(aug > 1.0, "CalIsp1 should have augmentation > 1.0");
+		// Production: no augmentation below M 1.3.
+		assertEquals(1.0, aug, 1e-12, "CalIsp1 augmentation at M 0.8, production");
+		// With the subsonic ramp, 4 fins at M 0.8 (Mach factor 0.30): 1 + 0.55 * 0.30 = 1.165.
+		AblationConfig.finnedBaseSubsonicAugmentation = true;
+		double sized = BarrowmanDragCalculator.calculateFinnedBaseAugmentation(body, imap.get(body), imap, 0.8);
+		assertEquals(1.165, sized, 0.01, "CalIsp1 augmentation with the subsonic ramp");
 	}
 
 	// ============================================================

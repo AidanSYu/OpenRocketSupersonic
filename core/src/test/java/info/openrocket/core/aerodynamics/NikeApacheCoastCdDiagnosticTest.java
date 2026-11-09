@@ -32,6 +32,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRepo;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Diagnostic table (asserting only drag-breakdown invariants), plus a check of the low-altitude
@@ -291,6 +292,7 @@ public class NikeApacheCoastCdDiagnosticTest {
             conditions.setNozzleAreaRatio(0.0);
             double cd = new BarrowmanCalculator().getAerodynamicForces(config, conditions, new WarningSet()).getCD()
                     * toHandbookArea;
+            ValidationLedger.point("apache-coast-cd", "M " + mach, cd, HANDBOOK_CD_CASE1[i]);
             assertEquals(HANDBOOK_CD_CASE1[i], cd, 0.15 * HANDBOOK_CD_CASE1[i],
                     String.format(Locale.US, "Apache coast Cd at M %.2f, 8 km", mach));
         }

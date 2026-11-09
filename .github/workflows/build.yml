@@ -51,6 +51,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v5
       - name: Default test tier and check
         run: ./gradlew check
+      - name: Validation table matches the committed comparison points
+        run: |
+          python3 scripts/validation_table.py check
+          python3 scripts/validation_table.py verify
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v5

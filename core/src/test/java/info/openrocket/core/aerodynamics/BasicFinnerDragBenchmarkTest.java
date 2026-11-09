@@ -17,6 +17,7 @@ import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Benchmark: ORP total CD vs ADA636861 Basic Finner aeroballistic data.
@@ -191,8 +192,10 @@ public class BasicFinnerDragBenchmarkTest {
 				{ 4.300, 0.271 },
 		};
 		double sumAbsPctErr = 0;
+		ValidationLedger.begin("basic-finner-cx0");
 		for (double[] row : data) {
 			double cdOrp = computeTotalCd(row[0]);
+			ValidationLedger.point("basic-finner-cx0", "M " + row[0], cdOrp, row[1]);
 			sumAbsPctErr += Math.abs(cdOrp - row[1]) / row[1] * 100;
 		}
 		double mape = sumAbsPctErr / data.length;

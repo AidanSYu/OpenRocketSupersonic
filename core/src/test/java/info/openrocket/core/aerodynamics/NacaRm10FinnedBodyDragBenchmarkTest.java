@@ -25,6 +25,7 @@ import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Benchmark: ORP total and fore drag vs the NACA TN 3320 free-flight measurements of the
@@ -165,6 +166,7 @@ public class NacaRm10FinnedBodyDragBenchmarkTest {
 		for (double[] row : FULL_SCALE) {
 			double[] orp = cd(row[0]);
 			double fore = row[1] - row[2];
+			ValidationLedger.point("rm10-tn3320-fore-drag", "M " + row[0], orp[2], fore);
 			double err = (orp[2] - fore) / fore * 100;
 			sum += Math.abs(err);
 			sb.append(String.format("%-6.2f %8.3f %8.4f %8.3f | %8.3f %8.4f %8.3f | %+6.1f%n", row[0], row[1], row[2],

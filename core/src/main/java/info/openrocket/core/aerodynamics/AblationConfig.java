@@ -131,10 +131,15 @@ public final class AblationConfig {
 	public static volatile boolean finnedBaseTrailingEdgeLaw = DEFAULT_FINNED_BASE_TRAILING_EDGE_LAW;
 	/** See {@link #DEFAULT_SKIN_TEMPERATURE_FRICTION}. */
 	public static volatile boolean skinTemperatureFriction = DEFAULT_SKIN_TEMPERATURE_FRICTION;
-	// ---- Corpus-sized constants audit (2026-10) -----------------------------------------
-	// Each switch ON keeps a constant that an earlier version of the model
-	// sized against SimVReal residuals while the corpus flew 8-14% too dense air and compared
-	// barometric records as geometric apogees. OFF falls back to the underlying law.
+	// ---- Corpus-sized constants (audit 2026-10; OFF by default since 2026-11) ------------
+	// Each switch ON keeps a constant that an earlier version of the model sized against SimVReal
+	// residuals (partly while the corpus flew 8-14% too dense air and compared barometric records as
+	// geometric apogees). OFF falls back to the underlying law. All are OFF in production: refitted
+	// inside leave-one-out cross-validation they give a held-out corpus MAE of 5.77% (6.14% leaving
+	// out whole builder groups), no better than the 5.92% of the model with none of them, which
+	// is fitted to nothing in the corpus; and sized on the nine development flights they made the
+	// fifteen flights added later worse (MAE 5.65% with them, 3.71% without).
+	// See paper/data/analysis/corpus_cross_validation/cv_summary.md.
 
 	/**
 	 * Production default of {@link #finnedBaseSubsonicAugmentation}: the finned-body base
@@ -147,7 +152,7 @@ public final class AblationConfig {
 	 * Dickey (NACA TN 2360, cited by Hart and Hoerner) measured fins raising base suction at M 1.5
 	 * and 2.0, where the augmentation is kept.
 	 */
-	public static final boolean DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION = true;
+	public static final boolean DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION = false;
 	/** See {@link #DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION}. */
 	public static volatile boolean finnedBaseSubsonicAugmentation = DEFAULT_FINNED_BASE_SUBSONIC_AUGMENTATION;
 
@@ -157,7 +162,7 @@ public final class AblationConfig {
 	 * over M 1.2-1.4. Sized on the SimVReal rounded-fin flights; Hart's fins (square
 	 * section, rounded leading edge, RM L52E06 p. 3) are the rounded-fin case and lower the base drag.
 	 */
-	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE = true;
+	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE = false;
 	/** See {@link #DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE}. */
 	public static volatile boolean finnedBaseRoundedFinScale = DEFAULT_FINNED_BASE_ROUNDED_FIN_SCALE;
 
@@ -166,7 +171,7 @@ public final class AblationConfig {
 	 * (0.95 at M 0.8, and a 1.15 low-subsonic boost between M 0.2 and 0.8). Sized on the SimVReal
 	 * subsonic flights; no external source.
 	 */
-	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP = true;
+	public static final boolean DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP = false;
 	/** See {@link #DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP}. */
 	public static volatile boolean finnedBaseRoundedFinRamp = DEFAULT_FINNED_BASE_ROUNDED_FIN_RAMP;
 
@@ -185,7 +190,7 @@ public final class AblationConfig {
 	 * fin-can sleeve scale the finned-base augmentation by 1.35 instead of 0.55, at every Mach. Sized
 	 * on A-601 Kinsel; no external source.
 	 */
-	public static final boolean DEFAULT_FINNED_BASE_SLEEVE_SCALE = true;
+	public static final boolean DEFAULT_FINNED_BASE_SLEEVE_SCALE = false;
 	/** See {@link #DEFAULT_FINNED_BASE_SLEEVE_SCALE}. */
 	public static volatile boolean finnedBaseSleeveScale = DEFAULT_FINNED_BASE_SLEEVE_SCALE;
 
@@ -194,7 +199,7 @@ public final class AblationConfig {
 	 * (1 - exp(-N/1.4)) normalised to 1 at N = 4, capped at 1.25, introduced so that 3-fin HPR
 	 * airframes are not under-counted. OFF: the earlier N/4, capped at 1.5. Neither is externally sourced.
 	 */
-	public static final boolean DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION = true;
+	public static final boolean DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION = false;
 	/** See {@link #DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION}. */
 	public static volatile boolean finnedBaseFinCountSaturation = DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION;
 
@@ -205,7 +210,7 @@ public final class AblationConfig {
 	 * 2009, Sec. 3.4.1: a nose joint or a paint flaw above the 0.05 mm critical protrusion height at
 	 * 60 m/s, Schlichting p. 348, trips the layer, "the boundary layer is assumed fully turbulent").
 	 */
-	public static final boolean DEFAULT_LAMINAR_RUN_HAIRCUT = true;
+	public static final boolean DEFAULT_LAMINAR_RUN_HAIRCUT = false;
 	/** See {@link #DEFAULT_LAMINAR_RUN_HAIRCUT}. */
 	public static volatile boolean laminarRunHaircut = DEFAULT_LAMINAR_RUN_HAIRCUT;
 
@@ -416,6 +421,50 @@ public final class AblationConfig {
 	/** See {@link #DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE}. */
 	public static volatile boolean thrustCurveSeaLevelReference = DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE;
 
+	// ---- Corpus-sized constant values (cross-validation knobs, 2026-11) ------------------------
+	// The values of the corpus-sized constants that are on in production, exposed so that
+	// CorpusCrossValidationCampaignTest can refit them inside each cross-validation fold. The
+	// defaults are the production values; any other value raises ABLATION_ACTIVE.
+
+	/** Production value of {@link #roundedFinnedBaseK} (BarrowmanDragCalculator.ROUNDED_FINNED_BASE_K). */
+	public static final double DEFAULT_ROUNDED_FINNED_BASE_K = 1.00;
+	/** Finned-base scale of rounded fins below M 1.2 (switch {@link #finnedBaseRoundedFinScale}). */
+	public static volatile double roundedFinnedBaseK = DEFAULT_ROUNDED_FINNED_BASE_K;
+
+	/** Production value of {@link #finCanSleeveBaseK} (BarrowmanDragCalculator.FIN_CAN_SLEEVE_BASE_K). */
+	public static final double DEFAULT_FIN_CAN_SLEEVE_BASE_K = 1.35;
+	/** Finned-base scale of four or more fins on an expanding sleeve (switch {@link #finnedBaseSleeveScale}). */
+	public static volatile double finCanSleeveBaseK = DEFAULT_FIN_CAN_SLEEVE_BASE_K;
+
+	/** Production value of {@link #subsonicFinnedBaseLevel}: the generic finned-base Mach factor at M 0.8. */
+	public static final double DEFAULT_SUBSONIC_FINNED_BASE_LEVEL = 0.30;
+	/** Generic finned-base Mach factor at M 0.8 (switch {@link #finnedBaseSubsonicAugmentation}). */
+	public static volatile double subsonicFinnedBaseLevel = DEFAULT_SUBSONIC_FINNED_BASE_LEVEL;
+
+	/** Production value of {@link #roundedFinRampLevel}: the rounded-fin Mach factor at M 0.8. */
+	public static final double DEFAULT_ROUNDED_FIN_RAMP_LEVEL = 0.95;
+	/** Rounded-fin Mach factor at M 0.8 (switch {@link #finnedBaseRoundedFinRamp}). */
+	public static volatile double roundedFinRampLevel = DEFAULT_ROUNDED_FIN_RAMP_LEVEL;
+
+	/** Production value of {@link #roundedFinLowSubsonicBoost}. */
+	public static final double DEFAULT_ROUNDED_FIN_LOW_SUBSONIC_BOOST = 1.15;
+	/** Peak of the rounded-fin low-subsonic Mach factor (switch {@link #finnedBaseRoundedFinRamp}). */
+	public static volatile double roundedFinLowSubsonicBoost = DEFAULT_ROUNDED_FIN_LOW_SUBSONIC_BOOST;
+
+	/** Production value of {@link #laminarHaircutCoefficient}: friction times 1 - c min(f_lam, 0.05). */
+	public static final double DEFAULT_LAMINAR_HAIRCUT_COEFFICIENT = 0.6;
+	/** Coefficient c of the laminar-run haircut (switch {@link #laminarRunHaircut}). */
+	public static volatile double laminarHaircutCoefficient = DEFAULT_LAMINAR_HAIRCUT_COEFFICIENT;
+
+	/** Scale on the total skin-friction drag (component-sensitivity studies). */
+	public static volatile double frictionCdScale = 1.0;
+	/** Scale on the pressure (wave and nose) drag of body components: nose cones, tubes, transitions, protuberances. */
+	public static volatile double bodyPressureCdScale = 1.0;
+	/** Scale on the pressure drag of fin sets (thickness wave drag, edge and face drag). */
+	public static volatile double finPressureCdScale = 1.0;
+	/** Scale on the total base drag. */
+	public static volatile double baseCdScale = 1.0;
+
 	/** Multiplicative scale applied to the total {@code totalForces.setCD(...)} result. */
 	public static volatile double cdScale = 1.0;
 	/** Van Driest II recovery factor. */
@@ -441,6 +490,10 @@ public final class AblationConfig {
 		disableFinnedBaseCore = false;
 		disableDatcomFinWaveDrag = false;
 		cdScale = 1.0;
+		frictionCdScale = 1.0;
+		bodyPressureCdScale = 1.0;
+		finPressureCdScale = 1.0;
+		baseCdScale = 1.0;
 		vd2RecoveryOverride = DEFAULT_VD2_RECOVERY;
 		cpMaxScale = 1.0;
 		baseDragAOverride = DEFAULT_BASE_DRAG_A;
@@ -476,6 +529,12 @@ public final class AblationConfig {
 		airfoilNoseRadius = DEFAULT_AIRFOIL_NOSE_RADIUS;
 		roundedFinPlateSection = DEFAULT_ROUNDED_FIN_PLATE_SECTION;
 		thrustCurveSeaLevelReference = DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE;
+		roundedFinnedBaseK = DEFAULT_ROUNDED_FINNED_BASE_K;
+		finCanSleeveBaseK = DEFAULT_FIN_CAN_SLEEVE_BASE_K;
+		subsonicFinnedBaseLevel = DEFAULT_SUBSONIC_FINNED_BASE_LEVEL;
+		roundedFinRampLevel = DEFAULT_ROUNDED_FIN_RAMP_LEVEL;
+		roundedFinLowSubsonicBoost = DEFAULT_ROUNDED_FIN_LOW_SUBSONIC_BOOST;
+		laminarHaircutCoefficient = DEFAULT_LAMINAR_HAIRCUT_COEFFICIENT;
 	}
 
 	/** True iff any knob is away from its production default. */
@@ -483,6 +542,8 @@ public final class AblationConfig {
 		return disableShockGeometry || disableVanDriestII
 				|| disableK1Floor || disableFinnedBaseCore || disableDatcomFinWaveDrag
 				|| cdScale != 1.0
+				|| frictionCdScale != 1.0 || bodyPressureCdScale != 1.0
+				|| finPressureCdScale != 1.0 || baseCdScale != 1.0
 				|| vd2RecoveryOverride != DEFAULT_VD2_RECOVERY
 				|| cpMaxScale != 1.0
 				|| baseDragAOverride != DEFAULT_BASE_DRAG_A
@@ -517,7 +578,13 @@ public final class AblationConfig {
 				|| finLeadingEdgeCapNormalMach != DEFAULT_FIN_LEADING_EDGE_CAP_NORMAL_MACH
 				|| airfoilNoseRadius != DEFAULT_AIRFOIL_NOSE_RADIUS
 				|| roundedFinPlateSection != DEFAULT_ROUNDED_FIN_PLATE_SECTION
-				|| thrustCurveSeaLevelReference != DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE;
+				|| thrustCurveSeaLevelReference != DEFAULT_THRUST_CURVE_SEA_LEVEL_REFERENCE
+				|| roundedFinnedBaseK != DEFAULT_ROUNDED_FINNED_BASE_K
+				|| finCanSleeveBaseK != DEFAULT_FIN_CAN_SLEEVE_BASE_K
+				|| subsonicFinnedBaseLevel != DEFAULT_SUBSONIC_FINNED_BASE_LEVEL
+				|| roundedFinRampLevel != DEFAULT_ROUNDED_FIN_RAMP_LEVEL
+				|| roundedFinLowSubsonicBoost != DEFAULT_ROUNDED_FIN_LOW_SUBSONIC_BOOST
+				|| laminarHaircutCoefficient != DEFAULT_LAMINAR_HAIRCUT_COEFFICIENT;
 	}
 
 	public static void setDisableShockGeometry(boolean value) {

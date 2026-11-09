@@ -22,6 +22,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRepo;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * The split of the Basic Finner pitch damping into Cmq and Cm_alpha-dot against the
@@ -67,6 +68,7 @@ public class SznajderCmAlphaDotComparatorTest {
 	void alphaDotDerivativeFollowsForcedOscillationCfd() throws IOException {
 		StringBuilder sb = new StringBuilder("Basic Finner Cm_alpha-dot, CG 6.1 cal: M, CFD (FOM), ORP\n");
 		int checked = 0;
+		ValidationLedger.begin("sznajder-cmalphadot");
 		try (BufferedReader r = Files.newBufferedReader(TestRepo.require(CSV).toPath(), StandardCharsets.UTF_8)) {
 			String line;
 			while ((line = r.readLine()) != null) {
@@ -87,6 +89,7 @@ public class SznajderCmAlphaDotComparatorTest {
 				sb.append(String.format(Locale.US, "  M %.2f  %7.1f  %7.1f%n", mach, cfd, model));
 				if (cfd >= 50) {
 					// The transonic lift lag: within 30 % of the CFD
+					ValidationLedger.point("sznajder-cmalphadot", "M " + mach, model, cfd);
 					assertTrue(Math.abs(model - cfd) <= 0.3 * cfd, String.format("M %.2f: %.1f vs %.1f", mach, model, cfd));
 					checked++;
 				} else if (cfd <= -15 && mach >= 2) {

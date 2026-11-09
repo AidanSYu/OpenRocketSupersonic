@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Validates the Chapman (1950, NACA TN 2137) laminar base drag formula
@@ -80,6 +81,7 @@ public class ChapmanLaminarBaseDragTest {
 		for (double[] row : data) {
 			double mach = row[0], reL = row[1], observed = row[2];
 			double predicted = ChapmanKorstBaseDrag.laminarBaseDragCoefficient(mach, reL);
+			ValidationLedger.point("tn3393-laminar-base", "M " + mach, predicted, observed);
 			sumPct += Math.abs(predicted - observed) / observed * 100.0;
 		}
 		double mape = sumPct / data.length;

@@ -109,8 +109,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * 4 rectangular fins with span/radius = 2.0 produce ~50% augmentation at M=2.
 	 */
 	private static final double FINNED_BASE_K = 0.55;
-	private static final double ROUNDED_FINNED_BASE_K = 1.00;
-	private static final double FIN_CAN_SLEEVE_BASE_K = 1.35;
+	// The rounded-fin (1.00) and fin-can sleeve (1.35) scales are corpus-sized; their values live in
+	// AblationConfig (roundedFinnedBaseK, finCanSleeveBaseK) so cross-validation can refit them.
 	/** Mach where the rounded-fin base scale starts handing back to FINNED_BASE_K. */
 	private static final double ROUNDED_FIN_FADE_LOW = 1.2;
 	/** Mach where the rounded-fin base scale has fully handed back to FINNED_BASE_K. */
@@ -365,9 +365,13 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			}
 		}
 
-		double frictionCD = calculateFrictionCD(configuration, conditions, componentForces, actualWarnings);
+		// Component-scale knobs (AblationConfig): exactly 1.0 in production. The per-component
+		// breakdown in componentForces is left unscaled for friction and base.
+		double frictionCD = calculateFrictionCD(configuration, conditions, componentForces, actualWarnings)
+				* AblationConfig.frictionCdScale;
 		double pressureCD = calculatePressureCD(configuration, conditions, componentForces, actualWarnings);
-		double baseCD = calculateBaseCD(configuration, conditions, componentForces, actualWarnings);
+		double baseCD = calculateBaseCD(configuration, conditions, componentForces, actualWarnings)
+				* AblationConfig.baseCdScale;
 		double overrideCD = calculateOverrideCD(configuration, componentForces, assemblyForces);
 
 		totalForces.setFrictionCD(frictionCD);
@@ -568,7 +572,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			// haircut on typical HPR airframes at low Mach — a systematic subsonic drag
 			// deficit visible in the SimVReal benchmark overshoot cluster.
 			fLam = Math.min(fLam, 0.05);
-			transitionFactor = 1.0 - 0.6 * fLam;
+			transitionFactor = 1.0 - AblationConfig.laminarHaircutCoefficient * fLam;
 		}
 
 		if (forceMap != null) {
@@ -1079,6 +1083,8 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			double cd = (calc instanceof SymmetricComponentCalc symmetric && run != null)
 					? symmetric.calculatePressureCD(conditions, stagnation, base, warningSet, run)
 					: calc.calculatePressureCD(conditions, stagnation, base, warningSet);
+			// Component-scale knobs (AblationConfig): exactly 1.0 in production.
+			cd *= c instanceof FinSet ? AblationConfig.finPressureCdScale : AblationConfig.bodyPressureCdScale;
 
 			AerodynamicForces f = forceMap != null ? forceMap.get(c) : null;
 			if (f != null) {
@@ -1377,7 +1383,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * number 2.1e7 (RM L52E06 Fig. 5); derived by BaseDragForebodyViscousTest#hartReferenceCfB.
 	 * Hart's own all-turbulent estimate in Fig. 12 is 0.10.
 	 */
-	static final double HART_REFERENCE_CFB = 0.0957;
+	static final double HART_REFERENCE_CFB = 0.0986;
 	/** Mach band over which the viscous (C_fB) scaling hands over to the supersonic correlation. */
 	static final double VISCOUS_BASE_HANDOVER_LOW = 1.3;
 	static final double VISCOUS_BASE_HANDOVER_HIGH = 1.5;
@@ -1791,10 +1797,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			//   M 1.3-3.0: factor = 1.0  (full augmentation)
 			//   M > 3.0:   factor = 3/M  (fins submerged in body shock cone)
 			double machFactor;
+			double subsonicLevel = AblationConfig.subsonicFinnedBaseLevel;
 			if (mach < 0.8) {
-				machFactor = 0.30 * (mach - 0.2) / 0.6;
+				machFactor = subsonicLevel * (mach - 0.2) / 0.6;
 			} else if (mach < 1.3) {
-				machFactor = 0.30 + 0.70 * (mach - 0.8) / 0.5;
+				machFactor = subsonicLevel + (1.0 - subsonicLevel) * (mach - 0.8) / 0.5;
 			} else if (mach < 3.0) {
 				machFactor = 1.0;
 			} else {
@@ -1803,10 +1810,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			double baseScale = FINNED_BASE_K;
 			if (roundedFin && mach < ROUNDED_FIN_FADE_HIGH && AblationConfig.finnedBaseRoundedFinRamp) {
 				double roundedMachFactor = mach < 0.8
-						? 0.95 * (mach - 0.2) / 0.6
-						: Math.min(1.0, 0.95 + 0.05 * (mach - 0.8) / 0.5);
+						? AblationConfig.roundedFinRampLevel * (mach - 0.2) / 0.6
+						: Math.min(1.0, AblationConfig.roundedFinRampLevel + roundedRampRise() * (mach - 0.8) / 0.5);
 				if (!expandingSleeve && mach < 0.8) {
-					double lowSubsonicBoost = 1.15 * MathUtil.clamp((mach - 0.2) / 0.4, 0.0, 1.0)
+					double lowSubsonicBoost = AblationConfig.roundedFinLowSubsonicBoost * MathUtil.clamp((mach - 0.2) / 0.4, 0.0, 1.0)
 							* (1.0 - smoothstep(MathUtil.clamp((mach - 0.65) / 0.15, 0.0, 1.0)));
 					roundedMachFactor = Math.max(roundedMachFactor, lowSubsonicBoost);
 				}
@@ -1815,7 +1822,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 			if (roundedFin && mach < ROUNDED_FIN_FADE_HIGH && AblationConfig.finnedBaseRoundedFinScale) {
 				// The rounded-fin scale hands back to the generic one through a C1
 				// ramp instead of stepping from 1.0 (or 0.70) to 0.55 at M 1.3.
-				double roundedScale = expandingSleeve ? 0.70 : ROUNDED_FINNED_BASE_K;
+				double roundedScale = expandingSleeve ? 0.70 : AblationConfig.roundedFinnedBaseK;
 				double keep = 1.0 - smoothstep((mach - ROUNDED_FIN_FADE_LOW)
 						/ (ROUNDED_FIN_FADE_HIGH - ROUNDED_FIN_FADE_LOW));
 				baseScale = Math.max(baseScale, FINNED_BASE_K + keep * (roundedScale - FINNED_BASE_K));
@@ -1827,7 +1834,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				machFactor = Math.max(machFactor, fourFinMachFactor);
 			}
 			if (finCount >= 4 && expandingSleeve && AblationConfig.finnedBaseSleeveScale) {
-				baseScale = Math.max(baseScale, FIN_CAN_SLEEVE_BASE_K);
+				baseScale = Math.max(baseScale, AblationConfig.finCanSleeveBaseK);
 			}
 			if (!AblationConfig.finnedBaseSubsonicAugmentation) {
 				// Hart, NACA RM L52E06 Figs. 7-8: fins at the base lower the base drag
@@ -1856,6 +1863,15 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 			return 1.0 + baseScale * finFactor * spanFactor * machFactor;
 		}
+	}
+
+	/**
+	 * Rise of the rounded-fin Mach factor from M 0.8 to 1.3. The production value keeps the literal
+	 * 0.05, which 1.0 - 0.95 does not reproduce bit for bit (SimulationGoldenOutputTest).
+	 */
+	private static double roundedRampRise() {
+		double level = AblationConfig.roundedFinRampLevel;
+		return level == AblationConfig.DEFAULT_ROUNDED_FIN_RAMP_LEVEL ? 0.05 : 1.0 - level;
 	}
 
 	private static boolean finTrailingEdgeNearAftFace(SymmetricComponent s, double sAftX, FinSet fin) {

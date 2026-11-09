@@ -14,6 +14,7 @@ import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRockets;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Two corrections to the supersonic fin thickness wave drag near a sonic leading edge.
@@ -133,6 +134,8 @@ public class EdgeSonicAttachmentBandTest extends BaseTestCase {
 							+ "attachment band %.4f (%+.0f %%)%n", set == 0 ? "R1238 " : "L55D13", i + 1, lambda, mach,
 							machNormal, measured, off, 100 * (off / measured - 1), on, 100 * (on / measured - 1));
 					(set == 0 ? love : henderson).add(measured, off, on);
+					ValidationLedger.point(set == 0 ? "report1238-delta-wave-drag" : "rm-l55d13-delta-wave-drag",
+							String.format("wing %d M %.2f", i + 1, mach), on, measured);
 					all.add(measured, off, on);
 					int b = 0;
 					while (machNormal >= bandEdge[b]) {

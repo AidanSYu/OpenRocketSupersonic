@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import info.openrocket.core.aerodynamics.barrowman.FinSetCalc;
 import info.openrocket.core.aerodynamics.barrowman.FinThicknessWaveDrag;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Supersonic wave drag of the 60 deg delta wings of NACA TN 3650 (C.J. Welsh, "Results of a Flight
@@ -75,6 +76,8 @@ public class NacaTn3650FinWaveDragTest {
 				double s = (1 / ridge + 1 / (1 - ridge)) * tau * tau / Math.tan(Math.toRadians(60));
 				TestLog.printf("TN 3650 ridge %.1f t/c %.2f M %.1f: measured %.4f, Puckett-Stewart %.4f, model %.4f, "
 						+ "with face drag %.4f, simple sweep %.4f%n", ridge, tau, MACH[i], row[2 + i], row[7 + i], m, f, s);
+				ValidationLedger.point("tn3650-delta-wing-drag", String.format("ridge %.1f t/c %.2f M %.1f", ridge, tau, MACH[i]),
+						f, row[2 + i]);
 				model += m / MACH.length;
 				withFace += f / MACH.length;
 				simpleSweep += s / MACH.length;

@@ -1,0 +1,670 @@
+row,label,model,reference
+simvreal-apogee,A-601 Kinsel,53903.65799,42771.00000
+simvreal-apogee,AeroPac 104K,108414.0348,104659.0000
+simvreal-apogee,Blister,8306.707902,9026.000000
+simvreal-apogee,Byrum,5769.264875,5732.000000
+simvreal-apogee,Caliber Isp 04 Team 1,3769.082027,3837.000000
+simvreal-apogee,Caliber Isp 04 Team 2,3709.627482,3710.000000
+simvreal-apogee,Caliber Isp 04 Team 3,3701.331676,3964.000000
+simvreal-apogee,Caliber Isp 05 Columbia,4787.156751,5085.000000
+simvreal-apogee,Caliber Isp 05 Discovery,4746.818635,4930.000000
+simvreal-apogee,Cancer Descending,6043.795928,6188.000000
+simvreal-apogee,Don't Debate This,58781.86978,56573.00000
+simvreal-apogee,EZI-65 J450ST,4405.814896,3965.000000
+simvreal-apogee,Full Metal Jacket BALLS 005,40629.99689,37981.00000
+simvreal-apogee,Full Metal Jacket Black Rock 6,32606.33599,30038.00000
+simvreal-apogee,Gibb,3956.083284,3913.000000
+simvreal-apogee,Ion Drive,7303.277471,8027.000000
+simvreal-apogee,Kline-Rogers L500,24729.88950,24771.00000
+simvreal-apogee,Proteus 6,88083.13231,85067.00000
+simvreal-apogee,Qu8k,133633.9206,121478.0000
+simvreal-apogee,Rabia,12842.95462,12745.00000
+simvreal-apogee,Rabia Short Fin Can,10098.33176,10584.00000
+simvreal-apogee,Raven,10284.36260,8815.000000
+simvreal-apogee,Thunder & Lightning,3791.602057,3577.000000
+simvreal-apogee,Torrent,12946.74012,12807.00000
+simvreal-apogee-rasaero2,A-601 Kinsel,41098.00000,42771.00000
+simvreal-apogee-rasaero2,AeroPac 104K,113786.0000,104659.0000
+simvreal-apogee-rasaero2,Blister,8301.000000,9026.000000
+simvreal-apogee-rasaero2,Byrum,5281.000000,5732.000000
+simvreal-apogee-rasaero2,Caliber Isp 04 Team 1,3948.000000,3837.000000
+simvreal-apogee-rasaero2,Caliber Isp 04 Team 2,3876.000000,3710.000000
+simvreal-apogee-rasaero2,Caliber Isp 04 Team 3,3876.000000,3964.000000
+simvreal-apogee-rasaero2,Caliber Isp 05 Columbia,4847.000000,5085.000000
+simvreal-apogee-rasaero2,Caliber Isp 05 Discovery,4836.000000,4930.000000
+simvreal-apogee-rasaero2,Cancer Descending,6328.000000,6188.000000
+simvreal-apogee-rasaero2,Don't Debate This,61982.00000,56573.00000
+simvreal-apogee-rasaero2,EZI-65 J450ST,4214.000000,3965.000000
+simvreal-apogee-rasaero2,Full Metal Jacket BALLS 005,38772.00000,37981.00000
+simvreal-apogee-rasaero2,Full Metal Jacket Black Rock 6,32548.00000,30038.00000
+simvreal-apogee-rasaero2,Gibb,4205.000000,3913.000000
+simvreal-apogee-rasaero2,Ion Drive,8642.000000,8027.000000
+simvreal-apogee-rasaero2,Kline-Rogers L500,26509.00000,24771.00000
+simvreal-apogee-rasaero2,Proteus 6,81499.00000,85067.00000
+simvreal-apogee-rasaero2,Qu8k,119684.0000,121478.0000
+simvreal-apogee-rasaero2,Rabia,12197.00000,12745.00000
+simvreal-apogee-rasaero2,Rabia Short Fin Can,10225.00000,10584.00000
+simvreal-apogee-rasaero2,Raven,9332.000000,8815.000000
+simvreal-apogee-rasaero2,Thunder & Lightning,3989.000000,3577.000000
+simvreal-apogee-rasaero2,Torrent,13717.00000,12807.00000
+mesos-apogee,MESOS 293K,284057.8345,293488.0000
+sounding-set-apogee,Arcas Performance Flight 2 (blunt),107411.8556,78000.00000
+sounding-set-apogee,Arcas Performance Flight 3 (blunt),127367.7976,90200.00000
+sounding-set-apogee,Arcas Performance Flight 4 (secant),177673.5389,178000.0000
+sounding-set-apogee,Arcas Performance Flight 5 (secant),177673.5389,171400.0000
+sounding-set-apogee,Black Brant V VB (AAF-VB-32),802209.6987,897638.0000
+sounding-set-apogee,HEROS 3,87895.87503,106000.0000
+sounding-set-apogee,Nike-Apache NASA 14.108 GI,566985.2741,528000.0000
+historical-solids-apogee,Nike-Apache NASA 14.133 NA (Wallops 1965),513385.7041,470000.0000
+historical-solids-apogee,Nike-Apache NASA 14.210 GI (Wallops 1965),602763.6840,535000.0000
+historical-solids-apogee,Nike-Apache NASA 14.213 UI (Wallops 1965),550162.5846,495000.0000
+historical-solids-apogee,Nike-Apache NASA 14.214 UI (Wallops 1965),554053.2075,500000.0000
+historical-solids-apogee,Nike-Apache NASA 14.242 UE (Wallops 1965),588896.3004,555000.0000
+historical-solids-apogee,Nike-Apache NASA 14.244 UI (Wallops 1965),605379.1825,590000.0000
+historical-solids-apogee,Nike-Apache NASA 14.247 UI (Wallops 1965),622602.9914,595000.0000
+historical-solids-apogee,Nike-Apache NASA 14.75 GR (Wallops 1965),576284.9725,570000.0000
+historical-solids-apogee,Nike-Apache NASA 14.78 UA (White Sands 1965),511388.5766,490000.0000
+historical-solids-apogee,Nike-Cajun UM Sounding (Wallops 1956-57),496152.5503,426000.0000
+historical-solids-apogee,Nike-Deacon no.1 (Wallops 1955),349563.8023,356000.0000
+historical-solids-apogee,Nike-Deacon no.2 (Wallops 1955),336335.7758,350000.0000
+basic-finner-cx0,M 1.077,0.8339296624,0.8630000000
+basic-finner-cx0,M 1.293,0.7088232872,0.7310000000
+basic-finner-cx0,M 1.832,0.5394927276,0.5850000000
+basic-finner-cx0,M 2.375,0.4439389281,0.4840000000
+basic-finner-cx0,M 2.718,0.4052128873,0.4350000000
+basic-finner-cx0,M 3.147,0.3692552573,0.3730000000
+basic-finner-cx0,M 3.734,0.3328276407,0.3090000000
+basic-finner-cx0,M 4.3,0.2911289596,0.2710000000
+rm10-tn3320-fore-drag,M 0.95,0.1295916501,0.1580000000
+rm10-tn3320-fore-drag,M 1.0,0.1900249795,0.2004000000
+rm10-tn3320-fore-drag,M 1.04,0.2103558991,0.2149000000
+rm10-tn3320-fore-drag,M 1.1,0.2126878144,0.2183000000
+rm10-tn3320-fore-drag,M 1.2,0.2030092008,0.2156000000
+rm10-tn3320-fore-drag,M 1.3,0.2043107222,0.2106000000
+rm10-tn3320-fore-drag,M 1.4,0.2056455953,0.2056000000
+rm10-tn3320-fore-drag,M 1.5,0.2083582510,0.2006000000
+rm10-tn3320-fore-drag,M 1.6,0.2104415748,0.1976000000
+rm10-tn3320-fore-drag,M 1.8,0.2100532341,0.1888000000
+rm10-tn3320-fore-drag,M 2.0,0.2077182127,0.1820000000
+rm10-tn3320-fore-drag,M 2.2,0.2039592678,0.1800000000
+rm10-tn3320-fore-drag,M 2.5,0.1835124229,0.1770000000
+rm10-tn3320-fore-drag,M 2.7,0.1764320245,0.1720000000
+rm10-tn3320-fore-drag,M 2.9,0.1649013688,0.1620000000
+rm10-tn3320-fore-drag,M 3.0,0.1606695220,0.1570000000
+rm10-report1160-fin-increment,M 1.49,0.08258205918,0.09300000000
+rm10-report1160-fin-increment,M 1.59,0.08831351219,0.09600000000
+rm10-report1160-fin-increment,M 1.78,0.09419386607,0.1000000000
+rm10-report1160-fin-increment,M 1.98,0.09816582208,0.1010000000
+rm10-report1160-body-friction,M 1.49,0.07219863956,0.07800000000
+rm10-report1160-body-friction,M 1.59,0.07107260639,0.07700000000
+rm10-report1160-body-friction,M 1.78,0.06891442325,0.07500000000
+rm10-report1160-body-friction,M 1.98,0.06664914407,0.07300000000
+rm10-report1160-body-pressure,M 1.49,0.04815948030,0.04500000000
+rm10-report1160-body-pressure,M 1.59,0.04686576030,0.04500000000
+rm10-report1160-body-pressure,M 1.78,0.04528679384,0.04300000000
+rm10-report1160-body-pressure,M 1.98,0.04393068679,0.04200000000
+rm10-report1160-body-base,M 1.49,0.03656555745,0.03400000000
+rm10-report1160-body-base,M 1.59,0.03395094161,0.03400000000
+rm10-report1160-body-base,M 1.78,0.03018765594,0.03400000000
+rm10-report1160-body-base,M 1.98,0.02721831249,0.03400000000
+arcas-ca,M 1.5,0.4856310351,0.5360000000
+arcas-ca,M 1.8,0.4126732185,0.4710000000
+arcas-ca,M 2.3,0.3440198529,0.3820000000
+arcas-ca,M 2.96,0.2984844082,0.3050000000
+arcas-ca,M 3.96,0.2574582713,0.2350000000
+arcas-ca,M 4.63,0.2343020899,0.2020000000
+report1238-delta-wave-drag,wing 1 M 1.62,0.005986812153,0.006872358678
+report1238-delta-wave-drag,wing 1 M 1.92,0.005855510438,0.006215804914
+report1238-delta-wave-drag,wing 1 M 2.40,0.006116737563,0.006559675946
+report1238-delta-wave-drag,wing 10 M 1.62,0.03153953108,0.03134096677
+report1238-delta-wave-drag,wing 10 M 1.92,0.03044572626,0.02816756571
+report1238-delta-wave-drag,wing 10 M 2.40,0.02729505757,0.02529352557
+report1238-delta-wave-drag,wing 11 M 1.62,0.03633356128,0.03556991134
+report1238-delta-wave-drag,wing 11 M 1.92,0.03659011353,0.03199188730
+report1238-delta-wave-drag,wing 11 M 2.40,0.02172060412,0.02752027680
+report1238-delta-wave-drag,wing 2 M 1.62,0.01153387885,0.01197235868
+report1238-delta-wave-drag,wing 2 M 1.92,0.01270746024,0.01231580491
+report1238-delta-wave-drag,wing 2 M 2.40,0.01356856705,0.01175967595
+report1238-delta-wave-drag,wing 3 M 1.62,0.01548567845,0.01556174976
+report1238-delta-wave-drag,wing 3 M 1.92,0.01697169586,0.01559207548
+report1238-delta-wave-drag,wing 3 M 2.40,0.01621796415,0.01494460797
+report1238-delta-wave-drag,wing 4 M 1.62,0.01937997250,0.01885126000
+report1238-delta-wave-drag,wing 4 M 1.92,0.01941238724,0.01909589989
+report1238-delta-wave-drag,wing 4 M 2.40,0.01786327094,0.01742785311
+report1238-delta-wave-drag,wing 5 M 1.62,0.02231769407,0.02198589911
+report1238-delta-wave-drag,wing 5 M 1.92,0.02140188441,0.02101051976
+report1238-delta-wave-drag,wing 5 M 2.40,0.01924652837,0.01944990438
+report1238-delta-wave-drag,wing 6 M 1.62,0.02403715334,0.02396131630
+report1238-delta-wave-drag,wing 6 M 1.92,0.02261024266,0.02230569503
+report1238-delta-wave-drag,wing 6 M 2.40,0.02043020585,0.02053834714
+report1238-delta-wave-drag,wing 7 M 1.62,0.02464582887,0.02425875132
+report1238-delta-wave-drag,wing 7 M 1.92,0.02278019755,0.02229100284
+report1238-delta-wave-drag,wing 7 M 2.40,0.02154618752,0.02041573360
+report1238-delta-wave-drag,wing 8 M 1.62,0.02825098893,0.02800743945
+report1238-delta-wave-drag,wing 8 M 1.92,0.02578139447,0.02624235638
+report1238-delta-wave-drag,wing 8 M 2.40,0.02568438239,0.02317999342
+report1238-delta-wave-drag,wing 9 M 1.62,0.03022414335,0.02983589974
+report1238-delta-wave-drag,wing 9 M 1.92,0.02839062269,0.02697422686
+report1238-delta-wave-drag,wing 9 M 2.40,0.02838797466,0.02219596197
+rm-l55d13-delta-wave-drag,wing 1 M 1.62,0.007060829664,0.006761597060
+rm-l55d13-delta-wave-drag,wing 1 M 1.93,0.008160748549,0.008248671814
+rm-l55d13-delta-wave-drag,wing 1 M 2.41,0.007997415119,0.008981800543
+rm-l55d13-delta-wave-drag,wing 2 M 1.62,0.008697623289,0.009198534025
+rm-l55d13-delta-wave-drag,wing 2 M 1.93,0.008250743551,0.008574487054
+rm-l55d13-delta-wave-drag,wing 2 M 2.41,0.007286094087,0.006940894986
+rm-l55d13-delta-wave-drag,wing 3 M 1.62,0.009353684561,0.008905560104
+rm-l55d13-delta-wave-drag,wing 3 M 1.93,0.009636097484,0.009800158024
+rm-l55d13-delta-wave-drag,wing 3 M 2.41,0.008971775801,0.01033190328
+rm-l55d13-delta-wave-drag,wing 4 M 1.62,0.008954208940,0.009045395538
+rm-l55d13-delta-wave-drag,wing 4 M 1.93,0.008897379254,0.009721408849
+rm-l55d13-delta-wave-drag,wing 4 M 2.41,0.008299948537,0.009127957564
+rm-l55d13-delta-wave-drag,wing 5 M 1.62,0.008969266225,0.01044563180
+rm-l55d13-delta-wave-drag,wing 5 M 1.93,0.008900758214,0.008768809847
+rm-l55d13-delta-wave-drag,wing 5 M 2.41,0.008119916688,0.007805521835
+rm-l55d13-delta-wave-drag,wing 6 M 1.62,0.007047396074,0.007701589385
+rm-l55d13-delta-wave-drag,wing 6 M 1.93,0.007687702853,0.007837439347
+rm-l55d13-delta-wave-drag,wing 6 M 2.41,0.01006023545,0.008513833105
+rm-l55d13-delta-wave-drag,wing 7 M 1.62,0.01348245016,0.01334877825
+rm-l55d13-delta-wave-drag,wing 7 M 1.93,0.009605740637,0.01035848204
+rm-l55d13-delta-wave-drag,wing 7 M 2.41,0.006946964698,0.006937298993
+tn3650-delta-wing-drag,ridge 0.2 t/c 0.06 M 1.2,0.01008808950,0.01040000000
+tn3650-delta-wing-drag,ridge 0.2 t/c 0.06 M 1.3,0.01159359202,0.01190000000
+tn3650-delta-wing-drag,ridge 0.2 t/c 0.06 M 1.4,0.01284356855,0.01370000000
+tn3650-delta-wing-drag,ridge 0.2 t/c 0.06 M 1.5,0.01310022553,0.01470000000
+tn3650-delta-wing-drag,ridge 0.2 t/c 0.06 M 1.6,0.01299759404,0.01610000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.03 M 1.2,0.003639724232,0.006700000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.03 M 1.3,0.003611245650,0.004900000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.03 M 1.4,0.003602387163,0.004500000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.03 M 1.5,0.003512304472,0.005600000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.03 M 1.6,0.003139123400,0.006300000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.06 M 1.2,0.01535684553,0.01440000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.06 M 1.3,0.01406977322,0.01350000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.06 M 1.4,0.01357566065,0.01450000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.06 M 1.5,0.01335218702,0.01570000000
+tn3650-delta-wing-drag,ridge 0.5 t/c 0.06 M 1.6,0.01292648851,0.01700000000
+tn3650-delta-wing-drag,ridge 0.8 t/c 0.06 M 1.2,0.03815491440,0.02500000000
+tn3650-delta-wing-drag,ridge 0.8 t/c 0.06 M 1.3,0.02766428937,0.02060000000
+tn3650-delta-wing-drag,ridge 0.8 t/c 0.06 M 1.4,0.02341986837,0.01910000000
+tn3650-delta-wing-drag,ridge 0.8 t/c 0.06 M 1.5,0.02059056679,0.02010000000
+tn3650-delta-wing-drag,ridge 0.8 t/c 0.06 M 1.6,0.01849953758,0.01980000000
+datcom-afterbody-fig28,a2 0.2 p 10.0,2.221021863,2.150000000
+datcom-afterbody-fig28,a2 0.2 p 2.0,1.072185008,1.030000000
+datcom-afterbody-fig28,a2 0.2 p 20.0,2.704962020,2.670000000
+datcom-afterbody-fig28,a2 0.2 p 5.0,1.722336462,1.680000000
+datcom-afterbody-fig28,a2 0.4 p 10.0,1.167698605,1.120000000
+datcom-afterbody-fig28,a2 0.4 p 2.0,0.5733935765,0.5600000000
+datcom-afterbody-fig28,a2 0.4 p 20.0,1.422995696,1.410000000
+datcom-afterbody-fig28,a2 0.4 p 5.0,0.9117448433,0.8900000000
+datcom-afterbody-fig27,p 10.0,1.776164546,2.120000000
+datcom-afterbody-fig27,p 20.0,2.093281379,2.440000000
+datcom-afterbody-fig27,p 5.0,1.425472173,1.760000000
+datcom-afterbody-fig65,db 0.0 x 0.45,0.2209915101,0.2070000000
+datcom-afterbody-fig65,db 0.0 x 0.55,0.2336252715,0.2710000000
+datcom-afterbody-fig65,db 0.0 x 0.75,0.2778828542,0.3840000000
+datcom-afterbody-fig65,db 0.0 x 0.95,0.3381256288,0.4830000000
+datcom-afterbody-fig65,db 0.2 x 0.45,0.1664840148,0.1680000000
+datcom-afterbody-fig65,db 0.2 x 0.55,0.1871384699,0.2180000000
+datcom-afterbody-fig65,db 0.2 x 0.75,0.2399721168,0.3040000000
+datcom-afterbody-fig65,db 0.2 x 0.95,0.2971675860,0.3800000000
+datcom-afterbody-fig65,db 0.4 x 0.45,0.1099263736,0.1250000000
+datcom-afterbody-fig65,db 0.4 x 0.55,0.1375590291,0.1560000000
+datcom-afterbody-fig65,db 0.4 x 0.75,0.1878566257,0.2100000000
+datcom-afterbody-fig65,db 0.4 x 0.95,0.2311028109,0.2570000000
+datcom-afterbody-fig65,db 0.6 x 0.45,0.05347929810,0.07100000000
+datcom-afterbody-fig65,db 0.6 x 0.55,0.07542200048,0.08800000000
+datcom-afterbody-fig65,db 0.6 x 0.75,0.1105904077,0.1180000000
+datcom-afterbody-fig65,db 0.6 x 0.95,0.1373345038,0.1380000000
+planar-base-report1109,M 1.5 X 0.5,0.3219047619,0.3161904762
+planar-base-report1109,M 1.5 X 2.0,0.3159733333,0.3238095238
+planar-base-report1109,M 1.5 X 4.0,0.3080647619,0.3047619048
+planar-base-report1109,M 2.0 X 0.5,0.2267857143,0.2285714286
+planar-base-report1109,M 2.0 X 2.0,0.2141814286,0.2157142857
+planar-base-report1109,M 2.0 X 4.0,0.1973757143,0.1989285714
+planar-base-report1109,M 3.1 X 0.5,0.1168689150,0.1201129776
+planar-base-report1109,M 3.1 X 2.0,0.1031358988,0.1062880928
+planar-base-report1109,M 3.1 X 4.0,0.08482521049,0.08800356771
+planar-base-tn3548,M 1.3,0.3913778529,0.4020000000
+planar-base-tn3548,M 1.4,0.3516470382,0.3610000000
+planar-base-tn3548,M 1.5,0.3211329568,0.3250000000
+planar-base-tn3548,M 1.6,0.2969358691,0.3010000000
+planar-base-love-fig5,M 1.4,0.3510320700,0.3700000000
+planar-base-love-fig5,M 1.6,0.2952879464,0.3120000000
+planar-base-love-fig5,M 1.8,0.2551569665,0.2680000000
+planar-base-love-fig5,M 2.0,0.2225842857,0.2270000000
+planar-base-love-fig5,M 2.2,0.1947408350,0.1990000000
+planar-base-love-fig5,M 2.5,0.1608196571,0.1630000000
+planar-base-love-fig5,M 2.8,0.1340445979,0.1320000000
+planar-base-love-fig5,M 3.0,0.1190374603,0.1190000000
+tn3393-turbulent-base,M 2.73,0.08895672825,0.1188000000
+tn3393-turbulent-base,M 3.49,0.07927081058,0.07980000000
+tn3393-turbulent-base,M 4.03,0.07545256728,0.06600000000
+tn3393-turbulent-base,M 4.48,0.07326737883,0.05840000000
+tn3393-laminar-base,M 2.73,0.1254545211,0.1150000000
+tn3393-laminar-base,M 3.49,0.06866030850,0.06800000000
+tn3393-laminar-base,M 4.03,0.04700628064,0.04930000000
+tn3393-laminar-base,M 4.48,0.03803732378,0.03910000000
+hart-base-transonic,M 0.95,0.2329706627,0.2150000000
+hart-base-transonic,M 1.0,0.2418421490,0.2550000000
+hart-base-transonic,M 1.05,0.2500000000,0.2650000000
+hart-base-transonic,M 1.08,0.2540276204,0.2670000000
+hart-base-transonic,M 1.1,0.2561340676,0.2650000000
+hart-base-transonic,M 1.15,0.2585601493,0.2600000000
+hart-base-transonic,M 1.2,0.2556420053,0.2550000000
+hart-base-transonic,M 1.25,0.2462133762,0.2500000000
+hart-base-transonic,M 1.3,0.2300000000,0.2500000000
+hart-forebody-viscous-finless,M 0.7,0.1551538700,0.1580000000
+hart-forebody-viscous-finless,M 0.8,0.1579909088,0.1580000000
+hart-forebody-viscous-finless,M 0.85,0.1580000000,0.1580000000
+hart-forebody-viscous-finless,M 0.9,0.1638328366,0.1600000000
+hart-forebody-viscous-finless,M 0.95,0.2027074777,0.1720000000
+hart-forebody-viscous-finless,M 1.0,0.2362256948,0.2220000000
+hart-forebody-viscous-finless,M 1.05,0.2470000000,0.2470000000
+hart-forebody-viscous-finless,M 1.1,0.2400584324,0.2360000000
+hart-forebody-viscous-finless,M 1.15,0.2284854370,0.2290000000
+hart-forebody-viscous-finless,M 1.2,0.2233612800,0.2280000000
+hart-forebody-viscous-finless,M 1.25,0.2280000000,0.2280000000
+hart-forebody-viscous-finned,M 0.7,0.1263888717,0.1210000000
+hart-forebody-viscous-finned,M 0.8,0.1287912958,0.1210000000
+hart-forebody-viscous-finned,M 0.85,0.1299981095,0.1210000000
+hart-forebody-viscous-finned,M 0.9,0.1360615128,0.1250000000
+hart-forebody-viscous-finned,M 0.95,0.1693843191,0.1400000000
+hart-forebody-viscous-finned,M 1.0,0.1976683288,0.1800000000
+hart-forebody-viscous-finned,M 1.05,0.2067024174,0.2180000000
+hart-forebody-viscous-finned,M 1.1,0.2016111427,0.2120000000
+tn3391-cold-wall-friction,M 2.81,0.8416330129,0.8670000000
+tn3391-cold-wall-friction,M 3.67,0.7622095896,0.7240000000
+tn3391-cold-wall-friction,M 3.78,0.7515154592,0.6940000000
+tn3391-cold-wall-friction,M 3.82,0.7487109916,0.7300000000
+tn3391-cold-wall-friction,M 5.63,0.5867633253,0.5620000000
+rm-a52h28-nose-foredrag,Cone M 1.24,0.1902007634,0.1279700000
+rm-a52h28-nose-foredrag,Cone M 1.44,0.1349232479,0.1149310000
+rm-a52h28-nose-foredrag,Cone M 1.99,0.1113310566,0.09271800000
+rm-a52h28-nose-foredrag,Cone M 3.06,0.09344796274,0.08209400000
+rm-a52h28-nose-foredrag,LD-Haack M 1.24,0.09902373667,0.08578900000
+rm-a52h28-nose-foredrag,LD-Haack M 1.44,0.1072832550,0.09894700000
+rm-a52h28-nose-foredrag,LD-Haack M 1.99,0.1049947232,0.08684200000
+rm-a52h28-nose-foredrag,LD-Haack M 3.06,0.1000030157,0.08210500000
+rm-a52h28-nose-foredrag,LD-Haack M 3.67,0.1055592740,0.08263200000
+rm-a52h28-nose-foredrag,LV-Ogive M 1.24,0.1213207297,0.1163160000
+rm-a52h28-nose-foredrag,LV-Ogive M 1.44,0.1357312981,0.1189470000
+rm-a52h28-nose-foredrag,LV-Ogive M 1.99,0.1368051273,0.1121050000
+rm-a52h28-nose-foredrag,LV-Ogive M 2.86,0.1156197322,0.09947400000
+rm-a52h28-nose-foredrag,LV-Ogive M 3.06,0.1138340647,0.09894700000
+rm-a52h28-nose-foredrag,LV-Ogive M 3.67,0.1088120812,0.09526300000
+rm-a52h28-nose-foredrag,Paraboloid M 1.24,0.09779579008,0.07243600000
+rm-a52h28-nose-foredrag,Paraboloid M 1.44,0.1016575962,0.08885500000
+rm-a52h28-nose-foredrag,Paraboloid M 1.99,0.1034439736,0.09223500000
+rm-a52h28-nose-foredrag,Paraboloid M 3.06,0.1009480559,0.08354300000
+rm-a52h28-nose-foredrag,Paraboloid M 3.67,0.1007636610,0.08306000000
+rm-a52h28-nose-foredrag,Quarter-Power M 1.24,0.1652377873,0.1376280000
+rm-a52h28-nose-foredrag,Quarter-Power M 1.44,0.2204632214,0.1646710000
+rm-a52h28-nose-foredrag,Quarter-Power M 1.99,0.2533632544,0.2037860000
+rm-a52h28-nose-foredrag,Quarter-Power M 3.06,0.2799708797,0.2346920000
+rm-a52h28-nose-foredrag,Quarter-Power M 3.67,0.2837814541,0.2366240000
+agard-b-transonic-drag,M 0.2,0.02048431791,0.02560000000
+agard-b-transonic-drag,M 0.5,0.02535186831,0.02600000000
+agard-b-transonic-drag,M 0.8,0.03373896140,0.02800000000
+agard-b-transonic-drag,M 0.9,0.03816464171,0.02820000000
+agard-b-transonic-drag,M 0.95,0.04010279278,0.02970000000
+agard-b-transonic-drag,M 1.0,0.04330733643,0.03900000000
+grabow-hypersonic-cones,theta 12 M 17.2,0.1117665910,0.1500000000
+grabow-hypersonic-cones,theta 12 M 6.5,0.1416201501,0.1250000000
+grabow-hypersonic-cones,theta 12 M 9.0,0.1218074476,0.1280000000
+grabow-hypersonic-cones,theta 16 M 14.3,0.1856545701,0.2220000000
+grabow-hypersonic-cones,theta 16 M 17.2,0.1854392542,0.2270000000
+grabow-hypersonic-cones,theta 16 M 6.5,0.2151715978,0.2050000000
+grabow-hypersonic-cones,theta 16 M 9.0,0.1949975021,0.1980000000
+grabow-hypersonic-cones,theta 8 M 14.3,0.06048268104,0.09000000000
+grabow-hypersonic-cones,theta 8 M 6.5,0.09079400132,0.07200000000
+grabow-hypersonic-cones,theta 8 M 6.5,0.09161572326,0.08500000000
+grabow-hypersonic-cones,theta 8 M 9.0,0.07137851261,0.08000000000
+apache-coast-cd,M 2.0,0.6924706263,0.7040000000
+apache-coast-cd,M 2.5,0.5966741840,0.6430000000
+apache-coast-cd,M 3.0,0.5294018424,0.5900000000
+basic-finner-cna,M 1.077,18.42960850,18.47000000
+basic-finner-cna,M 1.293,19.09181065,18.27000000
+basic-finner-cna,M 1.832,11.60899926,11.78000000
+basic-finner-cna,M 2.375,9.681580729,10.52000000
+basic-finner-cna,M 2.718,8.978226166,9.010000000
+basic-finner-cna,M 3.147,8.233760233,8.690000000
+basic-finner-cna,M 3.734,7.908828526,8.320000000
+basic-finner-cna,M 4.3,7.451704508,7.740000000
+basic-finner-cna-transonic,M 1.056,17.23103860,18.73000000
+basic-finner-cna-transonic,M 1.058,17.30121336,18.02000000
+basic-finner-cna-transonic,M 1.116,19.10616642,18.50000000
+basic-finner-cna-transonic,M 1.254,19.23561410,18.81000000
+basic-finner-cna-transonic,M 1.332,18.43701529,16.29000000
+basic-finner-cna-transonic,M 1.377,17.98967549,16.37000000
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.752,1.530290877,1.642260537
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.835,1.542208350,1.649502002
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.878,1.548990494,1.674230680
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.919,1.556335836,1.700769724
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.959,1.565958528,1.727308768
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.966,1.567972271,1.727308768
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.985,1.572882458,1.776766124
+report1253-transonic-cla,A 1.0 t/c 0.02 M 0.996,1.575652500,1.797874070
+report1253-transonic-cla,A 1.0 t/c 0.02 M 1.004,1.577390499,1.841900327
+report1253-transonic-cla,A 1.0 t/c 0.02 M 1.015,1.579795098,1.928142476
+report1253-transonic-cla,A 1.0 t/c 0.02 M 1.022,1.581241530,1.970358367
+report1253-transonic-cla,A 1.0 t/c 0.02 M 1.033,1.583141028,2.031871838
+report1253-transonic-cla,A 1.0 t/c 0.04 M 0.721,1.526344547,1.592892747
+report1253-transonic-cla,A 1.0 t/c 0.04 M 0.798,1.536727622,1.621975983
+report1253-transonic-cla,A 1.0 t/c 0.04 M 0.869,1.547395977,1.657224143
+report1253-transonic-cla,A 1.0 t/c 0.04 M 0.933,1.559015308,1.692472303
+report1253-transonic-cla,A 1.0 t/c 0.04 M 0.946,1.561706512,1.692472303
+report1253-transonic-cla,A 1.0 t/c 0.04 M 0.976,1.568529168,1.750638775
+report1253-transonic-cla,A 1.0 t/c 0.04 M 0.994,1.572459639,1.767392163
+report1253-transonic-cla,A 1.0 t/c 0.04 M 1.006,1.574927105,1.807063862
+report1253-transonic-cla,A 1.0 t/c 0.04 M 1.023,1.578308641,1.880242337
+report1253-transonic-cla,A 1.0 t/c 0.04 M 1.034,1.580301661,1.913749112
+report1253-transonic-cla,A 1.0 t/c 0.04 M 1.051,1.582823401,1.957844350
+report1253-transonic-cla,A 1.0 t/c 0.06 M 0.610,1.513522534,1.565359326
+report1253-transonic-cla,A 1.0 t/c 0.06 M 0.724,1.526732530,1.596560517
+report1253-transonic-cla,A 1.0 t/c 0.06 M 0.823,1.540409458,1.636044588
+report1253-transonic-cla,A 1.0 t/c 0.06 M 0.912,1.553650644,1.675528659
+report1253-transonic-cla,A 1.0 t/c 0.06 M 0.928,1.552500388,1.675528659
+report1253-transonic-cla,A 1.0 t/c 0.06 M 0.969,1.541948895,1.737931043
+report1253-transonic-cla,A 1.0 t/c 0.06 M 0.992,1.534730827,1.752566475
+report1253-transonic-cla,A 1.0 t/c 0.06 M 1.008,1.531120009,1.790120219
+report1253-transonic-cla,A 1.0 t/c 0.06 M 1.030,1.529117231,1.856944827
+report1253-transonic-cla,A 1.0 t/c 0.06 M 1.045,1.530895009,1.886215691
+report1253-transonic-cla,A 1.0 t/c 0.06 M 1.067,1.539514228,1.921839107
+report1253-transonic-cla,A 1.0 t/c 0.08 M 0.651,1.518024054,1.580501402
+report1253-transonic-cla,A 1.0 t/c 0.08 M 0.781,1.534277732,1.622661993
+report1253-transonic-cla,A 1.0 t/c 0.08 M 0.892,1.551242188,1.664822583
+report1253-transonic-cla,A 1.0 t/c 0.08 M 0.913,1.554256598,1.664822583
+report1253-transonic-cla,A 1.0 t/c 0.08 M 0.962,1.555552399,1.729901485
+report1253-transonic-cla,A 1.0 t/c 0.08 M 0.991,1.555986284,1.743198658
+report1253-transonic-cla,A 1.0 t/c 0.08 M 1.009,1.557619582,1.779414142
+report1253-transonic-cla,A 1.0 t/c 0.08 M 1.036,1.563557782,1.842223971
+report1253-transonic-cla,A 1.0 t/c 0.08 M 1.054,1.570587933,1.868818316
+report1253-transonic-cla,A 1.0 t/c 0.08 M 1.080,1.586856386,1.899088695
+report1253-transonic-cla,A 1.0 t/c 0.10 M 0.740,1.528726350,1.613130282
+report1253-transonic-cla,A 1.0 t/c 0.10 M 0.874,1.548194821,1.657197215
+report1253-transonic-cla,A 1.0 t/c 0.10 M 0.898,1.552208187,1.657197215
+report1253-transonic-cla,A 1.0 t/c 0.10 M 0.956,1.561195679,1.724182459
+report1253-transonic-cla,A 1.0 t/c 0.10 M 0.989,1.568068135,1.736526460
+report1253-transonic-cla,A 1.0 t/c 0.10 M 1.011,1.574468545,1.771788774
+report1253-transonic-cla,A 1.0 t/c 0.10 M 1.042,1.587946024,1.831739090
+report1253-transonic-cla,A 1.0 t/c 0.10 M 1.063,1.600082911,1.856427093
+report1253-transonic-cla,A 1.0 t/c 0.10 M 1.093,1.623845019,1.882884787
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.752,2.227464875,2.283973268
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.835,2.263796337,2.337051356
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.878,2.285016595,2.384698346
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.919,2.297366951,2.445614857
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.959,2.267837417,2.506531369
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.966,2.261824455,2.506531369
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.985,2.253106604,2.601825349
+report1253-transonic-cla,A 1.5 t/c 0.02 M 0.996,2.254518171,2.622933294
+report1253-transonic-cla,A 1.5 t/c 0.02 M 1.004,2.259125023,2.678418708
+report1253-transonic-cla,A 1.5 t/c 0.02 M 1.015,2.272533964,2.776120012
+report1253-transonic-cla,A 1.5 t/c 0.02 M 1.022,2.286356895,2.818335904
+report1253-transonic-cla,A 1.5 t/c 0.02 M 1.033,2.315310393,2.868390219
+report1253-transonic-cla,A 1.5 t/c 0.04 M 0.721,2.215689127,2.267381712
+report1253-transonic-cla,A 1.5 t/c 0.04 M 0.798,2.246940747,2.320253952
+report1253-transonic-cla,A 1.5 t/c 0.04 M 0.869,2.279990656,2.393362351
+report1253-transonic-cla,A 1.5 t/c 0.04 M 0.933,2.315620868,2.469953519
+report1253-transonic-cla,A 1.5 t/c 0.04 M 0.946,2.324512992,2.473436290
+report1253-transonic-cla,A 1.5 t/c 0.04 M 0.976,2.354478214,2.573956615
+report1253-transonic-cla,A 1.5 t/c 0.04 M 0.994,2.379666929,2.592451388
+report1253-transonic-cla,A 1.5 t/c 0.04 M 1.006,2.400170112,2.640970165
+report1253-transonic-cla,A 1.5 t/c 0.04 M 1.023,2.437240282,2.721254333
+report1253-transonic-cla,A 1.5 t/c 0.04 M 1.034,2.466562455,2.753890415
+report1253-transonic-cla,A 1.5 t/c 0.04 M 1.051,2.518082730,2.784785113
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.752,2.858857127,2.867754281
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.835,2.934570669,2.970289725
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.878,2.980162369,3.044475759
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.919,3.041292313,3.154252668
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.959,3.182380471,3.278512506
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.966,3.218134212,3.292995435
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.985,3.314522603,3.419643109
+report1253-transonic-cla,A 2.0 t/c 0.02 M 0.996,3.375728398,3.447992519
+report1253-transonic-cla,A 2.0 t/c 0.02 M 1.004,3.417380784,3.504074892
+report1253-transonic-cla,A 2.0 t/c 0.02 M 1.015,3.480510623,3.595131691
+report1253-transonic-cla,A 2.0 t/c 0.02 M 1.022,3.522688050,3.633726850
+report1253-transonic-cla,A 2.0 t/c 0.02 M 1.033,3.585532718,3.665080544
+report1253-transonic-cla,A 2.0 t/c 0.04 M 0.721,2.834908069,2.783043728
+report1253-transonic-cla,A 2.0 t/c 0.04 M 0.798,2.899090610,2.870293436
+report1253-transonic-cla,A 2.0 t/c 0.04 M 0.869,2.969267713,3.023615925
+report1253-transonic-cla,A 2.0 t/c 0.04 M 0.933,3.082233674,3.226257809
+report1253-transonic-cla,A 2.0 t/c 0.04 M 0.946,3.127526676,3.275577203
+report1253-transonic-cla,A 2.0 t/c 0.04 M 0.976,3.266361622,3.376097528
+report1253-transonic-cla,A 2.0 t/c 0.04 M 0.994,3.361056293,3.417510613
+report1253-transonic-cla,A 2.0 t/c 0.04 M 1.006,3.426632338,3.443111079
+report1253-transonic-cla,A 2.0 t/c 0.04 M 1.023,3.526206658,3.477558622
+report1253-transonic-cla,A 2.0 t/c 0.04 M 1.034,3.592080540,3.498735549
+report1253-transonic-cla,A 2.0 t/c 0.04 M 1.051,3.688054226,3.495252779
+report1253-transonic-cla,A 2.0 t/c 0.06 M 0.610,2.760532259,2.674598696
+report1253-transonic-cla,A 2.0 t/c 0.06 M 0.724,2.837239393,2.773993253
+report1253-transonic-cla,A 2.0 t/c 0.06 M 0.823,2.922796030,2.960077261
+report1253-transonic-cla,A 2.0 t/c 0.06 M 0.912,3.025547971,3.195051361
+report1253-transonic-cla,A 2.0 t/c 0.06 M 0.928,3.074353412,3.251662762
+report1253-transonic-cla,A 2.0 t/c 0.06 M 0.969,3.265091042,3.335614700
+report1253-transonic-cla,A 2.0 t/c 0.06 M 0.992,3.404308662,3.371799687
+report1253-transonic-cla,A 2.0 t/c 0.06 M 1.008,3.499404524,3.382574465
+report1253-transonic-cla,A 2.0 t/c 0.06 M 1.030,3.637208118,3.391418915
+report1253-transonic-cla,A 2.0 t/c 0.06 M 1.045,3.721547534,3.400263365
+report1253-transonic-cla,A 2.0 t/c 0.06 M 1.067,3.830155988,3.379836951
+report1253-transonic-cla,A 2.0 t/c 0.08 M 0.651,2.786073093,2.696374198
+report1253-transonic-cla,A 2.0 t/c 0.08 M 0.781,2.883600613,2.919929474
+report1253-transonic-cla,A 2.0 t/c 0.08 M 0.892,2.995738965,3.166947910
+report1253-transonic-cla,A 2.0 t/c 0.08 M 0.913,3.025506923,3.214191494
+report1253-transonic-cla,A 2.0 t/c 0.08 M 0.962,3.191100174,3.282084317
+report1253-transonic-cla,A 2.0 t/c 0.08 M 0.991,3.327213583,3.298195411
+report1253-transonic-cla,A 2.0 t/c 0.08 M 1.009,3.422997866,3.299602371
+report1253-transonic-cla,A 2.0 t/c 0.08 M 1.036,3.564019766,3.295064226
+report1253-transonic-cla,A 2.0 t/c 0.08 M 1.054,3.651068709,3.290526080
+report1253-transonic-cla,A 2.0 t/c 0.08 M 1.080,3.763387089,3.259393589
+report1253-transonic-cla,A 2.0 t/c 0.10 M 0.740,2.849299319,2.891334344
+report1253-transonic-cla,A 2.0 t/c 0.10 M 0.874,2.974711995,3.146931319
+report1253-transonic-cla,A 2.0 t/c 0.10 M 0.898,3.002491846,3.187502706
+report1253-transonic-cla,A 2.0 t/c 0.10 M 0.956,3.155740648,3.243957477
+report1253-transonic-cla,A 2.0 t/c 0.10 M 0.989,3.300635900,3.245771005
+report1253-transonic-cla,A 2.0 t/c 0.10 M 1.011,3.404543428,3.240505768
+report1253-transonic-cla,A 2.0 t/c 0.10 M 1.042,3.557121696,3.226435912
+report1253-transonic-cla,A 2.0 t/c 0.10 M 1.063,3.649560775,3.212366056
+report1253-transonic-cla,A 2.0 t/c 0.10 M 1.093,3.763855681,3.173608197
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.752,3.916460248,3.746469064
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.835,4.104807883,3.952733870
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.878,4.225570439,4.111968135
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.919,4.416166978,4.414759817
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.959,4.909955599,4.774827790
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.966,5.026103133,4.853828474
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.985,5.314194004,4.969613951
+report1253-transonic-cla,A 3.0 t/c 0.02 M 0.996,5.475597392,5.011213394
+report1253-transonic-cla,A 3.0 t/c 0.02 M 1.004,5.574584020,5.021459143
+report1253-transonic-cla,A 3.0 t/c 0.02 M 1.015,5.705856912,5.026273793
+report1253-transonic-cla,A 3.0 t/c 0.02 M 1.022,5.779537988,5.031088443
+report1253-transonic-cla,A 3.0 t/c 0.02 M 1.033,5.865474841,4.993687202
+arcas-cna,M 1.8,0.2365383829,0.2160000000
+arcas-cna,M 2.3,0.1995166014,0.1840000000
+arcas-cna,M 2.96,0.1714210584,0.1650000000
+arcas-cna,M 3.96,0.1488804520,0.1450000000
+arcas-cna,M 4.63,0.1396605955,0.1400000000
+arcas-xcp,M 1.8,77.19164816,76.30000000
+arcas-xcp,M 2.3,72.05414599,72.10000000
+arcas-xcp,M 2.96,66.99372718,67.20000000
+arcas-xcp,M 3.96,61.29588353,61.20000000
+arcas-xcp,M 4.63,58.64934531,56.60000000
+tmx653-fin-cna,M 4.06,1.726067583,1.470000000
+tmx653-fin-cna,M 5.82,1.277166722,1.150000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 0.00,1.949401154,1.790000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 0.24,2.048664484,1.950000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 0.50,2.156199757,2.170000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 0.75,2.259599059,2.340000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 1.66,2.482597946,2.580000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 2.00,2.523703145,2.600000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 3.00,2.598277903,2.580000000
+datcom-cone-cylinder-cna,M 1.36 fN 2.84 fA 4.00,2.629176796,2.450000000
+datcom-cone-cylinder-cna,M 1.72 fN 2.84 fA 0.00,1.912670694,1.780000000
+datcom-cone-cylinder-cna,M 1.72 fN 2.84 fA 0.50,2.202575911,2.220000000
+datcom-cone-cylinder-cna,M 1.72 fN 2.84 fA 0.75,2.347528519,2.380000000
+datcom-cone-cylinder-cna,M 1.72 fN 2.84 fA 1.66,2.666969640,2.610000000
+datcom-cone-cylinder-cna,M 1.72 fN 2.84 fA 3.00,2.844669760,2.600000000
+datcom-cone-cylinder-cna,M 1.72 fN 2.84 fA 5.00,2.912725481,2.580000000
+datcom-cone-cylinder-cna,M 3.01 fN 3.00 fA 2.00,2.661340591,2.820000000
+datcom-cone-cylinder-cna,M 3.01 fN 3.00 fA 4.00,3.099207832,2.890000000
+datcom-cone-cylinder-cna,M 3.01 fN 3.00 fA 7.00,3.248903153,3.100000000
+datcom-cone-cylinder-cna,M 3.01 fN 5.00 fA 0.00,1.884658108,1.890000000
+datcom-cone-cylinder-cna,M 3.01 fN 5.00 fA 2.00,2.554658108,2.420000000
+datcom-cone-cylinder-cna,M 3.01 fN 5.00 fA 5.00,2.856232207,2.480000000
+datcom-cone-cylinder-cna,M 3.01 fN 7.00 fA 0.00,1.936769899,1.890000000
+datcom-cone-cylinder-cna,M 3.01 fN 7.00 fA 3.00,2.536165446,2.650000000
+datcom-cone-cylinder-cna,M 3.02 fN 2.84 fA 0.00,1.840000000,1.830000000
+datcom-cone-cylinder-cna,M 3.02 fN 2.84 fA 1.66,2.558124214,2.750000000
+datcom-cone-cylinder-cna,M 3.02 fN 2.84 fA 5.00,3.194528779,3.270000000
+datcom-cone-cylinder-cna,M 3.02 fN 2.84 fA 7.00,3.250000000,3.270000000
+datcom-cone-cylinder-cna,M 3.02 fN 2.84 fA 9.00,3.250000000,3.200000000
+datcom-cone-cylinder-cna,M 3.49 fN 3.00 fA 7.00,3.255123430,3.320000000
+datcom-cone-cylinder-cna,M 3.49 fN 5.00 fA 5.00,2.891556596,2.930000000
+datcom-cone-cylinder-cna,M 3.49 fN 7.00 fA 3.00,2.588705824,2.730000000
+datcom-cone-cylinder-cna,M 3.55 fN 2.84 fA 0.00,1.840000000,1.910000000
+datcom-cone-cylinder-cna,M 3.55 fN 2.84 fA 0.24,1.945326982,1.990000000
+datcom-cone-cylinder-cna,M 3.55 fN 2.84 fA 1.66,2.528337325,2.760000000
+datcom-cone-cylinder-cna,M 3.55 fN 2.84 fA 4.00,3.104401262,3.190000000
+datcom-cone-cylinder-cna,M 3.55 fN 2.84 fA 5.00,3.198748469,3.280000000
+datcom-cone-cylinder-cna,M 3.55 fN 2.84 fA 7.00,3.262904569,3.430000000
+datcom-cone-cylinder-cna,M 3.55 fN 2.84 fA 9.00,3.262904569,3.500000000
+datcom-cone-cylinder-cna,M 4.00 fN 2.84 fA 0.00,1.840000000,1.830000000
+datcom-cone-cylinder-cna,M 4.00 fN 2.84 fA 0.75,2.163503521,2.230000000
+datcom-cone-cylinder-cna,M 4.00 fN 2.84 fA 2.00,2.649436620,2.690000000
+datcom-cone-cylinder-cna,M 4.00 fN 2.84 fA 3.00,2.934206069,2.980000000
+datcom-cone-cylinder-cna,M 4.00 fN 2.84 fA 7.00,3.281278781,3.320000000
+datcom-cone-cylinder-cna,M 4.00 fN 4.00 fA 10.00,3.250000000,3.370000000
+datcom-cone-cylinder-cna,M 4.24 fN 3.00 fA 4.00,3.077383054,2.800000000
+datcom-cone-cylinder-cna,M 4.24 fN 3.00 fA 7.00,3.281744630,3.270000000
+datcom-cone-cylinder-cna,M 4.24 fN 5.00 fA 2.00,2.460368934,2.400000000
+datcom-cone-cylinder-cna,M 4.24 fN 5.00 fA 6.00,3.042223300,2.580000000
+datcom-cone-cylinder-cna,M 4.24 fN 7.00 fA 0.00,1.878411929,1.950000000
+datcom-cone-cylinder-cna,M 4.24 fN 7.00 fA 3.00,2.565944126,2.290000000
+datcom-cone-cylinder-cna,M 5.04 fN 3.00 fA 2.00,2.611172485,2.700000000
+datcom-cone-cylinder-cna,M 5.04 fN 3.00 fA 4.00,3.060310061,2.660000000
+datcom-cone-cylinder-cna,M 5.04 fN 3.00 fA 7.00,3.297034908,3.280000000
+datcom-cone-cylinder-cna,M 5.04 fN 5.00 fA 0.00,1.840000000,2.090000000
+datcom-cone-cylinder-cna,M 5.04 fN 5.00 fA 2.00,2.381020243,2.700000000
+datcom-cone-cylinder-cna,M 5.04 fN 5.00 fA 5.00,2.922408097,2.930000000
+datcom-cone-cylinder-cna,M 5.04 fN 7.00 fA 0.00,1.848862927,1.940000000
+datcom-cone-cylinder-cna,M 5.04 fN 7.00 fA 3.00,2.529398083,2.260000000
+report1307-fins-at-base,24,5.058814732,5.480000000
+report1307-fins-at-base,25,4.678884980,4.880000000
+report1307-fins-at-base,31,7.501601062,6.800000000
+report1307-fins-at-base,32,3.813231645,3.900000000
+report1307-fins-at-base,3a,4.917129563,4.910000000
+report1307-fins-at-base,3b,6.200405473,6.210000000
+report1307-fins-at-base,3c,6.436707898,7.260000000
+basic-finner-damping-range,M 1.056 table VII,-517.3541822,-319.4000000
+basic-finner-damping-range,M 1.056 table VIII,-517.3541822,-332.0000000
+basic-finner-damping-range,M 1.057 table VII,-533.0966269,-333.3000000
+basic-finner-damping-range,M 1.058 table VIII,-532.7689490,-349.6000000
+basic-finner-damping-range,M 1.077 table IX,-533.5452837,-322.4000000
+basic-finner-damping-range,M 1.116 table VII,-538.1632219,-289.2000000
+basic-finner-damping-range,M 1.116 table VIII,-538.1632219,-320.0000000
+basic-finner-damping-range,M 1.254 table VII,-580.3670725,-416.1000000
+basic-finner-damping-range,M 1.254 table VIII,-580.1512646,-386.0000000
+basic-finner-damping-range,M 1.293 table IX,-575.3098892,-487.4000000
+basic-finner-damping-range,M 1.332 table VII,-568.4810728,-475.1000000
+basic-finner-damping-range,M 1.332 table VIII,-568.6149976,-505.5000000
+basic-finner-damping-range,M 1.799 table VII,-385.8507007,-331.7000000
+basic-finner-damping-range,M 1.799 table VIII,-385.9173195,-385.8000000
+basic-finner-damping-range,M 1.832 table IX,-379.8102798,-377.7000000
+basic-finner-damping-range,M 1.846 table VII,-377.2237357,-277.2000000
+basic-finner-damping-range,M 1.846 table VIII,-377.2237357,-370.0000000
+basic-finner-damping-range,M 1.85 table VII,-376.6813930,-330.3000000
+basic-finner-damping-range,M 1.85 table VIII,-376.7331660,-416.3000000
+basic-finner-damping-range,M 2.348 table VII,-309.7848520,-338.2000000
+basic-finner-damping-range,M 2.348 table VIII,-309.8633814,-294.8000000
+basic-finner-damping-range,M 2.364 table VII,-308.2236487,-360.2000000
+basic-finner-damping-range,M 2.364 table VIII,-308.2934588,-330.0000000
+basic-finner-damping-range,M 2.375 table IX,-307.4486781,-306.5000000
+basic-finner-damping-range,M 2.413 table VII,-304.0371541,-278.8000000
+basic-finner-damping-range,M 2.414 table VIII,-303.9734051,-298.6000000
+basic-finner-damping-range,M 2.663 table VII,-281.5652568,-307.3000000
+basic-finner-damping-range,M 2.663 table VIII,-281.6507192,-397.9000000
+basic-finner-damping-range,M 2.718 table IX,-276.6844722,-335.5000000
+basic-finner-damping-range,M 2.741 table VII,-274.9543749,-242.1000000
+basic-finner-damping-range,M 2.741 table VIII,-275.0263494,-254.3000000
+basic-finner-damping-range,M 2.749 table VIII,-273.0789737,-300.0000000
+basic-finner-damping-range,M 2.969 table VII,-258.0709520,-319.3000000
+basic-finner-damping-range,M 2.969 table VIII,-258.0709520,-250.0000000
+basic-finner-damping-range,M 2.97 table VII,-258.8960829,-250.8000000
+basic-finner-damping-range,M 2.97 table VIII,-258.9351646,-275.4000000
+basic-finner-damping-range,M 3.147 table IX,-247.8468537,-260.1000000
+basic-finner-damping-range,M 3.312 table VII,-239.3529047,-263.6000000
+basic-finner-damping-range,M 3.312 table VIII,-239.4158267,-231.9000000
+basic-finner-damping-range,M 3.337 table VII,-237.0198431,-205.7000000
+basic-finner-damping-range,M 3.338 table VIII,-236.9680132,-250.0000000
+basic-finner-damping-range,M 3.734 table IX,-222.5277248,-239.8000000
+basic-finner-damping-range,M 3.774 table VII,-219.7752733,-228.2000000
+basic-finner-damping-range,M 3.775 table VIII,-219.8187938,-204.7000000
+basic-finner-damping-range,M 4.127 table VII,-207.4054971,-195.3000000
+basic-finner-damping-range,M 4.127 table VIII,-207.4392619,-152.4000000
+basic-finner-damping-range,M 4.3 table IX,-204.5610459,-247.0000000
+basic-finner-damping-planar-cfd,M 0.5,-434.4657831,-427.8100000
+basic-finner-damping-planar-cfd,M 0.77,-466.3614909,-480.2800000
+basic-finner-damping-planar-cfd,M 0.93,-480.1337510,-494.3000000
+basic-finner-damping-planar-cfd,M 1.08,-526.0138535,-478.3500000
+basic-finner-damping-planar-cfd,M 1.11,-538.0901561,-454.4300000
+basic-finner-damping-planar-cfd,M 1.29,-572.7075008,-440.1900000
+basic-finner-damping-planar-cfd,M 1.5,-499.3995136,-419.5200000
+basic-finner-damping-planar-cfd,M 2.0,-351.6050078,-341.9300000
+basic-finner-damping-planar-cfd,M 2.5,-294.3045905,-288.8900000
+basic-finner-damping-planar-cfd,M 3.0,-255.8134117,-249.3400000
+basic-finner-damping-planar-cfd,M 3.5,-228.3743873,-219.9200000
+basic-finner-damping-planar-cfd,M 4.0,-209.8287326,-192.5200000
+basic-finner-damping-planar-cfd,M 4.5,-196.1847140,-173.5300000
+anf-damping-planar-cfd,M 1.11,-538.0901561,-454.4300000
+anf-damping-planar-cfd,M 1.29,-572.7075008,-440.1900000
+anf-damping-planar-cfd,M 1.5,-499.3995136,-419.5200000
+anf-damping-planar-cfd,M 2.0,-351.6050078,-341.9300000
+anf-damping-planar-cfd,M 2.5,-294.3045905,-288.8900000
+anf-damping-planar-cfd,M 3.0,-255.8134117,-249.3400000
+anf-damping-planar-cfd,M 3.5,-228.3743873,-219.9200000
+anf-damping-planar-cfd,M 4.0,-209.8287326,-192.5200000
+anf-damping-planar-cfd,M 4.5,-196.1847140,-173.5300000
+aff-damping-planar-cfd,M 1.1,-387.8978718,-331.4300000
+aff-damping-planar-cfd,M 1.3,-406.3067021,-339.9400000
+aff-damping-planar-cfd,M 1.5,-395.8113869,-342.1800000
+aff-damping-planar-cfd,M 1.75,-372.3832356,-333.0200000
+aff-damping-planar-cfd,M 2.0,-321.4493445,-319.0200000
+aff-damping-planar-cfd,M 2.5,-268.4644159,-288.6400000
+sznajder-cmalphadot,M 1.1,97.87538597,118.0000000
+sznajder-cmalphadot,M 1.3,44.03983904,60.00000000
+tobak-cone-cmq,M 1.5,-16.35251224,-22.96755657
+tobak-cone-cmq,M 2.0,-15.90660820,-18.79163720
+tobak-cone-cmq,M 2.5,-15.56056146,-16.42528288
+tobak-cone-cmq,M 3.0,-15.54894883,-15.03330976
+tobak-cone-cmq,M 3.5,-15.53933586,-14.19812588
+tobak-cone-cmq,M 4.0,-15.53556904,-13.64133663
+tobak-cone-cmq,M 5.0,-15.53329432,-12.94535007
+atmosphere-speed-of-sound,Z 0.0,340.2940651,340.2940000
+atmosphere-speed-of-sound,Z 1000.0,336.4346583,336.4350000
+atmosphere-speed-of-sound,Z 10000.0,299.5317281,299.5270000
+atmosphere-speed-of-sound,Z 11000.0,295.1536583,295.1470000
+atmosphere-speed-of-sound,Z 12000.0,295.0695603,295.0690000
+atmosphere-speed-of-sound,Z 15000.0,295.0695603,295.0690000
+atmosphere-speed-of-sound,Z 20000.0,295.0695603,295.0690000
+atmosphere-speed-of-sound,Z 25000.0,298.3891063,298.3890000
+atmosphere-speed-of-sound,Z 30000.0,301.7087284,301.7090000
+atmosphere-speed-of-sound,Z 35000.0,308.2995657,308.2940000
+atmosphere-speed-of-sound,Z 40000.0,317.1893185,317.1890000
+atmosphere-speed-of-sound,Z 45000.0,325.8232949,325.8210000
+atmosphere-speed-of-sound,Z 5000.0,320.5454794,320.5450000
+atmosphere-speed-of-sound,Z 50000.0,329.7988057,329.7990000
+atmosphere-speed-of-sound,Z 55000.0,323.7238647,323.7130000
+atmosphere-speed-of-sound,Z 60000.0,315.0735159,315.0730000
+atmosphere-speed-of-sound,Z 65000.0,306.1929214,306.1910000
+atmosphere-speed-of-sound,Z 70000.0,297.0613987,297.0610000
+atmosphere-speed-of-sound,Z 75000.0,289.3969535,289.4000000
+atmosphere-speed-of-sound,Z 80000.0,282.5396396,282.5380000
+atmosphere-viscosity,T 100.0,0.6929337712,0.7110000000
+atmosphere-viscosity,T 150.0,1.028568860,1.034000000
+atmosphere-viscosity,T 200.0,1.328497508,1.325000000
+atmosphere-viscosity,T 250.0,1.599052394,1.596000000
+atmosphere-viscosity,T 300.0,1.845916251,1.846000000
+atmosphere-viscosity,T 350.0,2.073500836,2.082000000
+atmosphere-viscosity,T 400.0,2.285160900,2.301000000
+atmosphere-viscosity,T 450.0,2.483465364,2.507000000
+atmosphere-viscosity,T 500.0,2.670409995,2.701000000
+atmosphere-viscosity,T 600.0,3.016208685,3.058000000
+atmosphere-viscosity,T 700.0,3.331847313,3.388000000
+atmosphere-viscosity,T 800.0,3.623599531,3.696000000

@@ -30,6 +30,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRepo;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Basic Finner pitch damping {@code Cmq + Cm_alpha-dot} against both kinds of reference, side by
@@ -352,6 +353,13 @@ public class BasicFinnerPitchDampingReferencesTest {
 
 	@Test
 	void rangeDataErrorIsLocked() {
+		ValidationLedger.begin("basic-finner-damping-range");
+		for (RangePoint p : range) {
+			if (p.ok()) {
+				ValidationLedger.point("basic-finner-damping-range", "M " + p.mach() + " table " + p.table(),
+						orpAtRangeYaw(p), p.value());
+			}
+		}
 		double[] perShot = stats(rangeErrors(false, false));
 		assertEquals(47, (int) perShot[2], "quality-filtered range points");
 		assertTrue(perShot[0] <= RANGE_PER_SHOT_MAPE_GATE, "range per-shot MAPE " + perShot[0]);
@@ -362,6 +370,10 @@ public class BasicFinnerPitchDampingReferencesTest {
 
 	@Test
 	void planarCfdErrorIsLocked() {
+		ValidationLedger.begin("basic-finner-damping-planar-cfd");
+		for (ArlPoint p : arl) {
+			ValidationLedger.point("basic-finner-damping-planar-cfd", "M " + p.mach(), orpAtZeroYaw(p.mach()), p.planar());
+		}
 		double[] all = stats(planarErrors(0, 99));
 		assertEquals(13, (int) all[2], "ARL-TR-6725 ANF planar points");
 		assertTrue(all[0] <= PLANAR_CFD_MAPE_GATE, "planar CFD MAPE " + all[0]);

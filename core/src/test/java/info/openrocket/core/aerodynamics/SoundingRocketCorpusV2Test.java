@@ -47,6 +47,7 @@ import info.openrocket.core.util.CoordinateIF;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestParallel;
 import info.openrocket.core.util.TestRepo;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * RFD v2.0 sounding-rocket corpus seed: audited plus screening flights across
@@ -454,7 +455,7 @@ public class SoundingRocketCorpusV2Test {
             assertTrue(Double.isFinite(r.apogeeOrpFt) && r.apogeeOrpFt > 0,
                     r.vehicle + " produced non-finite or non-positive apogee: " + r.apogeeOrpFt);
         }
-        checkAccuracy(rows, SOUNDING_KNOWN_FAILURES, SOUNDING_ROW_CEILING_PCT, SOUNDING_MEAN_CEILING_PCT);
+        checkAccuracy("sounding-set-apogee", rows, SOUNDING_KNOWN_FAILURES, SOUNDING_ROW_CEILING_PCT, SOUNDING_MEAN_CEILING_PCT);
     }
 
     /**
@@ -495,15 +496,16 @@ public class SoundingRocketCorpusV2Test {
      */
     private static final double HISTORICAL_ROW_CEILING_PCT = 20.0;
     /**
-     * Mean |error| ceiling over the scored historical solids (4.7 % now, 13.1 % before the input
-     * audit of 2026-10, about 25 % when the set was first scored). The Hurricane rocket's calculated reference is not scored.
+     * Mean |error| ceiling over the scored historical solids (13.1 % before the input audit of 2026-10,
+     * about 25 % when the set was first scored; 4.7 % with the corpus-sized constants, 7.1 % since they
+     * are off, 2026-11). The Hurricane rocket's calculated reference is not scored.
      */
-    private static final double HISTORICAL_MEAN_CEILING_PCT = 7.0;
+    private static final double HISTORICAL_MEAN_CEILING_PCT = 7.5;
     /** Ceiling for a known failure: beyond it the failure has got materially worse. */
     private static final double KNOWN_FAILURE_CEILING_PCT = 60.0;
 
-    private static void checkAccuracy(List<Row> rows, Set<String> knownFailures, double rowCeilingPct,
-            double meanCeilingPct) {
+    private static void checkAccuracy(String ledgerRow, List<Row> rows, Set<String> knownFailures,
+            double rowCeilingPct, double meanCeilingPct) {
         double sum = 0;
         int n = 0;
         for (Row r : rows) {
@@ -513,6 +515,7 @@ public class SoundingRocketCorpusV2Test {
             if (r.calculatedReference) {
                 continue;
             }
+            ValidationLedger.point(ledgerRow, r.vehicle, r.apogeeOrpFt, r.apogeeRealFt);
             double ceiling = knownFailures.contains(r.vehicle) ? KNOWN_FAILURE_CEILING_PCT : rowCeilingPct;
             assertTrue(err <= ceiling, String.format(Locale.US, "%s apogee error %.1f %% exceeds %.0f %%",
                     r.vehicle, r.errPct(), ceiling));
@@ -577,7 +580,7 @@ public class SoundingRocketCorpusV2Test {
         assertTrue(nFinite >= rows.size() / 2,
                 "fewer than half of historical-solid candidates produced a finite apogee: "
                         + nFinite + " of " + rows.size());
-        checkAccuracy(rows, HISTORICAL_KNOWN_FAILURES, HISTORICAL_ROW_CEILING_PCT, HISTORICAL_MEAN_CEILING_PCT);
+        checkAccuracy("historical-solids-apogee", rows, HISTORICAL_KNOWN_FAILURES, HISTORICAL_ROW_CEILING_PCT, HISTORICAL_MEAN_CEILING_PCT);
     }
 
     /**

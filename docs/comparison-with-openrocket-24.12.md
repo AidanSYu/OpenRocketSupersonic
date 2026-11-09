@@ -6,21 +6,27 @@ a random-rocket robustness sweep and simulation speed. RASAero II's own publishe
 where they exist. RASAero II was never run or decompiled: only its published numbers are used. Nothing in
 either program was tuned for this comparison.
 
-All numbers were computed on 2026-10-15. The per-case results are in `paper/data/csv/upstream_comparison_*_2026_10_15.csv`,
+> **Update 2026-11-09.** OpenRocket Plus no longer uses the base-drag and friction constants that were
+> sized on the SimVReal flights ([SUPERSONIC_MODELING.md](../SUPERSONIC_MODELING.md#cross-validation-of-the-corpus-sized-constants)).
+> The ORP column of the summary table below gives the current model for the rows that change; every other
+> ORP number in this note, including the per-case tables, describes the model of 2026-10-15. The stock
+> OpenRocket columns are unaffected.
+
+All numbers except the updated summary rows were computed on 2026-10-15. The per-case results are in `paper/data/csv/upstream_comparison_*_2026_10_15.csv`,
 and the harness that produced them is in [`scripts/compare-upstream/`](../scripts/compare-upstream/README.md).
 
 ## Summary
 
 | Benchmark | Metric | RASAero II | ORP | Stock 24.12, matched inputs | Stock 24.12, its own defaults |
 |---|---|---|---|---|---|
-| SimVReal flight corpus, 24 flights | mean abs. apogee error | 5.55% | **5.45%** | 13.29% | 14.13% |
-| | within 10% / within 5% | 95.8% / 50.0% | 87.5% / 50.0% | 58.3% / 33.3% | 50.0% / 25.0% |
-| RASAero published table, 31 modelled flights | mean abs. apogee error | 6.06% | **6.03%** | 13.77% | 14.48% |
-| | within 10% / within 5% | 80.6% / 45.2% | 83.9% / 51.6% | 54.8% / 32.3% | 45.2% / 25.8% |
-| MESOS two-stage flight, 293,488 ft | apogee error | -1.3% | **-2.0%** | -41.5% | -40.9% |
-| Sounding rockets, 7 flights | mean abs. apogee error | – | **17.3%** | 33.2% | 32.4% |
-| Historical solid sounding rockets, 12 scored flights | mean abs. apogee error | – | **4.7%** | 14.0% | 13.3% |
-| Basic Finner zero-yaw drag, M 1.08-4.30 (8 points) | MAPE | – | **7.5%** | 77.0% | |
+| SimVReal flight corpus, 24 flights | mean abs. apogee error | 5.55% | **5.92%** | 13.29% | 14.13% |
+| | within 10% / within 5% | 95.8% / 50.0% | 83.3% / 54.2% | 58.3% / 33.3% | 50.0% / 25.0% |
+| RASAero published table, 31 modelled flights | mean abs. apogee error | 6.06% | **6.61%** | 13.77% | 14.48% |
+| | within 10% / within 5% | 80.6% / 45.2% | 80.6% / 54.8% | 54.8% / 32.3% | 45.2% / 25.8% |
+| MESOS two-stage flight, 293,488 ft | apogee error | -1.3% | **-3.2%** | -41.5% | -40.9% |
+| Sounding rockets, 7 flights | mean abs. apogee error | – | **16.8%** | 33.2% | 32.4% |
+| Historical solid sounding rockets, 12 scored flights | mean abs. apogee error | – | **7.1%** | 14.0% | 13.3% |
+| Basic Finner zero-yaw drag, M 1.08-4.30 (8 points) | MAPE | – | **5.7%** | 77.0% | |
 | Basic Finner normal-force slope, M 1.08-4.30 (8 points) | MAPE | – | **6.2%** | 46.7% | |
 | Arcas normal-force slope / CP, M 1.8-4.63 (5 points) | MAPE / mean CP error | – | **5.0% / 0.7% of length** | 40.5% / 16.9% of length | |
 | Total drag, 10 published benchmarks pooled, M > 1 (83 points) | MAPE | – | **14.8%** | 37.5% | |
@@ -629,8 +635,8 @@ aerodynamic evaluation was 29% slower.
 ## Caveats
 
 - **Small samples.** There are 24, 31, 7 and 12 flights per set. One flight moves a set's mean absolute
-  error by 0.3-2 points. The difference between ORP and RASAero II (5.45% against 5.55%; 6.03% against
-  6.06%) is far inside that noise. The difference between ORP and stock (5.45% against 13.29%) is not.
+  error by 0.3-2 points. The difference between ORP and RASAero II (now 5.92% against 5.55%; 6.61% against
+  6.06%) is inside that noise. The difference between ORP and stock (5.92% against 13.29%) is not.
 - **Development set and hold-out.**
   - ORP was developed while these corpora were in use. The 2026-05-01 development-lock flights, the
     Basic Finner and several other benchmarks were reference points during development; ORP's test

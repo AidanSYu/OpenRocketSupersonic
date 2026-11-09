@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Supersonic body carry-over of fins that end at the body base, against the wing-body
@@ -85,8 +86,9 @@ public class NoAfterbodyCarryOverTest {
 	 * Measured combination lift of the fins-at-the-base combinations against the report's
 	 * build-up (beta C_L,alpha)_C = N + (K_W(B) + K_B(W)) W, with the slender-body K_W(B) and
 	 * either the no-afterbody planar K_B(W) or the slender-body K_B(W). The no-afterbody
-	 * carry-over gives a mean absolute error of 5.2 % (bias -2.2 %); the slender-body one,
-	 * which ignores where the body ends, overestimates every combination (10.1 %, bias +10.1 %).
+	 * carry-over is within the 6 % gate (the measured figure is in the generated validation table);
+	 * the slender-body one, which ignores where the body ends, overestimates every combination
+	 * (mean error about +10 %).
 	 */
 	@Test
 	public void noAfterbodyCarryOverMatchesFinsAtTheBaseCombinations() {
@@ -99,6 +101,7 @@ public class NoAfterbodyCarryOverTest {
 			double kwb = PittsNielsenKaattari.kWBSlenderBody(tau);
 			double cut = row[7] + (kwb + noAfterbodyKBW(row)) * row[6];
 			double slender = row[7] + (kwb + PittsNielsenKaattari.kBWSlenderBody(tau)) * row[6];
+			ValidationLedger.point("report1307-fins-at-base", NAMES[i], cut, row[8]);
 			double errCut = (cut - row[8]) / row[8];
 			double errSlender = (slender - row[8]) / row[8];
 			sumCut += Math.abs(errCut);

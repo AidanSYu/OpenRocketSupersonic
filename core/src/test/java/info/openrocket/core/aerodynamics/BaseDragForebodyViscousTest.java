@@ -30,6 +30,7 @@ import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * External base-drag benchmark for the forebody-viscous base-drag law
@@ -177,6 +178,10 @@ public class BaseDragForebodyViscousTest {
 			AblationConfig.reset();
 			sb.append(String.format("%-6.2f %8.3f %8.3f %8.3f | %8.3f %8.3f %8.3f | %8.2f %8.2f%n", m, row[1], aOld, aNew,
 					row[2], cOld, cNew, row[2] / row[1], cNew / aNew));
+			ValidationLedger.point("hart-forebody-viscous-finless", "M " + m, aNew, row[1]);
+			if (!Double.isNaN(row[2])) {
+				ValidationLedger.point("hart-forebody-viscous-finned", "M " + m, cNew, row[2]);
+			}
 			errA += Math.abs(aNew - row[1]) / row[1];
 			nA++;
 			if (!Double.isNaN(row[2])) {

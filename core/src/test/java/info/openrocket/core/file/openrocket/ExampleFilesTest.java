@@ -83,10 +83,12 @@ public class ExampleFilesTest extends BaseTestCase {
 		// already inhibited while tumbling, under recovery, or landed. In Simulations 2 and 3
 		// that coast passes 20 deg, so normal=1 is Warning.HIGH_AOA_VORTEX; with the pitch damping
 		// taken about the CG rather than the nose tip the rocket is no longer over-damped there.
-		// With fin friction at the fin chord Reynolds number (2026-10) Simulation 1 passes 20 deg too.
+		// Simulation 1 sits at the 20 deg threshold: it passed it with fin friction at the fin chord
+		// Reynolds number (2026-10) and stays just below it since the corpus-sized base-drag and
+		// laminar-run constants are off (2026-11), so it has no HIGH_AOA_VORTEX.
 		EXPECTATIONS.put("Three stage low power rocket.ork", ExpectedWarnings.builder()
 				.openWarnings(0, 0, 0)
-				.simulationWarnings("Simulation 1", 1, 1, 0)
+				.simulationWarnings("Simulation 1", 1, 0, 0)
 				.simulationWarnings("Simulation 2", 1, 1, 0)
 				.simulationWarnings("Simulation 3", 1, 1, 0)
 				.build());

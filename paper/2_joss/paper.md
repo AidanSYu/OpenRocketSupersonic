@@ -15,7 +15,7 @@ authors:
 affiliations:
   - name: Department of Mechanical Engineering & Materials Science, Duke University
     index: 1
-date: 15 October 2026
+date: 9 November 2026
 bibliography: paper.bib
 license: GPL-3.0
 repository-code: 'https://github.com/AidanSYu/OpenRocket-Plus'
@@ -35,12 +35,12 @@ well-structured Java codebase, while preserving full backward compatibility with
 existing `.ork` design files and the familiar trajectory simulator. The fork is
 developed with the goal of eventual integration into upstream OpenRocket.
 
-Integrated flight prediction is comparable in accuracy to the commercial tool
-RASAero II [@rogers2015]. On a benchmark of 24 high-power rocket flights with
-recorded apogees (up to Mach 3.6), the mean absolute apogee error is 5.45%,
-against 5.55% for RASAero II on the same flights. On RASAero II's own published
-apogee-accuracy table, the 31 flights that can be modelled from published rocket
-files give a mean absolute error of 6.03%, against 6.06% for RASAero II's
+Integrated flight prediction is close to the commercial tool RASAero II
+[@rogers2015], with no model constant fitted to the flight data. On a benchmark of
+24 high-power rocket flights with recorded apogees (up to Mach 3.6), the mean
+absolute apogee error is 5.92%, against 5.55% for RASAero II on the same flights;
+on RASAero II's own published apogee-accuracy table, the 31 flights that can be
+modelled from published rocket files give 6.61% against 6.06% for RASAero II's
 published predictions. This software paper describes the artifact itself — its
 architecture, installation, testing, and extensibility. The models and every
 validation figure are documented, with references, in the repository's
@@ -192,53 +192,61 @@ otherwise.
 Table 3 lists representative component benchmarks; the full list, with the test
 class that checks each row, is in `SUPERSONIC_MODELING.md`.
 
-**Table 3. Representative component-level benchmarks.**
+**Table 3. Representative component-level benchmarks.** Generated values from the
+repository's validation table (`docs/validation/README.md`), which lists every
+comparison with its gate and how independent its data are of the model.
 
-| Subsystem | Reference | Metric | Value |
-|-----------|-----------|--------|-------|
-| Normal/oblique shock, Prandtl–Meyer, Taylor–Maccoll | NACA 1135 [@naca1135] | max err | < 0.1% |
-| Nose/body foredrag (5 shapes, 25 points) | NACA RM A52H28 [@a52h28] | MAE | 0.024 |
-| Base drag, turbulent | NACA TN 3393 [@chapman1955] | MAPE | 15.9% |
-| Base drag, laminar (Chapman) | NACA TN 3393 [@chapman1955] | MAPE | 4.4% |
-| 60° delta-wing drag, free flight (6% wings) | NACA TN 3650 [@ulmann1956] | mean err | 13.2% |
-| Basic Finner zero-yaw drag (M 1.08–4.30) | ADA636861 [@dupuis1997] | MAPE | 7.5% |
-| Basic Finner $C_{N\alpha}$ | ADA636861 [@dupuis1997] | err | 3.6% |
-| Basic Finner pitch damping | ADA636861 [@dupuis1997] | MAPE | 20.1% |
-| Hypersonic cone drag (M 6.5–17.2) | DTIC AD0487365 [@grabow1965] | MAPE | 14.7% |
+| Subsystem | Reference | n | Mean \|error\| (bias) | Data |
+|-----------|-----------|---|-----|------|
+| Nose foredrag (5 shapes) | NACA RM A52H28 [@a52h28] | 25 | 0.024 in $C_D$ (+0.024) | independent |
+| RM-10 fore drag, M 0.95–3.0 | NACA TN 3320 (flight) | 16 | 6.0% (+1.4%) | independent |
+| Arcas axial force, M 1.5–4.63 | NASA TN D-4014 | 6 | 9.9% (−1.4%) | independent |
+| 60° delta-wing drag, free flight | NACA TN 3650 [@ulmann1956] | 20 | 19.8% (−7.5%) | independent |
+| Base drag, turbulent | NACA TN 3393 [@chapman1955] | 4 | 16.4% (+3.5%) | independent |
+| Basic Finner zero-yaw drag, M 1.08–4.30 | ADA636861 [@dupuis1997] | 8 | 5.7% (−1.9%) | constant fitted |
+| Basic Finner $C_{N\alpha}$ at the range yaw | ADA636861 [@dupuis1997] | 8 | 3.6% (−2.4%) | independent |
+| Arcas $C_{N\alpha}$, M 1.8–4.63 | NASA TN D-4014 | 5 | 5.0% (+4.9%) | independent |
+| Basic Finner pitch damping | ADA636861 [@dupuis1997] | 47 | 20.1% (−12.7%) | independent |
+| Hypersonic cone drag, M 6.5–17.2 | DTIC AD0487365 [@grabow1965] | 11 | 14.7% (−5.3%) | independent |
 
 The gas-dynamics relations match NACA 1135 tabular values to better than 0.1%.
-Nose/body foredrag is validated on five distinct nose shapes with an aggregate
-mean absolute error of 0.024 in drag coefficient; a percentage error is not used
-as the headline here because the low-drag power-law and Haack shapes have small
-absolute values. The Basic Finner free-flight range benchmark [@dupuis1997]
-(zero-yaw drag MAPE 7.5% over M 1.08–4.30, normal-force slope within 3.6%) is a
-stringent test because it includes manufacturing variation, sabot effects, and
-base-flow unsteadiness absent from wind-tunnel pressure data. The hypersonic
-cone-drag benchmark (MAPE 14.7%, 11 points, M 6.5–17.2) [@grabow1965]
-establishes the upper Mach extent of *component-level* validation.
+Nose foredrag is reported as an absolute error in drag coefficient because the
+low-drag power-law and Haack shapes have small absolute values. The Basic Finner
+drag row is shown for completeness but is not independent evidence: its
+finned-base constant was sized on it. The free-flight range data
+[@dupuis1997] are a stringent test because they include manufacturing variation
+and base-flow unsteadiness absent from wind-tunnel pressure data.
 
 # Scope of Validation
 
 Integrated flight prediction is checked against recorded apogees. On 24
 high-power rocket flights selected by the RASAero II author (barometric, GPS,
 optical-track and accelerometer records, up to Mach 3.6), the mean absolute
-apogee error is **5.45%**, against **5.55%** for RASAero II on the same flights;
-87.5% of flights are within 10% and 50% within 5%. Each flight is flown in the
+apogee error is **5.92%**, against **5.55%** for RASAero II on the same flights;
+83.3% of flights are within 10% and 54.2% within 5%. Each flight is flown in the
 launch-site atmosphere its rocket file defines, and barometric records are
-compared as the reading of a standard-atmosphere altimeter. The two-stage MESOS
-flight to 293,000 ft (Mach 4.2) is predicted within 2%. As a hold-out check, with
-no model constant chosen from it, RASAero II's own published apogee-accuracy
-table was reproduced: on the 31 of its 36 flights that can be modelled from
-published rocket files, the mean absolute error is **6.03%**, against **6.06%**
-for RASAero II's published predictions. These results show comparable accuracy,
-**not** superiority.
+compared as the reading of a standard-atmosphere altimeter. No model constant is
+fitted to these flights: base-drag and friction constants that earlier versions
+sized on them were refitted inside leave-one-out cross-validation, gave no better
+out-of-sample error (5.77%, or 6.14% leaving out whole builder groups) and are
+switched off. On RASAero II's own published apogee-accuracy table, the 31 of its
+36 flights that can be modelled from published rocket files give **6.61%**
+against **6.06%** for RASAero II's published predictions. The two-stage MESOS
+flight to 293,000 ft (Mach 4.2) is predicted within 3.2%.
+
+The residual error is not hidden by compensating terms. Propagating the measured
+biases of the drag components through each flight's apogee sensitivity predicts
+an apogee bias near +0.5%; the subsonic and transonic flights are unbiased
+(−0.3%), but the supersonic flights fly high (+7.8%, or +5.2% without one flight
+on an experimental motor), a deficit of supersonic drag or delivered impulse that
+the component data do not isolate and that the documentation states openly.
 
 *Component* benchmarks extend higher in Mach than the flight set: the cone-drag
 check reaches **Mach 17.2** (Table 3). Historical sounding-rocket flights
 reconstructed from NASA and NACA reports are a further, harder test, because
 their thrust curves and geometry must themselves be reconstructed: the 12 scored
-solid-motor flights (Nike-Apache, Nike-Deacon, Nike-Cajun) average 4.7% apogee
-error, while a 7-flight set with less complete documentation averages 17.3%.
+solid-motor flights (Nike-Apache, Nike-Deacon, Nike-Cajun) average 7.1% apogee
+error, while a 7-flight set with less complete documentation averages 16.8%.
 These sounding-rocket results are reported as supporting evidence, not as a
 validation headline.
 

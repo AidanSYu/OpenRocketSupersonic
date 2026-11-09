@@ -26,6 +26,7 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Two-dimensional (fin trailing-edge) base drag, {@link TwoDimensionalBaseDrag}, against the
@@ -79,6 +80,7 @@ public class TwoDimensionalBaseDragTest {
 	void reproducesReport1109BoundaryLayerCorrelation(double mach, double x, double pbRatio) {
 		double expected = (1.0 - pbRatio) * vacuum(mach);
 		double actual = TwoDimensionalBaseDrag.baseDragCoefficient(mach, 0.1, x);
+		ValidationLedger.point("planar-base-report1109", "M " + mach + " X " + x, actual, expected);
 		assertEquals(expected, actual, 0.05 * expected,
 				String.format("M=%.1f X=%.1f: -Cpb %.4f vs Report 1109 %.4f", mach, x, actual, expected));
 	}
@@ -100,6 +102,7 @@ public class TwoDimensionalBaseDragTest {
 	void reproducesMorrowKatzFlightAboveTheTableJoin(double mach, double cpb) {
 		double x = 16.7 / Math.pow(8.0e6, 0.2);
 		double actual = TwoDimensionalBaseDrag.baseDragCoefficient(mach, Double.NaN, x);
+		ValidationLedger.point("planar-base-tn3548", "M " + mach, actual, cpb);
 		assertEquals(cpb, actual, 0.05 * cpb,
 				String.format("M=%.2f: -Cpb %.4f vs TN 3548 %.4f", mach, actual, cpb));
 	}
@@ -136,6 +139,7 @@ public class TwoDimensionalBaseDragTest {
 	})
 	void agreesWithLoveCompilation(double mach, double cpb) {
 		double actual = TwoDimensionalBaseDrag.baseDragCoefficient(mach, 0.1, 1.0);
+		ValidationLedger.point("planar-base-love-fig5", "M " + mach, actual, cpb);
 		assertEquals(cpb, actual, 0.08 * cpb,
 				String.format("M=%.1f: -Cpb %.4f vs Love Fig. 5 %.4f", mach, actual, cpb));
 	}

@@ -31,6 +31,7 @@ import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.Coordinate;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.TestRepo;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Comparator: ORP pitch damping (Cmq + CmAlphaDot) vs Bhagwandin &amp; Sahu (2013)
@@ -203,6 +204,8 @@ public class BhagwandinSahuCmqComparatorTest {
 		double sumSupersonic = 0.0;
 		int nSupersonic = 0;
 		Map<Double, double[]> cache = new LinkedHashMap<>();
+		String ledgerRow = geometry.toLowerCase(Locale.ROOT) + "-damping-planar-cfd";
+		ValidationLedger.begin(ledgerRow);
 
 		for (Point p : points) {
 			double[] orp = cache.computeIfAbsent(p.mach,
@@ -215,6 +218,7 @@ public class BhagwandinSahuCmqComparatorTest {
 			if (Double.isFinite(deltaPct)) {
 				sumAbsPct += absDeltaPct;
 				if (p.mach >= 1.1) {
+					ValidationLedger.point(ledgerRow, "M " + p.mach, pdmOrp, p.pdmCfd);
 					sumSupersonic += absDeltaPct;
 					nSupersonic++;
 				}

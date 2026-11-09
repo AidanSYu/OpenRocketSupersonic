@@ -111,13 +111,12 @@ public class SubsonicUpstreamParityTest {
 	static {
 		// BarrowmanDragCalculator.calculateFrictionCD: Cf itself is upstream's below M 0.9 (Van Driest II
 		// only blends in above it), but the Reynolds number moves with the atmosphere model below, and
-		// two factors are new.
-		String transition = "laminar-run haircut 1 - 0.6 min(f_lam, 0.05), f_lam from the Michel "
-				+ "transition Reynolds number 3e6 / (1 + 0.045 M^2) (Phase 8c)";
+		// the body form factor is new. The boundary layer is fully turbulent, as upstream's (the
+		// corpus-sized laminar-run haircut is off since 2026-11, AblationConfig.laminarRunHaircut).
 		String reynolds = "Reynolds number from Sutherland's-law viscosity and the ideal-gas speed of sound "
 				+ "(U.S. Standard Atmosphere 1976) instead of upstream's linear fits";
 		String bodyFriction = "Hoerner (1965) Eq. 6-21 body form factor 1 + 1.5/(L/d)^1.5 + 7/(L/d)^3 "
-				+ "replacing upstream's 1 + 1/(2 L/R); " + transition + "; " + reynolds;
+				+ "replacing upstream's 1 + 1/(2 L/R); " + reynolds;
 		DRAG_ALLOWLIST.put("NoseCone|CDfriction", new Allowance(bodyFriction, 0));
 		DRAG_ALLOWLIST.put("BodyTube|CDfriction", new Allowance(bodyFriction, 0));
 		DRAG_ALLOWLIST.put("Transition|CDfriction", new Allowance(bodyFriction, 0));
@@ -126,11 +125,11 @@ public class SubsonicUpstreamParityTest {
 				+ "Barrowman 1967 evaluates fin friction at the fin chord Reynolds number)";
 		String finFriction = "fin-body junction drag D/q = t^2 max(0, 0.75 t/c - 0.0003/(t/c)^2) per fin, "
 				+ "Hoerner (1965) p. 8-10 Eq. 12 floored at zero (FinSetCalc.junctionDragArea); " + ownChord
-				+ "; " + transition + "; " + reynolds;
+				+ "; " + reynolds;
 		DRAG_ALLOWLIST.put("TrapezoidFinSet|CDfriction", new Allowance(finFriction, 0));
 		DRAG_ALLOWLIST.put("FreeformFinSet|CDfriction", new Allowance(finFriction, 0));
 		DRAG_ALLOWLIST.put("EllipticalFinSet|CDfriction", new Allowance(finFriction, 0));
-		DRAG_ALLOWLIST.put("TubeFinSet|CDfriction", new Allowance(ownChord + "; " + transition + "; " + reynolds, 0));
+		DRAG_ALLOWLIST.put("TubeFinSet|CDfriction", new Allowance(ownChord + "; " + reynolds, 0));
 		// TubeCalc internal-flow pressure drop (Swamee-Jain friction factor) depends on Re only.
 		String tubeInterior = "tube interior Darcy-Weisbach loss sees the new " + reynolds;
 		DRAG_ALLOWLIST.put("LaunchLug|CDpressure", new Allowance(tubeInterior, 0));
@@ -143,11 +142,13 @@ public class SubsonicUpstreamParityTest {
 				+ "temperature as in BarrowmanDragCalculator.boundaryLayerImmersedCd), Van Driest II boundary-layer thickness, replacing upstream's mean Mach of a "
 				+ "linear profile (RailButtonCalc.calculateImmersedPressureCD); " + reynolds, 0));
 		// Base drag coefficient itself is upstream's 0.12 + 0.13 M^2 below M 0.85; only these multiply it.
-		DRAG_ALLOWLIST.put("BodyTube|CDbase", new Allowance("finned-body base drag augmentation, Hoerner (1965) "
-				+ "Ch. 16 and ADA636861 Basic Finner, zero below M 0.2 (calculateFinnedBaseAugmentation)", 0.2));
+		// The finned-body base augmentation is zero below M 1.3 by default (Hart, NACA RM L52E06: fins at the
+		// base lower the subsonic base drag), so a body tube's subsonic base drag is upstream's; the entry
+		// stays for the optional subsonic augmentation (AblationConfig.finnedBaseSubsonicAugmentation).
+		DRAG_ALLOWLIST.put("BodyTube|CDbase", new Allowance("finned-body base drag augmentation, Spahr & Dickey "
+				+ "(NACA TN 2360) and ADA636861 Basic Finner, zero below M 1.3 by default (calculateFinnedBaseAugmentation)", 0.2));
 		DRAG_ALLOWLIST.put("Transition|CDbase", new Allowance("boattail base-pressure factor, Viswanath (1996) "
-				+ "Prog. Aerospace Sci. 32 (calculateViswanathBoattailFactor), active at every Mach, times the "
-				+ "finned-body augmentation above M 0.2", 0));
+				+ "Prog. Aerospace Sci. 32 (calculateViswanathBoattailFactor), active at every Mach", 0));
 		// FinSetCalc.calculateComponentBaseCD: same blunt trailing-edge area as upstream, new coefficient.
 		String finBase = "blunt fin trailing edge charged as a two-dimensional base: Hoerner (1965) Eq. 3-39 "
 				+ "C_DB = 0.135 C_fB^(-1/3), C_fB the fin's own skin friction on the base area, capped at the "

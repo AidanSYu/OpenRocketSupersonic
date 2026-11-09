@@ -12,6 +12,7 @@ import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Supersonic whole-vehicle normal-force slope and center of pressure against wind-tunnel and
@@ -34,12 +35,14 @@ public class StaticMarginValidationTest {
 		double sum = 0;
 		int n = 0;
 		StringBuilder rows = new StringBuilder();
+		ValidationLedger.begin("arcas-cna");
 		for (double[] r : StaticMarginReferenceData.ARCAS_SUPERSONIC) {
 			if (r[0] < 1.8) {
 				continue;
 			}
 			// Secant slope over 0-4 deg, as read from the CN(alpha) curves
 			double cnaPerDeg = StaticMarginReferenceData.evaluate(rocket, r[0], 4.0)[0] * Math.PI / 180;
+			ValidationLedger.point("arcas-cna", "M " + r[0], cnaPerDeg, r[1]);
 			double err = (cnaPerDeg - r[1]) / r[1];
 			sum += Math.abs(err);
 			n++;
@@ -52,6 +55,7 @@ public class StaticMarginValidationTest {
 	@Test
 	void arcasCenterOfPressureMatchesTnD4014() {
 		Rocket rocket = StaticMarginReferenceData.makeArcasWindTunnelModel();
+		ValidationLedger.begin("arcas-xcp");
 		double sum = 0;
 		int n = 0;
 		StringBuilder rows = new StringBuilder();
@@ -61,6 +65,7 @@ public class StaticMarginValidationTest {
 			}
 			double xcp = 100 * StaticMarginReferenceData.evaluate(rocket, r[0], 1.0)[1]
 					/ StaticMarginReferenceData.ARCAS_LENGTH;
+			ValidationLedger.point("arcas-xcp", "M " + r[0], xcp, r[2]);
 			sum += Math.abs(xcp - r[2]);
 			n++;
 			rows.append(String.format(" M%.2f %.1f/%.1f", r[0], xcp, r[2]));
@@ -109,6 +114,10 @@ public class StaticMarginValidationTest {
 			double[] r = StaticMarginReferenceData.BASIC_FINNER_RANGE[i];
 			double yawDeg = Math.sqrt(StaticMarginReferenceData.BASIC_FINNER_RANGE_MEAN_SQUARED_YAW[i]);
 			double secant = StaticMarginReferenceData.evaluate(rocket, r[0], yawDeg)[0];
+			if (i == 0) {
+				ValidationLedger.begin("basic-finner-cna");
+			}
+			ValidationLedger.point("basic-finner-cna", "M " + r[0], secant, r[1]);
 			double err = (secant - r[1]) / r[1];
 			sum += Math.abs(err);
 			if (r[0] > 1.5) {
@@ -136,8 +145,10 @@ public class StaticMarginValidationTest {
 	void basicFinnerTransonicNormalForceSlopeResidual() {
 		Rocket rocket = SupersonicTestRockets.makeBasicFinner();
 		StringBuilder rows = new StringBuilder();
+		ValidationLedger.begin("basic-finner-cna-transonic");
 		for (double[] r : StaticMarginReferenceData.BASIC_FINNER_TRANSONIC_SHOTS) {
 			double cna = StaticMarginReferenceData.evaluate(rocket, r[0], 0.0)[0];
+			ValidationLedger.point("basic-finner-cna-transonic", "M " + r[0], cna, r[1]);
 			double err = 100 * (cna - r[1]) / r[1];
 			rows.append(String.format(" M%.3f %.2f/%.2f (%+.1f%%)", r[0], cna, r[1], err));
 			assertTrue(Math.abs(err) <= 15.0, String.format("Basic Finner transonic CNa:%s", rows));

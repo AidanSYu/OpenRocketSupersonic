@@ -47,7 +47,8 @@ import java.util.Map;
 @Tag("slow")  // heavy supersonic baseline validation (~1.3 min); excluded by default, run with -Pslow
 public class SupersonicBaselineTest {
 
-	private static final double TOLERANCE_CD = 0.10;    // 10% relative tolerance for drag
+	/** Regression lock on the drag snapshot (re-captured 2026-11); was 10%, which let the values drift unseen. */
+	private static final double TOLERANCE_CD = 1e-4;
 	private static final double TOLERANCE_CNA = 0.10;   // 10% relative tolerance for CNa
 	private static final double TOLERANCE_CP = 0.005;    // 5mm absolute tolerance for CP position
 	private static final double AOA_RAD = Math.toRadians(2.0); // 2 degree AoA for stability tests
@@ -71,14 +72,14 @@ public class SupersonicBaselineTest {
 	 */
 	@ParameterizedTest(name = "Cone-Cylinder CD at M{0}")
 	@CsvSource({
-			"0.3,  0.412511",
-			"0.5,  0.429127",
-			"0.9,  0.539050", // B2: upstream subsonic nose pressure drag restored (was 0.482754)
-			"1.1,  0.686979", // pre-release review re-capture (was 0.696012)
-			"1.5,  0.438275", // pre-release review re-capture (was 0.450111)
-			"2.0,  0.353350", // pre-release review re-capture (was 0.361089)
-			"3.0,  0.262312", // pre-release review re-capture (was 0.266294)
-			"5.0,  0.176455", // pre-release review re-capture (was 0.187796)
+			"0.3,  0.420529", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.412511)
+			"0.5,  0.437229", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.429127)
+			"0.9,  0.546484", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.539050)
+			"1.1,  0.693648", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.686979)
+			"1.5,  0.444070", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.438275)
+			"2.0,  0.358097", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.353350)
+			"3.0,  0.264919", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.262312)
+			"5.0,  0.174942", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.176455)
 	})
 	public void testConeCylinderCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeConeCylinder(), mach);
@@ -87,14 +88,14 @@ public class SupersonicBaselineTest {
 
 	@ParameterizedTest(name = "Ogive-Cylinder CD at M{0}")
 	@CsvSource({
-			"0.3,  0.400712", // pre-release review re-capture (was 0.436712)
-			"0.5,  0.417169", // pre-release review re-capture (was 0.453169)
-			"0.9,  0.473367", // pre-release review re-capture (was 0.481411)
-			"1.1,  0.544110",
-			"1.5,  0.447245", // pre-release review re-capture (was 0.452641)
-			"2.0,  0.378160",
-			"3.0,  0.277929", // pre-release review re-capture (was 0.268111)
-			"5.0,  0.191877", // pre-release review re-capture (was 0.198488)
+			"0.3,  0.409032", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.400712)
+			"0.5,  0.425355", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.417169)
+			"0.9,  0.481083", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.473367)
+			"1.1,  0.551797", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.544110)
+			"1.5,  0.453259", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.447245)
+			"2.0,  0.381556", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.378160)
+			"3.0,  0.280634", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.277929)
+			"5.0,  0.180707", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.191877)
 	})
 	public void testOgiveCylinderCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeOgiveCylinder(), mach);
@@ -115,14 +116,14 @@ public class SupersonicBaselineTest {
 	// regression locks, not external truth.
 	@ParameterizedTest(name = "Cone-Cylinder-Fins CD at M{0}")
 	@CsvSource({
-			"0.3,  0.652347", // pre-release review re-capture (was 0.666307)
-			"0.5,  0.691951", // pre-release review re-capture (was 0.660039)
-			"0.9,  0.889115", // B2 nose drag restored; F2/F10 transonic fin terms (was 0.772317)
-			"1.1,  1.098729", // pre-release review re-capture (was 1.148272)
-			"1.5,  0.829207", // pre-release review re-capture (was 0.861956)
-			"2.0,  0.733411", // pre-release review re-capture (was 0.757102)
-			"3.0,  0.632566", // pre-release review re-capture (was 0.592231)
-			"5.0,  0.523796", // pre-release review re-capture (was 0.512342)
+			"0.3,  0.704140", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.652347)
+			"0.5,  0.727010", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.691951)
+			"0.9,  0.863132", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.889115)
+			"1.1,  1.061912", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 1.098729)
+			"1.5,  0.897969", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.829207)
+			"2.0,  0.782819", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.733411)
+			"3.0,  0.655261", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.632566)
+			"5.0,  0.498347", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.523796)
 	})
 	public void testConeCylinderFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeConeCylinderFins(), mach);
@@ -131,16 +132,16 @@ public class SupersonicBaselineTest {
 
 	@ParameterizedTest(name = "Ogive-Boattail-Fins CD at M{0}")
 	@CsvSource({
-			"0.3,  0.528638", // pre-release review re-capture (was 0.580737)
-			"0.5,  0.545167", // pre-release review re-capture (was 0.593828)
-			"0.9,  0.605786", // pre-release review re-capture (was 0.680260)
+			"0.3,  0.583179", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.528638)
+			"0.5,  0.591081", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.545167)
+			"0.9,  0.623603", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.605786)
 			// Afterbody wave drag (2026-10): the 6.7 deg conical boattail (fineness 4.3, attached flow) carries the
 			// wave drag of linearized theory (AfterbodyWaveDrag; DATCOM Fig. 4.2.3.1-28), 0.05-0.09.
-			"1.1,  0.837990", // re-captured after the afterbody wave drag (was 0.705785)
-			"1.5,  0.802935", // re-captured after the afterbody wave drag (was 0.673388)
-			"2.0,  0.724099", // re-captured after the afterbody wave drag (was 0.632823)
-			"3.0,  0.553113", // pre-release review re-capture (was 0.540661)
-			"5.0,  0.471166", // pre-release review re-capture (was 0.478152)
+			"1.1,  0.813627", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.837990)
+			"1.5,  0.802386", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.802935)
+			"2.0,  0.720780", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.724099)
+			"3.0,  0.590043", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.553113)
+			"5.0,  0.477806", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.471166)
 	})
 	public void testOgiveBoattailFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeOgiveBoattailFins(), mach);
@@ -149,14 +150,14 @@ public class SupersonicBaselineTest {
 
 	@ParameterizedTest(name = "VonKarman-Fins CD at M{0}")
 	@CsvSource({
-			"0.3,  0.432102", // pre-release review re-capture (was 0.462336)
-			"0.5,  0.470366", // pre-release review re-capture (was 0.492205)
-			"0.9,  0.701826", // pre-release review re-capture (was 0.659554)
-			"1.1,  0.850167", // pre-release review re-capture (was 0.870680)
-			"1.5,  0.713917", // pre-release review re-capture (was 0.725368)
-			"2.0,  0.607128", // pre-release review re-capture (was 0.619032)
-			"3.0,  0.502625", // pre-release review re-capture (was 0.509662)
-			"5.0,  0.399909", // pre-release review re-capture (was 0.384010)
+			"0.3,  0.462287", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.432102)
+			"0.5,  0.491619", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.470366)
+			"0.9,  0.692340", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.701826)
+			"1.1,  0.793737", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.850167)
+			"1.5,  0.719384", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.713917)
+			"2.0,  0.615427", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.607128)
+			"3.0,  0.506785", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.502625)
+			"5.0,  0.371942", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.399909)
 	})
 	public void testVonKarmanFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeVonKarmanFins(), mach);

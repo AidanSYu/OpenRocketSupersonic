@@ -17,6 +17,7 @@ import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Regression-guarded benchmark: ORP foredrag vs NACA RM A52H28 figure-digitized data.
@@ -30,16 +31,14 @@ import info.openrocket.core.util.TestLog;
  * <p>
  * This JUnit test ensures that a code change to SymmetricComponentCalc or
  * BarrowmanDragCalculator cannot silently regress the foredrag agreement.
- * Aggregate gate: MAE &lt; 0.020 across all shapes.
+ * Aggregate gate: mean absolute foredrag error &lt;= 0.035 (AGGREGATE_MAE_GATE); the measured
+ * value is in the generated validation table (docs/validation).
  */
 public class NacaRmA52H28BenchmarkTest {
 
-	/** Aggregate MAE gate across all shapes.
-	 *  With Van Driest II friction (replacing Eckert), the aggregate MAE is ~0.029.
-	 *  The original Eckert-based MAE was 0.0147. Van Driest II increases friction
-	 *  at M 1-2 by ~10-15%, which widens the gap for these polished tunnel models
-	 *  where friction is a significant fraction of foredrag. The gate is set at
-	 *  0.035 to catch large regressions while accommodating the known friction bias. */
+	/** Aggregate gate on the mean absolute foredrag error across all shapes, in C_D. Van Driest II
+	 *  friction raised the error of these polished tunnel models above the earlier Eckert-reference
+	 *  value; the gate catches large regressions. */
 	private static final double AGGREGATE_MAE_GATE = 0.035;
 
 	@BeforeAll
@@ -182,6 +181,9 @@ public class NacaRmA52H28BenchmarkTest {
 			double mach = row[1];
 			double cdfExp = row[2];
 			double cdfOrp = computeForedragCd(rockets[shapeId], mach);
+			ValidationLedger.point("rm-a52h28-nose-foredrag",
+					new String[] { "LD-Haack", "LV-Ogive", "Cone", "Paraboloid", "Quarter-Power" }[shapeId] + " M " + mach,
+					cdfOrp, cdfExp);
 			sumAbsError += Math.abs(cdfOrp - cdfExp);
 			count++;
 		}

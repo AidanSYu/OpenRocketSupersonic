@@ -2,7 +2,14 @@
 
 **Question.** Is ORP as accurate as RASAero II's own published accuracy, on the same flights?
 
-**Answer.** On the 31 published flights we can model, the two tools are statistically
+> **Update 2026-11-09.** The corpus-sized base-drag and friction constants are now off by default
+> (SUPERSONIC_MODELING.md, "Cross-validation of the corpus-sized constants"). On the current model the
+> 31 modelled flights score a mean |error| of **6.61%** (RASAero II published 6.06%), the 24 corpus
+> flights 5.92% (5.51%) and the 7 flights outside the corpus 9.00% (7.93%); MESOS is -3.21%.
+> `csv/rasaero_published_orp_results_2026_10_15.csv` holds the current results. The analysis below
+> describes the model of 2026-10-15 and is kept as the record of that comparison.
+
+**Answer (model of 2026-10-15).** On the 31 published flights we can model, the two tools are statistically
 indistinguishable. ORP's mean |error| is 6.03% and RASAero's published value is 6.06%. ORP is
 within ±10% on 83.9% of these flights against RASAero's 80.6%, and within ±5% on 51.6% against
 45.2%. The per-flight difference in |error| is −0.03 points, with a bootstrap 95% interval of

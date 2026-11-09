@@ -24,6 +24,7 @@ import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.rocketcomponent.position.AxialMethod;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Supersonic drag components of the NACA RM-10 with and without its fins, against the Lewis
@@ -129,6 +130,10 @@ public class NacaReport1160Rm10ComponentDragTest {
 		TestLog.printf("RM-10 M=%.2f  fins: data %.4f ORP %.4f | body friction %.4f/%.4f pressure %.4f/%.4f "
 				+ "base %.4f/%.4f | finned total %.4f/%.4f%n", mach, finIncrement, orpFinIncrement, bodyFriction,
 				body[3], bodyPressure, body[2], bodyBase, body[1], finnedTotal, finned[0]);
+		ValidationLedger.point("rm10-report1160-fin-increment", "M " + mach, orpFinIncrement, finIncrement);
+		ValidationLedger.point("rm10-report1160-body-friction", "M " + mach, body[3], bodyFriction);
+		ValidationLedger.point("rm10-report1160-body-base", "M " + mach, body[1], bodyBase);
+		ValidationLedger.point("rm10-report1160-body-pressure", "M " + mach, body[2], bodyPressure);
 		assertEquals(finIncrement, orpFinIncrement, 0.12 * finIncrement, "fin foredrag increment");
 		assertEquals(bodyFriction, body[3], 0.12 * bodyFriction, "body friction");
 		assertEquals(bodyBase, body[1], 0.20 * bodyBase, "body base drag");

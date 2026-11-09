@@ -1,0 +1,11 @@
+component,row,dataset,quantity,n,signed_bias,std_error,propagated
+friction,tn3391-cold-wall-friction,Cold-wall skin friction,C_F / C_Fi,5,0.0352,0.0186,True
+friction,rm10-report1160-body-friction,RM-10,Body friction drag,4,-0.0799,0.0028,True
+bodyPressure,rm10-report1160-body-pressure,RM-10,Body forebody pressure drag,4,0.0527,0.0063,True
+finPressure,tn3650-delta-wing-drag,"60 deg delta wings, free flight","Wing drag, M 1.2-1.6",20,-0.0752,0.0560,True
+finPressure,report1238-delta-wave-drag,"Delta wings, 8% double wedge",Thickness wave drag,33,0.0250,0.0145,False
+finPressure,rm-l55d13-delta-wave-drag,"Delta wings, 6%",Thickness wave drag,21,-0.0225,0.0165,True
+finPressure,rm10-report1160-fin-increment,RM-10,Fin fore-drag increment,4,-0.0696,0.0177,True
+base,tn3393-turbulent-base,Body base (turbulent),"Base pressure, M 2.73-4.48",4,0.0350,0.1094,True
+base,rm10-report1160-body-base,RM-10,Body base drag,4,-0.0594,0.0605,True
+base,planar-base-love-fig5,Planar bases,Base pressure,8,-0.0239,0.0089,True

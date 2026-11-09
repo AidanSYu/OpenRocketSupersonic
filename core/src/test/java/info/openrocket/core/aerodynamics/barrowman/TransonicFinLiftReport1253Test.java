@@ -22,6 +22,7 @@ import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.rocketcomponent.TrapezoidFinSet;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Transonic lift-curve slope of a single fin (no body interference) against the
@@ -93,7 +94,7 @@ public class TransonicFinLiftReport1253Test {
 	}
 
 	/** Mean and largest absolute error (%) over the wings and K values, and the table. */
-	static double[] compare(StringBuilder sb) {
+	static double[] compare(StringBuilder sb, String ledgerRow) {
 		double sum = 0;
 		double worst = 0;
 		int n = 0;
@@ -111,6 +112,9 @@ public class TransonicFinLiftReport1253Test {
 				double data = fig4(at, k) * Math.toDegrees(1) / Math.cbrt(tc);
 				double model = wingSlope(a, tc, mach);
 				double err = 100 * (model / data - 1);
+				if (ledgerRow != null) {
+					ValidationLedger.point(ledgerRow, String.format(Locale.US, "A %.1f t/c %.2f M %.3f", a, tc, mach), model, data);
+				}
 				sum += Math.abs(err);
 				worst = Math.max(worst, Math.abs(err));
 				n++;
@@ -140,10 +144,11 @@ public class TransonicFinLiftReport1253Test {
 		try {
 			AblationConfig.transonicFinLiftAnchor = true;
 			sb.append("Bridge to K = 2\n");
-			anchored = compare(sb);
+			ValidationLedger.begin("report1253-transonic-cla");
+			anchored = compare(sb, "report1253-transonic-cla");
 			AblationConfig.transonicFinLiftAnchor = false;
 			sb.append("Bridge to M 1.5\n");
-			old = compare(sb);
+			old = compare(sb, null);
 		} finally {
 			AblationConfig.reset();
 		}

@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Tests for the base drag model in {@link BarrowmanDragCalculator}.
@@ -248,14 +249,10 @@ public class BaseDragModelTest {
 	 * Base Pressure Characteristics of Nonlifting Bodies of Revolution at Mach
 	 * Numbers from 2.73 to 4.98", NACA TN 3393, Figures 9(b)/10(b)/16.
 	 * <p>
-	 * The Devan-Ashwood model is turbulent-calibrated. At these Mach numbers the
-	 * turbulent data should agree within ~25% (MAPE ≈ 16%).
-	 * <p>
-	 * Laminar data diverges substantially (MAPE ≈ 44%) because the thinner
-	 * laminar boundary layer produces a different wake reattachment structure.
-	 * This is a known and documented limitation (see VALIDATION_MATRIX.md
-	 * de-scope list). Chapman (1951) NACA Report 1051 would be needed to model
-	 * laminar base pressure accurately.
+	 * The Devan-Ashwood model is turbulent-calibrated; the per-point limits (15-30 %) bound the
+	 * scatter of the digitized figures. The measured errors are in the generated validation table
+	 * (docs/validation). Laminar base pressure is a separate model (Chapman,
+	 * ChapmanLaminarBaseDragTest).
 	 */
 	@ParameterizedTest(name = "TN 3393 turbulent Cpb at M{0}: predicted within {2}% of observed {1}")
 	@CsvSource({
@@ -267,6 +264,7 @@ public class BaseDragModelTest {
 	})
 	public void testTN3393TurbulentAgreement(double mach, double tn3393Cpb, double maxPctError) {
 		double predicted = BarrowmanDragCalculator.calculateBaseCD(mach);
+		ValidationLedger.point("tn3393-turbulent-base", "M " + mach, predicted, tn3393Cpb);
 		double pctError = Math.abs(predicted - tn3393Cpb) / tn3393Cpb * 100.0;
 		assertTrue(pctError <= maxPctError,
 				String.format("Base CD at M=%.2f: predicted=%.4f, TN3393=%.4f, error=%.1f%% (limit %.0f%%)",
@@ -450,6 +448,7 @@ public class BaseDragModelTest {
 			double m = pt[0];
 			double obs = pt[1];
 			double pred = BarrowmanDragCalculator.calculateBaseCD(m);
+			ValidationLedger.point("hart-base-transonic", "M " + m, pred, obs);
 			sumAbsPct += Math.abs(pred - obs) / obs;
 		}
 		double mape = 100.0 * sumAbsPct / hart.length;

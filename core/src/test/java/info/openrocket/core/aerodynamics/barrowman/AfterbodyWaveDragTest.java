@@ -13,6 +13,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.util.BaseTestCase;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * {@link AfterbodyWaveDrag} against the linear-theory afterbody charts of USAF DATCOM Section
@@ -61,6 +62,7 @@ public class AfterbodyWaveDragTest extends BaseTestCase {
 	void conicalAfterbodyMatchesFigure28(double a2, double p, double chart) {
 		double v = chartParameter(a2, p, Transition.Shape.CONICAL);
 		TestLog.printf("Fig. 4.2.3.1-28 cone (a/d)^2=%.1f 2l/(beta d)=%.0f: chart %.2f, linear theory %.2f%n", a2, p, chart, v);
+		ValidationLedger.point("datcom-afterbody-fig28", "a2 " + a2 + " p " + p, v, chart);
 		assertEquals(chart, v, Math.max(0.06 * chart, 0.05));
 	}
 
@@ -83,6 +85,7 @@ public class AfterbodyWaveDragTest extends BaseTestCase {
 		// same way, agrees within 5 %. Gated at 20 %.
 		double v = chartParameter(0.4, p, Transition.Shape.PARABOLIC);
 		TestLog.printf("Fig. 4.2.3.1-27 parabolic (a/d)^2=0.4 2l/(beta d)=%.0f: chart %.2f, linear theory %.2f%n", p, chart, v);
+		ValidationLedger.point("datcom-afterbody-fig27", "p " + p, v, chart);
 		assertEquals(chart, v, 0.20 * chart);
 	}
 
@@ -113,6 +116,7 @@ public class AfterbodyWaveDragTest extends BaseTestCase {
 		double linear = w.linearTheoryDragArea(beta) / (Math.PI / 4) * fA * fA;
 		TestLog.printf("Fig. 4.2.3.1-65 cone d_b/d=%.1f f_A/beta=%.2f: chart %.3f, bounded %.3f, linear theory %.3f%n",
 				db, x, chart, bounded, linear);
+		ValidationLedger.point("datcom-afterbody-fig65", "db " + db + " x " + x, bounded, chart);
 		assertEquals(chart, bounded, 0.32 * chart);
 	}
 

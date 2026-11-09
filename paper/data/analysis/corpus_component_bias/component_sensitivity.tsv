@@ -1,0 +1,151 @@
+variant	scale	flight	set	record	real_ft	compared_ft	geometric_ft	max_mach	status
+baseline	1.00	AeroPac 104K ft Two-Stage Rocket	overlap	GPS	104659	108414.0	108414.0	3.068	ok
+baseline	1.00	Qu8k	overlap	Accel	121478	133633.9	133633.9	3.613	ok
+baseline	1.00	Proteus 6	overlap	Accel	85067	88083.1	88083.1	2.888	ok
+baseline	1.00	Don't Debate This	overlap	Baro	56573	58781.9	59940.0	3.152	ok
+baseline	1.00	A-601	overlap	GPS	42771	53903.7	53903.7	2.332	ok
+baseline	1.00	Full Metal Jacket - BALLS 005	overlap	Optical	37981	40630.0	40630.0	2.338	ok
+baseline	1.00	Full Metal Jacket - Black Rock-6	overlap	Optical	30038	32606.3	32606.3	2.509	ok
+baseline	1.00	Kline-Rogers L500 Rocket	overlap	Optical	24771	24729.9	24729.9	2.014	ok
+baseline	1.00	Laser/LOC-2.1 (Tim Brown)	new	Optical	15818	16208.1	16208.1	1.043	ok
+baseline	1.00	Laser/LOC-2.1 (Bill Barber)	new	Optical	13219	15741.4	15741.4	0.983	ok
+baseline	1.00	Torrent	overlap	Baro	12807	12946.7	13557.2	1.258	ok
+baseline	1.00	Rabia	overlap	Baro	12745	12843.0	13434.0	1.198	ok
+baseline	1.00	Hubbub	new	Baro	10750	9699.4	10326.0	0.953	ok
+baseline	1.00	Rabia - Short Fin Can	overlap	Baro	10584	10098.3	10745.7	0.885	ok
+baseline	1.00	Blister	overlap	Baro	9026	8306.7	8720.2	0.841	ok
+baseline	1.00	Raven	overlap	Baro	8815	10284.4	11144.8	1.141	ok
+baseline	1.00	EZI-65 J125	new	Optical	8068	7921.1	7921.1	0.601	ok
+baseline	1.00	Ion Drive	overlap	Baro	8027	7303.3	7950.1	0.798	ok
+baseline	1.00	Cancer Descending	overlap	Baro	6188	6043.8	6590.3	0.574	ok
+baseline	1.00	Byrum	overlap	Baro	5732	5769.3	6294.8	0.762	ok
+baseline	1.00	EZI-65 J100	new	Optical	5671	6972.6	6972.6	0.574	ok
+baseline	1.00	Caliber Isp 05 ARO-414 (Team Columbia)	overlap	Baro	5085	4787.2	4904.5	0.857	ok
+baseline	1.00	Caliber Isp 05 ARO-414 (Team Discovery)	overlap	Baro	4930	4746.8	4880.7	0.819	ok
+baseline	1.00	McGarvey	new	Baro	4246	4402.5	4813.1	0.605	ok
+baseline	1.00	EZI-65	overlap	Baro	3965	4405.8	4576.8	0.616	ok
+baseline	1.00	Caliber Isp 04 AVTC Team 3	overlap	Baro	3964	3701.3	3879.7	0.638	ok
+baseline	1.00	Gibb	overlap	Baro	3913	3956.1	4327.1	0.559	ok
+baseline	1.00	Caliber Isp 04 AVTC Team 1	overlap	Baro	3837	3769.1	3956.5	0.666	ok
+baseline	1.00	Caliber Isp 04 AVTC Team 2	overlap	Baro	3710	3709.6	3881.5	0.640	ok
+baseline	1.00	Thunder & Lightning	overlap	Baro	3577	3791.6	4146.4	0.555	ok
+friction	1.10	AeroPac 104K ft Two-Stage Rocket	overlap	GPS	104659	101577.2	101577.2	3.008	ok
+friction	1.10	Qu8k	overlap	Accel	121478	128806.3	128806.3	3.590	ok
+friction	1.10	Proteus 6	overlap	Accel	85067	84926.5	84926.5	2.867	ok
+friction	1.10	Don't Debate This	overlap	Baro	56573	55996.5	57135.0	3.132	ok
+friction	1.10	A-601	overlap	GPS	42771	52279.2	52279.2	2.307	ok
+friction	1.10	Full Metal Jacket - BALLS 005	overlap	Optical	37981	39284.3	39284.3	2.332	ok
+friction	1.10	Full Metal Jacket - Black Rock-6	overlap	Optical	30038	31784.6	31784.6	2.502	ok
+friction	1.10	Kline-Rogers L500 Rocket	overlap	Optical	24771	23673.1	23673.1	1.980	ok
+friction	1.10	Laser/LOC-2.1 (Tim Brown)	new	Optical	15818	15769.2	15769.2	1.032	ok
+friction	1.10	Laser/LOC-2.1 (Bill Barber)	new	Optical	13219	15312.7	15312.7	0.973	ok
+friction	1.10	Torrent	overlap	Baro	12807	12664.1	13266.4	1.254	ok
+friction	1.10	Rabia	overlap	Baro	12745	12502.0	13081.8	1.192	ok
+friction	1.10	Hubbub	new	Baro	10750	9470.9	10083.2	0.949	ok
+friction	1.10	Rabia - Short Fin Can	overlap	Baro	10584	9869.1	10505.2	0.881	ok
+friction	1.10	Blister	overlap	Baro	9026	8113.5	8520.8	0.838	ok
+friction	1.10	Raven	overlap	Baro	8815	9969.5	10806.8	1.135	ok
+friction	1.10	EZI-65 J125	new	Optical	8068	7724.4	7724.4	0.595	ok
+friction	1.10	Ion Drive	overlap	Baro	8027	7115.5	7747.6	0.793	ok
+friction	1.10	Cancer Descending	overlap	Baro	6188	5948.2	6487.7	0.571	ok
+friction	1.10	Byrum	overlap	Baro	5732	5615.3	6127.9	0.758	ok
+friction	1.10	EZI-65 J100	new	Optical	5671	6774.0	6774.0	0.565	ok
+friction	1.10	Caliber Isp 05 ARO-414 (Team Columbia)	overlap	Baro	5085	4626.5	4741.5	0.850	ok
+friction	1.10	Caliber Isp 05 ARO-414 (Team Discovery)	overlap	Baro	4930	4590.0	4721.1	0.813	ok
+friction	1.10	McGarvey	new	Baro	4246	4293.3	4694.9	0.603	ok
+friction	1.10	EZI-65	overlap	Baro	3965	4307.5	4474.6	0.614	ok
+friction	1.10	Caliber Isp 04 AVTC Team 3	overlap	Baro	3964	3585.1	3759.4	0.634	ok
+friction	1.10	Gibb	overlap	Baro	3913	3858.6	4220.2	0.557	ok
+friction	1.10	Caliber Isp 04 AVTC Team 1	overlap	Baro	3837	3647.2	3830.4	0.661	ok
+friction	1.10	Caliber Isp 04 AVTC Team 2	overlap	Baro	3710	3592.9	3760.9	0.636	ok
+friction	1.10	Thunder & Lightning	overlap	Baro	3577	3698.6	4043.8	0.553	ok
+bodyPressure	1.10	AeroPac 104K ft Two-Stage Rocket	overlap	GPS	104659	107160.3	107160.3	3.057	ok
+bodyPressure	1.10	Qu8k	overlap	Accel	121478	129536.9	129536.9	3.592	ok
+bodyPressure	1.10	Proteus 6	overlap	Accel	85067	85244.6	85244.6	2.868	ok
+bodyPressure	1.10	Don't Debate This	overlap	Baro	56573	57910.6	59067.3	3.146	ok
+bodyPressure	1.10	A-601	overlap	GPS	42771	53206.8	53206.8	2.321	ok
+bodyPressure	1.10	Full Metal Jacket - BALLS 005	overlap	Optical	37981	40149.2	40149.2	2.336	ok
+bodyPressure	1.10	Full Metal Jacket - Black Rock-6	overlap	Optical	30038	31601.8	31601.8	2.501	ok
+bodyPressure	1.10	Kline-Rogers L500 Rocket	overlap	Optical	24771	24574.4	24574.4	2.008	ok
+bodyPressure	1.10	Laser/LOC-2.1 (Tim Brown)	new	Optical	15818	16196.8	16196.8	1.042	ok
+bodyPressure	1.10	Laser/LOC-2.1 (Bill Barber)	new	Optical	13219	15738.4	15738.4	0.983	ok
+bodyPressure	1.10	Torrent	overlap	Baro	12807	12814.2	13421.2	1.255	ok
+bodyPressure	1.10	Rabia	overlap	Baro	12745	12762.6	13351.3	1.196	ok
+bodyPressure	1.10	Hubbub	new	Baro	10750	9670.7	10295.7	0.953	ok
+bodyPressure	1.10	Rabia - Short Fin Can	overlap	Baro	10584	10061.2	10706.9	0.884	ok
+bodyPressure	1.10	Blister	overlap	Baro	9026	8286.6	8699.5	0.840	ok
+bodyPressure	1.10	Raven	overlap	Baro	8815	10193.6	11047.7	1.139	ok
+bodyPressure	1.10	EZI-65 J125	new	Optical	8068	7921.1	7921.1	0.601	ok
+bodyPressure	1.10	Ion Drive	overlap	Baro	8027	7196.0	7834.6	0.795	ok
+bodyPressure	1.10	Cancer Descending	overlap	Baro	6188	6038.5	6584.7	0.573	ok
+bodyPressure	1.10	Byrum	overlap	Baro	5732	5754.8	6279.1	0.761	ok
+bodyPressure	1.10	EZI-65 J100	new	Optical	5671	6972.6	6972.6	0.574	ok
+bodyPressure	1.10	Caliber Isp 05 ARO-414 (Team Columbia)	overlap	Baro	5085	4766.7	4883.8	0.856	ok
+bodyPressure	1.10	Caliber Isp 05 ARO-414 (Team Discovery)	overlap	Baro	4930	4727.4	4861.0	0.818	ok
+bodyPressure	1.10	McGarvey	new	Baro	4246	4396.6	4806.7	0.605	ok
+bodyPressure	1.10	EZI-65	overlap	Baro	3965	4391.0	4561.5	0.616	ok
+bodyPressure	1.10	Caliber Isp 04 AVTC Team 3	overlap	Baro	3964	3688.8	3866.7	0.637	ok
+bodyPressure	1.10	Gibb	overlap	Baro	3913	3951.2	4321.8	0.559	ok
+bodyPressure	1.10	Caliber Isp 04 AVTC Team 1	overlap	Baro	3837	3755.7	3942.6	0.665	ok
+bodyPressure	1.10	Caliber Isp 04 AVTC Team 2	overlap	Baro	3710	3697.0	3868.5	0.640	ok
+bodyPressure	1.10	Thunder & Lightning	overlap	Baro	3577	3775.1	4128.2	0.555	ok
+finPressure	1.10	AeroPac 104K ft Two-Stage Rocket	overlap	GPS	104659	107743.0	107743.0	3.062	ok
+finPressure	1.10	Qu8k	overlap	Accel	121478	132309.6	132309.6	3.607	ok
+finPressure	1.10	Proteus 6	overlap	Accel	85067	87676.4	87676.4	2.885	ok
+finPressure	1.10	Don't Debate This	overlap	Baro	56573	58314.4	59476.3	3.148	ok
+finPressure	1.10	A-601	overlap	GPS	42771	53016.1	53016.1	2.317	ok
+finPressure	1.10	Full Metal Jacket - BALLS 005	overlap	Optical	37981	40461.7	40461.7	2.337	ok
+finPressure	1.10	Full Metal Jacket - Black Rock-6	overlap	Optical	30038	32508.5	32508.5	2.508	ok
+finPressure	1.10	Kline-Rogers L500 Rocket	overlap	Optical	24771	24530.1	24530.1	2.006	ok
+finPressure	1.10	Laser/LOC-2.1 (Tim Brown)	new	Optical	15818	16187.6	16187.6	1.042	ok
+finPressure	1.10	Laser/LOC-2.1 (Bill Barber)	new	Optical	13219	15735.8	15735.8	0.983	ok
+finPressure	1.10	Torrent	overlap	Baro	12807	12902.1	13511.4	1.257	ok
+finPressure	1.10	Rabia	overlap	Baro	12745	12821.5	13411.9	1.197	ok
+finPressure	1.10	Hubbub	new	Baro	10750	9675.9	10301.1	0.953	ok
+finPressure	1.10	Rabia - Short Fin Can	overlap	Baro	10584	10084.9	10731.6	0.885	ok
+finPressure	1.10	Blister	overlap	Baro	9026	8291.4	8704.4	0.840	ok
+finPressure	1.10	Raven	overlap	Baro	8815	10266.1	11125.3	1.140	ok
+finPressure	1.10	EZI-65 J125	new	Optical	8068	7921.1	7921.1	0.601	ok
+finPressure	1.10	Ion Drive	overlap	Baro	8027	7303.3	7950.1	0.798	ok
+finPressure	1.10	Cancer Descending	overlap	Baro	6188	6040.2	6586.5	0.573	ok
+finPressure	1.10	Byrum	overlap	Baro	5732	5749.1	6273.0	0.761	ok
+finPressure	1.10	EZI-65 J100	new	Optical	5671	6972.6	6972.6	0.574	ok
+finPressure	1.10	Caliber Isp 05 ARO-414 (Team Columbia)	overlap	Baro	5085	4787.2	4904.5	0.857	ok
+finPressure	1.10	Caliber Isp 05 ARO-414 (Team Discovery)	overlap	Baro	4930	4746.8	4880.7	0.819	ok
+finPressure	1.10	McGarvey	new	Baro	4246	4392.4	4802.2	0.605	ok
+finPressure	1.10	EZI-65	overlap	Baro	3965	4395.1	4565.7	0.616	ok
+finPressure	1.10	Caliber Isp 04 AVTC Team 3	overlap	Baro	3964	3701.3	3879.7	0.638	ok
+finPressure	1.10	Gibb	overlap	Baro	3913	3952.6	4323.4	0.559	ok
+finPressure	1.10	Caliber Isp 04 AVTC Team 1	overlap	Baro	3837	3769.1	3956.5	0.666	ok
+finPressure	1.10	Caliber Isp 04 AVTC Team 2	overlap	Baro	3710	3709.6	3881.5	0.640	ok
+finPressure	1.10	Thunder & Lightning	overlap	Baro	3577	3791.1	4145.9	0.555	ok
+base	1.10	AeroPac 104K ft Two-Stage Rocket	overlap	GPS	104659	106068.2	106068.2	3.049	ok
+base	1.10	Qu8k	overlap	Accel	121478	131851.2	131851.2	3.613	ok
+base	1.10	Proteus 6	overlap	Accel	85067	87242.6	87242.6	2.888	ok
+base	1.10	Don't Debate This	overlap	Baro	56573	56890.3	58042.0	3.147	ok
+base	1.10	A-601	overlap	GPS	42771	52876.3	52876.3	2.321	ok
+base	1.10	Full Metal Jacket - BALLS 005	overlap	Optical	37981	39809.7	39809.7	2.337	ok
+base	1.10	Full Metal Jacket - Black Rock-6	overlap	Optical	30038	32096.4	32096.4	2.508	ok
+base	1.10	Kline-Rogers L500 Rocket	overlap	Optical	24771	24294.6	24294.6	2.004	ok
+base	1.10	Laser/LOC-2.1 (Tim Brown)	new	Optical	15818	15892.2	15892.2	1.035	ok
+base	1.10	Laser/LOC-2.1 (Bill Barber)	new	Optical	13219	15437.8	15437.8	0.976	ok
+base	1.10	Torrent	overlap	Baro	12807	12724.7	13329.0	1.255	ok
+base	1.10	Rabia	overlap	Baro	12745	12628.0	13212.5	1.194	ok
+base	1.10	Hubbub	new	Baro	10750	9546.7	10164.0	0.951	ok
+base	1.10	Rabia - Short Fin Can	overlap	Baro	10584	9957.3	10597.9	0.883	ok
+base	1.10	Blister	overlap	Baro	9026	8201.1	8611.3	0.840	ok
+base	1.10	Raven	overlap	Baro	8815	10138.5	10988.6	1.139	ok
+base	1.10	EZI-65 J125	new	Optical	8068	7771.7	7771.7	0.596	ok
+base	1.10	Ion Drive	overlap	Baro	8027	7258.3	7901.7	0.797	ok
+base	1.10	Cancer Descending	overlap	Baro	6188	5986.4	6528.7	0.573	ok
+base	1.10	Byrum	overlap	Baro	5732	5671.6	6189.1	0.760	ok
+base	1.10	EZI-65 J100	new	Optical	5671	6826.3	6826.3	0.567	ok
+base	1.10	Caliber Isp 05 ARO-414 (Team Columbia)	overlap	Baro	5085	4685.8	4801.8	0.852	ok
+base	1.10	Caliber Isp 05 ARO-414 (Team Discovery)	overlap	Baro	4930	4650.3	4782.5	0.815	ok
+base	1.10	McGarvey	new	Baro	4246	4349.0	4755.2	0.605	ok
+base	1.10	EZI-65	overlap	Baro	3965	4346.7	4515.4	0.615	ok
+base	1.10	Caliber Isp 04 AVTC Team 3	overlap	Baro	3964	3639.0	3815.2	0.636	ok
+base	1.10	Gibb	overlap	Baro	3913	3911.6	4278.3	0.558	ok
+base	1.10	Caliber Isp 04 AVTC Team 1	overlap	Baro	3837	3702.5	3887.7	0.663	ok
+base	1.10	Caliber Isp 04 AVTC Team 2	overlap	Baro	3710	3646.9	3816.8	0.638	ok
+base	1.10	Thunder & Lightning	overlap	Baro	3577	3752.4	4103.2	0.555	ok

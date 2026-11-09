@@ -35,29 +35,23 @@ from upstream OpenRocket. Designs open in both applications.
 
 ## Validation status
 
-The models are validated against flight data and published wind-tunnel and range data. The test suite
-includes a 24-flight apogee benchmark (SimVReal) and a sounding-rocket corpus. **This is a beta.** At the last
-full run (2026-10-15):
+The models are validated against flight data and published wind-tunnel and range data. **This is a beta.** At the last
+full run (2026-11-09):
 
-- On the 24-flight benchmark the mean absolute apogee error is 5.45% (RASAero II: 5.55% on the same
-  flights); 87.5% of flights are within 10% and 50% within 5%. Each flight is flown in the launch-site
-  atmosphere its RASAero file defines, and the 16 barometric records are compared as the reading of a
-  standard-atmosphere altimeter, not as a geometric height. Earlier, lower figures were measured in
-  a test atmosphere 8-14% too dense and are not comparable.
-- A Monte Carlo over launch inputs (motor impulse, mass, wind, rod angle) puts the input-noise spread at 1.3-7%
-  of apogee per flight. Several subsonic flights are 4-6 spreads low and A-601 Kinsel is about 3 spreads high,
-  so model bias remains.
-- The MESOS two-stage flight to 293,000 ft is within 2% (287,757 ft).
-- Range and wind-tunnel checks include the Basic Finner (zero-yaw drag within 7.5% mean error over M 1.1-4.3),
-  the Arcas (normal-force slope within 5%), NACA delta wings (fin wave drag within 6% on Report 1238) and the
-  RM-10 (fore drag within 6% against TN 3320 flight data).
-- On the sounding-rocket corpus, after an audit of every record's inputs against its primary source and
-  with each flight in the standard atmosphere from its launch site, the historical solid-motor flights
-  (Nike-Apache, Nike-Deacon, Nike-Cajun) average 4.7% apogee error and the secant-nose Arcas flights are
-  within 1-5%. The largest remaining errors are the blunt-nose Arcas (+39-43%; the nose is not dimensioned
-  in the source, which itself reports that configuration's drag 80-100% above expectation), HEROS 3 (-18%;
-  thrust curve and propellant load reconstructed), Nike-Cajun UM (+17%) and Black Brant V (-11%; fin
-  section unknown).
+- **No constant of the model is fitted to the flight benchmark.** Constants that earlier versions sized on these
+  flights are off by default: refitted inside cross-validation they did not improve the out-of-sample error.
+- On the 24-flight benchmark (SimVReal) the mean absolute apogee error is 5.92% (RASAero II: 5.55% on the same
+  files); 83.3% of flights are within 10% and 54.2% within 5%. On RASAero II's own published accuracy table
+  (31 modelled flights) it is 6.61% against RASAero II's 6.06%. Each flight is flown in the launch-site atmosphere
+  its RASAero file defines, and barometric records are compared as the reading of a standard-atmosphere altimeter.
+- Subsonic and transonic flights are unbiased (mean -0.3%). **Supersonic flights fly high**: +7.8% on average, +5.2%
+  without A-601 Kinsel (+26%, experimental motor). The measured biases of the drag components do not explain this.
+- The MESOS two-stage flight to 293,000 ft is within 3.2%. The historical solid-motor sounding rockets (Nike-Apache,
+  Nike-Deacon, Nike-Cajun) average 7.1% apogee error; the blunt-nose Arcas (+38-41%, nose not dimensioned in
+  the source) and HEROS 3 (-17%) remain far off.
+- Every wind-tunnel, range and flight comparison is listed in [docs/validation/README.md](docs/validation/README.md),
+  generated from the test run, with its gate and whether the data are independent of the model, the published
+  source of the method implemented, or used to fit a constant.
 
 A side-by-side comparison with stock OpenRocket 24.12 on the same inputs and scoring is in
 [docs/comparison-with-openrocket-24.12.md](docs/comparison-with-openrocket-24.12.md).

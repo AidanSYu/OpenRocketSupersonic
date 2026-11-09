@@ -25,6 +25,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Benchmark test: hypersonic cone foredrag against DTIC AD0487365 Table II.
@@ -176,6 +177,8 @@ public class HypersonicConeDragBenchmarkTest {
 				String.format("CD must not be NaN: θ=%s° M=%s", thetaDeg, mach));
 
 		// Primary check: total CD within tolerance of experimental
+		ValidationLedger.point("grabow-hypersonic-cones", String.format("theta %.0f M %.1f", thetaDeg, mach),
+				result.totalCd, cdExp);
 		assertEquals(cdExp, result.totalCd, cdExp * TOTAL_CD_TOLERANCE,
 				String.format("Total CD θ=%.0f° M=%.1f: exp=%.4f orp=%.4f (%.1f%% error, tol=%.0f%%)",
 						thetaDeg, mach, cdExp, result.totalCd,

@@ -7,6 +7,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Van Driest II skin friction on a wall colder than the recovery temperature, against the
@@ -46,6 +47,7 @@ public class SkinFrictionWallTemperatureTest {
 		double adiabatic = BarrowmanDragCalculator.vanDriestIICf(mach, re, te) / cfi;
 		TestLog.printf("TN 3391 M=%.2f: measured %.3f, VD-II at T_w %.3f, adiabatic %.3f%n", mach, measured, cold,
 				adiabatic);
+		ValidationLedger.point("tn3391-cold-wall-friction", "M " + mach, cold, measured);
 		assertEquals(measured, cold, 0.10 * measured);
 		assertTrue(adiabatic < 0.82 * measured, "adiabatic-wall friction should fall well short of the cold-wall data");
 	}

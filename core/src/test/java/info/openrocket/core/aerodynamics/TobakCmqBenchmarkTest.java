@@ -30,6 +30,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Tobak &amp; Wehrend (1956) NACA TN 3788 pitch-damping benchmark.
@@ -233,6 +234,7 @@ public class TobakCmqBenchmarkTest {
 			double cmqTobakD = tobakToOrpCmq(cmqTobakL, lOverD);
 
 			double errPct = (cmqOrp - cmqTobakD) / cmqTobakD * 100;
+			ValidationLedger.point("tobak-cone-cmq", "M " + MACH_10DEG[i], cmqOrp, cmqTobakD);
 			String status = Math.abs(errPct) < 35 ? "OK" : "WARN";
 
 			TestLog.printf("M=%-4.1f %-10.4f %-12.4f %-12.1f %-10s%n",

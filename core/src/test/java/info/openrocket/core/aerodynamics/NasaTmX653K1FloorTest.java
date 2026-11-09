@@ -20,6 +20,7 @@ import info.openrocket.core.rocketcomponent.FlightConfiguration;
 import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Low-aspect-ratio delta fins of NASA TM X-653 (Jorgensen, Spahr &amp; Hill 1962): 20 deg
@@ -74,8 +75,8 @@ public class NasaTmX653K1FloorTest {
 	// Fin increments 0.0257 and 0.0201 per deg = 1.47 and 1.15 per rad.
 	// The report gives +-0.0015 per deg on each CNa; with the reading of the scanned
 	// figures the increment is uncertain by about +-0.004 per deg, +-15.6 % at M 4.06 and
-	// +-19.9 % at M 5.82. The gate is that 20 %; the model's +16.9 % at M 4.06 (1.72 per rad)
-	// lies outside the +-15.6 % there. The model with half the panel lift slope (2/beta, one
+	// +-19.9 % at M 5.82. The gate is that 20 %. The measured errors are in the generated
+	// validation table (docs/validation); at M 4.06 the model lies outside the +-15.6 % there. The model with half the panel lift slope (2/beta, one
 	// face) and no carry-over gave 0.66 and 0.46 per rad, 55-60 % low.
 	//
 	// Figure 11(a) also has sharp-finned points near M 3.0 and 5.1; they are not used until
@@ -102,6 +103,7 @@ public class NasaTmX653K1FloorTest {
 	})
 	void testFinIncrementVsTmX653(double mach, double observedPerRad) {
 		double predicted = computeFinIncrement(mach);
+		ValidationLedger.point("tmx653-fin-cna", "M " + mach, predicted, observedPerRad);
 		double errorPct = Math.abs(predicted - observedPerRad) / observedPerRad * 100.0;
 		TestLog.printf("TM X-653 fin increment M %.2f: model %.3f /rad, data %.3f /rad (%+.1f %%)%n",
 				mach, predicted, observedPerRad, 100.0 * (predicted - observedPerRad) / observedPerRad);
@@ -132,18 +134,15 @@ public class NasaTmX653K1FloorTest {
 	}
 
 	// ─────────────────────────────────────────────────────────────────────────
-	// 3. Regression: floor must equal 0.85 for deeply-subsonic LE (mLe ≤ 0.6)
-	//    At M=2.0 for NSCFB (mLe = 2.0*0.343 = 0.686), the floor is
-	//    min(0.85, 0.70 + 0.15*exp(-2.015*(0.686-1))) = 0.85 (capped).
-	//    K1 = 2/sqrt(3) = 1.155 > 0.85, so the floor is irrelevant.
-	//    The test checks that CNa at M=2 matches what the original code gives:
-	//    CNa doesn't change because K1 > 0.85 anyway at M=2.
+	// 3. Sanity: CNa positive and finite at M 1.8, and larger at M 2 than at M 3.
+	//    (Formerly a check of a K1 floor that has since been removed; no constant of the
+	//    fin lift is fitted to this report.)
 	// ─────────────────────────────────────────────────────────────────────────
 
 	@Test
 	void testFloorUnchangedAtLowMach() {
 		// At M=1.8 for NSCFB, K1 = 2/sqrt(2.24) = 1.338 >> 0.85.
-		// The floor doesn't activate regardless of the new formula.
+		// Linear theory: the leading edge is supersonic here.
 		// CNa must be positive and finite.
 		double cna18 = computeVehicleCNa(1.8);
 		assertTrue(Double.isFinite(cna18) && cna18 > 0,
@@ -158,7 +157,7 @@ public class NasaTmX653K1FloorTest {
 
 	// ─────────────────────────────────────────────────────────────────────────
 	// 4. Continuity: CNa must not jump at the LE-critical Mach (≈ 2.92)
-	//    The new floor formula is continuous by construction; verify the
+	//    The subsonic-leading-edge lift reduction is continuous; verify the
 	//    vehicle-level CNa change per ΔM = 0.05 is bounded.
 	// ─────────────────────────────────────────────────────────────────────────
 

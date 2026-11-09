@@ -5,6 +5,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import static org.junit.jupiter.api.Assertions.*;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Validation tests for the Phase 1c atmospheric model upgrade.
@@ -81,6 +82,7 @@ public class AtmosphericConditionsUpgradeTest {
 		AtmosphericConditions cond = model.getConditions(altitude);
 		double actualSoS = cond.getMachSpeed();
 		double errorPct = Math.abs(actualSoS - expectedSoS) / expectedSoS * 100.0;
+		ValidationLedger.point("atmosphere-speed-of-sound", "Z " + altitude, actualSoS, expectedSoS);
 
 		assertEquals(expectedSoS, actualSoS, expectedSoS * 0.005,
 				String.format("SoS at Z=%.0fm: published=%.3f m/s, model=%.3f m/s, error=%.4f%%",
@@ -180,14 +182,9 @@ public class AtmosphericConditionsUpgradeTest {
 	 * database, not from Sutherland's formula itself, providing independent
 	 * external validation.
 	 * <p>
-	 * Agreement summary (Sutherland constants: μ_ref=1.716×10⁻⁵ Pa·s,
-	 * T_ref=273.15 K, S=110.4 K):
-	 * <ul>
-	 *   <li>T = 150–500 K (atmospheric flight regime): max error 1.15%, MAPE 0.54%</li>
-	 *   <li>T = 100–800 K (full reference range):       max error 2.53%, MAPE 0.91%</li>
-	 *   <li>T = 100 K: 2.53% low (Sutherland less accurate at cryogenic temperatures,
-	 *       below the minimum atmospheric altitude relevant for flight)</li>
-	 * </ul>
+	 * Sutherland constants: μ_ref=1.716×10⁻⁵ Pa·s, T_ref=273.15 K, S=110.4 K. The agreement over all
+	 * twelve temperatures (100-800 K) is reported in the generated validation table
+	 * (docs/validation); Sutherland's law is least accurate at 100 K, below any flight temperature.
 	 * <p>
 	 * Format: temperature (K), Incropera Table A.4 viscosity (×10⁻⁵ Pa·s)
 	 */
@@ -211,6 +208,7 @@ public class AtmosphericConditionsUpgradeTest {
 	void testDynamicViscosityAgainstNIST(double temperature, double expectedMuE5) {
 		AtmosphericConditions cond = new AtmosphericConditions(temperature, 101325.0);
 		double actualMuE5 = cond.getDynamicViscosity() * 1e5;
+		ValidationLedger.point("atmosphere-viscosity", "T " + temperature, actualMuE5, expectedMuE5);
 		double errorPct = Math.abs(actualMuE5 - expectedMuE5) / expectedMuE5 * 100.0;
 
 		// 3% tolerance covers the full 100–800 K range including cryogenic outlier at 100 K.

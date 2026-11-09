@@ -21,6 +21,7 @@ import info.openrocket.core.rocketcomponent.Rocket;
 import info.openrocket.core.rocketcomponent.Transition;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
+import info.openrocket.core.util.ValidationLedger;
 
 /**
  * Supersonic normal force of finless cone-cylinders, the body part of a finned rocket's lift,
@@ -128,6 +129,8 @@ public class SupersonicBodyLiftValidationTest {
 		StringBuilder rows = new StringBuilder();
 		for (double[] r : DATCOM_CONE_CYLINDERS) {
 			double cna = normalForce(coneCylinder(r[1], r[2]), r[0], 0)[1];
+			ValidationLedger.point("datcom-cone-cylinder-cna", String.format("M %.2f fN %.2f fA %.2f", r[0], r[1], r[2]),
+					cna, r[3]);
 			double err = (cna - r[3]) / r[3];
 			sum += Math.abs(err);
 			if (r[1] == 2.84 && r[2] >= 5 && r[0] >= 3) {
