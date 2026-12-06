@@ -2,13 +2,13 @@
 
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
 
-OpenRocket Plus is a fork of [OpenRocket](https://openrocket.info/), the free model-rocket simulator, that adds
+OpenRocket Supersonic is a fork of [OpenRocket](https://openrocket.info/), the free model-rocket simulator, that adds
 physics-based aerodynamics for supersonic (M > 1) and hypersonic (M > 5) flight. It is meant for high-power and
 sounding-rocket work, where upstream OpenRocket's subsonic Barrowman theory and its empirical tables (which end
 around Mach 2 to 3.6) stop being reliable.
 
-OpenRocket Plus is **not** an official OpenRocket release and is not endorsed by the OpenRocket project. Please
-report problems with this fork [here](https://github.com/AidanSYu/OpenRocketPlus/issues), not to the
+OpenRocket Supersonic is **not** an official OpenRocket release and is not endorsed by the OpenRocket project. Please
+report problems with this fork [here](https://github.com/AidanSYu/OpenRocketSupersonic/issues), not to the
 upstream developers.
 
 ## How it differs from OpenRocket
@@ -64,7 +64,7 @@ before relying on them.
 
 The [Rocket Flight Database](https://github.com/AidanSYu/rocket-flight-database) is maintained in a
 separate repository. Its published tables are not vendored here; this repository keeps the inputs and
-results specific to OpenRocket Plus validation.
+results specific to OpenRocket Supersonic validation.
 
 The flight benchmarks fly third-party files that this repository does not redistribute: the RASAero II rocket
 files (`.CDX1`, and original-RASAero `.alx1`) written by other people for the SimVReal flights and the MESOS
@@ -81,7 +81,7 @@ software download. What the repository does contain:
   hold-out comparison next to it and a write-up in
   [`paper/data/rasaero_published_comparison_2026_10_15.md`](paper/data/rasaero_published_comparison_2026_10_15.md).
 
-How the numbers were produced: each rocket file is imported with OpenRocket Plus's own RASAero importer and flown
+How the numbers were produced: each rocket file is imported with OpenRocket Supersonic's own RASAero importer and flown
 with its motor from the RASP file, in the launch-site atmosphere the file defines, with a 0.05 s step and a fixed
 random seed; barometric records are compared as the reading of a standard-atmosphere altimeter
 (`SimVRealBenchmarkTest`, `RASAeroPublishedComparisonTest`, `SimVRealValidationTest` for MESOS).
@@ -96,25 +96,25 @@ ORP_VALIDATION_DATA=/path/to/data ./gradlew test -Pslow      # or -PvalidationDa
 ```
 
 The build also finds the files in a git-ignored `simvreal/` inside the checkout, or in a sibling directory
-named `openrocket-plus-private`. When they are absent, the build prints one line saying the validation corpus
+named `openrocket-Supersonic-private`. When they are absent, the build prints one line saying the validation corpus
 was not found, the corpus tests are skipped (not failed), and every other test, including the sounding-rocket
 corpus, the wind-tunnel and range benchmarks and the non-corpus golden-output fingerprints, still runs.
 
 ## Installing alongside OpenRocket
 
-OpenRocket Plus can be installed next to upstream OpenRocket without conflicts:
+OpenRocket Supersonic can be installed next to upstream OpenRocket without conflicts:
 
-- It has its own installer id, application name ("OpenRocket Plus") and macOS bundle id.
-- It keeps preferences under its own node (`OpenRocketPlus`) and stores per-user data (motors, components,
+- It has its own installer id, application name ("OpenRocket Supersonic") and macOS bundle id.
+- It keeps preferences under its own node (`OpenRocketSupersonic`) and stores per-user data (motors, components,
   thrust-curve cache, plugins) in its own directory:
-  - Windows: `%APPDATA%\OpenRocketPlus`
-  - macOS: `~/Library/Application Support/OpenRocketPlus`
-  - Linux: `~/.openrocketplus`
-- The installers do not register OpenRocket Plus as the default handler for `.ork` files, so they leave upstream
+  - Windows: `%APPDATA%\OpenRocketSupersonic`
+  - macOS: `~/Library/Application Support/OpenRocketSupersonic`
+  - Linux: `~/.openrocketSupersonic`
+- The installers do not register OpenRocket Supersonic as the default handler for `.ork` files, so they leave upstream
   OpenRocket's file association alone. Use "Open with" or the File menu to open designs.
-- The update checker only looks at releases of this repository (tags `plus-<version>`). It never offers an
+- The update checker only looks at releases of this repository (tags `Supersonic-<version>`). It never offers an
   upstream OpenRocket release.
-- Preference files exported from upstream OpenRocket can be imported. They are written into the OpenRocket Plus
+- Preference files exported from upstream OpenRocket can be imported. They are written into the OpenRocket Supersonic
   preferences, not into upstream's.
 
 ## Building from source
@@ -125,15 +125,15 @@ Java 17 or newer runtime.
 ```sh
 ./gradlew build          # compile and run the default test tier
 ./gradlew test -Pslow    # also run the slow validation benchmarks (flight corpus: see "Validation data")
-./gradlew shadowJar      # build the runnable jar build/libs/OpenRocketPlus-<version>.jar
-java -jar build/libs/OpenRocketPlus-*.jar
+./gradlew shadowJar      # build the runnable jar build/libs/OpenRocketSupersonic-<version>.jar
+java -jar build/libs/OpenRocketSupersonic-*.jar
 ```
 
 Installer projects for install4j are in [`install4j/`](install4j/README.md).
 
 ## Relationship to upstream and credits
 
-OpenRocket Plus is built on the work of the OpenRocket developers: Sampo Niskanen (original developer) and the
+OpenRocket Supersonic is built on the work of the OpenRocket developers: Sampo Niskanen (original developer) and the
 many contributors listed in the About dialog and on
 [GitHub](https://github.com/openrocket/openrocket/graphs/contributors). The general simulator, user interface,
 component database, motor database integration and translations are theirs. For documentation of the general
@@ -145,7 +145,7 @@ and Materials Science). To cite this work, see [CITATION.cff](CITATION.cff).
 
 ## License
 
-OpenRocket Plus is free software under the [GNU General Public License, version 3](LICENSE.TXT), the same license
+OpenRocket Supersonic is free software under the [GNU General Public License, version 3](LICENSE.TXT), the same license
 as OpenRocket. Based on OpenRocket (openrocket.info), GPLv3.
 
-OpenRocket: Copyright (C) 2007-2025 Sampo Niskanen and others. OpenRocket Plus changes: Copyright (C) 2026 Aidan Yu.
+OpenRocket: Copyright (C) 2007-2025 Sampo Niskanen and others. OpenRocket Supersonic changes: Copyright (C) 2026 Aidan Yu.
