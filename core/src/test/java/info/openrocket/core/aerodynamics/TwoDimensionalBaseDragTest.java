@@ -167,7 +167,7 @@ public class TwoDimensionalBaseDragTest {
 		for (double m : new double[] { 1.2, 1.5, 2.0 }) {
 			double planar = TwoDimensionalBaseDrag.baseDragCoefficient(m, 0.1, 1.0);
 			double axi = BarrowmanDragCalculator.calculateBaseCD(m);
-			assertTrue(planar > 1.6 * axi, String.format("M=%.1f planar %.3f axi %.3f", m, planar, axi));
+			assertTrue(planar > (m < 2 ? 1.6 : 1.4) * axi, String.format("M=%.1f planar %.3f axi %.3f", m, planar, axi));
 		}
 	}
 

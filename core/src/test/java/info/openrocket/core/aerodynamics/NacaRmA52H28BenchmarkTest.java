@@ -15,6 +15,8 @@ import info.openrocket.core.ServicesForTesting;
 import info.openrocket.core.logging.WarningSet;
 import info.openrocket.core.plugin.PluginModule;
 import info.openrocket.core.rocketcomponent.Rocket;
+import info.openrocket.core.rocketcomponent.RocketComponent;
+import info.openrocket.core.rocketcomponent.SymmetricComponent;
 import info.openrocket.core.startup.Application;
 import info.openrocket.core.util.TestLog;
 import info.openrocket.core.util.ValidationLedger;
@@ -22,7 +24,7 @@ import info.openrocket.core.util.ValidationLedger;
 /**
  * Regression-guarded benchmark: ORP foredrag vs NACA RM A52H28 figure-digitized data.
  * <p>
- * Source: NACA RM A52H28, "Investigation of the Drag of Various Axially
+ * Source: NACA RM A52H28 (reissued as NACA Report 1386, 1958), "Investigation of the Drag of Various Axially
  * Symmetric Nose Shapes of Fineness Ratio 3 for Mach Numbers from 1.24 to 3.67"
  * (Eggers, Resnikoff, Dennis, 1953). Five nose shapes at L/D = 3.
  * <p>
@@ -31,15 +33,14 @@ import info.openrocket.core.util.ValidationLedger;
  * <p>
  * This JUnit test ensures that a code change to SymmetricComponentCalc or
  * BarrowmanDragCalculator cannot silently regress the foredrag agreement.
- * Aggregate gate: mean absolute foredrag error &lt;= 0.035 (AGGREGATE_MAE_GATE); the measured
+ * Aggregate gate: mean absolute foredrag error &lt;= 0.010 (AGGREGATE_MAE_GATE); the measured
  * value is in the generated validation table (docs/validation).
  */
 public class NacaRmA52H28BenchmarkTest {
 
-	/** Aggregate gate on the mean absolute foredrag error across all shapes, in C_D. Van Driest II
-	 *  friction raised the error of these polished tunnel models above the earlier Eckert-reference
-	 *  value; the gate catches large regressions. */
-	private static final double AGGREGATE_MAE_GATE = 0.035;
+	/** Aggregate gate on the mean absolute foredrag error across all shapes, in C_D. With the
+	 *  Euler nose drag and laminar friction it is about half the gate. */
+	private static final double AGGREGATE_MAE_GATE = 0.010;
 
 	@BeforeAll
 	static void setup() {
@@ -49,16 +50,33 @@ public class NacaRmA52H28BenchmarkTest {
 		Application.setInjector(injector);
 	}
 
+	/** Reynolds number on the model length against Mach number, Report 1386 p. 4 (3.14e6 of the two runs at M 1.44). */
+	private static double lengthReynolds(double mach) {
+		return mach < 1.3 ? 2.42e6 : mach < 1.7 ? 3.14e6 : mach < 2.5 ? 2.01e6 : mach < 3.3 ? 4.00e6 : 3.45e6;
+	}
+
+	/**
+	 * ORP's pressure drag plus the friction of a laminar boundary layer over the whole nose at the tunnel's
+	 * Reynolds number, the estimate of Report 1386 itself: its schlieren pictures showed laminar flow over the
+	 * cone at every Mach number and over most models at M 1.44 and 2 (at M 3.06 and 3.67 transition occurred
+	 * on some, which the report does not list). Until 2026-12 the turbulent friction of a flight rocket at sea
+	 * level was used, 0.01-0.02 too much drag.
+	 */
 	private double computeForedragCd(Rocket rocket, double mach) {
 		var config = rocket.getSelectedConfiguration();
-		var calc = new BarrowmanCalculator();
-		var warnings = new WarningSet();
 		var conditions = new FlightConditions(config);
 		conditions.setMach(mach);
 		conditions.setAOA(0.0);
-		AerodynamicForces forces = calc.getAerodynamicForces(config, conditions, warnings);
-		// Foredrag = pressure + friction (no base drag for nose-only bodies)
-		return forces.getPressureCD() + forces.getFrictionCD();
+		AerodynamicForces forces = new BarrowmanCalculator().getAerodynamicForces(config, conditions, new WarningSet());
+		double wetted = 0;
+		for (RocketComponent c : rocket) {
+			if (c instanceof SymmetricComponent body) {
+				wetted += body.getComponentWetArea();
+			}
+		}
+		double temperature = 300 / (1 + 0.2 * mach * mach);
+		double cf = BarrowmanDragCalculator.compressibleLaminarCf(mach, lengthReynolds(mach), temperature);
+		return forces.getPressureCD() + cf * wetted / conditions.getRefArea();
 	}
 
 	// ================================================================

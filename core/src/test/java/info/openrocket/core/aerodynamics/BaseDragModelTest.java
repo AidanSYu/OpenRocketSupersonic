@@ -39,14 +39,15 @@ public class BaseDragModelTest {
 	// ==================== Supersonic Region ====================
 
 	/**
-	 * Supersonic base CD using Devan-Ashwood: Cd = 0.064 + 0.186/M².
+	 * Supersonic base CD, (1 - exp(-0.4016 (M - 0.6498))) / (0.7 M²): the fit to Love, NACA RM L53C02
+	 * Fig. 21 (was Devan-Ashwood, 0.064 + 0.186/M²).
 	 */
 	@ParameterizedTest(name = "Supersonic base CD at M{0}")
 	@CsvSource({
-			"1.5,  0.14667",
-			"2.0,  0.11050",
-			"3.0,  0.08467",
-			"5.0,  0.07144",
+			"1.5,  0.18365",
+			"2.0,  0.14948",
+			"3.0,  0.09696",
+			"5.0,  0.04718",
 	})
 	public void testSupersonicBaseCD(double mach, double expected) {
 		double cd = BarrowmanDragCalculator.calculateBaseCD(mach);
@@ -212,26 +213,21 @@ public class BaseDragModelTest {
 		}
 	}
 
-	// ==================== Devan-Ashwood Validation ====================
+	// ==================== Published data ====================
 
 	/**
-	 * Validation gate: base drag magnitude and trend vs Mach matches published data.
-	 * <p>
-	 * Experimental data for cylindrical afterbodies with turbulent boundary layers
-	 * from Devan & Ashwood (NASA TN D-721), Hoerner Ch. 3, and Sigal & Danberg:
-	 * <ul>
-	 *   <li>M 1.5: Cd_b ≈ 0.14–0.17</li>
-	 *   <li>M 2.0: Cd_b ≈ 0.10–0.13</li>
-	 *   <li>M 3.0: Cd_b ≈ 0.08–0.10</li>
-	 *   <li>M 5.0: Cd_b ≈ 0.06–0.08</li>
-	 * </ul>
+	 * Base drag of cylindrical afterbodies with turbulent boundary layers against the spread of the measured
+	 * points in Love, NACA RM L53C02 Fig. 21 (paper/data/csv/love_rm_l53c02_fig21_points.csv) at M 1.47-1.54,
+	 * 2.00-2.06, 2.91-3.15 and 3.81-3.85, and at M 5 against the vacuum limit 2 / (gamma M²) = 0.0571. (Until
+	 * 2026-12 the M 5 row asked for 0.06-0.08, more than a vacuum at the base gives.)
 	 */
 	@ParameterizedTest(name = "Base CD at M{0} within published range [{1}, {2}]")
 	@CsvSource({
-			"1.5,  0.14,  0.17",
-			"2.0,  0.10,  0.13",
-			"3.0,  0.08,  0.10",
-			"5.0,  0.06,  0.08",
+			"1.5,  0.170, 0.190",
+			"2.0,  0.129, 0.152",
+			"3.0,  0.091, 0.115",
+			"3.85, 0.064, 0.077",
+			"5.0,  0.0,   0.0571",
 	})
 	public void testBaseCDMatchesPublishedData(double mach, double low, double high) {
 		double cd = BarrowmanDragCalculator.calculateBaseCD(mach);
@@ -342,22 +338,27 @@ public class BaseDragModelTest {
 	}
 
 	/**
-	 * Specific regression point: at M=2.4 the Devan-Ashwood value is
-	 * 0.064 + 0.186/5.76 = 0.09629. This was previously reduced to ~0.0889
+	 * Specific regression point: with {@link AblationConfig#exponentialBasePressure} off, at M=2.4 the
+	 * Devan-Ashwood value is 0.064 + 0.186/5.76 = 0.09629. This was previously reduced to ~0.0889
 	 * by the Lamb-Oberkampf correction at Kinsel's Re_D (~9.1e6).
 	 */
 	@Test
 	public void testDevanAshwoodPurityAtM24() {
-		double expected = 0.064 + 0.186 / (2.4 * 2.4);  // = 0.09629
-		double actual = BarrowmanDragCalculator.calculateBaseCD(2.4);
-		assertEquals(expected, actual, 1e-4,
-				"Base CD at M=2.4 must be pure Devan-Ashwood (0.064 + 0.186/M^2)");
+		AblationConfig.exponentialBasePressure = false;
+		try {
+			double expected = 0.064 + 0.186 / (2.4 * 2.4);  // = 0.09629
+			double actual = BarrowmanDragCalculator.calculateBaseCD(2.4);
+			assertEquals(expected, actual, 1e-4,
+					"Base CD at M=2.4 must be pure Devan-Ashwood (0.064 + 0.186/M^2)");
 
-		// Also verify the two-arg form matches
-		FlightConditions conditions = createFlightConditions(2.4);
-		double twoArgActual = BarrowmanDragCalculator.calculateBaseCD(2.4, conditions);
-		assertEquals(expected, twoArgActual, 1e-4,
-				"Two-arg base CD at M=2.4 must equal pure Devan-Ashwood");
+			// Also verify the two-arg form matches
+			FlightConditions conditions = createFlightConditions(2.4);
+			double twoArgActual = BarrowmanDragCalculator.calculateBaseCD(2.4, conditions);
+			assertEquals(expected, twoArgActual, 1e-4,
+					"Two-arg base CD at M=2.4 must equal pure Devan-Ashwood");
+		} finally {
+			AblationConfig.exponentialBasePressure = AblationConfig.DEFAULT_EXPONENTIAL_BASE_PRESSURE;
+		}
 	}
 
 	private FlightConditions createFlightConditions(double mach) {
@@ -465,16 +466,21 @@ public class BaseDragModelTest {
 	 */
 	@Test
 	public void testExitsToDevanAshwoodAtBlendHigh() {
-		// Value at M=1.5-eps (polynomial branch) must equal DA value at M=1.5.
-		double eps = 1e-5;
-		double polyAtBoundary = BarrowmanDragCalculator.calculateBaseCD(1.5 - eps);
-		double daAtBoundary = 0.064 + 0.186 / (1.5 * 1.5);
-		assertEquals(daAtBoundary, polyAtBoundary, 1e-3,
-				"Polynomial exit at M=1.5 must equal Devan-Ashwood (0.14667)");
+		AblationConfig.exponentialBasePressure = false;
+		try {
+			// Value at M=1.5-eps (polynomial branch) must equal DA value at M=1.5.
+			double eps = 1e-5;
+			double polyAtBoundary = BarrowmanDragCalculator.calculateBaseCD(1.5 - eps);
+			double daAtBoundary = 0.064 + 0.186 / (1.5 * 1.5);
+			assertEquals(daAtBoundary, polyAtBoundary, 1e-3,
+					"Polynomial exit at M=1.5 must equal Devan-Ashwood (0.14667)");
 
-		// At M=1.50, the DA branch is taken; must match.
-		assertEquals(daAtBoundary, BarrowmanDragCalculator.calculateBaseCD(1.5), 1e-4,
-				"At M=1.5 (exact), calculateBaseCD must return Devan-Ashwood asymptote value");
+			// At M=1.50, the DA branch is taken; must match.
+			assertEquals(daAtBoundary, BarrowmanDragCalculator.calculateBaseCD(1.5), 1e-4,
+					"At M=1.5 (exact), calculateBaseCD must return Devan-Ashwood asymptote value");
+		} finally {
+			AblationConfig.exponentialBasePressure = AblationConfig.DEFAULT_EXPONENTIAL_BASE_PRESSURE;
+		}
 	}
 
 	/**
@@ -502,19 +508,13 @@ public class BaseDragModelTest {
 	 */
 	@Test
 	public void testHighMachAsymptote() {
-		double cd5 = BarrowmanDragCalculator.calculateBaseCD(5.0);
-		double cd10 = BarrowmanDragCalculator.calculateBaseCD(10.0);
-		double cd20 = BarrowmanDragCalculator.calculateBaseCD(20.0);
-
-		// Should converge toward BASE_DRAG_A ≈ 0.064
-		assertTrue(cd5 > 0.06, "Base CD at M5 should be > 0.06");
-		assertTrue(cd10 > 0.06, "Base CD at M10 should be > 0.06");
-		assertTrue(cd20 > 0.06, "Base CD at M20 should be > 0.06");
-
-		// Convergence: difference between M10 and M20 should be very small
-		double diff = Math.abs(cd10 - cd20);
-		assertTrue(diff < 0.005,
-				String.format("Base CD should converge at high Mach: M10=%.4f, M20=%.4f, diff=%.4f",
-						cd10, cd20, diff));
+		// The base pressure tends to vacuum: the coefficient approaches 2 / (gamma M²) from below
+		double previous = 0;
+		for (double m : new double[] { 3, 5, 10, 20 }) {
+			double share = BarrowmanDragCalculator.calculateBaseCD(m) * 0.7 * m * m;
+			assertTrue(share > previous && share < 1, "share of vacuum " + share + " at M " + m);
+			previous = share;
+		}
+		assertTrue(previous > 0.99, "share of vacuum at M 20: " + previous);
 	}
 }

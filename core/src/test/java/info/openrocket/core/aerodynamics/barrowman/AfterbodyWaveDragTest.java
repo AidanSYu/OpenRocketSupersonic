@@ -97,8 +97,8 @@ public class AfterbodyWaveDragTest extends BaseTestCase {
 	 * 0.95-0.45, curves d_b/d = 0, 0.2, 0.4, 0.6 (the chart's VACUUM line, (2 / gamma)
 	 * (f_A / beta)^2, reads 0.602 at 0.65, the formula 0.604). Linear theory alone is 0-90 % above
 	 * the chart here (pointed body: 0.61 against 0.48 at f_A / beta 0.95, 0.40 against 0.21 at
-	 * 0.45); with the cell pressures bounded by the vacuum value it is within 30 %, mostly 10-25 %
-	 * below. Afterbodies of f_A = 2 (slope 0.25 for the pointed one) behind a cylinder, at
+	 * 0.45), and was up to 30 % below it with the cell pressures bounded by the vacuum value. The
+	 * Euler solutions of {@link BoattailWaveDragTable} are within 6 %. Afterbodies of f_A = 2 (slope 0.25 for the pointed one) behind a cylinder, at
 	 * M 2.3-4.5.
 	 */
 	@ParameterizedTest(name = "conical boattail d_b/d={0} f_A/beta={1}: chart {2}")
@@ -117,7 +117,7 @@ public class AfterbodyWaveDragTest extends BaseTestCase {
 		TestLog.printf("Fig. 4.2.3.1-65 cone d_b/d=%.1f f_A/beta=%.2f: chart %.3f, bounded %.3f, linear theory %.3f%n",
 				db, x, chart, bounded, linear);
 		ValidationLedger.point("datcom-afterbody-fig65", "db " + db + " x " + x, bounded, chart);
-		assertEquals(chart, bounded, 0.32 * chart);
+		assertEquals(chart, bounded, 0.10 * chart);
 	}
 
 	@Test

@@ -3,6 +3,7 @@ package info.openrocket.core.aerodynamics.barrowman;
 import java.util.ArrayList;
 import java.util.List;
 
+import info.openrocket.core.aerodynamics.AblationConfig;
 import info.openrocket.core.rocketcomponent.SymmetricComponent;
 
 /**
@@ -50,6 +51,14 @@ import info.openrocket.core.rocketcomponent.SymmetricComponent;
  * Since the afterbody contracts monotonically, its drag is then at most the vacuum value
  * 2 / (gamma M^2), and at least minus the stagnation value, on the annulus area.
  * <p>
+ * <b>Near field.</b> Sources on the axis act on the surface only a distance beta R downstream, so linear
+ * theory misses most of the drag of a boattail shorter than that: for diameter ratios above 0.8 it returns
+ * 5-35 % of the two-dimensional Prandtl-Meyer value such a boattail must approach; on long steep ones it is up
+ * to 50 % high. The drag is therefore the Euler solution of {@link BoattailWaveDragTable} for the mean slope,
+ * diameter ratio and fullness of the profile, plus the difference linear theory gives between the actual body
+ * ahead of the afterbody and the ogive-cylinder of the table: the interference of the forebody
+ * ({@link AblationConfig#eulerBoattailDrag}).
+ * <p>
  * <b>Transonic.</b> Linear theory diverges as M approaches 1 (through ln beta whenever the
  * afterbody ends with a slope). DATCOM 4.2.3.1-B gives the transonic wave drag of parabolic
  * bodies from Rand RM-982 (Gilles) in Fig. 4.2.3.1-26 and the drag-divergence Mach number of
@@ -76,6 +85,12 @@ public final class AfterbodyWaveDrag {
 	 */
 	static final double MAX_ATTACHED_SLOPE = 0.5;
 
+	/**
+	 * Largest change of the afterbody drag by the body ahead of it that linear theory is trusted with. Just
+	 * behind a steep nose shoulder it overstates the interference and can reverse the sign of the drag.
+	 */
+	private static final double MAX_INTERFERENCE = 0.5;
+
 	private static final double GAMMA = 1.4;
 
 	/** Transonic development of DATCOM Fig. 4.2.3.1-26: Mach and C_Dw(M) / C_Dw(1.2). */
@@ -89,6 +104,8 @@ public final class AfterbodyWaveDrag {
 	/** Profile cells over the body ahead of the afterbody (at least {@link #MIN_CELLS_PER_COMPONENT} per component). */
 	private static final int PROFILE_CELLS = 240;
 	private static final int MIN_CELLS_PER_COMPONENT = 8;
+	/** Profile cells over the ogive of the reference forebody. */
+	private static final int REFERENCE_NOSE_CELLS = 60;
 	/** Profile cells (and quadrature segments) over the afterbody. */
 	private static final int AFTERBODY_SEGMENTS = 120;
 	/** Tabulation of the supersonic drag: beta from that of M 1.2 to that of about M 10. */
@@ -101,6 +118,15 @@ public final class AfterbodyWaveDrag {
 	private final double divergenceMach;
 	private final double annulus;
 	private final Profile profile;
+	/** The afterbody behind the nose and cylinder of the Euler table; null without a contraction. */
+	private final Profile reference;
+	private final double diameterRatio;
+	private final double meanSlope;
+	/** Initial slope over mean slope of the profile, of the table's family: 1 a cone, 0 a tangent parabola. */
+	private final double curve;
+	/** Weight of the table: below its shallowest mean angle linear theory takes over. */
+	private final double tableWeight;
+	private final boolean eulerCorrected = AblationConfig.eulerBoattailDrag;
 
 	/**
 	 * @param component the contracting transition; its profile and that of the symmetric
@@ -113,11 +139,20 @@ public final class AfterbodyWaveDrag {
 		this.bodyFineness = p.bodyFineness;
 		this.divergenceMach = interpolate(MD_FINENESS, MD_MACH, bodyFineness);
 		this.annulus = Math.PI * (p.body[p.i1] * p.body[p.i1] - p.body[p.i2] * p.body[p.i2]);
+		double r1 = p.body[p.i1];
+		double r2 = p.body[p.i2];
+		double length = p.x[p.i2] - p.x[p.i1];
+		boolean contracts = r2 < r1 * (1 - 1e-6) && length > 0;
+		this.reference = contracts && eulerCorrected ? p.behindReferenceForebody() : null;
+		this.diameterRatio = contracts ? r2 / r1 : 1;
+		this.meanSlope = contracts ? Math.min((r1 - r2) / length, MAX_ATTACHED_SLOPE) : 0;
+		this.curve = contracts ? p.afterbodyCurve() : 1;
+		this.tableWeight = contracts ? Math.min(meanSlope / Math.tan(Math.toRadians(2.5)), 1.0) : 0;
 		double b0 = Math.log(Math.sqrt(LINEAR_THEORY_MACH * LINEAR_THEORY_MACH - 1));
 		double b1 = Math.log(BETA_MAX);
 		for (int i = 0; i < BETA_POINTS; i++) {
 			lnBeta[i] = b0 + (b1 - b0) * i / (BETA_POINTS - 1);
-			dragArea[i] = p.dragArea(Math.exp(lnBeta[i]), true);
+			dragArea[i] = boundedDragArea(Math.exp(lnBeta[i]));
 		}
 	}
 
@@ -149,9 +184,23 @@ public final class AfterbodyWaveDrag {
 		return profile.dragArea(beta, false);
 	}
 
-	/** D/q at the given beta with the vacuum and stagnation pressure bounds applied. */
+	/** D/q at the given beta with the vacuum and stagnation pressure bounds and the near-field correction. */
 	double boundedDragArea(double beta) {
-		return profile.dragArea(beta, true);
+		double d = profile.dragArea(beta, true);
+		if (eulerCorrected && reference != null) {
+			double mach = Math.sqrt(1 + beta * beta);
+			double euler = BoattailWaveDragTable.annulusDragCoefficient(mach, meanSlope, diameterRatio, curve) * annulus;
+			double interference = d - reference.dragArea(beta, true);
+			double bound = MAX_INTERFERENCE * euler;
+			d += tableWeight * (euler + Math.min(Math.max(interference, -bound), bound) - d);
+			d = Math.min(Math.max(d, -stagnationCp(mach) * annulus), -vacuumCp(mach) * annulus);
+		}
+		return d;
+	}
+
+	/** Whether the tabulated drag includes the near-field correction. */
+	boolean isEulerCorrected() {
+		return eulerCorrected;
 	}
 
 	/** Fineness ratio (length / maximum diameter) of the profile used. */
@@ -301,6 +350,42 @@ public final class AfterbodyWaveDrag {
 				}
 			}
 			ordered = o;
+		}
+
+		/** This afterbody behind the tangent ogive and cylinder of {@link BoattailWaveDragTable}. */
+		Profile behindReferenceForebody() {
+			int aft = i2 - i1;
+			double foreRadius = body[i1];
+			double[] xs = new double[REFERENCE_NOSE_CELLS + 1 + aft + 1];
+			double[] rs = new double[xs.length];
+			double nose = BoattailWaveDragTable.REFERENCE_NOSE_LENGTH;
+			double rho = (nose * nose + 1) / 2;
+			for (int k = 0; k <= REFERENCE_NOSE_CELLS; k++) {
+				double t = nose * k / REFERENCE_NOSE_CELLS;
+				xs[k] = foreRadius * t;
+				rs[k] = foreRadius * (Math.sqrt(rho * rho - (nose - t) * (nose - t)) + 1 - rho);
+			}
+			rs[0] = 0;
+			int start = REFERENCE_NOSE_CELLS + 1;
+			double x0 = foreRadius * (nose + BoattailWaveDragTable.REFERENCE_CYLINDER_LENGTH);
+			for (int k = 0; k <= aft; k++) {
+				xs[start + k] = x0 + x[i1 + k] - x[i1];
+				rs[start + k] = body[i1 + k];
+			}
+			return new Profile(xs, rs, envelope(xs, rs, true), start, start + aft, 0);
+		}
+
+		/**
+		 * The member of the table's family with the same mean radius over the afterbody: the mean of
+		 * a s + (1 - a) s^2 is 1/3 + a/6. Profiles fuller than the parabola or hollower than the cone take those.
+		 */
+		double afterbodyCurve() {
+			double sum = 0;
+			for (int k = i1; k < i2; k++) {
+				sum += (body[i1] - 0.5 * (body[k] + body[k + 1])) * (x[k + 1] - x[k]);
+			}
+			double mean = sum / ((body[i1] - body[i2]) * (x[i2] - x[i1]));
+			return Math.min(Math.max(6 * (mean - 1.0 / 3), 0), 1);
 		}
 
 		static Profile build(SymmetricComponent afterbody) {

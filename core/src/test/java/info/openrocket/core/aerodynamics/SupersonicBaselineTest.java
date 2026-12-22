@@ -74,12 +74,12 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.420529", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.412511)
 			"0.5,  0.437229", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.429127)
-			"0.9,  0.546484", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.539050)
-			"1.1,  0.693648", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.686979)
-			"1.5,  0.444070", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.438275)
-			"2.0,  0.358097", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.353350)
-			"3.0,  0.264919", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.262312)
-			"5.0,  0.174942", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.176455)
+			"0.9,  0.533932", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.546484)
+			"1.1,  0.615196", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.693648)
+			"1.5,  0.478212", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.444070)
+			"2.0,  0.394895", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.358097)
+			"3.0,  0.276646", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.264919)
+			"5.0,  0.163259", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.174942)
 	})
 	public void testConeCylinderCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeConeCylinder(), mach);
@@ -90,12 +90,12 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.409032", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.400712)
 			"0.5,  0.425355", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.417169)
-			"0.9,  0.481083", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.473367)
-			"1.1,  0.551797", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.544110)
-			"1.5,  0.453259", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.447245)
-			"2.0,  0.381556", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.378160)
-			"3.0,  0.280634", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.277929)
-			"5.0,  0.180707", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.191877)
+			"0.9,  0.483520", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.481083)
+			"1.1,  0.568230", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.551797)
+			"1.5,  0.477692", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.453259)
+			"2.0,  0.403842", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.381556)
+			"3.0,  0.290481", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.280634)
+			"5.0,  0.177281", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.180707)
 	})
 	public void testOgiveCylinderCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeOgiveCylinder(), mach);
@@ -118,11 +118,11 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.704140", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.652347)
 			"0.5,  0.727010", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.691951)
-			"0.9,  0.863132", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.889115)
-			"1.1,  1.061912", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 1.098729)
-			"1.5,  0.897969", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.829207)
-			"2.0,  0.782819", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.733411)
-			"3.0,  0.655261", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.632566)
+			"0.9,  0.850580", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.863132)
+			"1.1,  0.983460", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 1.061912)
+			"1.5,  0.951154", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.897969)
+			"2.0,  0.839860", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.782819)
+			"3.0,  0.673438", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.655261)
 			"5.0,  0.498347", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.523796)
 	})
 	public void testConeCylinderFinsCd(double mach, double expectedCD) {
@@ -134,14 +134,14 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.583179", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.528638)
 			"0.5,  0.591081", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.545167)
-			"0.9,  0.623603", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.605786)
+			"0.9,  0.625371", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.623603)
 			// Afterbody wave drag (2026-10): the 6.7 deg conical boattail (fineness 4.3, attached flow) carries the
 			// wave drag of linearized theory (AfterbodyWaveDrag; DATCOM Fig. 4.2.3.1-28), 0.05-0.09.
-			"1.1,  0.813627", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.837990)
-			"1.5,  0.802386", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.802935)
-			"2.0,  0.720780", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.724099)
-			"3.0,  0.590043", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.553113)
-			"5.0,  0.477806", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.471166)
+			"1.1,  0.832925", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.813627)
+			"1.5,  0.795236", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.802386)
+			"2.0,  0.743787", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.720780)
+			"3.0,  0.629339", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.590043)
+			"5.0,  0.495866", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.477806)
 	})
 	public void testOgiveBoattailFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeOgiveBoattailFins(), mach);
@@ -152,12 +152,12 @@ public class SupersonicBaselineTest {
 	@CsvSource({
 			"0.3,  0.462287", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.432102)
 			"0.5,  0.491619", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.470366)
-			"0.9,  0.692340", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.701826)
-			"1.1,  0.793737", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.850167)
-			"1.5,  0.719384", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.713917)
-			"2.0,  0.615427", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.607128)
-			"3.0,  0.506785", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.502625)
-			"5.0,  0.371942", // re-captured 2026-11 at 0.01% (corpus-sized constants off; earlier drift hidden by the old 10% tolerance) (was 0.399909)
+			"0.9,  0.694866", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.692340)
+			"1.1,  0.802644", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.793737)
+			"1.5,  0.764984", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.719384)
+			"2.0,  0.663422", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.615427)
+			"3.0,  0.517705", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.506785)
+			"5.0,  0.366416", // re-captured 2026-12: measured base pressure law, Euler nose and boattail drag (was 0.371942)
 	})
 	public void testVonKarmanFinsCd(double mach, double expectedCD) {
 		double cd = computeTotalCD(SupersonicTestRockets.makeVonKarmanFins(), mach);

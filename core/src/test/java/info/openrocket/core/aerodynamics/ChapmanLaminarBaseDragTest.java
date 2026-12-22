@@ -324,20 +324,20 @@ public class ChapmanLaminarBaseDragTest {
 	// ─────────────────────────────────────────────────────────────────────────
 
 	/**
-	 * The static {@code calculateBaseCD(double)} method (Devan-Ashwood, turbulent)
-	 * must be completely unchanged by the addition of the laminar path.
+	 * The static {@code calculateBaseCD(double)} method (turbulent, fitted to NACA RM L53C02
+	 * Fig. 21) must be unchanged by the addition of the laminar path.
 	 */
-	@ParameterizedTest(name = "Devan-Ashwood unchanged at M={0}")
+	@ParameterizedTest(name = "Turbulent base drag unchanged at M={0}")
 	@CsvSource({
-			"1.5,  0.14667",
-			"2.0,  0.11050",
-			"3.0,  0.08467",
-			"4.0,  0.07563",
-			"5.0,  0.07144",
+			"1.5,  0.18365",
+			"2.0,  0.14948",
+			"3.0,  0.09696",
+			"4.0,  0.06603",
+			"5.0,  0.04718",
 	})
-	void testDevanAshwoodUnchanged(double mach, double expectedCd) {
+	void testTurbulentBaseDragUnchanged(double mach, double expectedCd) {
 		double cd = BarrowmanDragCalculator.calculateBaseCD(mach);
 		assertEquals(expectedCd, cd, 0.001,
-				String.format("Devan-Ashwood (turbulent) at M=%.1f must be unchanged", mach));
+				String.format("turbulent base drag at M=%.1f must be unchanged", mach));
 	}
 }

@@ -177,7 +177,7 @@ public class HypersonicConeDragBenchmarkTest {
 				String.format("CD must not be NaN: θ=%s° M=%s", thetaDeg, mach));
 
 		// Primary check: total CD within tolerance of experimental
-		ValidationLedger.point("grabow-hypersonic-cones", String.format("theta %.0f M %.1f", thetaDeg, mach),
+		ValidationLedger.point("grabow-hypersonic-cones", String.format("theta %.0f M %.1f Re %.3g", thetaDeg, mach, reL),
 				result.totalCd, cdExp);
 		assertEquals(cdExp, result.totalCd, cdExp * TOTAL_CD_TOLERANCE,
 				String.format("Total CD θ=%.0f° M=%.1f: exp=%.4f orp=%.4f (%.1f%% error, tol=%.0f%%)",

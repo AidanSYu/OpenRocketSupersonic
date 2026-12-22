@@ -136,7 +136,8 @@ public class SymmetricComponentCalcTest {
 				0.04951766743137877, 0.06006892556095394, 0.07214990722137526,
 				0.08588909394291767, 0.10141870131021756, 0.11887460183385967 };
 
-		for (int i = 0; i < cd.length; i++) {
+		// upstream's drag up to M 0.8; Euler solutions take over above (NoseWaveDragTable)
+		for (int i = 0; i <= 16; i++) {
 			double m = i / 20.0;
 			String buf = "SymmetricComponentCalc produces bad Cd at index " + i + "(m=" + m + ")";
 			conditions.setMach(m);

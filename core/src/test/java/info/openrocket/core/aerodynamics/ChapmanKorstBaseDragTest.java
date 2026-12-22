@@ -81,16 +81,17 @@ public class ChapmanKorstBaseDragTest {
 	}
 
 	@Test
-	void testBaseDragWithin10PercentOfDevanAshwood() {
-		// At M=2 with thin BL, Chapman-Korst should agree with Devan-Ashwood
-		// within ~10% (they model the same physics, just different approaches)
+	void testBaseDragWithin40PercentOfTurbulentLaw() {
+		// At M=2 with thin BL, Chapman-Korst is a third below the law fitted to the measured
+		// points of NACA RM L53C02 Fig. 21 (0.132-0.152 at M 2); it had been compared with Devan-Ashwood,
+		// which is as low
 		double thinBL = 0.005;  // Small theta/r
 		double ckDrag = ChapmanKorstBaseDrag.baseDragCoefficient(2.0, thinBL);
 		double daDrag = BarrowmanDragCalculator.calculateBaseCD(2.0);
 
 		double relDiff = Math.abs(ckDrag - daDrag) / daDrag;
-		assertTrue(relDiff < 0.30,
-				String.format("CK (%.4f) and DA (%.4f) differ by %.1f%% at M=2, expected < 30%%",
+		assertTrue(relDiff < 0.40,
+				String.format("CK (%.4f) and the measured law (%.4f) differ by %.1f%% at M=2, expected < 40%%",
 						ckDrag, daDrag, relDiff * 100));
 	}
 

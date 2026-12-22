@@ -1,18 +1,18 @@
 # Supersonic & Hypersonic Aerodynamic Modeling in OpenRocket Plus
 
-This is the technical reference for the aerodynamic and flight models that OpenRocket Plus (ORP) adds to OpenRocket: what each model is, where it comes from, how it was checked against external data, and where it is known to fall short. Numbers in this document were measured on the build described under [Current status](#current-status-2026-11-09) unless a passage says otherwise.
+This is the technical reference for the aerodynamic and flight models that OpenRocket Plus (ORP) adds to OpenRocket: what each model is, where it comes from, how it was checked against external data, and where it is known to fall short. Numbers in this document were measured on the build described under [Current status](#current-status-2026-12-21) unless a passage says otherwise.
 
-**Contents:** [Current status](#current-status-2026-11-09) · [Validation summary](#validation-summary) · [Model switches](#model-switches) · [Scope and architecture](#scope-and-architecture) · [Model details](#model-details) · [Intentional subsonic differences from upstream](#intentional-subsonic-differences-from-upstream) · [Mach regime transitions](#mach-regime-transitions) · [Model validity ranges](#model-validity-ranges) · [Calibrated and corpus-sized constants](#calibrated-and-corpus-sized-constants) · [Corpus results](#corpus-results) · [Known limitations](#known-limitations) · [Future work](#future-work) · [Key source files](#key-source-files)
+**Contents:** [Current status](#current-status-2026-12-21) · [Validation summary](#validation-summary) · [Model switches](#model-switches) · [Scope and architecture](#scope-and-architecture) · [Model details](#model-details) · [Intentional subsonic differences from upstream](#intentional-subsonic-differences-from-upstream) · [Mach regime transitions](#mach-regime-transitions) · [Model validity ranges](#model-validity-ranges) · [Calibrated and corpus-sized constants](#calibrated-and-corpus-sized-constants) · [Corpus results](#corpus-results) · [Known limitations](#known-limitations) · [Future work](#future-work) · [Key source files](#key-source-files)
 
 ---
 
-## Current status (2026-11-09)
+## Current status (2026-12-21)
 
 ### What the build does
 
 OpenRocket Plus keeps OpenRocket's subsonic Barrowman calculator and adds physics-based models for transonic, supersonic and hypersonic flight, tabulated to Mach 10:
 
-- **Drag:** compressible skin friction (Van Driest II) on the transient skin temperature; Taylor-Maccoll and second-order shock-expansion nose and shoulder wave drag, modified Newtonian theory above M 4; linearized afterbody (boattail) wave drag; fin thickness wave drag by the supersonic area rule, with a transonic-similarity drag rise and nonlinear leading-edge terms; planar fin trailing-edge base drag; turbulent and laminar base drag bounded by the vacuum value; boundary-layer-immersed step and rail-button drag; power-on base drag.
+- **Drag:** compressible skin friction (Van Driest II) on the transient skin temperature; nose and boattail wave drag from tables of Euler (CFD) solutions; Taylor-Maccoll and second-order shock-expansion wave drag of shoulders and flares; linearized interference of the forebody on a boattail; fin thickness wave drag by the supersonic area rule, with a transonic-similarity drag rise and nonlinear leading-edge terms; planar fin trailing-edge base drag; turbulent base pressure fitted to NACA wind-tunnel points, with a near-wake closure model behind boattails, and laminar base drag, bounded by the vacuum value; boundary-layer-immersed step and rail-button drag; power-on base drag.
 - **Stability:** a supersonic shock-expansion pre-pass that gives the local Mach number along the body; finite-panel supersonic fin lift (linear theory with tip relief) with Busemann second- and third-order terms; NACA Report 1307 fin-body interference; supersonic nose-cylinder lift; Jorgensen viscous crossflow.
 - **Dynamics:** linear pitch and yaw damping about the CG (supersonic linear theory of the fins, with the transonic lift lag, and the slender-body apparent mass of the body tubes above M 1.1), roll damping, gyroscopic coupling, a Magnus heuristic and a forebody vortex side force.
 - **Simulation:** pressure thrust with the nozzle exit area, a skin-temperature model, and RASAero II `.CDX1` import of the launch-site atmosphere and of edge geometry (bevels, leading-edge radius, nose tip radius, protuberances).
@@ -21,18 +21,20 @@ Subsonic static stability matches upstream OpenRocket except where upstream has 
 
 ### Headline validation
 
-- **24 high-power flights (SimVReal):** mean absolute apogee error **5.92%** (RASAero II on the same files: 5.55%); **83.3%** of flights within ±10% and **54.2%** within ±5%; signed mean +2.4%. **No constant of the model is fitted to these flights** (since 2026-11; see [Cross-validation](#cross-validation-of-the-corpus-sized-constants)). Model-structure switches between physically motivated variants were compared on them, so the corpus is out of sample for constants but not for model selection.
+- **24 high-power flights (SimVReal):** mean absolute apogee error **5.29%** (RASAero II on the same files: 5.55%); **87.5%** of flights within ±10% and **58.3%** within ±5%; signed mean +1.2%. The difference from RASAero II is much smaller than the uncertainty of either figure (95% CI of the MAE 3.5-7.4%). **No constant of the model is fitted to these flights** (since 2026-11; see [Cross-validation](#cross-validation-of-the-corpus-sized-constants)). Model-structure switches between physically motivated variants were compared on them, so the corpus is out of sample for constants but not for model selection.
   - *How it is measured.* Each flight is imported from its RASAero II `.CDX1` file and flown in the launch-site atmosphere the file defines (the file's temperature and the standard-day station pressure at the site elevation, as RASAero II does). The 16 barometric records are compared as the reading of a standard-atmosphere altimeter, not as geometric heights; the 8 supersonic records (GPS, optical, accelerometer) are compared as geometric apogees. See [How the corpus is scored](#how-the-corpus-is-scored).
   - Earlier figures (5.45%, and lower ones before that) are not comparable: 5.45% used base-drag and friction constants sized on these flights (in-sample), and the figures below 5% were measured in a test atmosphere 8-14% too dense with barometric records scored as geometric heights.
-- **RASAero II's published accuracy table** (31 flights that can be modelled from published files): mean |error| **6.61%** against RASAero II's published 6.06%; on the **7 flights outside the corpus** 9.00% against 7.93%.
-- **MESOS 293K** (two-stage, M 4.2, 293,488 ft): -3.2% (RASAero II -1.3%).
-- **Sounding rockets:** the 12 scored historical solid-motor flights (Nike-Apache, Nike-Deacon, Nike-Cajun) average **7.1%**; the 7-flight sounding set averages **16.8%**, including the two blunt-nose Arcas flights (nose not dimensioned in the source).
+- **RASAero II's published accuracy table** (31 flights that can be modelled from published files): mean |error| **6.23%** against RASAero II's published 6.06%; on the **7 flights outside the corpus** 9.46% against 7.93% (9.00% before the 2026-12 drag changes).
+- **MESOS 293K** (two-stage, M 4.2, 293,488 ft): -7.0% (RASAero II -1.3%; ORP -3.2% before the 2026-12 drag changes).
+- **Sounding rockets:** the 12 scored historical solid-motor flights (Nike-Apache, Nike-Deacon, Nike-Cajun) average **5.7%**; the 7-flight sounding set averages **14.0%**, including the two blunt-nose Arcas flights (nose not dimensioned in the source).
 - **Wind-tunnel, range and flight component data:** see the generated [Validation summary](#validation-summary). Each row there says whether the data are independent of the model, were used to choose between variants, are the published source of the method implemented, or have a constant fitted to them.
 
 ### What is not yet good
 
-- **Supersonic flights fly high:** +7.8% on average (95% CI +3.5 to +13.7%); +5.2% without A-601 Kinsel (+26%), whose experimental motor is known only from the flyer's stylised test-stand curve. The drag-component benchmarks do not explain it: propagated through each flight's apogee sensitivities, their measured biases predict about +0.4% ([Compensating errors](#compensating-errors-component-biases-against-flight-residuals)).
-- **The 9 development flights fly high** (+9.6%: Raven +16.7%, EZI-65 +11.1%, Kinsel +26%) while the 15 flights added later are unbiased (3.71%, mean -1.9%). The removed corpus-sized constants were sized to pull exactly those 9 down.
+- **Supersonic flights still fly a little high:** +3.7% on average (95% CI -0.6 to +9.4%; +7.8% before the 2026-12 drag changes); +1.2% without A-601 Kinsel (+21%), whose experimental motor is known only from the flyer's stylised test-stand curve.
+- **Some flights got worse in 2026-12:** MESOS (-3.2 → -7.0%), HEROS 3 (-17.1 → -19.1%), Nike-Deacon no. 1 and 2, and the 7 published flights outside the corpus. The old base-drag law was too low near M 2 and too high above M 4; the new one follows the wind-tunnel points at both ends, and errors it used to offset now show.
+- **The 9 development flights fly high** (+6.6%: Kinsel +21%, Raven +16.5%, EZI-65 +11.1%) while the 15 flights added later are close to unbiased (3.93%, mean -2.0%).
+- **Finned models are low on drag near M 1.1-1.5:** Basic Finner -11/-7% at M 1.08/1.29, Arcas -12% at M 1.5, RM-10 fore drag -7 to -12% at M 1.1-1.3. The old nose curves, too high there, hid it. Euler solutions of the Arcas fins give less wave drag than the model charges, so the deficit is not thickness wave drag of the fins; its cause is open.
 - **Transonic pitch damping** is high near M 1.05-1.3 against the Basic Finner range data (+38..+87%; 10-30% above planar-pitching CFD, which is itself well above the range data there). The model targets the planar derivative; the free-flight data there include coning-motion effects. Apogee moves by under 0.2% if the damping is cut to the range level.
 - **Blunt-nose Arcas and HEROS 3** remain far off; both have undocumented inputs.
 
@@ -51,38 +53,39 @@ Two columns say how much a row proves. **Evidence:** an aggregate or per-point g
 | Dataset | Quantity | Source | n | ORP mean \|error\| (bias, worst) | Gate | Evidence | Data independence | Test class |
 |---|---|---|---:|---|---|---|---|---|
 | **Flight** | | | | | | | | |
-| SimVReal, 24 HPR flights | Apogee | Flight records; RASAero II .CDX1 inputs | 24 | 5.9% (bias +2.4%, worst +26.0%); 83.3% within 10%, 54.2% within 5% | MAE <= 6.25%, >= 83% within 10%, >= 50% within 5% | Aggregate gate | Out of sample for constants; model choices screened on it | `SimVRealBenchmarkTest` |
+| SimVReal, 24 HPR flights | Apogee | Flight records; RASAero II .CDX1 inputs | 24 | 5.3% (bias +1.2%, worst +21.0%); 87.5% within 10%, 58.3% within 5% | MAE <= 6.25%, >= 83% within 10%, >= 50% within 5% | Aggregate gate | Out of sample for constants; model choices screened on it | `SimVRealBenchmarkTest` |
 | SimVReal, 24 HPR flights | Apogee (RASAero II on the same files) | RASAero II predictions stored in the .CDX1 files | 24 | 5.6% (bias +2.1%, worst +11.5%); 95.8% within 10%, 50.0% within 5% | - | Reference tool | - | `SimVRealBenchmarkTest` |
-| MESOS 293K (two-stage) | Apogee | Flight record | 1 | 3.2% (bias -3.2%, worst -3.2%) | apogee > 240,000 ft; peak velocity within 5% | Range check | Independent | `SimVRealBenchmarkTest` |
-| Sounding set (7 flights) | Apogee | DTIC AD-235341, Kobald 2018, DTIC AD0733141, NASA TM X-55700 | 7 | 16.8% (bias +8.9%, worst +41.2%) | each <= 25% (blunt Arcas <= 60%), mean <= 18% | Aggregate gate | Independent model; inputs audited after scoring | `SoundingRocketCorpusV2Test` |
-| Historical solids (12 scored) | Apogee | NASA X-721-67-103, NACA TN 3739, NACA RM L57D26 | 12 | 7.1% (bias +6.1%, worst +16.5%); 66.7% within 10%, 50.0% within 5% | each <= 20%, mean <= 7.5% | Aggregate gate | Independent model; inputs audited after scoring | `SoundingRocketCorpusV2Test` |
+| MESOS 293K (two-stage) | Apogee | Flight record | 1 | 7.0% (bias -7.0%, worst -7.0%) | apogee > 240,000 ft; peak velocity within 5% | Range check | Independent | `SimVRealBenchmarkTest` |
+| Sounding set (7 flights) | Apogee | DTIC AD-235341, Kobald 2018, DTIC AD0733141, NASA TM X-55700 | 7 | 14.0% (bias +3.3%, worst +29.3%) | each <= 25% (blunt Arcas <= 60%), mean <= 18% | Aggregate gate | Independent model; inputs audited after scoring | `SoundingRocketCorpusV2Test` |
+| Historical solids (12 scored) | Apogee | NASA X-721-67-103, NACA TN 3739, NACA RM L57D26 | 12 | 5.7% (bias +3.4%, worst +14.8%); 91.7% within 10%, 41.7% within 5% | each <= 20%, mean <= 7.5% | Aggregate gate | Independent model; inputs audited after scoring | `SoundingRocketCorpusV2Test` |
 | **Drag** | | | | | | | | |
-| Basic Finner (ADA636861) | Zero-yaw drag CX0, M 1.08-4.30 | Free-flight range data | 8 | 5.7% (bias -1.9%, worst -8.3%) | MAPE <= 9% | Aggregate gate | In-sample (a constant is fitted to it) | `BasicFinnerDragBenchmarkTest` |
-| RM-10 | Fore drag, M 0.95-3.0 | NACA TN 3320 (free flight) | 16 | 6.0% (bias +1.4%, worst -18.0%) | MAPE <= 10% | Aggregate gate | Independent | `NacaRm10FinnedBodyDragBenchmarkTest` |
+| Basic Finner (ADA636861) | Zero-yaw drag CX0, M 1.08-4.30 | Free-flight range data | 8 | 4.6% (bias -0.1%, worst -10.9%) | MAPE <= 9% | Aggregate gate | In-sample (a constant is fitted to it) | `BasicFinnerDragBenchmarkTest` |
+| RM-10 | Fore drag, M 0.95-3.0 | NACA TN 3320 (free flight) | 16 | 6.1% (bias -0.6%, worst -16.6%) | MAPE <= 10% | Aggregate gate | Independent | `NacaRm10FinnedBodyDragBenchmarkTest` |
 | RM-10 | Fin fore-drag increment | NACA Report 1160 Figs. 6 and 8 | 4 | 7.0% (bias -7.0%, worst -11.2%) | each within 12% | Per-point gate | Independent | `NacaReport1160Rm10ComponentDragTest` |
 | RM-10 | Body friction drag | NACA Report 1160 Fig. 6 | 4 | 8.0% (bias -8.0%, worst -8.7%) | each within 12% | Per-point gate | Independent | `NacaReport1160Rm10ComponentDragTest` |
-| RM-10 | Body forebody pressure drag | NACA Report 1160 Fig. 6 | 4 | 5.3% (bias +5.3%, worst +7.0%) | each within 12% | Per-point gate | Independent | `NacaReport1160Rm10ComponentDragTest` |
-| RM-10 | Body base drag | NACA Report 1160 Fig. 6 | 4 | 9.7% (bias -5.9%, worst -19.9%) | each within 20% | Per-point gate | Independent | `NacaReport1160Rm10ComponentDragTest` |
-| Arcas | Axial force C_A, M 1.5-4.63 | NASA TN D-4014 Fig. 5(b) | 6 | 9.9% (bias -1.4%, worst +16.0%) | mean < 12%, each within 17% | Aggregate gate | Independent | `ArcasTnD4014AxialForceTest` |
+| RM-10 | Body forebody pressure drag | NACA Report 1160 Fig. 6 | 4 | 1.8% (bias -1.8%, worst -2.7%) | each within 12% | Per-point gate | Independent | `NacaReport1160Rm10ComponentDragTest` |
+| RM-10 | Body base drag | NACA Report 1160 Fig. 6 | 4 | 8.4% (bias -8.4%, worst -19.1%) | each within 20% | Per-point gate | Partly in-sample | `NacaReport1160Rm10ComponentDragTest` |
+| Conical boattails | Base pressure, M 1.91-3.24 | NACA RM L53C02 Figs. 23-25 | 14 | 10.6% (bias +4.8%, worst +27.8%) | mean < 20% | Aggregate gate | Partly in-sample | `BoattailBasePressureTest` |
+| Arcas | Axial force C_A, M 1.5-4.63 | NASA TN D-4014 Fig. 5(b) | 6 | 9.5% (bias +2.9%, worst +15.5%) | mean < 12%, each within 17% | Aggregate gate | Independent | `ArcasTnD4014AxialForceTest` |
 | Delta wings, 8% double wedge | Thickness wave drag | NACA Report 1238 (Love) | 33 | 5.8% (bias +2.5%, worst +27.9%) | mean < 8% | Aggregate gate | Method's own source data | `EdgeSonicAttachmentBandTest` |
 | Delta wings, 6% | Thickness wave drag | NACA RM L55D13 (Henderson) | 21 | 6.0% (bias -2.2%, worst +18.2%) | mean < 8% | Aggregate gate | Partly in-sample | `EdgeSonicAttachmentBandTest` |
 | 60 deg delta wings, free flight | Wing drag, M 1.2-1.6 | NACA TN 3650 (Welsh) | 20 | 19.8% (bias -7.5%, worst +52.6%) | 3% wing within 0.0035; 6% wings within 25% (Mach-averaged) | Per-point gate | Independent | `NacaTn3650FinWaveDragTest` |
 | Conical afterbodies | Wave drag | DATCOM Fig. 4.2.3.1-28 | 8 | 2.7% (bias +2.7%, worst +4.3%) | each within 6% (or 0.05) | Per-point gate | Method's own source data | `AfterbodyWaveDragTest` |
 | Parabolic afterbodies | Wave drag | DATCOM Fig. 4.2.3.1-27 | 3 | 16.5% (bias -16.5%, worst -19.0%) | each within 20% | Per-point gate | Method's own source data | `AfterbodyWaveDragTest` |
-| Steep conical boattails | Wave drag | DATCOM Fig. 4.2.3.1-65 | 16 | 14.1% (bias -13.3%, worst -30.0%) | each within 32% | Per-point gate | Method's own source data | `AfterbodyWaveDragTest` |
+| Steep conical boattails | Wave drag | DATCOM Fig. 4.2.3.1-65 | 16 | 2.6% (bias -1.9%, worst -5.7%) | each within 10% | Per-point gate | Independent | `AfterbodyWaveDragTest` |
 | Planar bases | Base pressure | NACA Report 1109 Fig. 8 | 9 | 1.9% (bias -1.2%, worst -3.6%) | each within 5% | Per-point gate | Method's own source data | `TwoDimensionalBaseDragTest` |
 | Planar bases | Base pressure (flight) | NACA TN 3548 Fig. 6 | 4 | 1.9% (bias -1.9%, worst -2.6%) | each within 5% | Per-point gate | Method's own source data | `TwoDimensionalBaseDragTest` |
 | Planar bases | Base pressure | NACA RM L53C02 Fig. 5 (compilation) | 8 | 2.8% (bias -2.4%, worst -5.4%) | each within 8% | Per-point gate | Independent | `TwoDimensionalBaseDragTest` |
-| Body base (turbulent) | Base pressure, M 2.73-4.48 | NACA TN 3393 | 4 | 16.4% (bias +3.5%, worst +25.5%) | each within 15-30% | Per-point gate | Independent | `BaseDragModelTest` |
+| Body base (turbulent) | Base pressure, M 2.73-4.48 | NACA TN 3393 | 4 | 3.5% (bias -3.5%, worst -8.6%) | each within 15-30% | Per-point gate | Independent | `BaseDragModelTest` |
 | Body base (laminar) | Base pressure, M 2.73-4.48 | NACA TN 3393 | 4 | 4.4% (bias +0.7%, worst +9.1%) | MAPE < 10% | Aggregate gate | In-sample (a constant is fitted to it) | `ChapmanLaminarBaseDragTest` |
-| Finless body base | Base drag, M 0.95-1.30 | Hart NACA RM L52E06 | 9 | 4.2% (bias -2.3%, worst +8.4%) | MAPE <= 12% | Aggregate gate | In-sample (a constant is fitted to it) | `BaseDragModelTest` |
+| Finless body base | Base drag, M 0.95-1.30 | Hart NACA RM L52E06 | 9 | 5.1% (bias -3.0%, worst +9.3%) | MAPE <= 12% | Aggregate gate | In-sample (a constant is fitted to it) | `BaseDragModelTest` |
 | Finless body base (switch off) | Base drag, forebody-viscous law | Hart NACA RM L52E06 Fig. 8 (configuration A) | 11 | 2.9% (bias +2.2%, worst +17.9%) | mean < 6% | Aggregate gate | In-sample (a constant is fitted to it) | `BaseDragForebodyViscousTest` |
 | Finned body base (switch off) | Base drag, forebody-viscous law | Hart NACA RM L52E06 Fig. 8 (configuration C) | 8 | 8.5% (bias +6.0%, worst +21.0%) | mean < 12% | Aggregate gate | Independent | `BaseDragForebodyViscousTest` |
 | Cold-wall skin friction | C_F / C_Fi | NACA TN 3391 Table II | 5 | 4.7% (bias +3.5%, worst +8.3%) | each within 10% | Per-point gate | Independent | `SkinFrictionWallTemperatureTest` |
-| Nose shapes (5) | Foredrag, M 1.24-3.67 | NACA RM A52H28 | 25 | 0.0237 (bias +0.0237, worst +0.0622) | mean \|error\| <= 0.035 in C_D (each within 25-65%) | Aggregate gate | Independent | `NacaRmA52H28BenchmarkTest` |
-| AGARD-B | Drag, M 0.2-1.0 | AEDC-TR-70-100 | 6 | 20.7% (bias +13.2%, worst +35.3%) | each within 50-60% | Range check | Independent | `AgardBDragBenchmarkTest` |
-| Sharp cones, M 6.5-17.2 | Total drag | DTIC AD0487365 (Grabow 1965) | 11 | 14.7% (bias -5.3%, worst -32.8%) | MAPE < 20% (each within 50%) | Aggregate gate | Independent | `HypersonicConeDragBenchmarkTest` |
-| Apache coast | Cd, M 2-3 | NASA X-721-66-568 Case 1 (handbook) | 3 | 6.4% (bias -6.4%, worst -10.3%) | each within 15% | Per-point gate | Independent | `NikeApacheCoastCdDiagnosticTest` |
+| Nose shapes (5) | Foredrag, M 1.24-3.67 | NACA RM A52H28 | 25 | 0.0051 (bias +0.00191, worst +0.0183) | mean \|error\| <= 0.010 in C_D (each within 25-65%) | Aggregate gate | Independent | `NacaRmA52H28BenchmarkTest` |
+| AGARD-B | Drag, M 0.2-1.0 | AEDC-TR-70-100 | 6 | 21.5% (bias +14.0%, worst +36.3%) | each within 50-60% | Range check | Independent | `AgardBDragBenchmarkTest` |
+| Sharp cones, M 6.5-17.2 | Total drag | DTIC AD0487365 (Grabow 1965) | 11 | 14.7% (bias -5.6%, worst -32.8%) | MAPE < 20% (each within 50%) | Aggregate gate | Independent | `HypersonicConeDragBenchmarkTest` |
+| Apache coast | Cd, M 2-3 | NASA X-721-66-568 Case 1 (handbook) | 3 | 5.2% (bias +1.0%, worst +8.9%) | each within 15% | Per-point gate | Independent | `NikeApacheCoastCdDiagnosticTest` |
 | **Static stability** | | | | | | | | |
 | Basic Finner | CNa, ADA636861 Table IX, at the range yaw | Free-flight range data | 8 | 3.6% (bias -2.4%, worst -8.0%) | MAPE <= 6%, each <= 9% above M 1.5 | Aggregate gate | Independent | `StaticMarginValidationTest` |
 | Basic Finner | CNa, transonic single shots M 1.06-1.38 | Free-flight range data | 6 | 6.8% (bias +2.8%, worst +13.2%) | each within 15% | Per-point gate | Partly in-sample | `StaticMarginValidationTest` |
@@ -110,8 +113,8 @@ Rows by data independence and kind of check (the reference-tool row excluded):
 | Independent | 12 | 11 | 2 |
 | Out of sample for constants; model choices screened on it | 1 | 0 | 0 |
 | Independent model; inputs audited after scoring | 2 | 0 | 0 |
-| Partly in-sample | 1 | 1 | 0 |
-| Method's own source data | 3 | 5 | 0 |
+| Partly in-sample | 2 | 2 | 0 |
+| Method's own source data | 3 | 4 | 0 |
 | In-sample (a constant is fitted to it) | 5 | 0 | 0 |
 | Theory, not data | 0 | 1 | 0 |
 | Verification (standard table) | 0 | 2 | 0 |
@@ -138,7 +141,11 @@ Model choices that have a physically motivated alternative are switches in `Abla
 | `railButtonBoundaryLayerImmersion` | ON | Button face drag integrated over the 1/7-power boundary layer | Hoerner p. 5-6 Eq. 9, p. 20-14 | Measured in the old atmosphere |
 | `twoDimensionalFinBaseDrag` | ON | Blunt fin trailing edges as planar bases (Section 7j) | Report 1109; TN 3548; RM A51J25; Hoerner Eq. 3-39 | 6.25 → 6.22%; Basic Finner drag 14.3 → 7.6% |
 | `transonicFinWaveDrag` | ON | Fin wave-drag rise by transonic similarity (Section 7f) | DATCOM 4.1.5.1-B; TN 3650; TN 3320 | 5.49 → 5.47% (with the next row) |
-| `afterbodyWaveDrag` | ON | Linearized wave drag of attached boattails (Section 4g) | DATCOM 4.2.3.1; Report 1160 | Corpus boattails unaffected |
+| `afterbodyWaveDrag` | ON | Wave drag of attached boattails (Section 4g) | DATCOM 4.2.3.1; Report 1160 | Corpus boattails unaffected |
+| `exponentialBasePressure` | ON | Cylinder base pressure above M 1.5 fitted to measured points instead of Devan-Ashwood (Section 5a) | RM L53C02 Fig. 21 (19.7 → 5.1%, in-sample); held-out TN 3393 16.4 → 3.5% | 5.92 → 5.29% (these four rows together) |
+| `boattailWakeClosure` | ON | Base pressure behind a boattail above M 1.5 from the closure angle of the near wake (Section 5d) | RM L53C02 Figs. 23-26 | As above |
+| `eulerNoseDrag` | ON | Nose drag above M 0.8 from Euler solutions (Section 4a) | RM A52H28 9.6 → 4.9%; RM-10 body pressure | As above |
+| `eulerBoattailDrag` | ON | Boattail wave drag from Euler solutions; attached up to 15 deg (Section 4g) | DATCOM Fig. 4.2.3.1-65 14.1 → 2.6%; 48 held-out Euler solutions 32 → 7% | As above |
 | `finWaveDragAreaRule` | ON | Fin thickness wave drag by the supersonic area rule (Section 7b) | C.P. 313; RM L55D13; TN 3650 | 5.47 → 5.46% |
 | `subsonicEdgeWedgeFaceDrag` | ON | Newtonian face drag of steep wedges behind a subsonic edge (Section 7d) | Report 1238; RM L55D13 | 5.46 → 5.42% |
 | `finWaveDragAttachmentBand` | ON | Edge-sonic averaging up to shock attachment (Section 7c) | Report 1238 (18.7 → 5.8%) | 5.42 → 5.47% |
@@ -269,6 +276,16 @@ The old implementation clamped beta at 0.25, which distorted all supersonic calc
 
 Nose cones and **expanding transitions** (shoulders, flares) share one pressure-drag curve, applied to the annulus area: an expanding transition is a concave turn into the flow and compresses it as a nose does. Curves are tabulated once per geometry in a bounded static cache keyed on the exact bits of every input the build reads (shape, clipping, parameter, fineness, length, radii, frontal area, tip angle, profile radii), so a cached curve is bit for bit the curve the component would build and results do not depend on evaluation order. A flare reads the local Mach and dynamic pressure upstream of it from the shock geometry.
 
+**Noses above M 0.8 (`NoseWaveDragTable`, switch `eulerNoseDrag`, ON)** read a table of Euler solutions; Sections 4b, 4d and 4f then apply only to shoulders and flares, and to noses with the switch off.
+
+- **Table:** 20 profiles (cone, four ogives, three Haack, seven power, four parabolic, ellipsoid) × 10 fineness ratios (0.5-10) × 20 Mach numbers (0.8-10), 4000 solutions of the finite-volume solver in `scripts/numerical-wind-tunnel` with a cylinder behind the nose. Attached cones are stored as Taylor-Maccoll. Raw solutions: `paper/data/csv/nwt_nose_wave_drag.csv`.
+- **Solver check:** 0.54% mean from Taylor-Maccoll on 17 cones, M 1.3-8, on the fine grid and 0.87% on the coarser one.
+- **Interpolation:** linear in Mach, logarithmic in shape parameter and in fineness (0.4% mean against Taylor-Maccoll between the table's cones). Ogive and parabolic parameter 0 and power 1 are the cone, power 0 the flat face; beyond fineness 10 the last slope is continued, below 0.5 the drag goes to the flat face.
+- **Hand-over:** upstream's subsonic law (4e) up to M 0.8, smoothstep to the table over M 0.8-0.95. For rounded noses the law is above the nearly drag-free Euler solution, so their drag dips there (0.022 to 0.002 for a fineness-3 ellipsoid) before the drag rise.
+- **What it replaced:** against these solutions the former curves were 28-31% high on tangent ogives at M 1.5-2, 26-29% high on Haack noses at M 4, 12-30% low on pointed curved noses above M 5 (Newtonian blend), and 44% high at M 1.3 and 2.5 times too high at M 1.1 on a fineness-5 cone (fineness scaling of the TR-R-100 data).
+
+**Validation:** NACA RM A52H28 (Report 1386) -- five noses at L/D 3, M 1.24-3.67, 25 points: mean |error| **4.9%** (0.0051 in C_D), bias +1.5%. The friction is that of a laminar boundary layer at the tunnel's Reynolds numbers, as the report's schlieren pictures show and its own estimates assume. The row used turbulent flight friction until 2026-12 and read 20.1%; the correction alone brings the former curves to 9.6%, the table to 4.9%. The paraboloid at M 1.24 is the worst point (+25%).
+
 #### 4a. Taylor-Maccoll cones
 
 For conical noses and flares the supersonic wave drag is the exact Taylor-Maccoll surface pressure coefficient. Past the cone detachment angle a detached-shock law `Cp_det + (Cp_max - Cp_det)(sin^2 theta - sin^2 theta_det)/(1 - sin^2 theta_det)` takes over, so Cp is continuous in angle.
@@ -288,7 +305,7 @@ For ogive, power, parabolic, Haack and ellipsoid noses, the second-order shock-e
 
 The cone tables (detachment angle, sonic angle, Cp, surface Mach, total pressure at detachment) are built once by Taylor-Maccoll. Ogives between shape parameter 0.75 and 1 blend the secant and tangent curves, so drag is continuous in the parameter. For clipped ellipsoid, power and Haack transitions the strip profile uses the clip length solved to double precision (`Transition` solves it to 0.1 mm), so the first strip has the true surface angle; with the coarse clip a blunt clipped nose started its march from the freestream and its drag fell 47% over M 4.20-4.25 (`ClippedTransitionProfileTest`).
 
-**Validation:** NACA RM A52H28 -- five noses (cone, paraboloid, quarter-power, L-D Haack, L-V ogive) at L/D 3, aggregate MAE **0.024** over 25 points (gate < 0.035). Against TR-R-100 at M 2 the march is within 5-10% for Von Karman, LV-Haack and x^3/4, and 17% high for x^1/4.
+**Validation:** against TR-R-100 at M 2 the march is within 5-10% for Von Karman, LV-Haack and x^3/4, and 17% high for x^1/4.
 
 #### 4c. Blunt nose tip radius
 
@@ -300,7 +317,7 @@ Retained up to M 1.3, extrapolated from fineness 3 to the actual fineness as ups
 
 #### 4e. Subsonic and transonic nose drag
 
-Below the first transonic table point, upstream's law `Cd = a M^b + 0.8 sin^2(phi)` is used, with a and b matching the value and slope of the first table point, so subsonic nose and flare pressure drag equal upstream exactly.
+Below the first transonic table point (noses: up to M 0.8), upstream's law `Cd = a M^b + 0.8 sin^2(phi)` is used, with a and b matching the value and slope of the first table point, so subsonic nose and flare pressure drag equal upstream exactly.
 
 #### 4f. Modified Newtonian theory (M > 4)
 
@@ -312,14 +329,15 @@ Below the first transonic table point, upstream's law `Cd = a M^b + 0.8 sin^2(ph
 
 Upstream charges a boattail no pressure drag at a fineness length/(d_fore - d_aft) of 3 or more (attached flow) and a fraction (3 - f)/2 of the base drag below. With attached flow the contraction is a supersonic expansion and carries wave drag: the NACA RM-10's parabolic afterbody carries half of the body's 0.042-0.045 forebody pressure drag (Evans, NACA Report 1160, Fig. 6).
 
-- **Supersonic (M >= 1.2):** linearized flow, a line of sources U S'(x)/2pi from the nose (or the last radius step, ahead of which a semi-infinite cylinder is assumed) to the end of the afterbody; `u/U = -(1/2pi) ∫ S''(xi) dxi / sqrt((x-xi)^2 - beta^2 R^2)` at the surface, `Cp = -2u/U - R'^2`, drag = ∫ Cp dS over the afterbody. The profile is piecewise linear between stations (S'' = 2 pi R'^2 in each of 120 cells, exact jumps of S' at stations), integrated exactly with arccosh, tabulated once per component over beta to M 10. This is the theory of DATCOM 4.2.3.1 Method 1 (Fraenkel, RAE Aero 2420); the forebody's interference is included.
+- **Euler table (`BoattailWaveDragTable`, switch `eulerBoattailDrag`, ON):** the drag of the profile's mean angle, diameter ratio and fullness, from 1050 Euler solutions behind an ogive-cylinder (M 1.3-10, mean angle 2.5-15 deg, d_b/D 0.35-0.95, cone to tangent parabola; `paper/data/csv/nwt_conical_boattails.csv`, `nwt_curved_boattails.csv`), stored as a fraction of the two-dimensional Prandtl-Meyer drag, which a short boattail must approach. Linear theory (next item) supplies only the difference between the actual forebody and the table's, bounded to half the drag. Linear theory alone misses the near field: sources on the axis act on the surface only a distance beta R downstream, so for d_b/D above 0.8 it returned 5-35% of the Prandtl-Meyer value. Below M 1.3 the ratio is held and the transonic development below applies.
+- **Supersonic (M >= 1.2), linear theory:** linearized flow, a line of sources U S'(x)/2pi from the nose (or the last radius step, ahead of which a semi-infinite cylinder is assumed) to the end of the afterbody; `u/U = -(1/2pi) ∫ S''(xi) dxi / sqrt((x-xi)^2 - beta^2 R^2)` at the surface, `Cp = -2u/U - R'^2`, drag = ∫ Cp dS over the afterbody. The profile is piecewise linear between stations (S'' = 2 pi R'^2 in each of 120 cells, exact jumps of S' at stations), integrated exactly with arccosh, tabulated once per component over beta to M 10. This is the theory of DATCOM 4.2.3.1 Method 1 (Fraenkel, RAE Aero 2420); the forebody's interference is included.
 - **Transonic:** the M 1.2 value times the development of parabolic bodies' wave drag, C_Dw(M)/C_Dw(1.2) = 0.52, 0.74, 0.82, 0.93 at M 1.0, 1.025, 1.05, 1.1 (DATCOM Fig. 4.2.3.1-26, mean over fineness 7-11). Below M 1 a cubic from zero (from M 0.91, or DATCOM Fig. 4.2.3.1-25's drag-divergence Mach if lower) to the M 1 value with the chart's slope.
-- **Weight:** the attached fraction (f - 1)/2, clamped to [0, 1], so the charge is continuous in geometry. Steep boattails (f <= 1, every SimVReal boattail) are unchanged.
+- **Weight:** the attached fraction, (f - 1)/2 clamped to [0, 1] up to M 0.9 (upstream's); from M 1.2 full up to 15 deg (f = 1.87), the steepest boattail of Love's data (RM L53C02), falling to 0 at f = 1. The charge is continuous in geometry. Steep boattails (f <= 1, every SimVReal boattail) are unchanged.
 - **Validity bounds.** Applied as it stands to the near-vertical end of a power, ellipsoid, Haack or parabolic boattail of small shape parameter (R ~ s^p, so ∫ R'^2 dS diverges for p < 1/2), or to a short steep transition ahead of the afterbody, linear theory gives transition pressure Cd of 1-50, of either sign. Two physical limits bound it:
   - Sources and pressures are those of the **dividing streamline**, the smallest profile over the body with slope at most 1/2 (the fineness-1 boattail that the upstream charge takes as fully separated). It leaves a steeper aft-facing surface at that slope and rises at that slope ahead of a steeper forward-facing one, enclosing the dead-air regions. The pressure on the actual afterbody surface is the streamline's at the same station (no pressure change across the thin separated layer), integrated over the actual area change. Profiles no steeper than 1/2 (every validation case) are unchanged.
   - Each cell's mean Cp is bounded by the vacuum value -2/(gamma M^2) and the Rayleigh pitot stagnation value (NACA Report 1135 Eq. 100); the evaluated drag is clamped to the same bounds on the annulus. The vacuum line is the steep-boattail asymptote of DATCOM Method 2, Fig. 4.2.3.1-65 (Van Dyke second-order theory and data for conical boattails). Hence a contracting transition's pressure Cd (wave plus separated charge) never exceeds the vacuum value on its annulus.
 
-**Validation:** conical afterbodies within 4% of DATCOM Fig. 4.2.3.1-28, parabolic within 20% of Fig. 4.2.3.1-27 (pointed limit 4.61 vs the slender-body 4.67); RM-10 body pressure drag 0.048/0.047/0.045/0.044 against Report 1160's 0.045/0.045/0.043/0.042 at M 1.49-1.98; steep conical boattails within 30% of Fig. 4.2.3.1-65 (mostly 10-25% low; linear theory alone 0-90% high). `AfterbodyWaveDragBoundsTest` checks the bounds and Mach continuity over 300 random afterbodies.
+**Validation:** conical afterbodies within 4% of DATCOM Fig. 4.2.3.1-28, parabolic within 20% of Fig. 4.2.3.1-27 (pointed limit 4.61 vs the slender-body 4.67); RM-10 body pressure drag within 1.8% mean of Report 1160 at M 1.49-1.98 (5.3% before); steep conical boattails within 6% of Fig. 4.2.3.1-65, 2.6% mean (14.1% before); 48 random bodies off the table's grid, with other noses and cylinder lengths, within 6.9% mean of their own Euler solutions (linear theory 32%; worst point 53%, just behind a nose shoulder). `AfterbodyWaveDragBoundsTest` checks the bounds and Mach continuity over 300 random afterbodies.
 
 ### 5. Base drag (`BarrowmanDragCalculator.java`, `ChapmanKorstBaseDrag.java`)
 
@@ -329,23 +347,25 @@ Per exposed base:
 Cd_b = [ f_lam Cd_lam + (1 - f_lam) Cd_turb f_BL ] eta_boattail F_finned k_power(plume base only),   Cd_b <= 2/(gamma M^2)
 ```
 
-#### 5a. Turbulent base pressure (Devan-Ashwood / Hart) and the vacuum bound
+#### 5a. Turbulent base pressure and the vacuum bound
 
 | Regime | Model | Reference |
 |---|---|---|
 | Subsonic (M <= 0.85) | `Cd_base = 0.12 + 0.13 M^2` | Upstream OpenRocket / Hoerner Ch. 3 |
 | Transonic (M 0.85-1.5) | C1 polynomial: peak 0.25 at M 1.05, 0.230 at M 1.3 | Hart, NACA RM L52E06 (free flight, finless) |
-| Supersonic (M >= 1.5) | `Cd_base = 0.064 + 0.186/M^2` (Devan-Ashwood) | NASA TN D-721 |
+| Supersonic (M >= 1.5) | `p_b/p = exp(-0.4016 (M - 0.6498))`, `Cd_base = (1 - p_b/p) / (0.7 M^2)` (switch `exponentialBasePressure`, ON) | Fit to the 33 measured points at M >= 1.45 of Love, NACA RM L53C02 Fig. 21 (5.1% mean) |
 
-The transonic polynomial is rebuilt from the effective Devan-Ashwood intercept when the `baseDragAOverride` knob is set, so the curve stays continuous at M 1.5.
+The exponential decays to vacuum pressure, so the plain base stays below the vacuum bound at every Mach. The former Devan-Ashwood law `0.064 + 0.186/M^2` (NASA TN D-721; still used with the switch off) is 30% below Love's points near M 2, 20% on average, and crosses the bound at M 4.4.
 
-**Vacuum bound.** The base Cd on the base area is capped at `2/(gamma M^2)` (Hoerner 1965 p. 16-6): the base pressure cannot fall below zero. The bound also applies to the base Cd charged to boattails, aft-facing steps and tube interstices (Devan-Ashwood alone exceeds it from M 4.41, 0.069 against 0.040 at M 6). It is a hard limit, not a base-pressure model, and it is the active value over much of a sounding-rocket coast: from about M 2.6 for four-fin cans on an expanding sleeve (factor 2.35), M 3.5 for four-fin bases and M 4.41 for plain bases. See Known limitations.
+The transonic polynomial is rebuilt when the `baseDragAOverride` knob is set, so the curve stays continuous at M 1.5.
 
-**Validation:** NACA TN 3393 (Reller & Hamaker 1955), 4 turbulent points M 2.73-4.48, MAPE 15.9%.
+**Vacuum bound.** The base Cd on the base area is capped at `2/(gamma M^2)` (Hoerner 1965 p. 16-6): the base pressure cannot fall below zero. The bound also applies to the base Cd charged to boattails, aft-facing steps and tube interstices (Devan-Ashwood alone exceeds it from M 4.41, 0.069 against 0.040 at M 6). It is a hard limit, not a base-pressure model; it is active for finned bases at high Mach, where the finned-base augmentation multiplies a base pressure already close to vacuum. See Known limitations.
+
+**Validation:** NACA TN 3393 (Reller & Hamaker 1955), 4 turbulent points M 2.73-4.48 not used in the fit, mean |error| 3.5% (Devan-Ashwood 16.4%).
 
 #### 5b. Chapman laminar base drag
 
-For "perfect finish" rockets (and not when the simulation forces a turbulent boundary layer), `Cpb_lam = C_LAM / (M^2 sqrt(Re_L))`, `C_LAM = 1870` fitted to TN 3393 laminar data (Chapman, NACA TN 2137), weighted by the laminar fraction from the Michel transition Reynolds number `3e6 / (1 + 0.045 M^2)`, blended with Devan-Ashwood over M 1.3-2.5. MAPE 4.4% against the TN 3393 laminar points (Devan-Ashwood: 44%).
+For "perfect finish" rockets (and not when the simulation forces a turbulent boundary layer), `Cpb_lam = C_LAM / (M^2 sqrt(Re_L))`, `C_LAM = 1870` fitted to TN 3393 laminar data (Chapman, NACA TN 2137), weighted by the laminar fraction from the Michel transition Reynolds number `3e6 / (1 + 0.045 M^2)`, blended with the turbulent law over M 1.3-2.5. MAPE 4.4% against the TN 3393 laminar points (Devan-Ashwood: 44%).
 
 #### 5c. Boundary-layer thickness factor (Chapman-Korst / ESDU 77021)
 
@@ -354,9 +374,13 @@ A boundary layer thicker than that of the base-drag calibration bodies raises ba
 f_BL = 1 + ramp(M) (min(1, g(theta/R) / g(theta_ref/R)) - 1)
 g    = 1 - k(M) sqrt(theta/R),  k = 0.8 + 0.2/M      (ChapmanKorstBaseDrag.blReduction, ESDU 77021)
 ```
-theta is the turbulent flat-plate momentum thickness at the base station, R the core-stack maximum radius (so a boattail does not inflate theta/R), theta_ref/R = 0.0165 the estimated boundary layer of the TN 3393 calibration bodies (x/R ~ 10, Re_x ~ 5e6), and ramp(M) a smoothstep over M 0.9-1.1. Subsonic base drag is unaffected; f_BL <= 1 always. Hoerner's subsonic `CDb = 0.029/sqrt(CDf)` is not applied here (see 5f). The Chapman-Korst turbulent base-drag path (`baseDragCoefficient`, thin-BL baseline `0.060 + 0.190/M^2 + 0.005/M^4`) is not used in production: its baseline is within a few percent of Devan-Ashwood. Only `blReduction` and `momentumThickness` are wired in.
+theta is the turbulent flat-plate momentum thickness at the base station, R the core-stack maximum radius (so a boattail does not inflate theta/R), theta_ref/R = 0.0165 the estimated boundary layer of the TN 3393 calibration bodies (x/R ~ 10, Re_x ~ 5e6), and ramp(M) a smoothstep over M 0.9-1.1. Subsonic base drag is unaffected; f_BL <= 1 always. Hoerner's subsonic `CDb = 0.029/sqrt(CDf)` is not applied here (see 5f). The Chapman-Korst turbulent base-drag path (`baseDragCoefficient`, thin-BL baseline `0.060 + 0.190/M^2 + 0.005/M^4`) is not used in production: its baseline is a third below Love's points at M 2. Only `blReduction` and `momentumThickness` are wired in.
 
-#### 5d. Viswanath boattail factor
+#### 5d. Boattail base relief
+
+**Above M 1.5 (`BoattailBasePressure`, switch `boattailWakeClosure`, ON):** the near wake closes at an angle set by the approach Mach number (Chapman, NACA Report 1051; Korst 1956). On a cylinder that angle is the whole Prandtl-Meyer turn at the base corner, so the cylinder law of 5a gives it; behind a boattail the flow already converges at the boattail angle, and the corner turns it by the rest, from the local pressure and Mach number at the end of the boattail (Euler solutions). There is no constant beyond those of 5a. The ratio to the cylinder value is held beyond 15 deg and returns to 1 at 30 deg (separated). Love, NACA RM L53C02 Figs. 23-25: 10.6% mean over 14 points (d_b/D 0.46-0.91, 2.5-15 deg, M 1.91-3.24); these points were used to choose the model. RM-10 body base 8.4% (Report 1160).
+
+**Below M 1.3, the Viswanath factor**, smoothstep between the two over M 1.3-1.5:
 
 `calculateViswanathBoattailFactor()`, after the trends reviewed by Viswanath (1996, *Prog. Aerospace Sci.* 32):
 ```
@@ -366,7 +390,7 @@ h   = 1 - exp(-(l_b/D) / 0.5)              saturates by about one caliber of boa
 p   = 1 on the boattail's own base; on the component behind it,
       fades from 1 to 0 as that component's length goes from 1 to 2 base calibers
 ```
-Purely geometric and active at every Mach. A reducer far upstream of the base gets exactly 1. The RM-10 (TN 3320) and Peck's converging afterbody (NACA TN 3372, negative base drag below M 1.07) show that long gentle boattails remove more subsonic base drag than the 50% cap allows: the RM-10's modelled base drag is 2-6 times the measured value at M 0.9-1.3.
+Purely geometric. A reducer far upstream of the base gets exactly 1. The RM-10 (TN 3320) and Peck's converging afterbody (NACA TN 3372, negative base drag below M 1.07) show that long gentle boattails remove more subsonic base drag than the 50% cap allows: the RM-10's modelled base drag is 2-6 times the measured value at M 0.9-1.3.
 
 #### 5e. Finned-base augmentation
 
@@ -820,7 +844,8 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Skin friction, rough-wall floor | M 0.9-1.1 | Smoothstep from subsonic correction to Van Driest II |
 | Base drag | M 0.85-1.5 | C1 polynomial, peak 0.25 at M 1.05, Hart anchor at M 1.3 |
 | BL base factor | M 0.9-1.1 | Smoothstep ramp |
-| Chapman laminar base | M 1.3-2.5 | Smoothstep from Devan-Ashwood to Chapman |
+| Chapman laminar base | M 1.3-2.5 | Smoothstep from the turbulent law to Chapman |
+| Boattail base relief | M 1.3-1.5 | Smoothstep from the Viswanath factor to the wake-closure ratio |
 | Finned-base augmentation | M 0.2-0.8-1.3, 3+ | **Piecewise linear** (continuous, slope kinks); rounded-fin scale smoothstep M 1.2-1.4 |
 | Finned-base trailing-edge law (off) | M 1.3-1.5 | Smoothstep hand-over from the constant |
 | Power-on base drag | Thrust level | Smoothstep in T/(0.15 T_max) |
@@ -845,10 +870,12 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Fin roll damping | M 0.9-1.5 | **Linear** interpolation between branches (continuous) |
 | Fin CP | M 0.5-2; A beta 0.84 | Upstream polynomial; quarter-chord hold below A beta 0.84 |
 | Tube-fin CP | M 0.5-2 | C2 smootherstep from quarter to half chord |
-| Nose wave drag | M 1.3-1.5 | Smoothstep from TR-R-100 tables to the analytical curve |
+| Nose wave drag | M 0.8-0.95 | Smoothstep from upstream's subsonic law to the Euler table |
+| Shoulder and flare wave drag | M 1.3-1.5 | Smoothstep from TR-R-100 tables to the analytical curve |
+| Boattail attached fraction | M 0.9-1.2 | Smoothstep from upstream's to attached up to 15 deg |
 | Body crossflow lift | M 0.8-1.2 | Smoothstep from Galejs K = 1.1 to Jorgensen eta Cd_c |
 | Boattail CNa fade | M 0.8-1.3 | Smoothstep to zero |
-| Newtonian theory | M 4.0-6.0 | Smoothstep from shock-expansion (not for cones) |
+| Newtonian theory (shoulders, flares) | M 4.0-6.0 | Smoothstep from shock-expansion (not for cones) |
 | Shock geometry | M 1.0-1.1 | **Linear** blend of station values toward freestream |
 | Effective gamma | 300-600 K | Smoothstep phase-in, rounded floor at 1.3 |
 
@@ -864,13 +891,15 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Fin-body interference | All Mach | Moderate | Report 1307 Table II 5.1% |
 | Nose-cylinder supersonic lift | M 1.2 up, charted afterbody lengths | Moderate-High | DATCOM 4.2.1.1-B test data 4.9% |
 | Taylor-Maccoll cone drag | M 1.3-10 | High | Exact for attached cones; curves held constant above M 10 |
-| Second-order shock-expansion wave drag | M 1.5-10 | Moderate-High | RM A52H28 MAE 0.024; 17% high for x^1/4 at M 2 |
+| Euler nose drag | M 0.8-10, fineness 0.5-10 | High supersonic, Moderate transonic | Taylor-Maccoll 0.5%; RM A52H28 4.9% with laminar friction (M 1.24 +8% mean, worst +25%) |
+| Second-order shock-expansion wave drag | M 1.5-10 | Moderate | Shoulders and flares; against Euler solutions of noses 28-31% high on tangent ogives at M 1.5-2 |
 | Modified Newtonian | M 4-10 tabulated | Moderate | Shock-expansion shapes only. Cones: DTIC AD0487365 MAPE 14.7% to M 17.2 |
 | Van Driest II skin friction (wall temperature) | M 1.1-9+ | High | Hopkins & Inouye 1971; TN 3391 within 10%; skin model assumes laminate for unknown airframes |
-| Devan-Ashwood base drag | M 1.5-4.4 | Moderate | TN 3393 MAPE 15.9%; above M 4.4 (finned: 2.6-3.5) held at the vacuum bound |
+| Turbulent base pressure (Love fit) | M 1.5-4.5 | Moderate-High | TN 3393 3.5% (held out); extrapolates to vacuum above M 4.5 |
+| Boattail base pressure (wake closure) | M 1.5-3.3, up to 15 deg | Moderate | Love 10.6%, worst +28% |
 | Chapman laminar base drag | M 2.73-4.48 | High | TN 3393 laminar MAPE 4.4% |
 | BL base factor | M > 1.1 | Low-Moderate | ESDU 77021 trend relative to an estimated calibration boundary layer |
-| Viswanath boattail factor | All Mach | Low-Moderate | Shape of the reviewed trends, not a fitted correlation; too little relief for long gentle boattails |
+| Viswanath boattail factor | M < 1.3 | Low-Moderate | Shape of the reviewed trends, not a fitted correlation; too little relief for long gentle boattails |
 | Finned-base augmentation | M > 0.2 | Low; contradicted below M 1.3 | Corpus-sized except K = 0.55; Hart RM L52E06: fins lower the base drag 23% subsonic, ~10% at M 1.05-1.1; the model raises it 17-99% |
 | Fin trailing-edge base (planar) | All Mach | Moderate supersonic, Low-Moderate subsonic | Report 1109 / TN 3548 / Love within 3-5% at M 1.3-3.1; subsonic level about half the straight-section flight data |
 | Power-on base drag | During burn | Low-Moderate | Default A_e/A_b = 0.3 when the nozzle is unknown |
@@ -878,7 +907,7 @@ Most transitions are C1 (smoothstep or cubic Hermite). Discontinuities in Cd or 
 | Body crossflow (Jorgensen) | M > 1.2 | Moderate | TR R-474 eta; cylinder Cd_c from TN 2960 / RM L54A14 |
 | Fin wave drag (area rule, attachment band, face drag) | M 1.2-8 | Moderate-High | C.P. 313 within 3%; Report 1238 5.8%; RM L55D13 6.0%; TN 3650 13%; M_n >= 1.4 on thick wings 14% |
 | Transonic fin wave drag | M 0.8-1.2 | Moderate | TN 3529 within 35%; TN 3650 and RM-10 rise timing |
-| Afterbody wave drag | M 1.2-10 attached boattails, slope <= 1/2; transonic by chart | Moderate | DATCOM Fig. 4.2.3.1-28 within 4%, -27 within 20%; Report 1160 within 8%; steep cones vacuum-bounded, Fig. 4.2.3.1-65 within 30% |
+| Afterbody wave drag | M 1.3-10 attached boattails up to 15 deg; transonic by chart | Moderate-High | DATCOM Fig. 4.2.3.1-65 2.6%; Report 1160 1.8%; held-out Euler solutions 6.9% |
 | Pitch damping | M <= 0.8: heuristic; M >= 1.1: linear theory | Moderate supersonic, Low transonic | Basic Finner range 20% (+38..+87% at M 1.05-1.25); ARL-TR-6725 CFD 11% above M 1.1; Tobak cone -29..+20% |
 | Magnus, vortex side force | -- | Heuristic | Order of magnitude and sign |
 | Effective gamma | Stag. T 300-2500 K | Moderate | Used only in Newtonian Cp_max; no dissociation |
@@ -903,6 +932,9 @@ These constants were fitted to a dataset or a single benchmark, or chosen by jud
 | Laminar cap / haircut | f_lam <= 0.05, `1 - 0.6 f_lam` | Friction, non-perfect finish (**off**) | Corpus-sized; upstream is fully turbulent |
 | `SLENDER_BODY_K`, L/D gate, cap, Mach bands | 0.0025, 15, 25; M 1.05-1.3 up, 3-5 down | Fix C (off) | Corpus-sized (Raven, Rabia, Kinsel residuals) |
 | Base drag transonic anchors | 0.25 at M 1.05, 0.230 at M 1.3 | Base drag polynomial | Hart RM L52E06 (set slightly below Hart for C1 continuity) |
+| `BASE_PRESSURE_DECAY`, `BASE_PRESSURE_MACH` | 0.4016, 0.6498 | Turbulent base pressure above M 1.5 | Least-squares fit to 33 points of Love, RM L53C02 Fig. 21; TN 3393 held out |
+| Attached boattail angle | 15 deg | Boattail wave drag and base pressure | Steepest boattail of Love's data; not fitted |
+| `MAX_INTERFERENCE` | 0.5 | Boattail wave drag | Judgement: bound on the forebody interference of linear theory |
 | `C_LAM` | 1870 | Chapman laminar base | Fit to TN 3393 laminar points |
 | `BL_REFERENCE_THETA_OVER_R` | 0.0165 | BL base factor | Estimated from the TN 3393 model geometry, not tuned |
 | `HART_REFERENCE_CFB` | 0.0986 | Forebody-viscous base law (off) | The code's C_fB of Hart's body, not tuned |
@@ -947,8 +979,8 @@ The scoring matters. On the current model:
 
 | Atmosphere, comparison | MAE | Mean | Within 10% | Within 5% |
 |---|---|---|---|---|
-| **Site atmosphere, barometric records as altimeter readings (headline)** | **5.92%** | +2.4% | 83.3% | 54.2% |
-| Site atmosphere, all records as geometric apogee | 7.54% | +6.6% | 75.0% | 45.8% |
+| **Site atmosphere, barometric records as altimeter readings (headline)** | **5.29%** | +1.2% | 87.5% | 58.3% |
+| Site atmosphere, all records as geometric apogee | 6.76% | +5.4% | 79.2% | 54.2% |
 
 On the model of 2026-10-15 (corpus-sized constants on), the former test atmosphere (8-14% too dense) gave 4.80% (geometric scoring) and 5.02% (altimeter scoring); the dense atmosphere hid a supersonic drag deficit, and the earlier, lower headline figures came from it. Checked on the 2026-10-14 model and ruled out as the cause of the residuals: motor curves (the RASP curves are the TMT certification curves; certified totals disagree among sources, e.g. J570W 973 Ns TMT 1998 vs 1060 Ns current AeroTech vs 1034 Ns curve), lift-off masses (match the CDX1 inputs), rod angle 5 deg (-0.7%), 4 m/s wind (-0.2%), and a uniform 60 um paint finish (MAE 10.3%, mean -6.9%).
 
@@ -960,8 +992,8 @@ Current model, headline scoring; generated from the test ledger. "Record" is the
 
 | Rocket | Record (ft) | ORP | RASAero II |
 |---|---:|---:|---:|
-| A-601 Kinsel | 42,771 | +26.0% | -3.9% |
-| AeroPac 104K | 104,659 | +3.6% | +8.7% |
+| A-601 Kinsel | 42,771 | +21.0% | -3.9% |
+| AeroPac 104K | 104,659 | +0.5% | +8.7% |
 | Blister | 9,026 | -8.0% | -8.0% |
 | Byrum | 5,732 | +0.7% | -7.9% |
 | Caliber Isp 04 Team 1 | 3,837 | -1.8% | +2.9% |
@@ -970,28 +1002,28 @@ Current model, headline scoring; generated from the test ledger. "Record" is the
 | Caliber Isp 05 Columbia | 5,085 | -5.9% | -4.7% |
 | Caliber Isp 05 Discovery | 4,930 | -3.7% | -1.9% |
 | Cancer Descending | 6,188 | -2.3% | +2.3% |
-| Don't Debate This | 56,573 | +3.9% | +9.6% |
+| Don't Debate This | 56,573 | -3.6% | +9.6% |
 | EZI-65 J450ST | 3,965 | +11.1% | +6.3% |
-| Full Metal Jacket BALLS 005 | 37,981 | +7.0% | +2.1% |
-| Full Metal Jacket Black Rock 6 | 30,038 | +8.6% | +8.4% |
+| Full Metal Jacket BALLS 005 | 37,981 | +3.3% | +2.1% |
+| Full Metal Jacket Black Rock 6 | 30,038 | +5.4% | +8.4% |
 | Gibb | 3,913 | +1.1% | +7.5% |
 | Ion Drive | 8,027 | -9.0% | +7.7% |
-| Kline-Rogers L500 | 24,771 | -0.2% | +7.0% |
-| Proteus 6 | 85,067 | +3.5% | -4.2% |
-| Qu8k | 121,478 | +10.0% | -1.5% |
-| Rabia | 12,745 | +0.8% | -4.3% |
-| Rabia Short Fin Can | 10,584 | -4.6% | -3.4% |
-| Raven | 8,815 | +16.7% | +5.9% |
+| Kline-Rogers L500 | 24,771 | -2.8% | +7.0% |
+| Proteus 6 | 85,067 | -0.7% | -4.2% |
+| Qu8k | 121,478 | +6.5% | -1.5% |
+| Rabia | 12,745 | +2.7% | -4.3% |
+| Rabia Short Fin Can | 10,584 | -4.5% | -3.4% |
+| Raven | 8,815 | +16.5% | +5.9% |
 | Thunder & Lightning | 3,577 | +6.0% | +11.5% |
-| Torrent | 12,807 | +1.1% | +7.1% |
+| Torrent | 12,807 | +3.3% | +7.1% |
 
 <!-- corpus-flights:end -->
 
 | Split | MAE | Signed mean |
 |---|---|---|
-| All 24 | 5.92% | +2.41% |
-| Alphabetical train / held-out (12 / 12) | 6.13% / 5.71% | +1.42% / +3.41% |
-| Development flights (9) / added after 2026-05-01 (15) | 9.60% / 3.71% | +9.60% / -1.90% |
+| All 24 | 5.29% | +1.22% |
+| Alphabetical train / held-out (12 / 12) | 5.42% / 5.16% | +0.12% / +2.31% |
+| Development flights (9) / added after 2026-05-01 (15) | 7.56% / 3.93% | +6.62% / -2.02% |
 
 The slow-tier gates are MAE <= 6.25%, within 10% >= 83%, within 5% >= 50%.
 
@@ -999,7 +1031,7 @@ The slow-tier gates are MAE <= 6.25%, within 10% >= 83%, within 5% >= 50%.
 
 ### Cross-validation of the corpus-sized constants
 
-Until 2026-11 five base-drag and friction constants sized on the SimVReal flights were on (Model switches, "Corpus-sized constants"), so the corpus error measured with them was partly in-sample. `CorpusCrossValidationCampaignTest` flies the 24 corpus flights and the 6 single-stage flights of RASAero II's published table outside the corpus under a grid of 960 values of those constants; `paper/data/analysis/corpus_cross_validation/cross_validate.py` refits them inside each fold (least mean |error| on the training flights, as they were sized) and scores the held-out flights.
+Until 2026-11 five base-drag and friction constants sized on the SimVReal flights were on (Model switches, "Corpus-sized constants"), so the corpus error measured with them was partly in-sample. `CorpusCrossValidationCampaignTest` flies the 24 corpus flights and the 6 single-stage flights of RASAero II's published table outside the corpus under a grid of 960 values of those constants; `paper/data/analysis/corpus_cross_validation/cross_validate.py` refits them inside each fold (least mean |error| on the training flights, as they were sized) and scores the held-out flights. The table is for the model of 2026-11, before the 2026-12 drag changes; the campaign has not been repeated on the current one.
 
 | Estimate (24 corpus flights) | MAE | 95% CI |
 |---|---|---|
@@ -1012,7 +1044,7 @@ Fitted on the 9 development flights alone, the constants make the 15 later fligh
 
 ### Compensating errors: component biases against flight residuals
 
-A small integrated error over biased components would mean one term cancels another. `CorpusComponentSensitivityCampaignTest` measures each flight's apogee elasticity to friction, body pressure, fin pressure and base drag (each scaled by 1.10); `paper/data/analysis/corpus_component_bias/component_bias.py` multiplies them by the signed component biases measured on independent wind-tunnel, range and flight data (validation ledger) to predict the apogee bias those component biases alone would cause.
+A small integrated error over biased components would mean one term cancels another. `CorpusComponentSensitivityCampaignTest` measures each flight's apogee elasticity to friction, body pressure, fin pressure and base drag (each scaled by 1.10); `paper/data/analysis/corpus_component_bias/component_bias.py` multiplies them by the signed component biases measured on independent wind-tunnel, range and flight data (validation ledger) to predict the apogee bias those component biases alone would cause. The numbers below are for the model of 2026-11; since then the supersonic bias has fallen to +3.7% (+1.2% without A-601 Kinsel), because the nose benchmark's friction and the base law's bias near M 2, neither of which this analysis could see, have been corrected.
 
 - Component biases are small and of mixed sign: friction -1.6% (TN 3391 cold wall +3.5%, RM-10 body friction -8.0%), body pressure +5.3% (RM-10), fin pressure -5.0% (TN 3650 -7.5%, RM L55D13 -2.2%, RM-10 fin increment -7.0%), base -1.8% (TN 3393 turbulent +3.5%, RM-10 -5.9%, planar bases -2.4%). Whole vehicles: Basic Finner -1.9% (in-sample), Arcas -1.4%, RM-10 fore drag +1.4%.
 - Propagated, they predict an apogee bias of about +0.5% for both regimes.
@@ -1033,7 +1065,7 @@ So the residuals are bias in the model or in the inputs, not launch scatter.
 
 ### MESOS 293K
 
-Two-stage, M 4.19, real 293,488 ft: ORP **-3.2%**, RASAero II 289,789 ft (-1.26%). No tumble on ascent (`SimVRealValidationTest`).
+Two-stage, M 4.19, real 293,488 ft: ORP **-7.0%** (-3.2% before the 2026-12 drag changes), RASAero II 289,789 ft (-1.26%). No tumble on ascent (`SimVRealValidationTest`).
 
 ### Sounding-rocket corpus
 
@@ -1041,21 +1073,21 @@ Two-stage, M 4.19, real 293,488 ft: ORP **-3.2%**, RASAero II 289,789 ft (-1.26%
 
 | Vehicle | Real ft | ORP | Peak M | Notes |
 |---|---:|---:|---:|---|
-| HEROS 3 | 106,000 | -17.1% | 2.56 | Thrust curve and propellant load reconstructed; 6.3 m/s tailwind not modelled |
-| Arcas Flight 2 (blunt) | 78,000 | +37.7% | 3.03 | Known failure: 1.5-cal nose not dimensioned; source reports this configuration's drag 80-100% above expectation |
-| Arcas Flight 3 (blunt) | 90,200 | +41.2% | 3.44 | As above |
-| Arcas Flight 4 (secant) | 178,000 | -0.2% | 3.62 | Payload mass assumed (6.5 lb, as Flight 2) |
-| Arcas Flight 5 (secant) | 171,400 | +3.7% | 3.62 | As above |
-| Nike-Apache 14.108 GI | 528,000 | +7.4% | 5.91 | |
-| Black Brant V VB | 897,638 | -10.6% | 7.07 | Fin section and planform synthesized; impulse sources disagree; apogee extrapolated |
-| **Sounding set (7) mean** | | **16.8%** | | Gates: 25% per flight (blunt Arcas exempt, 60%), 18% mean |
-| Nike-Apache 1965 (9 flights) | 470,000-595,000 | +1.1% to +12.7% | 5.5-6.4 | X-721-67-103 |
-| Nike-Cajun UM | 426,000 | +16.5% | 6.49 | Booster faster than measured (1,075 vs 1,018 m/s at separation) |
+| HEROS 3 | 106,000 | -19.1% | 2.56 | Thrust curve and propellant load reconstructed; 6.3 m/s tailwind not modelled |
+| Arcas Flight 2 (blunt) | 78,000 | +26.8% | 3.03 | Known failure: 1.5-cal nose not dimensioned; source reports this configuration's drag 80-100% above expectation |
+| Arcas Flight 3 (blunt) | 90,200 | +29.3% | 3.44 | As above |
+| Arcas Flight 4 (secant) | 178,000 | -5.7% | 3.62 | Payload mass assumed (6.5 lb, as Flight 2) |
+| Arcas Flight 5 (secant) | 171,400 | -2.0% | 3.62 | As above |
+| Nike-Apache 14.108 GI | 528,000 | +4.6% | 5.91 | |
+| Black Brant V VB | 897,638 | -10.8% | 7.07 | Fin section and planform synthesized; impulse sources disagree; apogee extrapolated |
+| **Sounding set (7) mean** | | **14.0%** | | Gates: 25% per flight (blunt Arcas exempt, 60%), 18% mean |
+| Nike-Apache 1965 (9 flights) | 470,000-595,000 | -1.6% to +9.8% | 5.5-6.4 | X-721-67-103 |
+| Nike-Cajun UM | 426,000 | +14.8% | 6.49 | Booster faster than measured (1,075 vs 1,018 m/s at separation) |
 | Nike-Cajun Hurricane | 404,000 | (not scored) | 5.84 | Reference is NACA's calculated curve: reported, not scored |
-| Nike-Deacon no. 1 / no. 2 | 356,000 / 350,000 | -1.8% / -3.9% | 5.2-5.3 | Deacon curve synthesized from TN 3739's own flight data (partly circular) |
-| **Historical solids (12 scored) mean** | | **7.1%** | | Gates: 20% per flight, 7.5% mean |
+| Nike-Deacon no. 1 / no. 2 | 356,000 / 350,000 | -5.3% / -6.4% | 5.2-5.3 | Deacon curve synthesized from TN 3739's own flight data (partly circular) |
+| **Historical solids (12 scored) mean** | | **5.7%** | | Gates: 20% per flight, 7.5% mean |
 
-Independent check of the Arcas drag: ORP's zero-alpha CD of the TN D-4014 wind-tunnel model is within 9.9% mean of the measured C_A (`ArcasTnD4014AxialForceTest`), so the secant flights' agreement is not a compensation.
+Independent check of the Arcas drag: ORP's zero-alpha CD of the TN D-4014 wind-tunnel model is within 9.5% mean of the measured C_A (`ArcasTnD4014AxialForceTest`), so the secant flights' agreement is not a compensation.
 
 ### Run time
 
@@ -1065,18 +1097,19 @@ The 103-flight regression corpus (24 SimVReal flights plus MESOS, 18 sounding-ro
 
 ## Known limitations
 
-- **Supersonic flights fly high.** Every supersonic SimVReal flight except L500 over-predicts: mean +7.8% (95% CI +3.5 to +13.7%), +5.2% without A-601 Kinsel (Qu8k +10.0%, FMJ Black Rock +8.6%, FMJ BALLS +7.0%, Don't Debate This +3.9%, AeroPac +3.6%, Proteus +3.5%). The drag-component benchmarks do not account for it (see [Compensating errors](#compensating-errors-component-biases-against-flight-residuals)): body friction, nose wave drag and base drag agree with RASAero II on identical inputs; fin wave drag matches the delta-wing data; the RM-10 shows no fin-body interference drag; steps, rail guides and the fin-can sleeve base have no data that support more drag. Qu8k is governed by drag above M 2.5, Kinsel by M 1.5-2.5.
-- **A-601 Kinsel (+26%).** Every instrument on the flight says ORP is high (GPS 42,771 ft, Adept barometric 42,231, ARTS barometric 40,113, ARTS accelerometer 44,924). Until 2026-11 the fin-can sleeve scale 1.35, sized on this flight, held it at +13%; that constant has no source and is off. Its motor (Loki P4935 LR-EX) is experimental with only the flyer's stylised test-stand curve: 58.9 kN s is a Q impulse under a P designation, the implied delivered Isp is 200 s, and 9% of the impulse sits in a flat tail. On the model with the sleeve scale, a 7.7% impulse shortfall closed the case and thrust × 0.95 gave +5%; without it the shortfall needed is larger. The motor's delivered impulse remains the leading explanation, but it no longer closes the case on its own.
-- **The development flights fly high.** The 9 flights used during development up to 2026-05-01 average +9.6% (Raven +16.7%, EZI-65 J450ST +11.1%, Kinsel +26%), the 15 added later -1.9% (MAE 3.71%). The removed corpus-sized constants had been sized to bring the first 9 down. Four of the subsonic flights (Torrent, Rabia, Rabia Short Fin Can, Blister) are Ray Kinsel's fin-can rockets, each recorded by a single barometric altimeter of unknown model on an 80-85 °F day; scoring those records as raw standard-atmosphere readings accounts for 4.4-5.9 points of their error, and nothing published says whether they were temperature-corrected (`paper/data/rasaero_published_comparison_2026_10_15.md`).
+- **Supersonic flights.** Mean +3.7% (95% CI -0.6 to +9.4%), +1.2% without A-601 Kinsel (Qu8k +6.5%, FMJ Black Rock +5.4%, FMJ BALLS +3.3%, AeroPac +0.5%, Proteus -0.7%, L500 -2.8%, Don't Debate This -3.6%). Until 2026-12 it was +7.8%: the base-drag law was about 30% low near M 2 and boattails carried too little wave drag.
+- **Drag deficit of finned bodies at M 1.1-1.5.** Basic Finner -11/-7% at M 1.08/1.29, Arcas -12% at M 1.5, RM-10 fore drag -7 to -12% at M 1.1-1.3 (Report 1160's fin increment -11% at M 1.49). Euler solutions of the Arcas fins on a cylinder give a fin wave drag of 0.041 at M 1.5, less than the model's fin pressure drag, and those of the TN 3650 wings are 14% below the measurements on average, so inviscid wave drag does not supply it.
+- **A-601 Kinsel (+21%).** Every instrument on the flight says ORP is high (GPS 42,771 ft, Adept barometric 42,231, ARTS barometric 40,113, ARTS accelerometer 44,924). Until 2026-11 the fin-can sleeve scale 1.35, sized on this flight, held it at +13%; that constant has no source and is off. Its motor (Loki P4935 LR-EX) is experimental with only the flyer's stylised test-stand curve: 58.9 kN s is a Q impulse under a P designation, the implied delivered Isp is 200 s, and 9% of the impulse sits in a flat tail. On the model with the sleeve scale, a 7.7% impulse shortfall closed the case and thrust × 0.95 gave +5%; without it the shortfall needed is larger. The motor's delivered impulse remains the leading explanation, but it no longer closes the case on its own.
+- **The development flights fly high.** The 9 flights used during development up to 2026-05-01 average +6.6% (Kinsel +21%, Raven +16.5%, EZI-65 J450ST +11.1%), the 15 added later -2.0% (MAE 3.93%). The removed corpus-sized constants had been sized to bring the first 9 down. Four of the subsonic flights (Torrent, Rabia, Rabia Short Fin Can, Blister) are Ray Kinsel's fin-can rockets, each recorded by a single barometric altimeter of unknown model on an 80-85 °F day; scoring those records as raw standard-atmosphere readings accounts for 4.4-5.9 points of their error, and nothing published says whether they were temperature-corrected (`paper/data/rasaero_published_comparison_2026_10_15.md`).
 - **AIRFOIL leading edge for unknown sections.** AIRFOIL fins take upstream's round-edge cylinder, 2.7-2.9 times the measured pressure drag of a NACA 65-009 above M 1.6. The validated nose-radius law is off because the sounding corpus's Nike, Apache, Cajun and Deacon fins are AIRFOIL only for want of a stated section. Users with thin airfoil fins should expect too much supersonic fin drag.
 - **Pods read the main-body flow.** Fins on pods and side boosters take the shock-geometry station Mach of the main body at their root, which does not describe their flow.
 - **Over-expansion behind blunt shoulders.** The pre-pass starts the Prandtl-Meyer expansion from sonic flow at the first convex turn behind a detached shock. At low supersonic Mach this over-expands (fins mounted on an ellipsoid nose see about M 2.2 at every freestream Mach). The Newtonian-Prandtl-Meyer method (Kaufman 1963; Anderson, *Hypersonic and High-Temperature Gas Dynamics*) would replace it. The detached-nose total pressure between detachment and a 90 deg face is an interpolation between exact limits, not a stand-off/entropy-layer model (Moeckel, NACA TN 1921).
 - **Transonic fin lift.** The Basic Finner CNa is -8..-4% at M 1.06 and +10..+13% at M 1.33-1.38 (the latter shots grew in yaw); the Report 1253 low-aspect-ratio wings rise 10-20% above slender-wing theory near M 1, which the bridge does not follow. The fade of the Busemann thickness lift from shock attachment to M 1.5 is a blend width, not a law.
 - **Pitch damping at M 1.05-1.3.** The Basic Finner Cmq + Cm_alpha-dot is +38..+87% of the range data there and 10-30% above planar-pitching CFD; the range data agree only with lunar-coning CFD, a motion dependence a linear derivative cannot carry. The model targets the planar derivative (Section 10a); the effect on apogee is under 0.2% on the corpus, but dynamic-stability studies near M 1.1 see 1.4-1.9 times the free-flight damping. Subsonically Cm_alpha-dot is still the 0.4 Cmq heuristic; noses carry no apparent-mass term (exact cone theory gives part of the slender value at low supersonic Mach); the fin lift-lag terms are scaled by the fin's whole CNa including the body carry-over. The subsonic strip sum also lacks the chord-scale pitch-rate term of the fins and the apparent mass of the body tubes, both Mach-independent in slender theory, so where they dominate (finless bodies whose nose strip arm is short, low-aspect-ratio fins that straddle the CG) the M 0.8-1.1 blend multiplies Cmq by 5-30 and changes it by 3-6% per 0.002 of Mach near M 0.83-0.86 (fuzz round 8 seeds 26014908, 26029178, 25014793): smooth and damping, but the subsonic value is the low one.
-- **Base pressure at high Mach.** The base drag is capped at the vacuum value, active from about M 2.6 (fin cans on an expanding sleeve), M 3.5 (four-fin bases) and M 4.41 (plain bases); measured base-drag ratios stay at or below 0.73 of vacuum at M 3 and 0.92 at M 5 (Hoerner 1965 fig. 16-6, upper fairing). Bounding the base by that fairing raised the Nike-Apache flights by 3.3 points and lowered the Apache coast Cd at M 3 further below the Handbook; not adopted.
+- **Base pressure at high Mach.** The base drag is capped at the vacuum value, active only where the finned-base augmentation takes the base there; the plain base law tends to vacuum from above M 5 (0.83 of it at M 5); measured base-drag ratios stay at or below 0.73 of vacuum at M 3 and 0.92 at M 5 (Hoerner 1965 fig. 16-6, upper fairing). On the model of 2026-11, bounding the base by that fairing raised the Nike-Apache flights by 3.3 points and lowered the Apache coast Cd at M 3 further below the Handbook; not adopted.
 - **Hypersonic viscous interaction** (laminar, `M^3/sqrt(Re)` parameter) is not modelled. Slender cones at M 14-17 are 16-33% low on total drag (DTIC AD0487365), and the Apache coast Cd is 15-32% low at M 6-8 (X-721-66-568 Case 1; mean deficit 0.064 above M 5).
-- **Blunt-nose Arcas (+38/+41%) and HEROS 3 (-17.1%)** have undocumented inputs (the blunt nose shape; HEROS 3's thrust and propellant load, wind and rail).
-- **Nike-Cajun UM (+16.5%).** The Nike booster reaches about 1,075 m/s against the measured 1,018 m/s; the booster curve is from a 1966 handbook and the Cajun curve from a 1965 production motor.
+- **Blunt-nose Arcas (+27/+29%) and HEROS 3 (-19.1%)** have undocumented inputs (the blunt nose shape; HEROS 3's thrust and propellant load, wind and rail).
+- **Nike-Cajun UM (+14.8%).** The Nike booster reaches about 1,075 m/s against the measured 1,018 m/s; the booster curve is from a 1966 handbook and the Cajun curve from a 1965 production motor.
 - **Rotary consistency.** The subsonic roll damping uses the 2-D lift slope `2 pi / beta` while the cant forcing uses the finite-aspect-ratio fin CNa, so the equilibrium tip helix angle of a canted fin set is 0.4-0.7 subsonic and 1.95 supersonic per radian of cant for an aspect-ratio-1.3 fin (`RollMachContinuityTest` geometry); it should be roughly independent of Mach.
 - **Unstable example pods.** The separated pods of "Pods--powered with recovery deployment" (CG aft of CP) diverge during the pod motors' tail-off; the simulation completes with the warning "Stage began to tumble under thrust".
 - **Skin material of imports.** RASAero files carry no wall material, so every imported airframe is 2 mm glass/epoxy for the skin-temperature model; an aluminium airframe would fly lower (about 3 points for AeroPac).
@@ -1092,7 +1125,9 @@ The 103-flight regression corpus (24 SimVReal flights plus MESOS, 18 sounding-ro
 - **Hypersonic viscous interaction:** laminar viscous-interaction induced pressure (Hayes & Probstein; `chi = M^3 sqrt(C/Re)`) for slender bodies above about M 6, validated against DTIC AD0487365 and the Apache Case 1 coast Cd. Hoerner Ch. 17 documents displacement-induced pressure drag on high-L/D bodies at all supersonic Mach; any calibrated term would be another constant. `NikeApacheCoastCdDiagnosticTest` (`-Pdiagnostics -Pverbose`) prints the comparison.
 - **Blunt-body flow:** Newtonian-Prandtl-Meyer expansion behind blunt shoulders; a Moeckel stand-off and entropy-layer model for detached nose shocks; the Whitham decay measured from the main axis for pod fins.
 - **Fin edges:** a shock-expansion front-wedge term above attachment for thick edges (Report 1238 wings at M_n >= 1.4); a sourced lower end of the edge-sonic band; the same edge-normal treatment for the SQUARE leading-edge branch (moves subsonic drag); sourced sections for the sounding corpus's fins so the AIRFOIL nose-radius law can be enabled.
-- **Base drag:** a local-slope separated fraction for steep transitions; boattail base relief for long gentle afterbodies (RM-10, Peck TN 3372); swept-trailing-edge base pressure.
+- **Finned bodies at M 1.1-1.5:** find the missing drag (Known limitations): Euler or RANS solutions of the complete Arcas and RM-10, with the fins over the boattail.
+- **`FINNED_BASE_K`:** it was sized on the Basic Finner with the former base law; the trailing-edge law and no augmentation at all are alternatives to compare on component data.
+- **Base drag:** a local-slope separated fraction for steep transitions; boattail base relief below M 1.3 for long gentle afterbodies (RM-10, Peck TN 3372); swept-trailing-edge base pressure.
 - **Plume model:** set the plume state from the simulation. **Aeroelastic coupling:** chordwise arm and validation against flutter/divergence data.
 - **Further extensions:** multi-body shock interference (parallel staging); ring-fin supersonic model (Kantrowitz limit); 3-D protuberance wave drag; full 6-DOF with inertial asymmetries; surrogate models.
 
@@ -1119,9 +1154,11 @@ Paths are relative to `core/src/main/java/info/openrocket/core/`.
 | `aerodynamics/barrowman/SupersonicFinLift.java` | Finite-panel linear-theory lift table (from the Mach-box solver in the tests) |
 | `aerodynamics/barrowman/FinThicknessWaveDrag.java` | Supersonic-area-rule fin wave drag with edge-sonic bands |
 | `aerodynamics/barrowman/TransonicFinWaveDrag.java` | Transonic-similarity fin drag rise |
-| `aerodynamics/barrowman/AfterbodyWaveDrag.java` | Linearized afterbody wave drag with dividing streamline and pressure bounds |
+| `aerodynamics/barrowman/AfterbodyWaveDrag.java` | Afterbody wave drag: Euler table plus linearized forebody interference, dividing streamline and pressure bounds |
+| `aerodynamics/barrowman/BoattailWaveDragTable.java`, `NoseWaveDragTable.java` | Euler tables of boattail and nose wave drag (resources `boattail-wave-drag.csv`, `nose-wave-drag.csv`) |
+| `aerodynamics/barrowman/BoattailBasePressure.java` | Near-wake closure model of the base pressure behind a boattail |
 | `aerodynamics/TwoDimensionalBaseDrag.java` | Planar base drag of blunt fin trailing edges |
-| `aerodynamics/barrowman/SymmetricComponentCalc.java` | Nose/flare wave drag (TR-R-100, Taylor-Maccoll, shock-expansion, Newtonian), Galejs/Jorgensen crossflow, pressure-curve cache |
+| `aerodynamics/barrowman/SymmetricComponentCalc.java` | Nose/flare wave drag (Euler table for noses; TR-R-100, Taylor-Maccoll, shock-expansion, Newtonian), Galejs/Jorgensen crossflow, pressure-curve cache |
 | `aerodynamics/barrowman/PittsNielsenKaattari.java` | NACA Report 1307 K_W(B), K_B(W) and the planar supersonic carry-over |
 | `aerodynamics/barrowman/NoseCylinderSupersonicLift.java` | DATCOM supersonic nose-cylinder CNa and CP charts |
 | `aerodynamics/barrowman/TransonicSimilarity.java` | Transonic similarity rule for fin CNa (switch-off path) |

@@ -462,6 +462,47 @@ public final class AblationConfig {
 	public static volatile double bodyPressureCdScale = 1.0;
 	/** Scale on the pressure drag of fin sets (thickness wave drag, edge and face drag). */
 	public static volatile double finPressureCdScale = 1.0;
+	/**
+	 * Production default of {@link #exponentialBasePressure}: the supersonic turbulent base pressure of a
+	 * cylindrical body follows p_b / p_inf = exp(-a (M - M0)) above M 1.5
+	 * ({@code BarrowmanDragCalculator.turbulentBaseCD}), fitted to the 33 measured points at M 1.45-3.85 of
+	 * Love, NACA RM L53C02 Fig. 21, instead of 0.064 + 0.186 / M^2, which lies 30 % below those points at
+	 * M 2 and crosses the vacuum limit at M 4.4. ON. Held-out NACA TN 3393 points (M 2.73-4.48): mean
+	 * |error| 3.5 % against 16.4 %.
+	 */
+	public static final boolean DEFAULT_EXPONENTIAL_BASE_PRESSURE = true;
+	/** See {@link #DEFAULT_EXPONENTIAL_BASE_PRESSURE}. */
+	public static volatile boolean exponentialBasePressure = DEFAULT_EXPONENTIAL_BASE_PRESSURE;
+
+	/**
+	 * Production default of {@link #boattailWakeClosure}: above M 1.5 the base pressure behind a boattail
+	 * comes from the closure angle of the near wake ({@code BoattailBasePressure}: the corner turn of a
+	 * cylinder's base flow less the boattail angle, from the local flow) instead of the Mach-independent
+	 * Viswanath factor, which stays in use below M 1.3. ON. No constant of its own; 25 measured points of
+	 * NACA RM L53C02 Figs. 23-26 and the RM-10 decide between them ({@code BoattailBasePressureTest}).
+	 */
+	public static final boolean DEFAULT_BOATTAIL_WAKE_CLOSURE = true;
+	/** See {@link #DEFAULT_BOATTAIL_WAKE_CLOSURE}. */
+	public static volatile boolean boattailWakeClosure = DEFAULT_BOATTAIL_WAKE_CLOSURE;
+
+	/**
+	 * Production default of {@link #eulerNoseDrag}: nose-cone pressure drag above M 0.8 comes from a table of
+	 * Euler solutions ({@code NoseWaveDragTable}) instead of TR-R-100 data extrapolated in fineness,
+	 * shock-expansion and Newtonian theory. Subsonic drag up to M 0.8 is unchanged. ON.
+	 */
+	public static final boolean DEFAULT_EULER_NOSE_DRAG = true;
+	/** See {@link #DEFAULT_EULER_NOSE_DRAG}. */
+	public static volatile boolean eulerNoseDrag = DEFAULT_EULER_NOSE_DRAG;
+
+	/**
+	 * Production default of {@link #eulerBoattailDrag}: the linear-theory wave drag of a boattail is replaced
+	 * by Euler solutions ({@code BoattailWaveDragTable}; linear theory misses most of the drag of a short one
+	 * and keeps only the interference of the forebody), and supersonic flow is attached up to 15 deg instead of 9.5 deg. ON.
+	 */
+	public static final boolean DEFAULT_EULER_BOATTAIL_DRAG = true;
+	/** See {@link #DEFAULT_EULER_BOATTAIL_DRAG}. */
+	public static volatile boolean eulerBoattailDrag = DEFAULT_EULER_BOATTAIL_DRAG;
+
 	/** Scale on the total base drag. */
 	public static volatile double baseCdScale = 1.0;
 
@@ -513,6 +554,10 @@ public final class AblationConfig {
 		finnedBaseSleeveScale = DEFAULT_FINNED_BASE_SLEEVE_SCALE;
 		finnedBaseFinCountSaturation = DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION;
 		laminarRunHaircut = DEFAULT_LAMINAR_RUN_HAIRCUT;
+		exponentialBasePressure = DEFAULT_EXPONENTIAL_BASE_PRESSURE;
+		eulerNoseDrag = DEFAULT_EULER_NOSE_DRAG;
+		eulerBoattailDrag = DEFAULT_EULER_BOATTAIL_DRAG;
+		boattailWakeClosure = DEFAULT_BOATTAIL_WAKE_CLOSURE;
 		rasaeroSmoothAsOptimumPaint = DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT;
 		twoDimensionalFinBaseDrag = DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG;
 		planformStationMach = DEFAULT_PLANFORM_STATION_MACH;
@@ -563,6 +608,10 @@ public final class AblationConfig {
 				|| finnedBaseSleeveScale != DEFAULT_FINNED_BASE_SLEEVE_SCALE
 				|| finnedBaseFinCountSaturation != DEFAULT_FINNED_BASE_FIN_COUNT_SATURATION
 				|| laminarRunHaircut != DEFAULT_LAMINAR_RUN_HAIRCUT
+				|| exponentialBasePressure != DEFAULT_EXPONENTIAL_BASE_PRESSURE
+				|| eulerNoseDrag != DEFAULT_EULER_NOSE_DRAG
+				|| eulerBoattailDrag != DEFAULT_EULER_BOATTAIL_DRAG
+				|| boattailWakeClosure != DEFAULT_BOATTAIL_WAKE_CLOSURE
 				|| rasaeroSmoothAsOptimumPaint != DEFAULT_RASAERO_SMOOTH_AS_OPTIMUM_PAINT
 				|| twoDimensionalFinBaseDrag != DEFAULT_TWO_DIMENSIONAL_FIN_BASE_DRAG
 				|| planformStationMach != DEFAULT_PLANFORM_STATION_MACH

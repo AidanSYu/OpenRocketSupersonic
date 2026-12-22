@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.DoubleBinaryOperator;
 
+import info.openrocket.core.aerodynamics.barrowman.BoattailBasePressure;
 import info.openrocket.core.aerodynamics.barrowman.RocketComponentCalc;
 import info.openrocket.core.aerodynamics.barrowman.SymmetricComponentCalc;
 import info.openrocket.core.models.atmosphere.AtmosphericConditions;
@@ -92,6 +93,16 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 */
 	private static final double BASE_DRAG_A = 0.064;
 	private static final double BASE_DRAG_B = 0.186;
+
+	/**
+	 * Turbulent base pressure of cylindrical bodies, p_b / p_inf = exp(-BASE_PRESSURE_DECAY (M - BASE_PRESSURE_MACH))
+	 * ({@link AblationConfig#exponentialBasePressure}). Least-squares fit to the 33 measured points at
+	 * M 1.45-3.85 of Love, NACA RM L53C02 (1953) Fig. 21 (10 deg cone-cylinders, turbulent boundary layer;
+	 * paper/data/csv/love_rm_l53c02_fig21_points.csv), standard errors 0.023 and 0.059. The form tends to
+	 * vacuum from above, so it needs no bound at high Mach.
+	 */
+	static final double BASE_PRESSURE_DECAY = 0.4016;
+	static final double BASE_PRESSURE_MACH = 0.6498;
 
 	/**
 	 * Finned-body base drag augmentation constants.
@@ -288,16 +299,16 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// (A + B/M^2) at BASE_BLEND_HIGH (1.50).  Peak BASE_CD_PEAK = 0.25 at
 		// M = BASE_PEAK_MACH = 1.05 is within Hart ±0.01 scatter.
 		// Degree-5 polynomial: 4 value constraints + 2 derivative constraints.
-		baseDragTransonicPoly = buildBaseDragTransonicPoly(BASE_DRAG_A);
+		baseDragTransonicPoly = buildBaseDragTransonicPoly(BASE_DRAG_A, true);
 	}
 
 	/**
 	 * Transonic base drag polynomial for a given Devan-Ashwood intercept A, so the
 	 * blend stays C1 with whatever supersonic asymptote is in use.
 	 */
-	private static double[] buildBaseDragTransonicPoly(double devanAshwoodA) {
-		double supValue = devanAshwoodA + BASE_DRAG_B / (BASE_BLEND_HIGH * BASE_BLEND_HIGH);
-		double supDeriv = -2.0 * BASE_DRAG_B / (BASE_BLEND_HIGH * BASE_BLEND_HIGH * BASE_BLEND_HIGH);
+	private static double[] buildBaseDragTransonicPoly(double devanAshwoodA, boolean exponential) {
+		double supValue = supersonicBaseCD(BASE_BLEND_HIGH, devanAshwoodA, exponential);
+		double supDeriv = (supersonicBaseCD(BASE_BLEND_HIGH + 1e-5, devanAshwoodA, exponential) - supValue) / 1e-5;
 		PolyInterpolator baseDragInterp = new PolyInterpolator(
 				new double[] { BASE_BLEND_LOW, BASE_PEAK_MACH, BASE_BLEND_MID, BASE_BLEND_HIGH },
 				new double[] { BASE_BLEND_LOW, BASE_BLEND_HIGH });
@@ -310,26 +321,43 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				supDeriv);                                         // Devan-Ashwood derivative at M=1.50
 	}
 
+	/**
+	 * Turbulent base drag coefficient of a cylindrical body at M >= BASE_BLEND_HIGH, on the base area.
+	 *
+	 * @param a           base-drag intercept knob; with the exponential law its excess over the
+	 *                    nominal value is added
+	 * @param exponential {@link AblationConfig#exponentialBasePressure}
+	 */
+	private static double supersonicBaseCD(double m, double a, boolean exponential) {
+		if (exponential) {
+			return (1 - Math.exp(-BASE_PRESSURE_DECAY * (m - BASE_PRESSURE_MACH))) / (0.7 * m * m) + (a - BASE_DRAG_A);
+		}
+		return a + BASE_DRAG_B / (m * m);
+	}
+
 	/** Polynomial for a non-nominal Devan-Ashwood A (sensitivity sweeps), keyed by that A. */
 	private static volatile OverridePoly overridePoly = null;
 
 	private static final class OverridePoly {
 		final double a;
+		final boolean exponential;
 		final double[] poly;
 
-		OverridePoly(double a) {
+		OverridePoly(double a, boolean exponential) {
 			this.a = a;
-			this.poly = buildBaseDragTransonicPoly(a);
+			this.exponential = exponential;
+			this.poly = buildBaseDragTransonicPoly(a, exponential);
 		}
 	}
 
 	private static double[] baseDragTransonicPoly(double devanAshwoodA) {
-		if (devanAshwoodA == BASE_DRAG_A) {
+		boolean exponential = AblationConfig.exponentialBasePressure;
+		if (devanAshwoodA == BASE_DRAG_A && exponential) {
 			return baseDragTransonicPoly;
 		}
 		OverridePoly p = overridePoly;
-		if (p == null || p.a != devanAshwoodA) {
-			p = new OverridePoly(devanAshwoodA);
+		if (p == null || p.a != devanAshwoodA || p.exponential != exponential) {
+			p = new OverridePoly(devanAshwoodA, exponential);
 			overridePoly = p;
 		}
 		return p.poly;
@@ -1271,7 +1299,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 				// Viswanath (1996) boattail factor, for a boattail that is this component
 				// or sits immediately upstream of it. Geometry-only, so precomputed
 				// (1.0 when it does not apply).
-				correctedBase *= bg.viswanathFactor;
+				correctedBase *= bg.boattailFactor(mach);
 
 				// Finned-body base drag augmentation: fins at the base disrupt wake
 				// recompression, increasing base suction.  ADA636861 (Basic Finner)
@@ -2147,8 +2175,31 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 	/** Exposed base of one symmetric component. */
 	private static final class BaseGeometry {
+		/**
+		 * Base-drag factor of the boattail ahead of this base: Viswanath's below M 1.3, the wake-closure
+		 * ratio ({@link BoattailBasePressure}) from M 1.5, a smoothstep between.
+		 */
+		double boattailFactor(double mach) {
+			if (boattail == null || mach <= FINNED_BASE_ONSET_LOW || !AblationConfig.boattailWakeClosure) {
+				return viswanathFactor;
+			}
+			BoattailBasePressure closure = wakeClosure;
+			if (closure == null) {
+				closure = new BoattailBasePressure(boattail, m -> supersonicBaseCD(m, BASE_DRAG_A, true));
+				wakeClosure = closure;
+			}
+			double w = smoothstep((mach - FINNED_BASE_ONSET_LOW) / (FINNED_BASE_ONSET_HIGH - FINNED_BASE_ONSET_LOW));
+			double ratio = 1 - boattailProximity * (1 - closure.ratio(mach));
+			return viswanathFactor + w * (ratio - viswanathFactor);
+		}
+
 		double area;
 		double viswanathFactor = 1.0;
+		/** The boattail acting on this base (this component or the one ahead of it), or null. */
+		SymmetricComponent boattail;
+		/** 1 - (share of the boattail's effect lost along a component behind it). */
+		double boattailProximity;
+		private BoattailBasePressure wakeClosure;
 		FinnedBaseGeometry finned = FinnedBaseGeometry.NONE;
 		double xBase;
 		/** Base of the aft-most on-axis body component: the base the motor plume fills. */
@@ -2503,6 +2554,10 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// base, and on a short component behind it with a proximity fade that is 1
 		// at zero length, so a vanishing tail tube leaves the base drag unchanged.
 		bg.viswanathFactor = calculateViswanathBoattailFactor(s, 0.0);
+		bg.boattailProximity = boattailProximity(s);
+		if (bg.boattailProximity > 0) {
+			bg.boattail = isReducingTransition(s) ? s : s.getPreviousSymmetricComponent();
+		}
 		bg.finned = finnedBaseGeometry(s, contexts, imap);
 		bg.xBase = computeBaseStationX(s, contexts);
 		bg.diskArea = Math.PI * pow2(aftRadius);
@@ -2624,18 +2679,17 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	/**
 	 * Calculates the base drag coefficient for a cylindrical afterbody.
 	 * <p>
-	 * Uses the subsonic correlation (0.12 + 0.13*M²) below the transonic region,
-	 * the Devan-Ashwood supersonic correlation (0.064 + 0.186/M²) above it, and a
-	 * C1-continuous polynomial blend through the transonic region (M 0.85–1.5) with
-	 * a peak near M=1.10-1.15 plateau.
-	 * <p>
-	 * The Devan-Ashwood model correctly asymptotes to a nonzero constant at high
-	 * Mach, matching experimental data for turbulent cylindrical afterbodies.
+	 * Uses the subsonic correlation (0.12 + 0.13*M²) up to M 0.85, a C1-continuous polynomial through the
+	 * transonic region (M 0.85-1.5, peak near M 1.05) and above it the base pressure
+	 * p_b / p = exp(-0.4016 (M - 0.6498)), fitted to the 33 measured points at M 1.45 and above of Love, NACA
+	 * RM L53C02 Fig. 21 (paper/data/csv/love_rm_l53c02_fig21_points.csv). It decays to vacuum pressure, so the
+	 * coefficient stays below the limit 2 / (gamma M²). With {@link AblationConfig#exponentialBasePressure}
+	 * off, the Devan-Ashwood correlation 0.064 + 0.186/M² is used, which exceeds that limit above M 4.4.
 	 * <p>
 	 * The returned coefficient is referenced to the base area and must be scaled
 	 * by (base area / reference area) for each component.
 	 * <p>
-	 * References: Devan &amp; Ashwood (1961) NASA TN D-721; Hoerner "Fluid-Dynamic
+	 * References: Love (1953) NACA RM L53C02; Devan &amp; Ashwood (1961) NASA TN D-721; Hoerner "Fluid-Dynamic
 	 * Drag" (1965) Ch. 3; USAF DATCOM Section 4.6.3.2.  Transonic plateau
 	 * (M 1.05-1.50) anchored against Hart NACA RM L52E06 (1952, free-flight
 	 * finless, sting-free) — see paper/data/csv/naca_rm_l52e06_base_drag.csv.
@@ -2653,7 +2707,7 @@ public class BarrowmanDragCalculator implements DragCalculator {
 		// BASE_BLEND_HIGH.
 		double a = AblationConfig.baseDragAOverride;
 		if (m >= BASE_BLEND_HIGH) {
-			return a + BASE_DRAG_B / (m * m);
+			return supersonicBaseCD(m, a, AblationConfig.exponentialBasePressure);
 		}
 		return PolyInterpolator.eval(m, baseDragTransonicPoly(a));
 	}
@@ -2708,28 +2762,11 @@ public class BarrowmanDragCalculator implements DragCalculator {
 	 * @return boattail factor in (0, 1]; 1.0 means no correction
 	 */
 	static double calculateViswanathBoattailFactor(SymmetricComponent s, double mach) {
-		SymmetricComponent boattail;
-		double proximity;
-		if (isReducingTransition(s)) {
-			boattail = s;
-			proximity = 1.0;
-		} else {
-			SymmetricComponent prev = s.getPreviousSymmetricComponent();
-			if (!isReducingTransition(prev)) {
-				return 1.0;
-			}
-			boattail = prev;
-			double baseDiameter = 2.0 * Math.max(s.getAftRadius(), s.getForeRadius());
-			if (baseDiameter < MathUtil.EPSILON) {
-				return 1.0;
-			}
-			double calibers = s.getLength() / baseDiameter;
-			proximity = 1.0 - smoothstep((calibers - VISWANATH_FULL_CALIBERS)
-					/ (VISWANATH_ZERO_CALIBERS - VISWANATH_FULL_CALIBERS));
-			if (proximity <= 0.0) {
-				return 1.0;
-			}
+		double proximity = boattailProximity(s);
+		if (proximity <= 0.0) {
+			return 1.0;
 		}
+		SymmetricComponent boattail = isReducingTransition(s) ? s : s.getPreviousSymmetricComponent();
 
 		double foreDiameter = 2.0 * boattail.getForeRadius();
 		double deltaR = boattail.getForeRadius() - boattail.getAftRadius();
@@ -2739,6 +2776,25 @@ public class BarrowmanDragCalculator implements DragCalculator {
 
 		double eta = 1.0 - VISWANATH_MAX_REDUCTION * angleShape * lengthShape * proximity;
 		return MathUtil.clamp(eta, 0.0, 1.0);
+	}
+
+	/**
+	 * Share of a boattail's effect felt by the base of {@code s}: 1 when {@code s} is the boattail or a
+	 * component up to 1 base caliber long behind it, fading to 0 at 2 calibers; 0 without a boattail.
+	 */
+	private static double boattailProximity(SymmetricComponent s) {
+		if (isReducingTransition(s)) {
+			return 1.0;
+		}
+		if (!isReducingTransition(s.getPreviousSymmetricComponent())) {
+			return 0.0;
+		}
+		double baseDiameter = 2.0 * Math.max(s.getAftRadius(), s.getForeRadius());
+		if (baseDiameter < MathUtil.EPSILON) {
+			return 0.0;
+		}
+		double calibers = s.getLength() / baseDiameter;
+		return 1.0 - smoothstep((calibers - VISWANATH_FULL_CALIBERS) / (VISWANATH_ZERO_CALIBERS - VISWANATH_FULL_CALIBERS));
 	}
 
 	/** A transition that narrows toward its aft end. */

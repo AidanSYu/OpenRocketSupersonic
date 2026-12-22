@@ -98,6 +98,11 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	/** Fraction of the cone detachment angle where blunt-profile Cp starts to turn Newtonian. */
 	private static final double BLUNT_BLEND_START = 0.75;
 
+	/** Fineness length / (d_fore - d_aft) of a 15 deg boattail, the steepest with attached supersonic flow. */
+	private static final double ATTACHED_BOATTAIL_FINENESS = 0.5 / Math.tan(Math.toRadians(BoattailBasePressure.MAX_ANGLE_DEG));
+	/** Hand-over from the subsonic nose curve to the Euler table (Mach). */
+	private static final double EULER_BLEND_LOW = 0.8;
+	private static final double EULER_BLEND_HIGH = 0.95;
 	// Phase 4a: Modified Newtonian theory blending bounds
 	private static final double NEWTONIAN_BLEND_LOW = 4.0;
 	private static final double NEWTONIAN_BLEND_HIGH = 6.0;
@@ -622,15 +627,8 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 				cd = baseCD * frontalArea / conditions.getRefArea();
 			}
 		} else if (aftRadius < foreRadius) {
-			// Boattail drag computed directly from base drag
-			if (fineness >= 3) {
-				cd = 0;
-			} else {
-				cd = baseCD * frontalArea / conditions.getRefArea();
-				if (fineness > 1) {
-					cd = cd * (3 - fineness) / 2;
-				}
-			}
+			// The separated part of the boattail carries the base pressure
+			cd = baseCD * frontalArea / conditions.getRefArea() * (1 - boattailAttachedFraction(conditions.getMach()));
 			cd += afterbodyWaveCD(conditions);
 		} else {
 			// Nose cones and expanding transitions (shoulders, flares). An expanding
@@ -646,6 +644,22 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	}
 
 	/**
+	 * Share of a contracting transition with attached flow. Subsonically upstream's: 1 at a fineness
+	 * length / (d_fore - d_aft) of 3 or more, 0 at 1 or less, linear in between. In supersonic flow the
+	 * contraction starts with an expansion and stays attached up to 15 deg (fineness 1.87), the steepest
+	 * boattail of Love's base-pressure data (NACA RM L53C02), as in {@link BoattailBasePressure}; 0 at
+	 * fineness 1 as before. Joined over M 0.9-1.2 ({@link AblationConfig#eulerBoattailDrag}).
+	 */
+	private double boattailAttachedFraction(double mach) {
+		double subsonic = MathUtil.clamp((fineness - 1) / 2, 0, 1);
+		if (!AblationConfig.eulerBoattailDrag || mach <= 0.9) {
+			return subsonic;
+		}
+		double supersonic = MathUtil.clamp((fineness - 1) / (ATTACHED_BOATTAIL_FINENESS - 1), 0, 1);
+		return subsonic + smoothstep(MathUtil.clamp((mach - 0.9) / 0.3, 0, 1)) * (supersonic - subsonic);
+	}
+
+	/**
 	 * Wave drag of a contracting transition whose flow stays attached, referenced to the
 	 * reference area ({@link AfterbodyWaveDrag}; {@link AblationConfig#afterbodyWaveDrag}).
 	 * <p>
@@ -656,7 +670,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	 * of zero leaves out: the NACA RM-10's parabolic afterbody (fineness 12) has 0.020-0.023 of
 	 * pressure drag on the body frontal area at M 1.5-2 (Evans, NACA Report 1160, Fig. 6: forebody
 	 * pressure drag 0.042-0.045, half of it the nose's). The wave drag is weighted by the same
-	 * attached fraction, (fineness - 1) / 2 clamped to [0, 1], so the charge stays continuous in
+	 * attached fraction ({@link #boattailAttachedFraction}), so the charge stays continuous in
 	 * the geometry; steep boattails (fineness 1 or less) are unchanged.
 	 */
 	private double afterbodyWaveCD(FlightConditions conditions) {
@@ -668,11 +682,11 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 			return 0;
 		}
 		AfterbodyWaveDrag wave = afterbodyWave;
-		if (wave == null) {
+		if (wave == null || wave.isEulerCorrected() != AblationConfig.eulerBoattailDrag) {
 			wave = new AfterbodyWaveDrag(symmetricComponent);
 			afterbodyWave = wave;
 		}
-		double weight = Math.min((fineness - 1) / 2, 1.0);
+		double weight = boattailAttachedFraction(mach);
 		double refArea = conditions.getRefArea();
 		double cd = weight * wave.dragArea(mach) / refArea;
 		return Double.isFinite(cd) && refArea > 1e-12 ? Math.max(cd, 0) : 0;
@@ -897,7 +911,7 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 	private PressureDragCurve getPressureDragCurve() {
 		if (pressureDragCurve == null) {
 			CurveKey key = new CurveKey(shape, clipped, new double[] { param, fineness, length, foreRadius,
-					aftRadius, frontalArea, tipHalfAngle, sinphi }, profileRadius);
+					aftRadius, frontalArea, tipHalfAngle, sinphi, AblationConfig.eulerNoseDrag ? 1 : 0 }, profileRadius);
 			PressureDragCurve curve = CURVE_CACHE.get(key);
 			if (curve == null) {
 				curve = buildPressureDragCurve();
@@ -921,11 +935,41 @@ public class SymmetricComponentCalc extends RocketComponentCalc {
 		double newtonianIntegral = calculateNewtonianIntegral();
 
 		calculateNoseInterpolator();
+		if (AblationConfig.eulerNoseDrag && foreRadius <= 1e-6) {
+			applyEulerNoseDrag();
+		}
 
 		PressureDragCurve curve = new PressureDragCurve(interpolator, newtonianWeight, newtonianIntegral);
 		interpolator = null;
 		newtonianWeight = null;
 		return curve;
+	}
+
+	/**
+	 * Replaces the curve of a nose cone (a pointed or rounded tip on the axis) above M 0.8 by the Euler
+	 * solutions of {@link NoseWaveDragTable}, handing over from the subsonic curve across M 0.8-0.95. Flares and shoulders are not noses: the
+	 * flow reaches them along a body, and they keep their own curve.
+	 */
+	private void applyEulerNoseDrag() {
+		LinearInterpolator previous = interpolator;
+		LinearInterpolator curve = new LinearInterpolator();
+		for (double m : previous.getXPoints()) {
+			if (m < EULER_BLEND_LOW) {
+				curve.addPoint(m, previous.getValue(m));
+			}
+		}
+		for (int i = 0; i <= 10; i++) {
+			double m = EULER_BLEND_LOW + (EULER_BLEND_HIGH - EULER_BLEND_LOW) * i / 10;
+			double w = smoothstep(i / 10.0);
+			curve.addPoint(m, (1 - w) * previous.getValue(m)
+					+ w * NoseWaveDragTable.dragCoefficient(shape, param, fineness, m));
+		}
+		for (double m = EULER_BLEND_HIGH + 0.01; m <= MAX_SUPERSONIC_MACH + 0.001; m += m < 1.5 ? 0.01 : 0.05) {
+			curve.addPoint(m, NoseWaveDragTable.dragCoefficient(shape, param, fineness, m));
+		}
+		interpolator = curve;
+		newtonianWeight = new LinearInterpolator();
+		newtonianWeight.addPoint(0, 0);
 	}
 
 	/**

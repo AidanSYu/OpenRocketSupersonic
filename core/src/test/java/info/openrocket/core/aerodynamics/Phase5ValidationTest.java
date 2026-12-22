@@ -613,7 +613,7 @@ public class Phase5ValidationTest {
         }
 
         /**
-         * Base drag should decrease at high supersonic (approaching asymptote).
+         * Base drag should decrease at high supersonic Mach numbers, towards the vacuum limit 2 / (gamma M^2).
          */
         @Test
         void testBaseDragAsymptote() {
@@ -623,8 +623,9 @@ public class Phase5ValidationTest {
 
             assertTrue(bd5 < bd2, "Base drag should decrease from M=2 to M=5");
             assertTrue(bd10 < bd5, "Base drag should decrease from M=5 to M=10");
-            assertTrue(bd10 > 0.05, "Base drag should asymptote to ~0.064, not vanish: " + bd10);
-            assertTrue(bd10 < 0.08, "Base drag asymptote should be near 0.064: " + bd10);
+            double vacuum10 = 2 / (1.4 * 100);
+            assertTrue(bd10 < vacuum10 && bd10 > 0.9 * vacuum10,
+                    "Base drag at M=10 should be just below the vacuum limit " + vacuum10 + ": " + bd10);
         }
     }
 

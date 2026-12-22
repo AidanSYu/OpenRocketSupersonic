@@ -389,16 +389,17 @@ public class DragFixesRegressionTest {
 	@Test
 	public void d8BaseDragOverrideStaysContinuous() {
 		double saved = AblationConfig.baseDragAOverride;
+		double nominal = BarrowmanDragCalculator.calculateBaseCD(1.5 + 1e-9);
 		try {
 			AblationConfig.baseDragAOverride = 0.08;
 			double below = BarrowmanDragCalculator.calculateBaseCD(1.5 - 1e-9);
 			double above = BarrowmanDragCalculator.calculateBaseCD(1.5 + 1e-9);
 			assertEquals(above, below, 1e-7);
-			assertEquals(0.08 + 0.186 / 2.25, above, 1e-7);
+			assertEquals(nominal + 0.08 - 0.064, above, 1e-7);
 		} finally {
 			AblationConfig.baseDragAOverride = saved;
 		}
-		assertEquals(0.064 + 0.186 / 2.25, BarrowmanDragCalculator.calculateBaseCD(1.5 + 1e-9), 1e-7);
+		assertEquals((1 - Math.exp(-0.4016 * (1.5 - 0.6498))) / (0.7 * 2.25), nominal, 1e-7);
 	}
 
 	// ---------------------------------------------------------------- D9
